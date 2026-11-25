@@ -15,6 +15,8 @@ import com.rrajath.grove.attach.onConfigChange
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.ShortcutSyncer
 import com.rrajath.grove.capture.TemplatesRepository
+import com.rrajath.grove.clock.ClockNotification
+import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
@@ -22,6 +24,9 @@ import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgKeywords
+import com.rrajath.grove.org.clockTotalStart
+import com.rrajath.grove.org.clockedMinutes
+import com.rrajath.grove.org.clocks
 import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.reminders.ExactAlarmAccessWatcher
 import com.rrajath.grove.reminders.ReminderDigestScheduler
@@ -38,6 +43,7 @@ import com.rrajath.grove.sync.SyncManager
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.IgnorePatterns
 import com.rrajath.grove.widget.CaptureNotification
+import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.SafFileStore
@@ -461,14 +467,31 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     /**
      * The name of every file just (re)indexed: by a full sync pass, a
      * single-file reindex, or [reindexNow]. A screen holding a parsed document
-     * reloads it from here, so a write it didn't make (the widget, a reminder
-     * action, Syncthing) can't be overwritten by its next edit.
+     * reloads it from here, so a write it didn't make (the clock notification,
+     * the widget, Syncthing) can't be overwritten by its next edit.
      */
     val fileIndexed: SharedFlow<String> get() = fileIndexedEvents
 
     private suspend fun onFileIndexed(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
         reconcileFileReminders(fileName, doc)
         fileIndexedEvents.tryEmit(fileName)
+    }
+
+    /** The one running clock (see `clock` package); every clock edit goes through it. */
+    val clockService: ClockService by lazy {
+        ClockService(
+            vault = vault,
+            runningRows = database.indexDao().runningClocks(),
+            settings = settingsRepository,
+            reindex = { fileName, text ->
+                // Straight into Room, so the notification and widget follow even
+                // before the sync engine attaches; the queued reindex then logs it
+                // and nudges the agenda widget, as the widget's own actions do.
+                reindexNow(fileName, text)
+                syncManager.requestReindex(fileName, text, "clock")
+            },
+            scope = appScope,
+        )
     }
 
     private suspend fun reconcileFileReminders(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
@@ -515,6 +538,19 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             lastModified = stat.lastModified,
             conflictFileName = conflictFileName,
         )
+    }
+
+    /**
+     * Minutes already closed on [clock]'s heading by the mode line's rule
+     * ([clockTotalStart]), which the notification's chronometer adds to the
+     * running span so it reads as Emacs' total does. Zero when the file can't be read.
+     */
+    private suspend fun priorClockMinutes(clock: com.rrajath.grove.clock.RunningClock): Int {
+        val v = vault.value ?: withTimeoutOrNull(5_000) { vault.filterNotNull().first() } ?: return 0
+        val doc = v.open(clock.fileName) ?: return 0
+        val h = doc.headlines.firstOrNull { h -> doc.clocks(h).any { it.isRunning && it.start == clock.start } }
+            ?: return 0
+        return doc.clockedMinutes(h, from = clockTotalStart(h, java.time.LocalDateTime.now()))
     }
 
     override fun onCreate() {
@@ -639,6 +675,25 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 .map { it.syncMode to it.periodicSyncMinutes }
                 .distinctUntilChanged()
                 .collect { (mode, minutes) -> syncManager.schedulePeriodic(mode, minutes) }
+        }
+
+        appScope.launch {
+            // The clock notification follows the index's open clocks, wherever
+            // they were started, and the setting; the clock widget redraws too.
+            combine(
+                clockService.running,
+                settingsRepository.settings.map { it.clockNotification }.distinctUntilChanged(),
+            ) { clocks, enabled -> clocks to enabled }
+                .distinctUntilChanged()
+                .collect { (clocks, enabled) ->
+                    val clock = clocks.firstOrNull()
+                    if (!enabled || clock == null) {
+                        ClockNotification.hide(this@GroveApplication)
+                    } else {
+                        ClockNotification.show(this@GroveApplication, clock, priorClockMinutes(clock), clocks.size - 1)
+                    }
+                    ClockWidget().updateAll(this@GroveApplication)
+                }
         }
 
         appScope.launch {

@@ -29,6 +29,10 @@ import com.rrajath.grove.attach.LocalAttachment
 import com.rrajath.grove.attach.attachDirLabel
 import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
@@ -48,6 +52,9 @@ import com.rrajath.grove.org.OrgLinkTarget
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.OrgClock
+import com.rrajath.grove.org.clocks
+import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.advancedRepeatingPlanning
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.settings.NotebookDisplayNameMode
@@ -828,10 +835,13 @@ data class RefileUiState(
  */
 data class PendingEdit(val fileName: String, val lineIndex: Int, val text: String, val wholeFile: Boolean = false)
 
+/** Clocking in on the heading at [lineIndex] waits on how to close [clocks], which look dangling. */
+data class ClockResolve(val lineIndex: Int, val clocks: List<RunningClock>)
+
 /**
  * @param fileIndexed every file the index just took in (see [GroveApplication.fileIndexed]):
- *   the loaded file is re-read when it shows up, so a write from elsewhere (the widget,
- *   a reminder action, a sync) isn't overwritten by this view model's next edit.
+ *   the loaded file is re-read when it shows up, so a write from elsewhere (the clock
+ *   notification, the widget, a sync) isn't overwritten by this view model's next edit.
  */
 class DocumentViewModel(
     private val vaultFlow: StateFlow<Vault?>,
@@ -844,6 +854,7 @@ class DocumentViewModel(
     private val app: GroveApplication,
     /** [count] fresh vault-unique IDs ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend (count: Int) -> List<String> = { n -> List(n) { com.rrajath.grove.org.newOrgId() } },
+    private val clockService: ClockService,
     fileIndexed: Flow<String> = emptyFlow(),
 ) : ViewModel() {
 
@@ -1992,6 +2003,97 @@ class DocumentViewModel(
         }
     }
 
+    // --- clocking ---
+
+    private val _clockResolve = MutableStateFlow<ClockResolve?>(null)
+
+    /** Set while a clock-in waits on the resolve dialog; answered by [clockIn] with fixes, or [dismissClockResolve]. */
+    val clockResolve: StateFlow<ClockResolve?> = _clockResolve
+
+    fun dismissClockResolve() { _clockResolve.value = null }
+
+    /**
+     * Clock in on [headline] (`org-clock-in`), closing whatever clock runs
+     * elsewhere; [fixes] answers [clockResolve]. Clocking writes straight to
+     * disk even while the editor holds unsaved edits to this file: a clock that
+     * isn't on disk isn't running anywhere, so those edits go out with it. Runs
+     * as a [mutate] edit, so it lands after any edit asked for before it.
+     */
+    fun clockIn(headline: OrgHeadline, fixes: Map<RunningClock, ClockFix> = emptyMap()) {
+        _clockResolve.value = null
+        mutate {
+            val h = this.headline(headline) ?: return@mutate
+            val result = clockService.clockIn(loaded.fileName, h.lineIndex, pendingBase(loaded), fixes)
+            if (result is ClockResult.NeedsResolution) {
+                _clockResolve.value = ClockResolve(h.lineIndex, result.clocks)
+                return@mutate
+            }
+            applyClockResult(loaded, result, UiText.res(R.string.clock_snack_clocked_in))
+        }
+    }
+
+    /** Clock out [headline]'s running clock (`org-clock-out`). */
+    fun clockOut(headline: OrgHeadline) {
+        mutate {
+            val h = this.headline(headline) ?: return@mutate
+            val clock = runningClockOf(loaded, h) ?: return@mutate
+            val result = clockService.clockOut(clock, base = pendingBase(loaded))
+            val minutes = (result as? ClockResult.Done)?.writes
+                ?.firstOrNull { it.fileName == loaded.fileName }?.doc
+                ?.let { doc -> doc.headlines.firstNotNullOfOrNull { x -> doc.clocks(x).firstOrNull { it.start == clock.start } } }
+                ?.minutes()
+            applyClockResult(
+                loaded, result,
+                minutes?.let { UiText.res(R.string.clock_snack_clocked_out_after, OrgClock.hmm(it)) }
+                    ?: UiText.res(R.string.clock_snack_clocked_out),
+            )
+        }
+    }
+
+    /** Cancel [headline]'s running clock (`org-clock-cancel`): nothing is logged. */
+    fun cancelClock(headline: OrgHeadline) {
+        mutate {
+            val h = this.headline(headline) ?: return@mutate
+            val clock = runningClockOf(loaded, h) ?: return@mutate
+            applyClockResult(
+                loaded, clockService.cancel(clock, base = pendingBase(loaded)),
+                UiText.res(R.string.clock_snack_canceled),
+            )
+        }
+    }
+
+    private fun runningClockOf(loaded: DocumentUiState.Loaded, headline: OrgHeadline): RunningClock? {
+        val open = loaded.document.runningClock(headline)?.start ?: return null
+        return RunningClock(loaded.fileName, headline.lineIndex, headline.title, headline.keyword, open)
+    }
+
+    /** The loaded document when it carries the editor's unsaved buffer, so a clock write keeps it. */
+    private fun pendingBase(loaded: DocumentUiState.Loaded): OrgDocument? =
+        loaded.document.takeIf { pending?.fileName == loaded.fileName }
+
+    private fun applyClockResult(loaded: DocumentUiState.Loaded, result: ClockResult, done: UiText) {
+        when (result) {
+            is ClockResult.Done -> {
+                result.writes.firstOrNull { it.fileName == loaded.fileName }?.let { write ->
+                    if (pending?.fileName == loaded.fileName) {
+                        // The buffer went to disk with the clock line; the editor lets it go.
+                        pending = null
+                        onPendingPersisted()
+                    }
+                    publish(loaded.fileName, loaded.document, write.doc)
+                }
+                undoSnapshot = UndoSnapshot(result.writes.map { it.fileName to it.before })
+                showSnack(done)
+            }
+            ClockResult.Continues -> showToast(UiText.res(R.string.clock_toast_continues))
+            ClockResult.NotFound -> {
+                showToast(UiText.res(R.string.clock_toast_changed_on_disk))
+                load(loaded.fileName, refreshTags = false)
+            }
+            is ClockResult.NeedsResolution -> Unit
+        }
+    }
+
     /** Outline swipe "Note" action: org's C-c C-z, logged into the LOGBOOK drawer. */
     fun addNote(headline: OrgHeadline, note: String) {
         vaultFlow.value ?: return
@@ -2577,7 +2679,7 @@ class DocumentViewModel(
                 it.vault, it.keywords, it.syncManager, it.database,
                 it.settingsRepository, it.favoritesRepository, it.dispatchers, it,
                 it.orgIdAllocator::allocate,
-                it.fileIndexed,
+                it.clockService, it.fileIndexed,
             )
         }
     }

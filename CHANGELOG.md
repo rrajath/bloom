@@ -57,6 +57,11 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Added
+- Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock.
+- A running clock shows in an ongoing notification, the navigation drawer, and a Clock home-screen widget.
+- An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
+
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 
@@ -87,6 +92,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Saving a capture template no longer risks being lost when the editor closes before the write finishes.
 - A newly saved capture template now always appears on the templates list right away, without reopening it.
 - In right-to-left languages, the conflict diff now shows file lines in their own direction, keeping punctuation in place.
+- The Outline and Read mode reload a file that was changed by a sync, a notification action or a widget, so their next edit can't undo that change.
 
 ## [1.16.0] - 2026-11-18
 

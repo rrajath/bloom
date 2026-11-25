@@ -78,6 +78,9 @@ import com.rrajath.grove.ui.components.GroveModalBottomSheet
 import com.rrajath.grove.ui.components.PlanningDatesScreen
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.screens.NoteDialog
+import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
+import com.rrajath.grove.ui.newbadge.NewAnchors
+import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -136,6 +139,15 @@ fun MetadataSheet(
     onIdCopied: () -> Unit = {},
     /** When non-null, shows the destructive Delete tile in the action grid. */
     onDelete: (() -> Unit)? = null,
+    /**
+     * Whether a clock runs on [headline]: shows Clock in, or Clock out plus
+     * Cancel clock. Null hides clocking, for surfaces whose edits only reach an
+     * unsaved buffer (the editor, a capture draft) or that have no heading yet.
+     */
+    clockRunning: Boolean? = null,
+    onClockIn: () -> Unit = {},
+    onClockOut: () -> Unit = {},
+    onCancelClock: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     val clipboard = LocalClipboard.current

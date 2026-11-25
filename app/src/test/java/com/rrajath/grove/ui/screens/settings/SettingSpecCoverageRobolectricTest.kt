@@ -68,7 +68,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun notes() = assertPageTagsItsSpecs(SettingsPageId.NOTES) {
-        SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test

@@ -180,6 +180,11 @@ data class SettingsExport(
     val autoArchiveDoneItems: Boolean = false,
     val autoArchiveFile: String? = null,
     val autoArchiveHeadingPath: String = "",
+    val clockOutWhenDone: Boolean = true,
+    val discardZeroClocks: Boolean = true,
+    val clockNotification: Boolean = true,
+    val clockInState: String? = null,
+    val clockOutState: String? = null,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
     val roamFeaturesEnabled: Boolean = false,
@@ -276,6 +281,11 @@ data class SettingsExport(
         autoArchiveDoneItems = autoArchiveDoneItems,
         autoArchiveFile = autoArchiveFile,
         autoArchiveHeadingPath = autoArchiveHeadingPath,
+        clockOutWhenDone = clockOutWhenDone,
+        discardZeroClocks = discardZeroClocks,
+        clockNotification = clockNotification,
+        clockInState = clockInState,
+        clockOutState = clockOutState,
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
         roamFeaturesEnabled = roamFeaturesEnabled,
@@ -338,7 +348,10 @@ data class SettingsExport(
         // it and import as System default; an unknown value also imports as that.
         // v19: added showLineNumbers (Settings § Notes). Additive: older exports omit
         // it and import as off, the default.
-        const val CURRENT_VERSION = 19
+        // v20: added the Clocking fields (clockOutWhenDone/discardZeroClocks/
+        // clockNotification/clockInState/clockOutState). Additive: older exports
+        // omit them and import at their defaults.
+        const val CURRENT_VERSION = 20
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -410,6 +423,11 @@ data class SettingsExport(
             autoArchiveDoneItems = s.autoArchiveDoneItems,
             autoArchiveFile = s.autoArchiveFile,
             autoArchiveHeadingPath = s.autoArchiveHeadingPath,
+            clockOutWhenDone = s.clockOutWhenDone,
+            discardZeroClocks = s.discardZeroClocks,
+            clockNotification = s.clockNotification,
+            clockInState = s.clockInState,
+            clockOutState = s.clockOutState,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
             roamFeaturesEnabled = s.roamFeaturesEnabled,

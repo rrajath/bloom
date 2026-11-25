@@ -30,6 +30,9 @@ data class NewFeature(
  */
 object NewAnchors {
     const val DRAWER_SETTINGS = "drawer.settings"
+
+    /** The metadata sheet's Clock in / Clock out action. */
+    const val METADATA_CLOCK = "metadata.clock"
     const val SETTINGS_TIPS = "settings.tips"
 
     /** The search field at the top of the Settings hub. */
@@ -659,5 +662,14 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.SETTINGS_BACKUP_AUTO,
         ),
         destination = NewAnchors.SETTINGS_BACKUP_AUTO,
+    ),
+    NewFeature(
+        // Org clocking. `since` is the versionCode of the release that ships it:
+        // bump it to match `gradle.properties` versionName when cutting the release.
+        // Anchors move to the Settings hub "Clocking" row once that page exists.
+        id = "org-clocking",
+        since = 11800,
+        anchors = setOf(NewAnchors.TOPBAR_MENU, NewAnchors.METADATA_CLOCK),
+        destination = NewAnchors.METADATA_CLOCK,
     ),
 )
