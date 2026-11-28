@@ -566,6 +566,7 @@ private fun AgendaList(
             item("overdue") {
                 OverdueCard(
                     state = state,
+                    clockStarts = clockStarts,
                     onToggle = onToggleOverdue,
                     onOpenNote = onOpenNote,
                     onToggleDone = onToggleDone,
@@ -649,6 +650,7 @@ internal fun GroupHeader(label: String, count: Int) {
 @Composable
 private fun OverdueCard(
     state: AgendaUiState,
+    clockStarts: ImmutableMap<NoteKey, LocalDateTime>,
     onToggle: () -> Unit,
     onOpenNote: (NoteRef) -> Unit,
     onToggleDone: (AgendaRow) -> Unit,
@@ -680,7 +682,11 @@ private fun OverdueCard(
             Spacer(Modifier.height(4.dp))
             state.overdue.forEach { row ->
                 Box(Modifier.clickable { onOpenNote(NoteRef(row.fileName, row.lineIndex)) }) {
-                    AgendaRowContent(row, onToggleDone = { onToggleDone(row) })
+                    AgendaRowContent(
+                        row,
+                        onToggleDone = { onToggleDone(row) },
+                        clockStart = clockStarts[NoteKey(row.fileName, row.lineIndex)],
+                    )
                 }
             }
         }
