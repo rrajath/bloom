@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -379,6 +380,11 @@ private fun GroveNavigation(
     }
 
     val liveClock by viewModel.liveClock.collectAsStateWithLifecycle()
+    // ModalNavigationDrawer keeps drawerContent composed offscreen while closed;
+    // don't mount SidebarClockCard's 1s ticker and pulse animation until visible.
+    val drawerVisible by remember(drawerState) {
+        derivedStateOf { drawerState.isOpen || drawerState.isAnimationRunning || drawerState.targetValue == DrawerValue.Open }
+    }
 
     val clockStarts by app.clockService.startSeconds.exact.collectAsStateWithLifecycle()
 
@@ -411,7 +417,7 @@ private fun GroveNavigation(
                     onDeleteFavorite = { viewModel.removeFavorite(it.fileName, it.lineIndex, it.customId) },
                     onRenameFavorite = { fav, title -> viewModel.renameFavorite(fav.fileName, fav.lineIndex, title, fav.customId) },
                     onMoveFavorite = { fav, delta -> viewModel.moveFavorite(fav.fileName, fav.lineIndex, delta, fav.customId) },
-                    clock = liveClock?.takeIf { settings.clockCardPlacement.inSidebar },
+                    clock = liveClock?.takeIf { drawerVisible && settings.clockCardPlacement.inSidebar },
                     // Close the drawer first, so its scrim doesn't cover the Undo snackbar.
                     onClockOut = { clock -> closeDrawerAnd { viewModel.clockOut(clock) } },
                     onClockCancel = { clock -> closeDrawerAnd { viewModel.cancelClock(clock) } },
