@@ -28,7 +28,7 @@ class SettingsRevealRobolectricTest {
         composeRule.setContent {
             GroveTheme {
                 CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
-                    SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                    SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
                 }
             }
         }

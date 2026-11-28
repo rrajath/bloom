@@ -68,12 +68,17 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun notes() = assertPageTagsItsSpecs(SettingsPageId.NOTES) {
-        SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsNotesScreen(settings, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
     fun agenda() = assertPageTagsItsSpecs(SettingsPageId.AGENDA) {
         SettingsAgendaScreen(settings, {}, {}, {}, {}, {})
+    }
+
+    @Test
+    fun clocking() = assertPageTagsItsSpecs(SettingsPageId.CLOCKING) {
+        SettingsClockingScreen(settings, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test
@@ -111,7 +116,7 @@ class SettingSpecCoverageRobolectricTest {
     fun everyAnchoredPageIsCovered() {
         val covered = setOf(
             SettingsPageId.APPEARANCE, SettingsPageId.NOTEBOOKS, SettingsPageId.CAPTURE_TEMPLATES, SettingsPageId.SYNC,
-            SettingsPageId.NOTES, SettingsPageId.AGENDA, SettingsPageId.WIDGET, SettingsPageId.REMINDERS,
+            SettingsPageId.NOTES, SettingsPageId.AGENDA, SettingsPageId.CLOCKING, SettingsPageId.WIDGET, SettingsPageId.REMINDERS,
             SettingsPageId.ROAM, SettingsPageId.ATTACHMENTS, SettingsPageId.SHARING, SettingsPageId.BACKUP,
         )
         val anchored = SettingSpecs.all.filter { it.kind != SettingKind.PAGE }.map { it.page }.toSet()

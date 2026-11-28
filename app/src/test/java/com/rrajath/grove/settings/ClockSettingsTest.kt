@@ -47,6 +47,7 @@ class ClockSettingsTest {
         assertTrue(s.clockNotification)
         assertNull(s.clockInState)
         assertNull(s.clockOutState)
+        assertTrue(s.showClockOnNotebooks)
     }
 
     @Test
@@ -55,6 +56,7 @@ class ClockSettingsTest {
         repo.setDiscardZeroClocks(false)
         repo.setClockNotification(false)
         repo.setClockInState("NEXT")
+        repo.setShowClockOnNotebooks(false)
         repo.setClockOutState("WAITING")
         val s = after { it.clockOutState != null }
         assertFalse(s.clockOutWhenDone)
@@ -62,6 +64,7 @@ class ClockSettingsTest {
         assertFalse(s.clockNotification)
         assertEquals("NEXT", s.clockInState)
         assertEquals("WAITING", s.clockOutState)
+        assertFalse(s.showClockOnNotebooks)
     }
 
     @Test

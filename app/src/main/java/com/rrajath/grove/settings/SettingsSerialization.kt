@@ -185,6 +185,7 @@ data class SettingsExport(
     val clockNotification: Boolean = true,
     val clockInState: String? = null,
     val clockOutState: String? = null,
+    val showClockOnNotebooks: Boolean = true,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
     val roamFeaturesEnabled: Boolean = false,
@@ -286,6 +287,7 @@ data class SettingsExport(
         clockNotification = clockNotification,
         clockInState = clockInState,
         clockOutState = clockOutState,
+        showClockOnNotebooks = showClockOnNotebooks,
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
         roamFeaturesEnabled = roamFeaturesEnabled,
@@ -349,7 +351,7 @@ data class SettingsExport(
         // v19: added showLineNumbers (Settings § Notes). Additive: older exports omit
         // it and import as off, the default.
         // v20: added the Clocking fields (clockOutWhenDone/discardZeroClocks/
-        // clockNotification/clockInState/clockOutState). Additive: older exports
+        // clockNotification/clockInState/clockOutState/showClockOnNotebooks). Additive: older exports
         // omit them and import at their defaults.
         const val CURRENT_VERSION = 20
 
@@ -428,6 +430,7 @@ data class SettingsExport(
             clockNotification = s.clockNotification,
             clockInState = s.clockInState,
             clockOutState = s.clockOutState,
+            showClockOnNotebooks = s.showClockOnNotebooks,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
             roamFeaturesEnabled = s.roamFeaturesEnabled,

@@ -41,7 +41,7 @@ class SettingsSearchRobolectricTest {
             GroveTheme {
                 SettingsScreen(
                     onBack = {}, onOpenAppearance = {}, onOpenNotebooks = {}, onOpenCaptureTemplates = {},
-                    onOpenSync = {}, onOpenNotes = {}, onOpenAgenda = {}, onOpenWidget = {}, onOpenReminders = {},
+                    onOpenSync = {}, onOpenNotes = {}, onOpenAgenda = {}, onOpenClocking = {}, onOpenWidget = {}, onOpenReminders = {},
                     onOpenRoam = {}, onOpenAttachments = {}, onOpenSharing = {}, onOpenBackup = {},
                     onOpenBugReport = {}, onOpenTips = {}, onOpenWhatsNew = {}, onOpenDeveloper = {},
                     settings = GroveSettings(showLineNumbers = false),

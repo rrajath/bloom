@@ -78,6 +78,7 @@ class SettingsSerializationTest {
         clockNotification = false,
         clockInState = "NEXT",
         clockOutState = "DONE",
+        showClockOnNotebooks = false,
         quickAddTargetFile = "tasks.org",
         quickAddHeadingPath = "Work/Inbox",
         shareTargetHeadingPath = "Projects/Reading",
@@ -163,6 +164,7 @@ class SettingsSerializationTest {
         assertEquals(sample.clockNotification, restored.clockNotification)
         assertEquals(sample.clockInState, restored.clockInState)
         assertEquals(sample.clockOutState, restored.clockOutState)
+        assertEquals(sample.showClockOnNotebooks, restored.showClockOnNotebooks)
         assertEquals(sample.quickAddTargetFile, restored.quickAddTargetFile)
         assertEquals(sample.quickAddHeadingPath, restored.quickAddHeadingPath)
         assertEquals(sample.shareTargetHeadingPath, restored.shareTargetHeadingPath)
@@ -481,12 +483,13 @@ class SettingsSerializationTest {
     }
 
     @Test
-    fun `a pre-v19 export without clocking fields imports at their defaults`() {
-        val restored = SettingsSerialization.import("""{"version": 18}""")
+    fun `a pre-v20 export without clocking fields imports at their defaults`() {
+        val restored = SettingsSerialization.import("""{"version": 19}""")
         assertEquals(GroveSettings().clockOutPolicy, restored.clockOutPolicy)
         assertTrue(restored.clockNotification)
         assertNull(restored.clockInState)
         assertNull(restored.clockOutState)
+        assertTrue(restored.showClockOnNotebooks)
     }
 
     @Test

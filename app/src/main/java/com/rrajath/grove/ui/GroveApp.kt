@@ -82,6 +82,7 @@ import com.rrajath.grove.ui.screens.RefileSheet
 import com.rrajath.grove.ui.search.SearchScreen
 import com.rrajath.grove.ui.screens.SettingsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsAgendaScreen
+import com.rrajath.grove.ui.screens.settings.SettingsClockingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsAppearanceScreen
 import com.rrajath.grove.ui.screens.settings.SettingsBackupScreen
 import com.rrajath.grove.ui.screens.settings.SettingsBugReportScreen
@@ -1013,6 +1014,7 @@ private fun GroveNavigation(
                     onOpenSync = { navController.navigate(Routes.SETTINGS_SYNC) },
                     onOpenNotes = { navController.navigate(Routes.SETTINGS_NOTES) },
                     onOpenAgenda = { navController.navigate(Routes.SETTINGS_AGENDA) },
+                    onOpenClocking = { navController.navigate(Routes.SETTINGS_CLOCKING) },
                     onOpenWidget = { navController.navigate(Routes.SETTINGS_WIDGET) },
                     onOpenReminders = { navController.navigate(Routes.SETTINGS_REMINDERS) },
                     onOpenRoam = { navController.navigate(Routes.SETTINGS_ROAM) },
@@ -1095,11 +1097,6 @@ private fun GroveNavigation(
                     onSetShowLineNumbers = viewModel::setShowLineNumbers,
                     onSetAutoArchiveDoneItems = viewModel::setAutoArchiveDoneItems,
                     onOpenArchiveLocationPicker = viewModel::startArchiveLocationPick,
-                    onSetClockOutWhenDone = viewModel::setClockOutWhenDone,
-                    onSetDiscardZeroClocks = viewModel::setDiscardZeroClocks,
-                    onSetClockNotification = viewModel::setClockNotification,
-                    onSetClockInState = viewModel::setClockInState,
-                    onSetClockOutState = viewModel::setClockOutState,
                 )
                 val locationPicker by viewModel.locationPicker.collectAsStateWithLifecycle()
                 locationPicker?.let { picker ->
@@ -1129,6 +1126,18 @@ private fun GroveNavigation(
                     onSetAgendaSwipeRightAction = viewModel::setAgendaSwipeRightAction,
                     onSetAgendaDeadlineWarningDays = viewModel::setAgendaDeadlineWarningDays,
                     onSetWeekStart = viewModel::setWeekStart,
+                )
+            }
+            settingsScreen(Routes.SETTINGS_CLOCKING) {
+                SettingsClockingScreen(
+                    settings = settings,
+                    onBack = { navController.popBackStack() },
+                    onSetClockInState = viewModel::setClockInState,
+                    onSetClockOutState = viewModel::setClockOutState,
+                    onSetClockOutWhenDone = viewModel::setClockOutWhenDone,
+                    onSetDiscardZeroClocks = viewModel::setDiscardZeroClocks,
+                    onSetClockNotification = viewModel::setClockNotification,
+                    onSetShowClockOnNotebooks = viewModel::setShowClockOnNotebooks,
                 )
             }
             settingsScreen(Routes.SETTINGS_WIDGET) {

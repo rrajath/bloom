@@ -120,6 +120,9 @@ class AppViewModel(
     fun setClockOutState(keyword: String?) =
         viewModelScope.launch { settingsRepository.setClockOutState(keyword) }
 
+    fun setShowClockOnNotebooks(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setShowClockOnNotebooks(enabled) }
+
     /** Null until the DataStore emits, so the UI can gate on first load. */
     val settings: StateFlow<GroveSettings?> = settingsRepository.settings
         .map { it as GroveSettings? }

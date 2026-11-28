@@ -115,6 +115,11 @@ internal val INLINE_BINDINGS: Map<String, Binding> = mapOf(
     SettingSpecs.NotesLineNumbers.id to toggle({ it.showLineNumbers }, AppViewModel::setShowLineNumbers),
     SettingSpecs.NotesAutoArchive.id to toggle({ it.autoArchiveDoneItems }, AppViewModel::setAutoArchiveDoneItems),
 
+    SettingSpecs.ClockingOutWhenDone.id to toggle({ it.clockOutWhenDone }, AppViewModel::setClockOutWhenDone),
+    SettingSpecs.ClockingDiscardZero.id to toggle({ it.discardZeroClocks }, AppViewModel::setDiscardZeroClocks),
+    SettingSpecs.ClockingNotification.id to toggle({ it.clockNotification }, AppViewModel::setClockNotification),
+    SettingSpecs.ClockingShowOnNotebooks.id to toggle({ it.showClockOnNotebooks }, AppViewModel::setShowClockOnNotebooks),
+
     SettingSpecs.WidgetShowFileName.id to toggle({ it.agendaWidgetShowFileName }, AppViewModel::setAgendaWidgetShowFileName),
     SettingSpecs.WidgetShowTags.id to toggle({ it.agendaWidgetShowTags }, AppViewModel::setAgendaWidgetShowTags),
     SettingSpecs.WidgetShowPriority.id to toggle({ it.agendaWidgetShowPriority }, AppViewModel::setAgendaWidgetShowPriority),

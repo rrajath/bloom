@@ -78,6 +78,9 @@
     <string name="settings_page_notes_summary">TODO keywords, priorities, note display</string>
     <string name="settings_page_agenda_title">Agenda</string>
     <string name="settings_page_agenda_summary">Swipe actions, deadline warnings, start of week</string>
+    <!-- Org clocking (time tracking, Emacs' org-clock). -->
+    <string name="settings_page_clocking_title">Clocking</string>
+    <string name="settings_page_clocking_summary">Clock states, notification, Notebooks banner</string>
     <string name="settings_page_widget_title">Widget</string>
     <string name="settings_page_widget_summary">Home-screen Agenda widget: content, transparency, size</string>
     <string name="settings_page_reminders_title">Reminders</string>
@@ -174,8 +177,6 @@
     <string name="settings_notes_section_display">Display</string>
     <string name="settings_notes_section_new_notes">New notes &amp; editing</string>
     <string name="settings_notes_section_archiving">Archiving</string>
-    <!-- Org clocking (time tracking, Emacs' org-clock). -->
-    <string name="settings_notes_section_clocking">Clocking</string>
     <!-- TODO is an org-mode keyword; keep it as is. -->
     <string name="settings_notes_todo_keywords">TODO keywords</string>
     <!-- "|" is the literal separator character typed in the field. -->
@@ -480,7 +481,10 @@
          The dialog title reuses settings_page_whats_new_title. -->
     <string name="whats_new_latest_changes">Latest changes</string>
 
-    <!-- Settings › Notes › Clocking. The two state pickers list the TODO keywords set in
+    <!-- Settings › Clocking. Section headers are shown in capitals; write them in normal case. -->
+    <string name="settings_clocking_section_states">Clocking in and out</string>
+    <string name="settings_clocking_section_running">Running clock</string>
+    <!-- Settings › Clocking. The two state pickers list the TODO keywords set in
          Settings › Notes; those keywords are org syntax and never translated. -->
     <string name="settings_clock_in_state">State while clocked in</string>
     <string name="settings_clock_in_state_desc">A heading switches to this state when you clock in on it</string>
@@ -495,4 +499,7 @@
     <string name="settings_discard_zero_clocks_desc">A clock stopped in the same minute it started is deleted instead of logged</string>
     <string name="settings_clock_notification">Clock notification</string>
     <string name="settings_clock_notification_desc">Shows the running clock, with Clock out and Cancel, in the notification shade</string>
+    <!-- "Notebooks" is the app's main screen listing the user's .org files. -->
+    <string name="settings_clock_show_on_notebooks">Show clock on Notebooks</string>
+    <string name="settings_clock_show_on_notebooks_desc">A banner at the top of Notebooks shows the running clock</string>
 </resources>

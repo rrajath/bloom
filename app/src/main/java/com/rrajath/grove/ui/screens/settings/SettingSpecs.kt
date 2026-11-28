@@ -19,6 +19,7 @@ enum class SettingsPageId(val route: String, @StringRes val title: Int, val visi
     SYNC(Routes.SETTINGS_SYNC, R.string.settings_page_sync_title),
     NOTES(Routes.SETTINGS_NOTES, R.string.settings_page_notes_title),
     AGENDA(Routes.SETTINGS_AGENDA, R.string.settings_page_agenda_title),
+    CLOCKING(Routes.SETTINGS_CLOCKING, R.string.settings_page_clocking_title),
     WIDGET(Routes.SETTINGS_WIDGET, R.string.settings_page_widget_title),
     REMINDERS(Routes.SETTINGS_REMINDERS, R.string.settings_page_reminders_title),
     ROAM(Routes.SETTINGS_ROAM, R.string.settings_page_roam_title, visible = BuildConfig.ROAM_FEATURES),
@@ -231,6 +232,30 @@ object SettingSpecs {
         "agenda.weekStart", SettingsPageId.AGENDA, R.string.settings_agenda_week_start, R.string.settings_agenda_week_start_hint, CHOICE,
     )
 
+    // Clocking
+    val ClockingInState = s(
+        "clocking.inState", SettingsPageId.CLOCKING, R.string.settings_clock_in_state, R.string.settings_clock_in_state_desc, CHOICE,
+    )
+    val ClockingOutState = s(
+        "clocking.outState", SettingsPageId.CLOCKING, R.string.settings_clock_out_state, R.string.settings_clock_out_state_desc, CHOICE,
+    )
+    val ClockingOutWhenDone = s(
+        "clocking.outWhenDone", SettingsPageId.CLOCKING,
+        R.string.settings_clock_out_when_done, R.string.settings_clock_out_when_done_desc, TOGGLE, inline = true,
+    )
+    val ClockingDiscardZero = s(
+        "clocking.discardZero", SettingsPageId.CLOCKING,
+        R.string.settings_discard_zero_clocks, R.string.settings_discard_zero_clocks_desc, TOGGLE, inline = true,
+    )
+    val ClockingNotification = s(
+        "clocking.notification", SettingsPageId.CLOCKING,
+        R.string.settings_clock_notification, R.string.settings_clock_notification_desc, TOGGLE, inline = true,
+    )
+    val ClockingShowOnNotebooks = s(
+        "clocking.showOnNotebooks", SettingsPageId.CLOCKING,
+        R.string.settings_clock_show_on_notebooks, R.string.settings_clock_show_on_notebooks_desc, TOGGLE, inline = true,
+    )
+
     // Widget
     val WidgetTransparency = s(
         "widget.transparency", SettingsPageId.WIDGET, R.string.settings_widget_transparency, R.string.settings_widget_transparency_hint,
@@ -368,6 +393,8 @@ object SettingSpecs {
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
         AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,
+        ClockingInState, ClockingOutState, ClockingOutWhenDone, ClockingDiscardZero, ClockingNotification,
+        ClockingShowOnNotebooks,
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
