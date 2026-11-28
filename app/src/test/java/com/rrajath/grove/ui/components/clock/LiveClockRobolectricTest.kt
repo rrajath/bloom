@@ -1,5 +1,10 @@
 package com.rrajath.grove.ui.components.clock
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -46,9 +51,23 @@ class LiveClockRobolectricTest {
         composeRule.onNodeWithText("tasks.org · since", substring = true).assertIsDisplayed()
 
         composeRule.onNodeWithTag("drawer_clock_out").performClick()
-        composeRule.onNodeWithContentDescription("Cancel clock").performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
         composeRule.onNodeWithText("Write the report").performClick()
         assertEquals(Triple(1, 1, 1), Triple(out, canceled, opened))
+    }
+
+    @Test
+    fun `sidebar card's Clock out and Cancel are labeled and equally wide`() {
+        composeRule.setContent {
+            GroveTheme {
+                Box(Modifier.width(280.dp)) { SidebarClockCard(live, onOpen = {}, onClockOut = {}, onCancel = {}) }
+            }
+        }
+        val outBounds = composeRule.onNodeWithTag("drawer_clock_out").getUnclippedBoundsInRoot()
+        val cancelBounds = composeRule.onNodeWithTag("drawer_clock_cancel").getUnclippedBoundsInRoot()
+        assertEquals(outBounds.right - outBounds.left, cancelBounds.right - cancelBounds.left)
+        assertEquals(outBounds.bottom - outBounds.top, cancelBounds.bottom - cancelBounds.top)
+        composeRule.onNodeWithText("Clock out").assertIsDisplayed()
     }
 
     @Test

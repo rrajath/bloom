@@ -74,8 +74,8 @@ private fun startLabel(start: LocalDateTime): String {
 /**
  * The navigation drawer's running-clock card (prototype `internal/org-clock-in-out`,
  * screen 2), under the logo and sync folder: "CLOCKED IN" with a pulsing dot and the
- * live [ClockFigure], the heading, `file · since 12:08`, then a full-width Clock out
- * and an icon-only cancel. A tap anywhere but the buttons opens the heading.
+ * live [ClockFigure], the heading, `file · since 12:08`, then Clock out and Cancel,
+ * equal width. A tap anywhere but the buttons opens the heading.
  */
 @Composable
 fun SidebarClockCard(
@@ -135,12 +135,11 @@ fun SidebarClockCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ClockOutButton(stringResource(R.string.nav_clock_out), "drawer_clock_out", onClockOut, Modifier.weight(1f).fillMaxHeight())
-            val cancel = stringResource(R.string.metadata_clock_cancel)
             ClockCancelButton(
-                label = null,
+                label = stringResource(R.string.nav_clock_cancel),
                 testTag = "drawer_clock_cancel",
                 onClick = onCancel,
-                modifier = Modifier.fillMaxHeight().semantics { contentDescription = cancel },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
             )
         }
     }
