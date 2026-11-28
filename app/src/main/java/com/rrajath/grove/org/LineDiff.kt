@@ -58,3 +58,20 @@ class LineDiff(private val before: OrgDocument, private val after: OrgDocument) 
         val BOX = Regex("""\[[ Xx\-]\]""")
     }
 }
+
+/**
+ * Where each heading line of [before] went in [after]. An edit that kept every
+ * heading (same count, levels and titles, in order), as a clock write does
+ * even when it changed lines in several places, maps them one to one; any
+ * other edit falls back to [LineDiff.heading].
+ */
+fun headingRemap(before: OrgDocument, after: OrgDocument): (Int) -> Int? {
+    val was = before.headlines
+    val now = after.headlines
+    if (was.size == now.size && was.zip(now).all { (w, n) -> w.level == n.level && w.title == n.title }) {
+        val map = HashMap<Int, Int>(was.size * 2)
+        was.indices.forEach { map[was[it].lineIndex] = now[it].lineIndex }
+        return { map[it] }
+    }
+    return LineDiff(before, after)::heading
+}

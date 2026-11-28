@@ -64,6 +64,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -243,6 +244,18 @@ fun ReadNoteScreen(
 ) {
     val c = MaterialTheme.grove
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The heading shown, followed through edits that move it (a clock switch that
+    // closed a clock above it), in the same composition the new document arrives in.
+    var shownLine by rememberSaveable(noteRef) { mutableIntStateOf(noteRef.lineIndex) }
+    var remappedFor by remember { mutableStateOf<DocumentUiState.Loaded?>(null) }
+    (state as? DocumentUiState.Loaded)?.let { loaded ->
+        val lineRemap = loaded.lineRemap
+        if (lineRemap != null && remappedFor !== loaded && !noteRef.isIntro) {
+            remappedFor = loaded
+            lineRemap(shownLine)?.let { shownLine = it }
+        }
+    }
+    val shownRef = if (shownLine == noteRef.lineIndex) noteRef else noteRef.copy(lineIndex = shownLine)
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
     val refileState by viewModel.refile.collectAsStateWithLifecycle()
     val introPromotedLine by viewModel.introPromotedLine.collectAsStateWithLifecycle()
@@ -257,8 +270,8 @@ fun ReadNoteScreen(
     val repeatAdvance by viewModel.repeatAdvanced.collectAsStateWithLifecycle()
     // Resolves a tapped org link (heading/id: → Read mode, whole file → outline,
     // external scheme → OS, unresolved → toast). See DocumentViewModel.openOrgLink.
-    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, noteRef) {
-        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = noteRef) }
+    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, shownRef) {
+        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = shownRef) }
     }
     val showToast: (String) -> Unit = remember(viewModel) { { message -> viewModel.showToast(message) } }
     val resources = LocalResources.current
@@ -287,7 +300,7 @@ fun ReadNoteScreen(
             onBack()
         }
     }
-    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(noteRef)
+    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(shownRef)
     var clockInPending by rememberSaveable(noteRef) { mutableStateOf(clockInOnOpen) }
     LaunchedEffect(clockInPending, currentHeadline != null) {
         val h = currentHeadline
@@ -356,7 +369,7 @@ fun ReadNoteScreen(
                         if (noteRef.isIntro) {
                             // No heading segment: the intro sits above every heading.
                             ReadModeBreadcrumb(noteRef.fileName, emptyList(), onOpenBreadcrumb, onOpenNotebooks = onOpenNotebooks)
-                        } else doc.headlineFor(noteRef)?.let { h ->
+                        } else doc.headlineFor(shownRef)?.let { h ->
                             val path = remember(doc, h) {
                                 val chain = mutableListOf(h)
                                 var p = doc.parent(h)
@@ -385,7 +398,7 @@ fun ReadNoteScreen(
 
             is DocumentUiState.Loaded -> {
                 val doc = s.document
-                val headline = doc.headlineFor(noteRef)
+                val headline = doc.headlineFor(shownRef)
                 if (noteRef.isIntro && doc.hasIntro) {
                     val listState = rememberLazyListState()
                     Box(Modifier.fillMaxSize().padding(padding)) {

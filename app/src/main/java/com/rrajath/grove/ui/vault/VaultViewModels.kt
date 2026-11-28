@@ -54,6 +54,7 @@ import com.rrajath.grove.org.OrgLinkParser
 import com.rrajath.grove.org.OrgLinkTarget
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.headingRemap
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.org.runningClock
@@ -2179,7 +2180,8 @@ class DocumentViewModel(
                         pending = null
                         onPendingPersisted()
                     }
-                    publish(loaded.fileName, loaded.document, write.doc)
+                    // A switch can close a clock above this heading too, moving it.
+                    publish(loaded.fileName, loaded.document, write.doc, headingRemap(loaded.document, write.doc))
                 }
                 undoSnapshot = UndoSnapshot(ClockActions.undoFiles(result))
                 showSnack(message)

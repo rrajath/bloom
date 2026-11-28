@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.vault
 import kotlinx.coroutines.test.advanceTimeBy
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
+import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.testing.support.english
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -47,6 +48,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDateTime
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
@@ -106,7 +108,7 @@ class DocumentViewModelIntegrationTest {
      * can sit on empty state on a slow runner. Awaiting the first value primes the
      * shared replay cache, which the VM then reads through the test scheduler.
      */
-    private suspend fun documentVm(): DocumentViewModel {
+    private suspend fun documentVm(clocks: ClockService = clockService): DocumentViewModel {
         settingsRepository.settings.first()
         return DocumentViewModel(
             vaultFlow = vaultFlow,
@@ -117,7 +119,7 @@ class DocumentViewModelIntegrationTest {
             favoritesRepository = favoritesRepository,
             dispatchers = mainDispatcherRule.appDispatchers,
             app = app,
-            clockService = clockService,
+            clockService = clocks,
             fileIndexed = fileIndexed,
         ).also { liveVms += it }
     }
@@ -1182,6 +1184,36 @@ class DocumentViewModelIntegrationTest {
         assertFalse(inboxClockRuns())
         val doc = OrgParser.parse(store.read("projects.org"))
         assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Tag the release" }))
+    }
+
+    @Test
+    fun `switching to a heading below a 0-00 clock keeps Read mode on it`() = runTest {
+        // Alpha's clock started this minute, so switching discards it and its drawer,
+        // moving Beta up three lines.
+        store.write(
+            "switch.org",
+            "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n* TODO Beta\nBody.\n",
+        )
+        val fixed = TestClockService.create(
+            vaultFlow, db, store, settingsRepository, repoScope, now = { LocalDateTime.parse("2026-10-30T09:00:30") },
+        )
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = documentVm(fixed)
+        vm.load("switch.org")
+        advanceUntilIdle()
+        val oldBeta = headline(vm, "Beta").lineIndex
+
+        vm.clockIn(headline(vm, "Beta"))
+        advanceTimeBy(1000)
+        (vm.clockActions.dialog.value as ClockDialog.Switch)
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+
+        val loaded = vm.state.value as DocumentUiState.Loaded
+        val newBeta = loaded.document.headlines.first { it.title == "Beta" }.lineIndex
+        assertEquals(oldBeta - 3, newBeta)
+        assertEquals("Read mode can follow Beta", newBeta, loaded.lineRemap?.invoke(oldBeta))
     }
 
     @Test
