@@ -143,8 +143,9 @@ private fun SwitchRow(tag: String, tagFg: Color, tagBg: Color, title: String, ti
     }
 }
 
+/** The clock dialogs' text button: 10dp radius, 14x9dp padding, 13sp semibold. */
 @Composable
-private fun DialogButton(label: String, fg: Color, bg: Color, onClick: () -> Unit) {
+internal fun DialogButton(label: String, fg: Color, bg: Color, onClick: () -> Unit) {
     Text(
         label,
         fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = fg,

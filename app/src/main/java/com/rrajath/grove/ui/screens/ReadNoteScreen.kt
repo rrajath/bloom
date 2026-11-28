@@ -486,7 +486,9 @@ fun ReadNoteScreen(
                             favorites = favorites,
                             repeatAdvance = repeatAdvance,
                             onRepeatAdvanceShown = viewModel::clearRepeatAdvanced,
-                            onOpenClockSheet = { metadataOpen = true },
+                            onClockIn = { viewModel.clockIn(headline) },
+                            onClockOut = { viewModel.clockOut(headline) },
+                            onCancelClock = { viewModel.cancelClock(headline) },
                         )
                         }
                         }
@@ -831,8 +833,12 @@ private fun NoteContent(
     repeatAdvance: RepeatAdvance? = null,
     /** [repeatAdvance] has been flashed; the arg is its id. */
     onRepeatAdvanceShown: (Long) -> Unit = {},
-    /** The clock chip was tapped: open the heading's sheet (its clock strip). */
-    onOpenClockSheet: () -> Unit = {},
+    /** The idle clock chip was tapped: clock in on the shown heading. */
+    onClockIn: () -> Unit = {},
+    /** The running clock chip was tapped: clock it out. */
+    onClockOut: () -> Unit = {},
+    /** The running clock chip's long-press cancel was confirmed. */
+    onCancelClock: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     // Marking a recurring task done keeps its keyword and only moves the date,
@@ -1038,7 +1044,9 @@ private fun NoteContent(
                                     runningStart = ownClockStart,
                                     closedMinutes = closedClockMinutes,
                                     loggedMinutes = loggedClockMinutes,
-                                    onClick = onOpenClockSheet,
+                                    onClockIn = onClockIn,
+                                    onClockOut = onClockOut,
+                                    onCancel = onCancelClock,
                                     modifier = Modifier.align(Alignment.CenterVertically),
                                 )
                             }

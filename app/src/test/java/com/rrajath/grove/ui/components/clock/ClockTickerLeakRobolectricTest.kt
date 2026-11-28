@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -50,7 +52,7 @@ class ClockTickerLeakRobolectricTest {
                 nav = rememberNavController()
                 NavHost(nav, startDestination = "clocked") {
                     composable("clocked") {
-                        ReadClockChip(runningStart = start, closedMinutes = 75, loggedMinutes = 0, onClick = {})
+                        ReadClockChip(runningStart = start, closedMinutes = 75, loggedMinutes = 0, onClockIn = {}, onClockOut = {}, onCancel = {})
                         LiveClockPill(start)
                     }
                     composable("other") { Text("Other") }
@@ -74,7 +76,7 @@ class ClockTickerLeakRobolectricTest {
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides owner) {
                 GroveTheme {
-                    ReadClockChip(runningStart = start, closedMinutes = 0, loggedMinutes = 0, onClick = {})
+                    ReadClockChip(runningStart = start, closedMinutes = 0, loggedMinutes = 0, onClockIn = {}, onClockOut = {}, onCancel = {})
                     LiveClockPill(start)
                 }
             }
@@ -95,29 +97,77 @@ class ClockTickerLeakRobolectricTest {
     fun `an idle chip runs no ticker`() {
         val before = ClockTickers.active
         composeRule.setContent {
-            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 80, onClick = {}) }
+            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 80, onClockIn = {}, onClockOut = {}, onCancel = {}) }
         }
         composeRule.waitForIdle()
         assertEquals(before, ClockTickers.active)
     }
 
     @Test
-    fun `the chip reads session and total running, logged or Clock in idle, and opens the sheet`() {
-        var opened = 0
+    fun `the chip reads session and total running, and a tap clocks out`() {
+        var ins = 0
+        var outs = 0
         composeRule.setContent {
-            GroveTheme { ReadClockChip(runningStart = start, closedMinutes = 75, loggedMinutes = 0, onClick = { opened++ }) }
+            GroveTheme {
+                ReadClockChip(
+                    runningStart = start, closedMinutes = 75, loggedMinutes = 0,
+                    onClockIn = { ins++ }, onClockOut = { outs++ }, onCancel = {},
+                )
+            }
         }
         // 25 minutes in: the session reads 0:25:ss and the total 75 + 25 = 1:40.
         composeRule.onNodeWithText("0:25:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("· 1:40 total").assertIsDisplayed()
         composeRule.onNodeWithTag("read_clock_chip").performClick()
-        assertEquals(1, opened)
+        assertEquals(0, ins)
+        assertEquals(1, outs)
+    }
+
+    @Test
+    fun `an idle chip clocks in on tap and ignores a long-press`() {
+        var ins = 0
+        composeRule.setContent {
+            GroveTheme {
+                ReadClockChip(
+                    runningStart = null, closedMinutes = 0, loggedMinutes = 80,
+                    onClockIn = { ins++ }, onClockOut = {}, onCancel = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("read_clock_chip").performClick()
+        assertEquals(1, ins)
+        composeRule.onNodeWithTag("read_clock_chip").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("clock_cancel_dialog").assertDoesNotExist()
+        assertEquals(1, ins)
+    }
+
+    @Test
+    fun `a long-press on a running chip asks first, and Leave it on keeps the clock`() {
+        var cancels = 0
+        composeRule.setContent {
+            GroveTheme {
+                ReadClockChip(
+                    runningStart = start, closedMinutes = 0, loggedMinutes = 0,
+                    onClockIn = {}, onClockOut = {}, onCancel = { cancels++ },
+                )
+            }
+        }
+        composeRule.onNodeWithTag("read_clock_chip").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Cancel this clock?").assertIsDisplayed()
+        composeRule.onNodeWithText("Leave it on").performClick()
+        composeRule.onNodeWithTag("clock_cancel_dialog").assertDoesNotExist()
+        assertEquals(0, cancels)
+
+        composeRule.onNodeWithTag("read_clock_chip").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Cancel it").performClick()
+        assertEquals(1, cancels)
+        composeRule.onNodeWithTag("clock_cancel_dialog").assertDoesNotExist()
     }
 
     @Test
     fun `a running chip with no logged time shows the session alone`() {
         composeRule.setContent {
-            GroveTheme { ReadClockChip(runningStart = start, closedMinutes = 0, loggedMinutes = 0, onClick = {}) }
+            GroveTheme { ReadClockChip(runningStart = start, closedMinutes = 0, loggedMinutes = 0, onClockIn = {}, onClockOut = {}, onCancel = {}) }
         }
         composeRule.onNodeWithText("0:25:", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("total", substring = true).assertDoesNotExist()
@@ -126,7 +176,7 @@ class ClockTickerLeakRobolectricTest {
     @Test
     fun `an idle chip shows the logged total`() {
         composeRule.setContent {
-            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 80, onClick = {}) }
+            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 80, onClockIn = {}, onClockOut = {}, onCancel = {}) }
         }
         composeRule.onNodeWithText("1:20 logged").assertIsDisplayed()
     }
@@ -134,7 +184,7 @@ class ClockTickerLeakRobolectricTest {
     @Test
     fun `an idle chip with nothing logged offers Clock in`() {
         composeRule.setContent {
-            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 0, onClick = {}) }
+            GroveTheme { ReadClockChip(runningStart = null, closedMinutes = 0, loggedMinutes = 0, onClockIn = {}, onClockOut = {}, onCancel = {}) }
         }
         composeRule.onNodeWithText("Clock in").assertIsDisplayed()
     }
