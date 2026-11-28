@@ -20,7 +20,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -173,13 +172,13 @@ fun RunningClockMark(
     Icon(Icons.Outlined.Timer, contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
 }
 
-/** CSS `ease`, the prototype's pulse timing. */
-private val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+/** Ease-out curve for the expanding ripple: brisk departure from the dot, gentle fade-out. */
+private val RippleEase = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
 /**
- * The live dot of a running clock: [size] across, ringed [ring] wide in [color] at
- * 28%, pulsing (opacity 1 to 0.55, scale 1 to 0.86) every 1.8 s. The ring is drawn
- * outside the layout bounds, like a CSS box-shadow, so it takes no space.
+ * The live dot of a running clock: a steady [size] core circle in [color] with a
+ * ripple halo that radiates outwards past the layout bounds (taking no layout
+ * space) and fades out over a 1.8 s cycle.
  */
 @Composable
 fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp, ring: Dp = 3.dp) {
@@ -187,32 +186,28 @@ fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp
     val t = pulse.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900, easing = CssEase), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, delayMillis = 300, easing = RippleEase),
+            repeatMode = RepeatMode.Restart,
+        ),
         label = "clockDotPulse",
     )
     Box(
         modifier
             .size(size)
             .drawBehind {
-                // Draw alpha and scale directly instead of via graphicsLayer: an
-                // alpha < 1f layer allocates an offscreen buffer at the Box's
-                // layout bounds (`size`), which clips the outer halo ring at the
-                // dot's edge. Drawing the halo as a Stroke avoids overlap with the
-                // translucent core while letting it extend past `size`.
+                // Draw directly without graphicsLayer so the expanding ripple isn't
+                // clipped to the Box's layout bounds (`size`).
                 val progress = t.value
-                val dotAlpha = 1f - 0.45f * progress
-                val scale = 1f - 0.14f * progress
-                val coreRadius = (this.size.minDimension / 2f) * scale
-                val ringWidth = ring.toPx() * scale
-                drawCircle(
-                    color = color.copy(alpha = 0.28f * dotAlpha),
-                    radius = coreRadius + ringWidth / 2f,
-                    style = Stroke(width = ringWidth),
-                )
-                drawCircle(
-                    color = color.copy(alpha = dotAlpha),
-                    radius = coreRadius,
-                )
+                val coreRadius = this.size.minDimension / 2f
+                val rippleAlpha = 0.45f * (1f - progress)
+                if (rippleAlpha > 0f) {
+                    drawCircle(
+                        color = color.copy(alpha = rippleAlpha),
+                        radius = coreRadius + ring.toPx() * 1.5f * progress,
+                    )
+                }
+                drawCircle(color = color, radius = coreRadius)
             },
     )
 }
