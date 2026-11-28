@@ -52,6 +52,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -222,7 +223,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         SyncManager(
             this, appScope, database,
             keywords = { keywords.value },
-            onNotebookIndexed = ::reconcileFileReminders,
+            onNotebookIndexed = ::onFileIndexed,
             onSyncCompleted = { result ->
                 // Only prune on a real directory-diffed pass that actually saw a
                 // removal: a null result means the sync failed (or was a targeted
@@ -454,6 +455,22 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         com.rrajath.grove.dailies.DailyNoteLookup(vault, settingsRepository, appScope, dispatchers.io)
     }
 
+    private val fileIndexedEvents =
+        MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * The name of every file just (re)indexed: by a full sync pass, a
+     * single-file reindex, or [reindexNow]. A screen holding a parsed document
+     * reloads it from here, so a write it didn't make (the widget, a reminder
+     * action, Syncthing) can't be overwritten by its next edit.
+     */
+    val fileIndexed: SharedFlow<String> get() = fileIndexedEvents
+
+    private suspend fun onFileIndexed(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
+        reconcileFileReminders(fileName, doc)
+        fileIndexedEvents.tryEmit(fileName)
+    }
+
     private suspend fun reconcileFileReminders(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
         val settings = settingsRepository.settings.first()
         reminderReconciler.reconcileFile(
@@ -491,7 +508,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: stat null for $fileName") }
         // stat's name is the real spelling on a case-insensitive store.
         val conflictFileName = database.indexDao().conflictFileNameFor(stat.name)
-        RoomNoteIndex(database, keywords = { keywords.value }, onIndexed = ::reconcileFileReminders).indexNotebook(
+        RoomNoteIndex(database, keywords = { keywords.value }, onIndexed = ::onFileIndexed).indexNotebook(
             fileName = stat.name,
             revision = "${stat.lastModified}:${stat.size}",
             text = text,

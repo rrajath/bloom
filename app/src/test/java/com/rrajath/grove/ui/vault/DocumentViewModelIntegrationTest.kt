@@ -25,6 +25,7 @@ import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -87,6 +88,7 @@ class DocumentViewModelIntegrationTest {
     private val settingsStore = IsolatedPreferencesDataStore()
     private val settingsRepository = SettingsRepository(app, repoScope, settingsStore.store)
     private val favoritesRepository = FavoritesRepository(app)
+    private val fileIndexed = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     private val liveVms = mutableListOf<DocumentViewModel>()
 
@@ -107,6 +109,7 @@ class DocumentViewModelIntegrationTest {
             favoritesRepository = favoritesRepository,
             dispatchers = mainDispatcherRule.appDispatchers,
             app = app,
+            fileIndexed = fileIndexed,
         ).also { liveVms += it }
     }
 
@@ -1069,5 +1072,18 @@ class DocumentViewModelIntegrationTest {
             listOf("Write the store listing"),
             doc.directChildren(doc.headlines.first { it.title == "Ship v2 release" }).map { it.title },
         )
+    }
+
+    @Test
+    fun `a write from elsewhere reloads the open file`() = runTest {
+        val vm = loaded("projects.org")
+        store.write("projects.org", store.read("projects.org").replace("Backlog", "Someday"))
+        fileIndexed.emit("notes.org")
+        advanceUntilIdle()
+        assertTrue(loadedDoc(vm).headlines.any { it.title == "Backlog" })
+
+        fileIndexed.emit("projects.org")
+        advanceUntilIdle()
+        assertTrue(loadedDoc(vm).headlines.any { it.title == "Someday" })
     }
 }

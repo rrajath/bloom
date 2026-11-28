@@ -91,6 +91,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -827,6 +828,11 @@ data class RefileUiState(
  */
 data class PendingEdit(val fileName: String, val lineIndex: Int, val text: String, val wholeFile: Boolean = false)
 
+/**
+ * @param fileIndexed every file the index just took in (see [GroveApplication.fileIndexed]):
+ *   the loaded file is re-read when it shows up, so a write from elsewhere (the widget,
+ *   a reminder action, a sync) isn't overwritten by this view model's next edit.
+ */
 class DocumentViewModel(
     private val vaultFlow: StateFlow<Vault?>,
     private val keywordsFlow: StateFlow<OrgKeywords>,
@@ -838,6 +844,7 @@ class DocumentViewModel(
     private val app: GroveApplication,
     /** [count] fresh vault-unique IDs ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend (count: Int) -> List<String> = { n -> List(n) { com.rrajath.grove.org.newOrgId() } },
+    fileIndexed: Flow<String> = emptyFlow(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DocumentUiState>(DocumentUiState.Loading)
@@ -939,6 +946,16 @@ class DocumentViewModel(
     private var onPendingBufferChanged: (String) -> Unit = {}
     private var onPendingPersisted: () -> Unit = {}
 
+    // Re-read the loaded file whenever the index takes it in, so a write from
+    // elsewhere isn't undone by this view model's next edit of a stale copy.
+    init {
+        viewModelScope.launch {
+            fileIndexed.collect { name ->
+                if ((_state.value as? DocumentUiState.Loaded)?.fileName == name) load(name, refreshTags = false)
+            }
+        }
+    }
+
     /**
      * Hand this view model the note editor's unsaved buffer (null when there is
      * none). [onBufferChanged] receives the new subtree text whenever a read-mode
@@ -1032,7 +1049,7 @@ class DocumentViewModel(
         showToast(UiText.res(R.string.outline_selection_cleared))
     }
 
-    fun load(fileName: String) {
+    fun load(fileName: String, refreshTags: Boolean = true) {
         // Under the edit lock, so an edit waiting for its turn can tell the file
         // changed on disk instead of saving over that change (see [mutate]).
         viewModelScope.launch { editLock.withLock {
@@ -1059,7 +1076,7 @@ class DocumentViewModel(
                 DocumentUiState.Error(e.message?.let(UiText::raw) ?: UiText.res(R.string.document_open_failed, fileName))
             }
         } }
-        viewModelScope.launch {
+        if (refreshTags) viewModelScope.launch {
             _allTags.value = database.indexDao().allTagStrings()
                 .flatMap { it.split(':') }
                 .filter { it.isNotEmpty() }
@@ -2560,6 +2577,7 @@ class DocumentViewModel(
                 it.vault, it.keywords, it.syncManager, it.database,
                 it.settingsRepository, it.favoritesRepository, it.dispatchers, it,
                 it.orgIdAllocator::allocate,
+                it.fileIndexed,
             )
         }
     }
