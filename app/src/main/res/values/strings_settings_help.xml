@@ -100,7 +100,7 @@
     <!-- Group: Clocking (org-mode time tracking, Emacs' org-clock-in / org-clock-out). -->
     <string name="tips_group_clocking">Clocking</string>
     <string name="tip_clock_title">Clock your time on a task</string>
-    <string name="tip_clock_body">Open a heading\'s metadata sheet and tap Clock in. The time goes into its <xliff:g id="markup">:LOGBOOK:</xliff:g> drawer as a <xliff:g id="markup">CLOCK</xliff:g> line, exactly as Emacs writes it, and only one clock runs at a time: clocking in elsewhere asks before stopping the last one. Stop it from the notification, the drawer, the Clock widget, or by marking the task done.</string>
+    <string name="tip_clock_body">Tap the clock chip in Read mode, or Clock in on a heading\'s metadata sheet. The time goes into the heading\'s <xliff:g id="markup">:LOGBOOK:</xliff:g> drawer as a <xliff:g id="markup">CLOCK</xliff:g> line, exactly as Emacs writes it, and only one clock runs at a time: clocking in elsewhere asks before stopping the last one. Stop it from the notification, the drawer, the Clock in/out widget, or by marking the task done.</string>
     <string name="tip_clock_step_1">Settings › Agenda can set a swipe to Clock In / Out</string>
     <string name="tip_clock_step_2">Settings › Clocking can switch the task\'s state when you clock in or out</string>
 

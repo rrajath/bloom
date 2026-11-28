@@ -140,7 +140,7 @@
     <string name="conflict_hunk_line">Line %1$d</string>
     <string name="conflict_no_differences">No textual differences between the two copies.</string>
     <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›
-         Show clock on Notebooks). %1$s is the file name ("tasks.org"), %2$s the time of day the
+         Show running clock). %1$s is the file name ("tasks.org"), %2$s the time of day the
          clock started ("12:08" or "12:08 PM"). -->
     <string name="notebooks_clock_file_started">%1$s · started %2$s</string>
     <!-- Banner button: stop the running clock and log the time. -->

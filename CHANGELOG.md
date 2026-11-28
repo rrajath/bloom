@@ -59,13 +59,13 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Added
 - Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock.
-- A running clock shows in an ongoing notification, the navigation drawer, and a Clock home-screen widget.
+- A running clock shows in an ongoing notification, the navigation drawer, and a resizable Clock in/out widget with Cancel.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
 - Clocking in while another task's clock runs asks before switching it off.
-- A new Settings › Clocking page holds every clocking option, including the Notebooks banner.
-- The drawer and an optional Notebooks banner show the running clock live, with Clock out, Cancel, and Undo.
+- A new Settings › Clocking page holds every clocking option, including where the running clock's card shows.
+- The drawer and Notebooks show the running clock live, with Clock out, Cancel, and Undo.
 - The notebook or collapsed folder holding the running clock shows a live timer pill.
-- Read mode shows a live clock chip; Outline and Agenda tint the running task with a ticking timer.
+- Read mode's live clock chip clocks in or out on tap; Outline and Agenda tint the running task.
 - Agenda rows show logged clock time, and Search and Favorites mark the running task.
 - Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
 - Resolving a clock left open overnight lets you pick the day it stopped; blocked clock notifications are flagged once.
