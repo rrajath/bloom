@@ -542,4 +542,47 @@ class AppViewModelIntegrationTest {
         assertEquals(UiText.res(R.string.clock_toast_changed_on_disk), vm.clockSnack.value!!.message)
         assertEquals(edited, clockFile())
     }
+
+    @Test
+    fun `liveClock fills closedMinutes once vaultFlow becomes ready after cold start`() = runTest(mainDispatcherRule.dispatcher) {
+        val vault = vaultFlow.value!!
+        val withPrior = "* TODO Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 10:00]\nCLOCK: [2026-10-29 Thu 09:00]--[2026-10-29 Thu 09:45] =>  0:45\n:END:\n"
+        vault.save("clock.org", withPrior)
+        db.indexDao().replaceNotebook(
+            com.rrajath.grove.data.NotebookEntity("clock.org", "rev", 1, 0L, conflictFileName = null),
+            listOf(
+                com.rrajath.grove.data.NoteEntity(
+                    fileName = "clock.org",
+                    lineIndex = 0,
+                    level = 1,
+                    title = "Task",
+                    keyword = "TODO",
+                    priority = null,
+                    tags = "",
+                    inheritedTags = "",
+                    scheduled = null,
+                    deadline = null,
+                    closed = null,
+                    activeTimestamps = null,
+                    orgId = null,
+                    customId = null,
+                    createdAt = null,
+                    body = "",
+                    isDone = false,
+                    lastModified = 0L,
+                    clockStart = "2026-10-30T10:00",
+                    clockedMinutes = 45,
+                ),
+            ),
+        )
+        // Simulate cold start: Room emits the running clock before vaultFlow is populated.
+        vaultFlow.value = null
+        val vm = appVm()
+        settleNow { vm.liveClock.value != null }
+        assertNull(vm.liveClock.value!!.closedMinutes)
+
+        vaultFlow.value = vault
+        settleNow { vm.liveClock.value?.closedMinutes == 45 }
+        assertEquals(45, vm.liveClock.value!!.closedMinutes)
+    }
 }

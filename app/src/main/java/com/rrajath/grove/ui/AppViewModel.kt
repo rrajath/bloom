@@ -117,13 +117,15 @@ class AppViewModel(
      * Notebooks banner can show `0:25:13 · 1:40`.
      */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val liveClock: StateFlow<LiveClock?> = clockService.running
-        .map { it.firstOrNull() }
+    val liveClock: StateFlow<LiveClock?> = combine(
+        clockService.running.map { it.firstOrNull() }.distinctUntilChanged(),
+        vaultFlow,
+    ) { clock, vault -> clock to vault }
         .distinctUntilChanged()
-        .mapLatest { clock ->
+        .mapLatest { (clock, vault) ->
             clock?.let {
                 val doc = withContext(dispatchers.io) {
-                    runCatching { vaultFlow.value?.open(it.fileName) }.getOrNull()
+                    runCatching { vault?.open(it.fileName) }.getOrNull()
                 }
                 LiveClock(it, ClockActions.runningClosedMinutes(doc, it.start))
             }
