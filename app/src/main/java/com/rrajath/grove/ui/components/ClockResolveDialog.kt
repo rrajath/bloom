@@ -37,6 +37,7 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -56,7 +57,9 @@ fun ClockResolveDialog(
     val c = MaterialTheme.grove
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val fixes = remember(clocks) { mutableStateMapOf<RunningClock, ClockFix>().apply { clocks.forEach { put(it, ClockFix.OutAt(now)) } } }
-    var picking by remember { mutableStateOf<RunningClock?>(null) }
+    var pickingDate by remember { mutableStateOf<RunningClock?>(null) }
+    var pickingTime by remember { mutableStateOf<Pair<RunningClock, LocalDate>?>(null) }
+    val clamped = remember(clocks) { mutableStateMapOf<RunningClock, Boolean>() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -90,7 +93,10 @@ fun ClockResolveDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             val outAt = fix as? ClockFix.OutAt
-                            FixChip(stringResource(R.string.clock_resolve_out_now), selected = outAt?.at == now) { fixes[clock] = ClockFix.OutAt(now) }
+                            FixChip(stringResource(R.string.clock_resolve_out_now), selected = outAt?.at == now) {
+                                fixes[clock] = ClockFix.OutAt(now)
+                                clamped.remove(clock)
+                            }
                             FixChip(
                                 if (outAt != null && outAt.at != now) {
                                     stringResource(R.string.clock_resolve_out_at, stampLabel(outAt.at, now, is24Hour))
@@ -98,9 +104,25 @@ fun ClockResolveDialog(
                                     stringResource(R.string.clock_resolve_out_at_pick)
                                 },
                                 selected = outAt != null && outAt.at != now,
-                            ) { picking = clock }
-                            FixChip(stringResource(R.string.clock_resolve_cancel_it), selected = fix == ClockFix.Cancel) { fixes[clock] = ClockFix.Cancel }
-                            FixChip(stringResource(R.string.clock_resolve_leave_open), selected = fix == ClockFix.Keep) { fixes[clock] = ClockFix.Keep }
+                            ) {
+                                // A clock from an earlier day picks its stop day first, so the time can't land on the wrong one.
+                                if (clock.start.toLocalDate().isBefore(now.toLocalDate())) pickingDate = clock
+                                else pickingTime = clock to clock.start.toLocalDate()
+                            }
+                            FixChip(stringResource(R.string.clock_resolve_cancel_it), selected = fix == ClockFix.Cancel) {
+                                fixes[clock] = ClockFix.Cancel
+                                clamped.remove(clock)
+                            }
+                            FixChip(stringResource(R.string.clock_resolve_leave_open), selected = fix == ClockFix.Keep) {
+                                fixes[clock] = ClockFix.Keep
+                                clamped.remove(clock)
+                            }
+                        }
+                        if (clamped[clock] == true && fix is ClockFix.OutAt) {
+                            Text(
+                                stringResource(R.string.clock_resolve_out_at_clamped),
+                                fontFamily = PlexSans, fontSize = 12.sp, color = c.amber,
+                            )
                         }
                     }
                 }
@@ -116,27 +138,43 @@ fun ClockResolveDialog(
         },
     )
 
-    picking?.let { clock ->
+    pickingDate?.let { clock ->
+        SimpleDatePicker(
+            initial = clock.start.toLocalDate(),
+            min = clock.start.toLocalDate(),
+            max = now.toLocalDate(),
+            onDismiss = { pickingDate = null },
+            onConfirm = { date ->
+                pickingDate = null
+                pickingTime = clock to date
+            },
+        )
+    }
+    pickingTime?.let { (clock, date) ->
         SimpleTimePicker(
             initial = clock.start.toLocalTime(),
-            onDismiss = { picking = null },
+            onDismiss = { pickingTime = null },
             onConfirm = { time ->
-                fixes[clock] = ClockFix.OutAt(clockOutAt(clock.start, time, now))
-                picking = null
+                val at = clockOutAt(clock.start, date, time, now)
+                fixes[clock] = ClockFix.OutAt(at)
+                clamped[clock] = at != date.atTime(time)
+                pickingTime = null
             },
         )
     }
 }
 
 /**
- * The stop moment a time picked for [start]'s clock means: that time on the
- * clock's start day, or on the next day when it would come before the start
- * (a clock left running past midnight), never later than [now].
+ * The stop moment picked for [start]'s clock: [time] on [date], kept between
+ * the clock's start and [now].
  */
-internal fun clockOutAt(start: LocalDateTime, time: LocalTime, now: LocalDateTime): LocalDateTime {
-    var at = start.toLocalDate().atTime(time)
-    if (at.isBefore(start)) at = at.plusDays(1)
-    return if (at.isAfter(now)) now else at
+internal fun clockOutAt(start: LocalDateTime, date: LocalDate, time: LocalTime, now: LocalDateTime): LocalDateTime {
+    val at = date.atTime(time)
+    return when {
+        at.isBefore(start) -> start
+        at.isAfter(now) -> now
+        else -> at
+    }
 }
 
 private fun stampLabel(at: LocalDateTime, now: LocalDateTime, is24Hour: Boolean): String {

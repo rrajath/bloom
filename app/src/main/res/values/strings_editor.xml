@@ -198,6 +198,8 @@
     <string name="clock_resolve_out_at_pick">Out at…</string>
     <!-- After a time was picked. %1$s is that time, formatted as in clock_resolve_since. -->
     <string name="clock_resolve_out_at">Out at %1$s</string>
+    <!-- Under a clock in the resolve dialog when the picked stop time was before its start or after now and was moved there. -->
+    <string name="clock_resolve_out_at_clamped">Kept between its start and now</string>
     <!-- Delete the open clock without logging its time. -->
     <string name="clock_resolve_cancel_it">Cancel it</string>
     <string name="clock_resolve_leave_open">Leave open</string>
