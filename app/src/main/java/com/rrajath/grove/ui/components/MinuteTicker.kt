@@ -1,36 +1,35 @@
 package com.rrajath.grove.ui.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.rrajath.grove.ui.components.clock.ClockTickers
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
 /**
- * The current time, recomposing on each minute boundary: the cadence a clocked
- * total shown in `H:MM` changes at. Call it only while a clock runs, so nothing
- * ticks otherwise.
+ * The current time, updated on each minute boundary while the screen is at least
+ * STARTED; it stops in the background and when the caller leaves composition.
+ * Read it only in a small leaf so only that leaf recomposes each minute.
  */
 @Composable
-fun rememberMinuteTicker(): LocalDateTime {
-    val now by produceState(LocalDateTime.now()) {
-        while (true) {
-            val t = LocalDateTime.now()
-            delay(60_000L - (t.second * 1_000L + t.nano / 1_000_000))
-            value = LocalDateTime.now()
+fun rememberMinuteTicker(): State<LocalDateTime> {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    return produceState(LocalDateTime.now(), lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            ClockTickers.started()
+            try {
+                while (true) {
+                    val t = LocalDateTime.now()
+                    value = t
+                    delay(60_000L - (t.second * 1_000L + t.nano / 1_000_000))
+                }
+            } finally {
+                ClockTickers.stopped()
+            }
         }
     }
-    return now
-}
-
-/** The current time, recomposing each second: for a live `h:mm:ss` session timer. Call it only while it shows. */
-@Composable
-fun rememberSecondTicker(): LocalDateTime {
-    val now by produceState(LocalDateTime.now()) {
-        while (true) {
-            delay(1_000L - LocalDateTime.now().nano / 1_000_000)
-            value = LocalDateTime.now()
-        }
-    }
-    return now
 }

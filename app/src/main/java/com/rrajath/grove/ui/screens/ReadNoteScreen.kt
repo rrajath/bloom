@@ -115,7 +115,6 @@ import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.clockSummary
-import com.rrajath.grove.ui.components.rememberMinuteTicker
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.components.ReadEditToggle
 import com.rrajath.grove.ui.components.rememberTapFlash
@@ -991,14 +990,20 @@ private fun NoteContent(
                         // per parse, shared by every heading on screen.
                         val ownClockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
                         val subtreeRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
-                        val clockNow = if (subtreeRunning && ownClockStart == null) rememberMinuteTicker() else null
                         val closedClockMinutes = remember(doc, headline, ownClockStart) {
                             if (ownClockStart == null) 0
                             else doc.clockSummary.modeLineClosedMinutes(headline, java.time.LocalDateTime.now())
                         }
-                        val loggedClockMinutes = remember(doc, headline, ownClockStart, clockNow) {
-                            if (ownClockStart != null) 0
-                            else doc.clockSummary.modeLineMinutes(headline, clockNow ?: java.time.LocalDateTime.now())
+                        val loggedClockMinutes = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart != null || subtreeRunning) 0
+                            else doc.clockSummary.modeLineMinutes(headline, java.time.LocalDateTime.now())
+                        }
+                        val liveLoggedMinutes: ((java.time.LocalDateTime) -> Int)? = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart == null && subtreeRunning) {
+                                { now -> doc.clockSummary.modeLineMinutes(headline, now) }
+                            } else {
+                                null
+                            }
                         }
                         run {
                             Spacer(Modifier.height(6.dp))
@@ -1048,6 +1053,7 @@ private fun NoteContent(
                                     onClockOut = onClockOut,
                                     onCancel = onCancelClock,
                                     modifier = Modifier.align(Alignment.CenterVertically),
+                                    liveLoggedMinutes = liveLoggedMinutes,
                                 )
                             }
                         }

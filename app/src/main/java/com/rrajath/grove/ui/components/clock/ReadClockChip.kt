@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.ui.components.ClockCancelDialog
+import com.rrajath.grove.ui.components.rememberMinuteTicker
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
 import java.time.Duration
@@ -57,6 +58,8 @@ fun ReadClockChip(
     onClockOut: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    /** When non-null and idle, ticks once a minute in a leaf composable to keep a subtree total current. */
+    liveLoggedMinutes: ((LocalDateTime) -> Int)? = null,
 ) {
     val c = MaterialTheme.grove
     val running = runningStart != null
@@ -74,7 +77,17 @@ fun ReadClockChip(
                 onDismiss = { confirmCancel = false },
             )
         }
-        ChipBody(runningStart, closedMinutes, loggedMinutes, fg, onClockIn, onClockOut, onLongPress = { confirmCancel = true }, modifier)
+        ChipBody(
+            runningStart,
+            closedMinutes,
+            loggedMinutes,
+            liveLoggedMinutes,
+            fg,
+            onClockIn,
+            onClockOut,
+            onLongPress = { confirmCancel = true },
+            modifier,
+        )
     }
 }
 
@@ -84,6 +97,7 @@ private fun ChipBody(
     runningStart: LocalDateTime?,
     closedMinutes: Int,
     loggedMinutes: Int,
+    liveLoggedMinutes: ((LocalDateTime) -> Int)?,
     fg: Color,
     onClockIn: () -> Unit,
     onClockOut: () -> Unit,
@@ -116,16 +130,32 @@ private fun ChipBody(
             SessionAndTotal(runningStart, closedMinutes, fg)
         } else {
             RunningClockMark(13.dp, fg)
-            ChipText(
-                if (loggedMinutes > 0) {
-                    stringResource(R.string.clock_chip_logged, OrgClock.hmm(loggedMinutes))
-                } else {
-                    stringResource(R.string.clock_chip_clock_in)
-                },
-                fg,
-            )
+            if (liveLoggedMinutes != null) {
+                LiveLoggedText(liveLoggedMinutes, fg)
+            } else {
+                IdleLoggedText(loggedMinutes, fg)
+            }
         }
     }
+}
+
+/** Leaf composable for an idle heading whose subtree has a running clock: only this Text recomposes each minute. */
+@Composable
+private fun LiveLoggedText(minutesAt: (LocalDateTime) -> Int, color: Color) {
+    val now by rememberMinuteTicker()
+    IdleLoggedText(minutesAt(now), color)
+}
+
+@Composable
+private fun IdleLoggedText(minutes: Int, color: Color) {
+    ChipText(
+        if (minutes > 0) {
+            stringResource(R.string.clock_chip_logged, OrgClock.hmm(minutes))
+        } else {
+            stringResource(R.string.clock_chip_clock_in)
+        },
+        color,
+    )
 }
 
 /** The ticker's leaf: only these two Texts recompose each second. */

@@ -32,13 +32,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.os.ConfigurationCompat
 import androidx.compose.ui.window.DialogProperties
 import com.rrajath.grove.R
-import com.rrajath.grove.ui.components.clock.liveStart
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.org.OrgClock
+import com.rrajath.grove.ui.components.clock.ClockFigure
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
-import java.time.Duration
 
 /**
  * "Switch active clock?" (prototype `internal/org-clock-in-out`, A2): asked
@@ -96,20 +95,26 @@ fun ClockSwitchDialog(
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val now = rememberSecondTicker()
                 SwitchRow(
                     tag = stringResource(R.string.clock_switch_tag_out),
                     tagFg = c.amber, tagBg = c.amberSoft,
                     title = orgInlinePlainText(current.title),
-                    timer = OrgClock.hmmss(Duration.between(liveStart(current.start), now).seconds.coerceAtLeast(0)),
-                    timerColor = c.amber,
+                    timer = {
+                        ClockFigure(
+                            start = current.start,
+                            closedMinutes = null,
+                            color = c.amber,
+                            fontSize = 12.5.sp,
+                        )
+                    },
                 )
                 SwitchRow(
                     tag = stringResource(R.string.clock_switch_tag_in),
                     tagFg = c.green, tagBg = c.greenSoft,
                     title = orgInlinePlainText(targetTitle),
-                    timer = OrgClock.hmmss(0),
-                    timerColor = c.green,
+                    timer = {
+                        Text(OrgClock.hmmss(0), fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = c.green)
+                    },
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -122,7 +127,7 @@ fun ClockSwitchDialog(
 }
 
 @Composable
-private fun SwitchRow(tag: String, tagFg: Color, tagBg: Color, title: String, timer: String, timerColor: Color) {
+private fun SwitchRow(tag: String, tagFg: Color, tagBg: Color, title: String, timer: @Composable () -> Unit) {
     val c = MaterialTheme.grove
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -139,7 +144,7 @@ private fun SwitchRow(tag: String, tagFg: Color, tagBg: Color, title: String, ti
             maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Text(timer, fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = timerColor)
+        timer()
     }
 }
 
