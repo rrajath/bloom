@@ -140,6 +140,8 @@ fun ClockFigure(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 13.5.sp,
     fontWeight: FontWeight = FontWeight.SemiBold,
+    /** Spell the total out (`0:25:13 · 1:40 total`), as Read mode's chip does. */
+    totalLabel: Boolean = false,
 ) {
     val now by rememberClockTicker()
     val seconds = Duration.between(liveStart(start), now).seconds.coerceAtLeast(0)
@@ -149,7 +151,8 @@ fun ClockFigure(
     } else {
         // The total counts from the stamp, as Emacs' mode line and the logged line do.
         val stampMinutes = Duration.between(start, now).toMinutes().coerceAtLeast(0).toInt()
-        stringResource(R.string.clock_figure, session, OrgClock.hmm(closedMinutes + stampMinutes))
+        val total = OrgClock.hmm(closedMinutes + stampMinutes)
+        stringResource(if (totalLabel) R.string.clock_figure_total else R.string.clock_figure, session, total)
     }
     Text(
         text,

@@ -175,6 +175,9 @@
     <!-- A running clock's live figure: %1$s is this session as h:mm:ss ("0:25:13"), %2$s the
          heading's clocked total as h:mm ("1:40"). -->
     <string name="clock_figure">%1$s · %2$s</string>
+    <!-- The sheet's clock strip: as clock_figure, with the total labeled the way the Read mode chip
+         labels it (clock_chip_total). -->
+    <string name="clock_figure_total">%1$s · %2$s total</string>
     <!-- Read mode clock chip, running: the heading's clocked total after the live session timer.
          %1$s is h:mm ("1:40"). -->
     <string name="clock_chip_total">· %1$s total</string>

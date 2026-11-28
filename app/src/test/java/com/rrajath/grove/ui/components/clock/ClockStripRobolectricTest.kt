@@ -70,7 +70,7 @@ class ClockStripRobolectricTest {
         }
         // 25 minutes in: the session reads 0:25:ss and the total 75 + 25 = 1:40.
         composeRule.onNodeWithText("0:25:", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("· 1:40", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("· 1:40 total", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("metadata_clock_out").performClick()
         composeRule.onNodeWithTag("metadata_clock_cancel").performClick()
         assertEquals(1, out)

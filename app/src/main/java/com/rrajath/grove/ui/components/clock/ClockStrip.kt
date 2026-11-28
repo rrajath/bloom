@@ -89,7 +89,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    ClockFigure(running.start, running.closedMinutes, c.green)
+                    ClockFigure(running.start, running.closedMinutes, c.green, totalLabel = true)
                 }
                 val sub = if (running == null) {
                     stringResource(R.string.metadata_clock_idle)
