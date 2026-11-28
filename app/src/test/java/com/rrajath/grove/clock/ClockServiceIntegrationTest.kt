@@ -62,8 +62,10 @@ class ClockServiceIntegrationTest {
     private val scope = CoroutineScope(mainDispatcherRule.dispatcher)
     private var now = LocalDateTime.parse("2026-10-30T09:00")
     private val reindexed = mutableListOf<String>()
+    private val startSeconds = ClockStartSeconds()
     private val service = TestClockService.create(
         vaultFlow, db, store, settings, scope, keywords, now = { now }, onReindex = { reindexed += it },
+        startSeconds = startSeconds,
     )
 
     @After
@@ -109,6 +111,30 @@ class ClockServiceIntegrationTest {
         val home = doc("home.org")
         assertEquals(LocalDateTime.parse("2026-10-30T10:15"), home.runningClock(home.headlines[0])?.start)
         assertEquals(listOf("Gamma"), service.running.value.map { it.title })
+    }
+
+    @Test
+    fun `a clock-in keeps its exact second for live timers, the file the minute`() = runTest {
+        indexed()
+        now = LocalDateTime.parse("2026-10-30T09:00:45")
+        clockIn("work.org", "Alpha")
+
+        val stamp = LocalDateTime.parse("2026-10-30T09:00")
+        val work = doc("work.org")
+        assertEquals(stamp, work.runningClock(work.headlines[0])?.start)
+        val running = service.running.value.single()
+        assertEquals(now, startSeconds.displayStart(running.start, running.fileName))
+    }
+
+    @Test
+    fun `resuming a running clock keeps its first exact second`() = runTest {
+        indexed()
+        now = LocalDateTime.parse("2026-10-30T09:00:10")
+        clockIn("work.org", "Alpha")
+        now = LocalDateTime.parse("2026-10-30T09:00:50")
+        assertEquals(ClockResult.Continues, clockIn("work.org", "Alpha"))
+        val running = service.running.value.single()
+        assertEquals(LocalDateTime.parse("2026-10-30T09:00:10"), startSeconds.displayStart(running.start, running.fileName))
     }
 
     @Test

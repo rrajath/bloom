@@ -32,6 +32,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.os.ConfigurationCompat
 import androidx.compose.ui.window.DialogProperties
 import com.rrajath.grove.R
+import com.rrajath.grove.ui.components.clock.liveStart
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.ui.theme.PlexMono
@@ -100,7 +101,7 @@ fun ClockSwitchDialog(
                     tag = stringResource(R.string.clock_switch_tag_out),
                     tagFg = c.amber, tagBg = c.amberSoft,
                     title = orgInlinePlainText(current.title),
-                    timer = OrgClock.hmmss(Duration.between(current.start, now).seconds),
+                    timer = OrgClock.hmmss(Duration.between(liveStart(current.start), now).seconds.coerceAtLeast(0)),
                     timerColor = c.amber,
                 )
                 SwitchRow(

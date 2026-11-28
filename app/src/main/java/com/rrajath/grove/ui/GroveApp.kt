@@ -380,7 +380,12 @@ private fun GroveNavigation(
 
     val liveClock by viewModel.liveClock.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalNewBadges provides newBadges) {
+    val clockStarts by app.clockService.startSeconds.exact.collectAsStateWithLifecycle()
+
+    CompositionLocalProvider(
+        LocalNewBadges provides newBadges,
+        com.rrajath.grove.ui.components.clock.LocalClockStarts provides clockStarts,
+    ) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = currentRoute == Routes.NOTEBOOKS,

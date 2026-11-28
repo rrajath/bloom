@@ -10,6 +10,7 @@ import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import com.rrajath.grove.MainActivity
+import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.org.LocalDates
@@ -40,6 +41,7 @@ internal fun clockNotificationContent(
     today: LocalDate,
     is24Hour: Boolean,
     zone: ZoneId = ZoneId.systemDefault(),
+    liveStart: LocalDateTime = clock.start,
 ): ClockNotificationContent {
     val time = clock.start.toLocalTime().format(LocalDates.clock(is24Hour))
     val since = if (clock.start.toLocalDate() == today) time
@@ -54,7 +56,8 @@ internal fun clockNotificationContent(
     } else {
         sinceText
     }
-    val startMillis = clock.start.atZone(zone).toInstant().toEpochMilli()
+    // The chronometer counts from the exact clock-in second when this device knows it.
+    val startMillis = liveStart.atZone(zone).toInstant().toEpochMilli()
     return ClockNotificationContent(
         title = orgInlinePlainText(clock.title).ifBlank { clock.fileName.substringAfterLast('/') },
         text = text,
@@ -82,8 +85,11 @@ object ClockNotification {
                 NotificationChannel(CHANNEL_ID, context.getString(R.string.clock_notification_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
             )
         }
+        val exact = (context.applicationContext as? GroveApplication)?.clockService?.startSeconds
+            ?.displayStart(clock.start, clock.fileName) ?: clock.start
         val content = clockNotificationContent(
             context, clock, priorMinutes, others, LocalDateTime.now().toLocalDate(), DateFormat.is24HourFormat(context),
+            liveStart = exact,
         )
         val noteId = Routes.encode(NoteRef(clock.fileName, clock.lineIndex).encode())
         val open = PendingIntent.getActivity(

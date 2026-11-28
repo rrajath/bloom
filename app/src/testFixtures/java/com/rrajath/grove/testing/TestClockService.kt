@@ -2,6 +2,7 @@ package com.rrajath.grove.testing
 
 import android.annotation.SuppressLint
 import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.ClockStartSeconds
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.org.OrgKeywords
@@ -30,6 +31,7 @@ object TestClockService {
         keywords: OrgKeywords = OrgKeywords.DEFAULT,
         now: () -> LocalDateTime = { LocalDateTime.now() },
         onReindex: (fileName: String) -> Unit = {},
+        startSeconds: ClockStartSeconds = ClockStartSeconds(),
     ): ClockService = ClockService(
         vault = vault,
         runningRows = db.indexDao().runningClocks(),
@@ -47,5 +49,6 @@ object TestClockService {
         },
         scope = scope,
         now = now,
+        startSeconds = startSeconds,
     )
 }

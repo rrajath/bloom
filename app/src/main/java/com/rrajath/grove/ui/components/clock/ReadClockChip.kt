@@ -81,10 +81,11 @@ fun ReadClockChip(
 @Composable
 private fun SessionAndTotal(start: LocalDateTime, closedMinutes: Int, color: Color) {
     val now by rememberClockTicker()
-    val seconds = Duration.between(start, now).seconds.coerceAtLeast(0)
+    val seconds = Duration.between(liveStart(start), now).seconds.coerceAtLeast(0)
     ChipText(OrgClock.hmmss(seconds), color)
     if (closedMinutes > 0) {
-        val total = OrgClock.hmm(closedMinutes + (seconds / 60).toInt())
+        // The total counts from the stamp, as Emacs' mode line and the logged line do.
+        val total = OrgClock.hmm(closedMinutes + Duration.between(start, now).toMinutes().coerceAtLeast(0).toInt())
         ChipText(stringResource(R.string.clock_chip_total, total), color.copy(alpha = color.alpha * 0.75f))
     }
 }

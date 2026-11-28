@@ -293,7 +293,7 @@ fun LiveClockPill(
 private fun ShortElapsed(start: LocalDateTime, color: Color) {
     val now by rememberClockTicker()
     Text(
-        shortElapsed(Duration.between(start, now).seconds),
+        shortElapsed(Duration.between(liveStart(start), now).seconds),
         fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = color,
         maxLines = 1, softWrap = false,
     )

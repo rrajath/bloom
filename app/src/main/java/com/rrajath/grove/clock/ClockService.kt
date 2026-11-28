@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.LocalDateTime
@@ -118,6 +119,8 @@ class ClockService(
     private val reindex: suspend (fileName: String, text: String) -> Unit,
     scope: CoroutineScope,
     private val now: () -> LocalDateTime = LocalDateTime::now,
+    /** Exact clock-in moments for live timers; see [ClockStartSeconds]. */
+    val startSeconds: ClockStartSeconds = ClockStartSeconds(),
 ) {
     private val _writes = MutableSharedFlow<List<FileWrite>>(extraBufferCapacity = 16)
 
@@ -133,6 +136,12 @@ class ClockService(
         .map { rows -> rows.mapNotNull { it.toRunningClock() } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    init {
+        scope.launch {
+            runningRows.collect { rows -> startSeconds.prune(rows.mapNotNull { it.toRunningClock()?.id }, now()) }
+        }
+    }
+
     /**
      * Clock in on the heading at [lineIndex] of [fileName]. [base] stands in for
      * that file's disk text, when the caller holds unsaved edits to it that this
@@ -147,7 +156,8 @@ class ClockService(
         switchConfirmed: Boolean = false,
     ): ClockResult = locked { vault ->
         val settings = settings.settings.first()
-        val at = now().withSecond(0).withNano(0)
+        val exact = now()
+        val at = exact.withSecond(0).withNano(0)
         val batch = Batch(vault, base?.let { fileName to it })
         val doc = batch.doc(fileName) ?: return@locked ClockResult.NotFound
         val target = doc.headlines.firstOrNull { it.lineIndex == lineIndex } ?: return@locked ClockResult.NotFound
@@ -164,7 +174,11 @@ class ClockService(
         // The new clock first: the others are re-found by their start stamps,
         // so lines this inserts above them don't matter.
         val switchTo = settings.clockInState?.takeIf { it in doc.keywords.all }
-        OrgMutations.clockIn(doc, target, at, switchTo)?.let { batch.put(fileName, it.text) }
+        OrgMutations.clockIn(doc, target, at, switchTo)?.let {
+            batch.put(fileName, it.text)
+            // Before the write lands, so the notification it triggers already counts from it.
+            if (!it.stateOnlyChanged) startSeconds.record(ClockId(fileName, at), exact)
+        }
 
         for (other in others) {
             when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {
@@ -226,7 +240,8 @@ class ClockService(
         switchConfirmed: Boolean = false,
     ): ClockResult = locked { vault ->
         val settings = settings.settings.first()
-        val at = now().withSecond(0).withNano(0)
+        val exact = now()
+        val at = exact.withSecond(0).withNano(0)
         val target = buffer.headlines.firstOrNull { it.lineIndex == lineIndex } ?: return@locked ClockResult.NotFound
         val bufferFile = fileName ?: BUFFER_FILE
         val own = buffer.clocks(target).filter { it.isRunning }.mapTo(HashSet()) { it.start }
@@ -246,7 +261,10 @@ class ClockService(
 
         val switchTo = settings.clockInState?.takeIf { it in buffer.keywords.all }
         var doc = buffer
-        OrgMutations.clockIn(doc, target, at, switchTo)?.let { doc = OrgParser.parse(it.text, buffer.keywords) }
+        OrgMutations.clockIn(doc, target, at, switchTo)?.let {
+            doc = OrgParser.parse(it.text, buffer.keywords)
+            if (!it.stateOnlyChanged) startSeconds.record(ClockId(bufferFile, at), exact)
+        }
         for (other in inBuffer) {
             val fix = fixes[other.id] ?: ClockFix.OutAt(at)
             val h = doc.headlines.firstOrNull { h -> doc.clocks(h).any { it.isRunning && it.start == other.start } } ?: continue

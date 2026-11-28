@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -31,6 +32,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.R
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.ClockStartSeconds
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
@@ -75,6 +78,16 @@ sealed interface ClockControl {
         }
     }
 }
+
+/**
+ * Exact clock-in moments ([ClockStartSeconds.exact]), provided at the app root,
+ * so every live timer counts from the second the clock started on this device.
+ */
+val LocalClockStarts = compositionLocalOf<Map<ClockId, LocalDateTime>> { emptyMap() }
+
+/** Where a live timer for the clock stamped [start] counts from; see [ClockStartSeconds.displayStart]. */
+@Composable
+fun liveStart(start: LocalDateTime): LocalDateTime = ClockStartSeconds.displayStart(LocalClockStarts.current, start, null)
 
 /** Debug builds count live [rememberClockTicker]s, so a test can catch one that outlives its screen. */
 object ClockTickers {
@@ -129,12 +142,14 @@ fun ClockFigure(
     fontWeight: FontWeight = FontWeight.SemiBold,
 ) {
     val now by rememberClockTicker()
-    val seconds = Duration.between(start, now).seconds.coerceAtLeast(0)
+    val seconds = Duration.between(liveStart(start), now).seconds.coerceAtLeast(0)
     val session = OrgClock.hmmss(seconds)
     val text = if (closedMinutes == null) {
         session
     } else {
-        stringResource(R.string.clock_figure, session, OrgClock.hmm(closedMinutes + (seconds / 60).toInt()))
+        // The total counts from the stamp, as Emacs' mode line and the logged line do.
+        val stampMinutes = Duration.between(start, now).toMinutes().coerceAtLeast(0).toInt()
+        stringResource(R.string.clock_figure, session, OrgClock.hmm(closedMinutes + stampMinutes))
     }
     Text(
         text,

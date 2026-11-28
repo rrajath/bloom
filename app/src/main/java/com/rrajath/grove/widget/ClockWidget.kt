@@ -157,8 +157,10 @@ private fun RowScope.RunningClockContent(context: Context, colors: GroveColors, 
 /** A Chronometer counting from [clock]'s start, in the widget's muted ink. */
 private fun chronometerViews(context: Context, clock: RunningClock, colors: GroveColors): RemoteViews =
     RemoteViews(context.packageName, R.layout.widget_clock_chronometer).apply {
+        val start = (context.applicationContext as? GroveApplication)?.clockService?.startSeconds
+            ?.displayStart(clock.start, clock.fileName) ?: clock.start
         val elapsedMillis = System.currentTimeMillis() -
-            clock.start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         setChronometer(R.id.clock_chronometer, SystemClock.elapsedRealtime() - elapsedMillis, null, true)
         setTextColor(R.id.clock_chronometer, colors.ink2.toArgb())
     }

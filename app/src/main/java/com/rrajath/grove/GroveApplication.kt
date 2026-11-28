@@ -17,6 +17,7 @@ import com.rrajath.grove.capture.ShortcutSyncer
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.clock.ClockSurfaces
 import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.ClockStartSeconds
 import com.rrajath.grove.clock.toRunningClock
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
@@ -489,6 +490,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 widgetRefreshRequests.tryEmit(Unit)
             },
             scope = appScope,
+            startSeconds = ClockStartSeconds(ClockStartSeconds.PrefsStore(this)),
         )
     }
 
