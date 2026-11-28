@@ -387,6 +387,21 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
+    fun `an edit built on a document the disk has moved past is dropped and the disk shown`() = runTest {
+        val vm = loaded("projects.org")
+        val ship = headline(vm, "Ship v2 release")
+        // A write the screen hasn't reloaded yet (a clock or widget action).
+        val external = store.read("projects.org") + "\n* Written elsewhere\n"
+        store.write("projects.org", external)
+
+        vm.moveDown(ship)
+        advanceUntilIdle()
+
+        assertEquals(external, store.read("projects.org"))
+        assertEquals(external, loadedDoc(vm).text)
+    }
+
+    @Test
     fun `moveUp at the top of the file is blocked and writes nothing`() = runTest {
         val vm = loaded("projects.org")
         val before = store.read("projects.org")

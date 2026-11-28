@@ -32,6 +32,7 @@ import com.rrajath.grove.attach.orgIdsIn
 import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
@@ -1351,26 +1352,73 @@ class DocumentViewModel(
      * handed through those edits (see [Mutation]); when the document was
      * replaced from outside meanwhile (a sync or another app), the edit is
      * dropped with a toast rather than applied to the wrong headings.
+     *
+     * With [lockVault], the edit runs under the vault's write lock and first
+     * re-reads the file: when the disk moved past the document on screen (a
+     * clock, widget or Agenda write that wasn't reloaded yet), the disk version
+     * is shown and the edit dropped with the same toast, instead of saving over
+     * that write. Clock edits pass false: [ClockService] takes the lock and
+     * re-reads the file itself.
      */
-    private fun mutate(followLines: Boolean = true, block: suspend Mutation.() -> Unit) {
+    private fun mutate(
+        followLines: Boolean = true,
+        lockVault: Boolean = true,
+        block: suspend Mutation.() -> Unit,
+    ) {
         val asked = _state.value as? DocumentUiState.Loaded ?: return
         editsInFlight++
         viewModelScope.launch {
             try {
                 editLock.withLock {
-                    val live = _state.value as? DocumentUiState.Loaded
-                    if (live == null || live.fileName != asked.fileName) return@withLock
-                    val path = if (followLines) pathBetween(asked.document, live.document) else emptyList()
-                    if (path == null) {
-                        showToast(UiText.res(R.string.outline_edit_stale))
-                        return@withLock
+                    val vault = vaultFlow.value
+                    if (!lockVault || vault == null) {
+                        runMutation(asked, followLines, block)
+                    } else {
+                        vault.withWriteLock {
+                            if (diskMovedOn(vault, asked.fileName)) {
+                                showToast(UiText.res(R.string.outline_edit_stale))
+                            } else {
+                                runMutation(asked, followLines, block)
+                            }
+                        }
                     }
-                    Mutation(live, path).block()
                 }
             } finally {
                 if (--editsInFlight == 0) editTrail.clear()
             }
         }
+    }
+
+    private suspend fun runMutation(
+        asked: DocumentUiState.Loaded,
+        followLines: Boolean,
+        block: suspend Mutation.() -> Unit,
+    ) {
+        val live = _state.value as? DocumentUiState.Loaded
+        if (live == null || live.fileName != asked.fileName) return
+        val path = if (followLines) pathBetween(asked.document, live.document) else emptyList()
+        if (path == null) {
+            showToast(UiText.res(R.string.outline_edit_stale))
+            return
+        }
+        Mutation(live, path).block()
+    }
+
+    /**
+     * Whether [fileName] on disk is no longer the document on screen, and if so
+     * shows the disk version. Never while the editor holds an unsaved buffer for
+     * the file: the screen then shows that buffer, not the disk, on purpose.
+     * [Vault.open] is cached by (mtime, size), so this costs a stat.
+     */
+    private suspend fun diskMovedOn(vault: Vault, fileName: String): Boolean {
+        if (pending?.fileName == fileName) return false
+        val live = _state.value as? DocumentUiState.Loaded ?: return false
+        if (live.fileName != fileName) return false
+        val disk = vault.open(fileName) ?: return false
+        if (disk.text == live.document.text) return false
+        dropSelectionIfChanged(fileName, disk)
+        _state.value = DocumentUiState.Loaded(fileName, disk)
+        return true
     }
 
     /** The [editTrail] steps leading from [from] to [to]; null when [to] didn't come from [from] by them. */
@@ -2019,9 +2067,10 @@ class DocumentViewModel(
      * isn't on disk isn't running anywhere, so those edits go out with it. Runs
      * as a [mutate] edit, so it lands after any edit asked for before it.
      */
-    fun clockIn(headline: OrgHeadline, fixes: Map<RunningClock, ClockFix> = emptyMap()) {
+    fun clockIn(headline: OrgHeadline, fixes: Map<ClockId, ClockFix> = emptyMap()) {
         _clockResolve.value = null
-        mutate {
+        // ClockService takes the vault's write lock itself.
+        mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
             val result = clockService.clockIn(loaded.fileName, h.lineIndex, pendingBase(loaded), fixes)
             if (result is ClockResult.NeedsResolution) {
@@ -2034,7 +2083,7 @@ class DocumentViewModel(
 
     /** Clock out [headline]'s running clock (`org-clock-out`). */
     fun clockOut(headline: OrgHeadline) {
-        mutate {
+        mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
             val clock = runningClockOf(loaded, h) ?: return@mutate
             val result = clockService.clockOut(clock, base = pendingBase(loaded))
@@ -2052,7 +2101,7 @@ class DocumentViewModel(
 
     /** Cancel [headline]'s running clock (`org-clock-cancel`): nothing is logged. */
     fun cancelClock(headline: OrgHeadline) {
-        mutate {
+        mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
             val clock = runningClockOf(loaded, h) ?: return@mutate
             applyClockResult(
@@ -2064,7 +2113,7 @@ class DocumentViewModel(
 
     private fun runningClockOf(loaded: DocumentUiState.Loaded, headline: OrgHeadline): RunningClock? {
         val open = loaded.document.runningClock(headline)?.start ?: return null
-        return RunningClock(loaded.fileName, headline.lineIndex, headline.title, headline.keyword, open)
+        return RunningClock(ClockId(loaded.fileName, open), headline.lineIndex, headline.title, headline.keyword)
     }
 
     /** The loaded document when it carries the editor's unsaved buffer, so a clock write keeps it. */

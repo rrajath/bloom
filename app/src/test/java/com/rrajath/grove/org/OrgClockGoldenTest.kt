@@ -39,7 +39,7 @@ class OrgClockGoldenTest {
                     val at = time(parts[2])
                     doc.headlines.firstOrNull { doc.runningClock(it) != null }
                         ?.let { apply(OrgMutations.clockOut(doc, it, at, removeZero, zone = ZONE)) }
-                    apply(OrgMutations.clockIn(doc, doc.headlines.first { it.title == parts[1] }, at))
+                    apply(OrgMutations.clockIn(doc, doc.headlines.first { it.title == parts[1] }, at)?.text)
                 }
                 "out" -> apply(OrgMutations.clockOut(doc, running(), time(parts[1]), removeZero, zone = ZONE))
                 "cancel" -> apply(OrgMutations.cancelClock(doc, running()))

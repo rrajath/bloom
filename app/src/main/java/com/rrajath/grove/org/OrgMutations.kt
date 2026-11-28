@@ -278,13 +278,16 @@ object OrgMutations {
         now: LocalDateTime,
         clock: ClockOutPolicy = ClockOutPolicy(),
     ): String {
-        if (clock.whenDone) {
-            clockOut(doc, h, now, clock.removeZero)?.let { closed ->
-                val redoc = OrgParser.parse(closed, doc.keywords)
-                val again = redoc.headlines.first { it.lineIndex == h.lineIndex }
-                return markDone(redoc, again, doneKeyword, now, clock.copy(whenDone = false))
-            }
-        }
+        // Close the clock first, then mark done on the result. Closing never
+        // moves the heading line, so it is re-found by that line.
+        val closed = if (clock.whenDone) clockOut(doc, h, now, clock.removeZero) else null
+        if (closed == null) return markDoneUnclocked(doc, h, doneKeyword, now)
+        val redoc = OrgParser.parse(closed, doc.keywords)
+        return markDoneUnclocked(redoc, redoc.headlines.first { it.lineIndex == h.lineIndex }, doneKeyword, now)
+    }
+
+    /** [markDone] past its clock-out step. */
+    private fun markDoneUnclocked(doc: OrgDocument, h: OrgHeadline, doneKeyword: String, now: LocalDateTime): String {
         val today = now.toLocalDate()
         val wasDone = h.keyword != null && doc.keywords.isDone(h.keyword)
         return if (!wasDone && isRepeating(doc, h)) {
@@ -363,22 +366,27 @@ object OrgMutations {
      * `org-clock-find-position` picks). With [switchTo] set and [h] not already
      * in that state, the keyword changes first (`org-clock-in-switch-to-state`),
      * with full [changeKeyword] semantics. A clock already running on [h] is
-     * resumed rather than doubled (`org-clock-in-resume`); null when that leaves
-     * nothing to change.
+     * resumed rather than doubled (`org-clock-in-resume`): then only the state
+     * switch, if any, is written ([ClockInResult.stateOnlyChanged]), and the
+     * result is null when that leaves nothing to change.
      */
-    fun clockIn(doc: OrgDocument, h: OrgHeadline, now: LocalDateTime, switchTo: String? = null): String? {
-        var d = doc
-        var head = h
-        if (switchTo != null && h.keyword != switchTo) {
-            d = OrgParser.parse(
-                changeKeyword(doc, h, switchTo, doc.keywords, now, ClockOutPolicy(whenDone = false)),
-                doc.keywords,
-            )
-            head = d.headlines.first { it.lineIndex == h.lineIndex }
+    fun clockIn(doc: OrgDocument, h: OrgHeadline, now: LocalDateTime, switchTo: String? = null): ClockInResult? {
+        val switched = switchTo != null && h.keyword != switchTo
+        val d = if (switched) {
+            OrgParser.parse(changeKeyword(doc, h, switchTo, doc.keywords, now, ClockOutPolicy(whenDone = false)), doc.keywords)
+        } else doc
+        val head = if (switched) d.headlines.first { it.lineIndex == h.lineIndex } else h
+        if (d.runningClock(head) == null) {
+            return ClockInResult(appendLogbookEntry(d, head, OrgClock.runningLine(now)), stateOnlyChanged = false)
         }
-        if (d.runningClock(head) != null) return d.text.takeIf { d !== doc }
-        return appendLogbookEntry(d, head, OrgClock.runningLine(now))
+        return if (switched) ClockInResult(d.text, stateOnlyChanged = true) else null
     }
+
+    /**
+     * What [clockIn] wrote: [text] is the new file, and [stateOnlyChanged] says
+     * a clock already ran on the heading, so only its state switched.
+     */
+    data class ClockInResult(val text: String, val stateOnlyChanged: Boolean)
 
     /**
      * Clock out [h]'s running clock at [now] (`org-clock-out`): the open line
@@ -399,13 +407,11 @@ object OrgMutations {
     ): String? {
         val open = doc.clocks(h).firstOrNull { it.isRunning && (start == null || it.start == start) } ?: return null
         val closed = OrgClock.closedLine(doc.lines[open.lineIndex], now, zone) ?: return null
-        val lines = doc.lines.toMutableList()
         if (removeZero && OrgClock.parse(closed, open.lineIndex)?.minutes(zone = zone) == 0) {
-            lines.removeAt(open.lineIndex)
-            removeEmptyDrawerAt(lines, open.lineIndex)
-        } else {
-            lines[open.lineIndex] = closed
+            return removeClockLine(doc, h, open.lineIndex)
         }
+        val lines = doc.lines.toMutableList()
+        lines[open.lineIndex] = closed
         return lines.joinToString("\n")
     }
 
@@ -416,28 +422,23 @@ object OrgMutations {
      */
     fun cancelClock(doc: OrgDocument, h: OrgHeadline, start: LocalDateTime? = null): String? {
         val open = doc.clocks(h).firstOrNull { it.isRunning && (start == null || it.start == start) } ?: return null
-        val lines = doc.lines.toMutableList()
-        lines.removeAt(open.lineIndex)
-        removeEmptyDrawerAt(lines, open.lineIndex)
-        return lines.joinToString("\n")
+        return removeClockLine(doc, h, open.lineIndex)
     }
 
-    private val DRAWER_OPEN = Regex("""^[ \t]*:[\w-]+:[ \t]*$""")
-
     /**
-     * After a line was removed at [at]: drop the drawer it sat in when nothing is
-     * left between its markers, as `org-remove-empty-drawer-at` does (a drawer
-     * holding even a blank line still has contents, so it stays).
+     * Delete [h]'s clock line at [line], and its `:LOGBOOK:` drawer with it when
+     * nothing else is left between the markers, as `org-remove-empty-drawer-at`
+     * does (a drawer holding even a blank line still has contents, so it stays).
      */
-    private fun removeEmptyDrawerAt(lines: MutableList<String>, at: Int) {
-        val opener = at - 1
-        if (opener < 0 || at >= lines.size) return
-        val isEnd = lines[at].trim().equals(":END:", ignoreCase = true)
-        val isOpener = DRAWER_OPEN.matches(lines[opener]) && !lines[opener].trim().equals(":END:", ignoreCase = true)
-        if (isEnd && isOpener) {
-            lines.removeAt(at)
-            lines.removeAt(opener)
+    private fun removeClockLine(doc: OrgDocument, h: OrgHeadline, line: Int): String {
+        val drawer = headingDrawerRange(doc, h, ":LOGBOOK:")?.takeIf { line in it }
+        val lines = doc.lines.toMutableList()
+        if (drawer != null && drawer.last - drawer.first == 2) {
+            repeat(3) { lines.removeAt(drawer.first) }
+        } else {
+            lines.removeAt(line)
         }
+        return lines.joinToString("\n")
     }
 
     private val CHECKBOX_LINE = Regex("""^(\s*(?:[-+]|\d+[.)])\s+)\[([ Xx-])\](.*)$""")
@@ -608,11 +609,11 @@ object OrgMutations {
     fun regionText(doc: OrgDocument, range: IntRange): String =
         doc.lines.subList(range.first, range.last + 1).joinToString("\n")
 
-    private val BLOCK_BEGIN = Regex("""^\s*#\+(?i:BEGIN_)(\S+)""")
-    private val BLOCK_END = Regex("""^\s*#\+(?i:END_)(\S+)\s*$""")
+    private val BLOCK_BEGIN get() = BlockScan.BEGIN
+    private val BLOCK_END get() = BlockScan.END
 
-    /** Any standalone `#+KEYWORD:` line — mirrors `BlockParser.KEYWORD`. */
-    private val BLOCK_AFFILIATED = Regex("""^\s*#\+(?!(?i:BEGIN_|END_))[A-Za-z][\w-]*:.*$""")
+    /** Any standalone `#+KEYWORD:` line ([BlockScan.KEYWORD], as Read mode folds them). */
+    private val BLOCK_AFFILIATED get() = BlockScan.KEYWORD
 
     /**
      * Inclusive line range of the `#+BEGIN_x … #+END_x` block whose `#+BEGIN`

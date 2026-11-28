@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.RunningClock
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,7 +50,7 @@ import java.time.LocalTime
 fun ClockResolveDialog(
     clocks: List<RunningClock>,
     now: LocalDateTime,
-    onResolve: (Map<RunningClock, ClockFix>) -> Unit,
+    onResolve: (Map<ClockId, ClockFix>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -106,7 +107,7 @@ fun ClockResolveDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onResolve(fixes.toMap()) }) {
+            TextButton(onClick = { onResolve(fixes.mapKeys { it.key.id }) }) {
                 Text(stringResource(R.string.clock_resolve_confirm), fontFamily = PlexSans, color = c.accent, fontWeight = FontWeight.SemiBold)
             }
         },

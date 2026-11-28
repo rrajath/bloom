@@ -21,13 +21,14 @@ import java.time.LocalDateTime
 class ClockActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val clock = clockFrom(intent) ?: return
+        val lineHint = intent.getIntExtra(EXTRA_LINE, -1)
         val app = context.applicationContext as GroveApplication
         val pending = goAsync()
         app.appScope.launch {
             try {
                 val result = when (intent.action) {
-                    ACTION_CLOCK_OUT -> app.clockService.clockOut(clock)
-                    ACTION_CANCEL -> app.clockService.cancel(clock)
+                    ACTION_CLOCK_OUT -> app.clockService.clockOut(clock, lineHint = lineHint)
+                    ACTION_CANCEL -> app.clockService.cancel(clock, lineHint = lineHint)
                     else -> null
                 }
                 if (result == ClockResult.NotFound) {
@@ -46,7 +47,6 @@ class ClockActionReceiver : BroadcastReceiver() {
         const val ACTION_CANCEL = "com.rrajath.grove.action.CLOCK_CANCEL"
         private const val EXTRA_FILE = "file"
         private const val EXTRA_LINE = "line"
-        private const val EXTRA_TITLE = "title"
         private const val EXTRA_START = "start"
 
         fun intent(context: Context, action: String, clock: RunningClock): Intent =
@@ -54,14 +54,14 @@ class ClockActionReceiver : BroadcastReceiver() {
                 .setAction(action)
                 .putExtra(EXTRA_FILE, clock.fileName)
                 .putExtra(EXTRA_LINE, clock.lineIndex)
-                .putExtra(EXTRA_TITLE, clock.title)
                 .putExtra(EXTRA_START, clock.start.toString())
 
-        private fun clockFrom(intent: Intent): RunningClock? {
+        /** The clock an action names: its file and start stamp; the line extra is only a hint. */
+        private fun clockFrom(intent: Intent): ClockId? {
             val file = intent.getStringExtra(EXTRA_FILE) ?: return null
             val start = intent.getStringExtra(EXTRA_START)
                 ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-            return RunningClock(file, intent.getIntExtra(EXTRA_LINE, -1), intent.getStringExtra(EXTRA_TITLE).orEmpty(), null, start)
+            return ClockId(file, start)
         }
     }
 }

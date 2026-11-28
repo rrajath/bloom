@@ -101,39 +101,81 @@ data class OrgClock(
         /** `org-duration-from-minutes` in its `h:mm` format (`1:15`, `0:05`): how Bloom shows a total. */
         fun hmm(minutes: Int): String = String.format(Locale.ROOT, "%d:%02d", minutes / 60, minutes % 60)
 
-        /** The section-level clock scan behind [OrgDocument.clocks]. */
-        internal fun scan(doc: OrgDocument): List<List<OrgClock>> = doc.headlines.map { h ->
-            val end = minOf(h.contentEnd, doc.lines.size)
-            // Zero capacity: most headings have no clocks, and an empty
-            // ArrayList allocates no backing array.
-            val clocks = ArrayList<OrgClock>(0)
-            var i = h.lineIndex + 1
-            while (i < end) {
-                val line = doc.lines[i]
-                val t = line.trimStart()
-                if (t.startsWith("#+") && BLOCK_BEGIN.matches(t)) {
-                    // Skip a terminated block's interior: a CLOCK line in an
-                    // example or src block is text, not a clock. An unterminated
-                    // `#+BEGIN_` is a paragraph to org-element, so scan on.
-                    val kind = BLOCK_BEGIN.matchEntire(t)!!.groupValues[1]
-                    val close = (i + 1 until end).firstOrNull { j ->
-                        BLOCK_END.matchEntire(doc.lines[j].trim())?.groupValues?.get(1)
-                            ?.equals(kind, ignoreCase = true) == true
-                    }
-                    if (close != null) {
+        /**
+         * The section-level clock scan behind [OrgDocument.clocks]. A
+         * terminated block's interior is skipped (a `CLOCK:` line in an example
+         * or src block is text, not a clock); an unterminated `#+BEGIN_` is a
+         * paragraph to org-element, so the scan carries on past it. Block ends
+         * come from one [BlockScan.closingLines] pass, so this is O(lines).
+         */
+        internal fun scan(doc: OrgDocument, onVisit: () -> Unit = {}): List<List<OrgClock>> {
+            val lines = doc.lines
+            val headingLine = BooleanArray(lines.size)
+            for (h in doc.headlines) if (h.lineIndex in lines.indices) headingLine[h.lineIndex] = true
+            val closing = BlockScan.closingLines(lines, isBoundary = { headingLine[it] }, onVisit = { onVisit() })
+            return doc.headlines.map { h ->
+                val end = minOf(h.contentEnd, lines.size)
+                // Zero capacity: most headings have no clocks, and an empty
+                // ArrayList allocates no backing array.
+                val clocks = ArrayList<OrgClock>(0)
+                var i = h.lineIndex + 1
+                while (i < end) {
+                    onVisit()
+                    val close = closing[i]
+                    if (close in (i + 1) until end) {
                         i = close + 1
                         continue
                     }
-                } else if (t.startsWith("CLOCK:")) {
-                    parse(line, i)?.let(clocks::add)
+                    val line = lines[i]
+                    if (line.trimStart().startsWith("CLOCK:")) parse(line, i)?.let(clocks::add)
+                    i++
                 }
-                i++
+                clocks
             }
-            clocks
         }
 
-        private val BLOCK_BEGIN = Regex("""#\+(?i:BEGIN_)(\S+).*""")
-        private val BLOCK_END = Regex("""#\+(?i:END_)(\S+)""")
+        /**
+         * Every heading's clock figures in one post-order walk over the
+         * headings (a stack of open ancestors, each folded into its parent when
+         * it closes), on top of the O(lines) [scan]: O(n) in lines overall,
+         * where asking each heading for its subtree's clocks would be O(n²).
+         * Closed minutes use [zone]. [onVisit], when given, runs a fresh scan
+         * and sees each line and heading it touches (tests count the work).
+         */
+        internal fun summarize(
+            doc: OrgDocument,
+            zone: ZoneId = ZoneId.systemDefault(),
+            onVisit: (() -> Unit)? = null,
+        ): ClockSummary {
+            val clocks = if (onVisit == null) doc.clockIndex else scan(doc, onVisit)
+            val heads = doc.headlines
+            val n = heads.size
+            val own = IntArray(n) { i -> clocks[i].sumOf { it.minutes(zone = zone) } }
+            val subtree = own.copyOf()
+            val subtreeEnd = IntArray(n) { n }
+            val running = Array(n) { i ->
+                val starts = clocks[i].filter { it.isRunning }
+                if (starts.isEmpty()) emptyList() else starts.map { it.start!! }
+            }
+            val stack = IntArray(n)
+            var top = 0
+            fun close(end: Int) {
+                val j = stack[--top]
+                subtreeEnd[j] = end
+                if (top > 0) {
+                    val parent = stack[top - 1]
+                    subtree[parent] += subtree[j]
+                    if (running[j].isNotEmpty()) running[parent] = running[parent] + running[j]
+                }
+            }
+            for (i in 0 until n) {
+                onVisit?.invoke()
+                while (top > 0 && heads[stack[top - 1]].level >= heads[i].level) close(i)
+                stack[top++] = i
+            }
+            while (top > 0) close(n)
+            return ClockSummary(doc, own, subtree, subtreeEnd, running, zone)
+        }
 
         private fun stamp(text: String): LocalDateTime? {
             val ts = OrgTimestamp.parse(text)?.takeIf { !it.active } ?: return null
@@ -185,23 +227,61 @@ fun OrgDocument.clockedMinutes(
 }
 
 /**
- * A live total for [h]: minutes closed since [from] (all time when null) in its
- * subtree, plus the whole elapsed time of any clock still running there, which
- * is how Emacs' mode line adds the running instance (`org-clock-get-clocked-time`).
- * Read mode passes no [from] (`org-clock-display`'s all-time subtree sums); the
- * clock notification passes [clockTotalStart] (the mode line's figure).
+ * Every heading's clock totals ([OrgClock.summarize]), computed once per parse
+ * on first use, in the device's zone.
  */
-fun OrgDocument.clockDisplayMinutes(
-    h: OrgHeadline,
-    now: LocalDateTime,
-    from: LocalDateTime? = null,
-    zone: ZoneId = ZoneId.systemDefault(),
-): Int {
-    val closed = clockedMinutes(h, from = from, zone = zone)
-    val running = (listOf(h) + subtree(h)).sumOf { x ->
-        clocks(x).sumOf { if (it.isRunning) it.minutes(zone = zone, runningUntil = now) else 0 }
+val OrgDocument.clockSummary: ClockSummary get() = clockSummaryCache
+
+/**
+ * Clock figures for every heading of [doc], from one O(n) pass
+ * ([OrgClock.summarize]). Closed minutes follow `org-clock-sum`; a running clock
+ * adds its whole elapsed time up to the `now` it is asked with, the way Emacs'
+ * mode line adds the running instance (`org-clock-get-clocked-time`).
+ */
+class ClockSummary internal constructor(
+    private val doc: OrgDocument,
+    private val own: IntArray,
+    private val subtree: IntArray,
+    /** Exclusive headline index where each heading's subtree ends. */
+    private val subtreeEnd: IntArray,
+    /** Start stamps of the clocks running in each heading's subtree. */
+    private val running: Array<List<LocalDateTime>>,
+    private val zone: ZoneId,
+) {
+    /** Closed minutes in [h]'s own section, all time. */
+    fun ownMinutes(h: OrgHeadline): Int = own[h.index]
+
+    /** Closed minutes in [h]'s subtree, all time (`org-clock-display`'s sum). */
+    fun subtreeMinutes(h: OrgHeadline): Int = subtree[h.index]
+
+    /** Whether a clock runs on [h] or anywhere under it. */
+    fun isRunningInSubtree(h: OrgHeadline): Boolean = running[h.index].isNotEmpty()
+
+    /** Elapsed minutes, as of [now], of every clock running in [h]'s subtree. */
+    fun runningMinutes(h: OrgHeadline, now: LocalDateTime): Int =
+        running[h.index].sumOf { OrgClock(0, it, null).minutes(zone = zone, runningUntil = now) }
+
+    /** All-time subtree total, running clocks counted up to [now]: Read mode's figure. */
+    fun displayMinutes(h: OrgHeadline, now: LocalDateTime): Int = subtree[h.index] + runningMinutes(h, now)
+
+    /**
+     * Closed minutes in [h]'s subtree since its mode-line start
+     * ([clockTotalStart]): the figure the clock notification's chronometer adds
+     * the running span to. All time is a lookup; any other start walks [h]'s
+     * subtree once.
+     */
+    fun modeLineClosedMinutes(h: OrgHeadline, now: LocalDateTime): Int {
+        val from = clockTotalStart(h, now) ?: return subtree[h.index]
+        var sum = 0
+        for (i in h.index until subtreeEnd[h.index]) {
+            sum += doc.clocks(doc.headlines[i]).sumOf { it.minutes(from = from, zone = zone) }
+        }
+        return sum
     }
-    return closed + running
+
+    /** The mode-line total: [modeLineClosedMinutes] plus the running clocks' elapsed time. */
+    fun modeLineMinutes(h: OrgHeadline, now: LocalDateTime): Int =
+        modeLineClosedMinutes(h, now) + runningMinutes(h, now)
 }
 
 /**

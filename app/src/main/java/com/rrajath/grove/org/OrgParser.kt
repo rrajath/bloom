@@ -232,6 +232,9 @@ class OrgDocument(
      */
     internal val clockIndex: List<List<OrgClock>> by lazy { OrgClock.scan(this) }
 
+    /** Backing field of [clockSummary], filled on first use like [clockIndex]. */
+    internal val clockSummaryCache: ClockSummary by lazy { OrgClock.summarize(this) }
+
     fun serialize(): String = text
 
     /**

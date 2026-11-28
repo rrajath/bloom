@@ -111,7 +111,7 @@ import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.OrgClock
-import com.rrajath.grove.org.clockDisplayMinutes
+import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.ui.components.rememberMinuteTicker
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.components.ReadEditToggle
@@ -944,12 +944,11 @@ private fun NoteContent(
                         // they don't fit side by side.
                         // Clocked time, `org-clock-display`'s all-time subtree total,
                         // ticking while a clock runs in the subtree.
-                        val clockRunning = remember(doc, headline) {
-                            doc.runningClock(headline) != null || doc.subtree(headline).any { doc.runningClock(it) != null }
-                        }
+                        // One summary per parse, shared by every heading on screen.
+                        val clockRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
                         val clockNow = if (clockRunning) rememberMinuteTicker() else null
                         val clockedMinutes = remember(doc, headline, clockNow) {
-                            doc.clockDisplayMinutes(headline, clockNow ?: java.time.LocalDateTime.now())
+                            doc.clockSummary.displayMinutes(headline, clockNow ?: java.time.LocalDateTime.now())
                         }
                         if (headline.planning.scheduled != null || headline.planning.deadline != null ||
                             headline.planning.closed != null || headline.dedicatedActiveTimestamps.isNotEmpty() ||

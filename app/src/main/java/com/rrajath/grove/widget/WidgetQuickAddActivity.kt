@@ -375,25 +375,28 @@ private suspend fun submitQuickAdd(
     if (title.isBlank()) return true
     val notebook = target.fileName
     val vault = app.vault.filterNotNull().first()
-    if (vault.open(notebook) == null) vault.createNotebook(notebook)
-    val settings = app.settingsRepository.settings.first()
-    val orgKeywords = OrgKeywords.parse(settings.todoKeywords)
-    val newId = if (settings.addIdToNewNotes) app.orgIdAllocator.next() else null
-    val (text, headingFound) = withContext(Dispatchers.Default) {
-        composeQuickAdd(
-            baseText = vault.open(notebook)?.text ?: "",
-            headingPath = target.headingPath,
-            entry = "$keyword $title",
-            keywords = orgKeywords,
-            priority = priority,
-            date = date,
-            id = newId,
-            createdAt = if (settings.addCreatedToNewNotes) LocalDateTime.now() else null,
-        )
+    val headingFound = vault.withWriteLock {
+        if (vault.open(notebook) == null) vault.createNotebook(notebook)
+        val settings = app.settingsRepository.settings.first()
+        val orgKeywords = OrgKeywords.parse(settings.todoKeywords)
+        val newId = if (settings.addIdToNewNotes) app.orgIdAllocator.next() else null
+        val (text, headingFound) = withContext(Dispatchers.Default) {
+            composeQuickAdd(
+                baseText = vault.open(notebook)?.text ?: "",
+                headingPath = target.headingPath,
+                entry = "$keyword $title",
+                keywords = orgKeywords,
+                priority = priority,
+                date = date,
+                id = newId,
+                createdAt = if (settings.addCreatedToNewNotes) LocalDateTime.now() else null,
+            )
+        }
+        vault.save(notebook, text)
+        app.reindexNow(notebook, text)
+        app.syncManager.requestReindex(notebook, text, "widget quick add")
+        headingFound
     }
-    vault.save(notebook, text)
-    app.reindexNow(notebook, text)
-    app.syncManager.requestReindex(notebook, text, "widget quick add")
     LedgerWidget().updateAll(app)
     return headingFound
 }

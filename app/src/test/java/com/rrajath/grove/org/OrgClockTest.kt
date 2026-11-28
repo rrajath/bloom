@@ -111,7 +111,7 @@ class OrgClockTest {
             :END:
             """.trimIndent(),
         )
-        assertEquals(90, doc.clockDisplayMinutes(doc.headlines[0], now = at("2026-10-30T11:30"), zone = utc))
+        assertEquals(90, OrgClock.summarize(doc, zone = utc).displayMinutes(doc.headlines[0], now = at("2026-10-30T11:30")))
     }
 
     // --- org-clock-get-sum-start ---
@@ -168,17 +168,25 @@ class OrgClockTest {
     }
 
     @Test
+    fun `clocking in on a running heading with a state switch writes only the state`() {
+        val doc = OrgParser.parse("* TODO Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n", keywords)
+        val result = OrgMutations.clockIn(doc, doc.headlines[0], at("2026-10-30T10:00"), switchTo = "NEXT")!!
+        assertTrue(result.stateOnlyChanged)
+        assertEquals("* NEXT Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n", result.text)
+    }
+
+    @Test
     fun `clocking in can switch the state first`() {
         val doc = OrgParser.parse("* TODO Task\n", keywords)
         assertEquals(
             "* NEXT Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n",
-            OrgMutations.clockIn(doc, doc.headlines[0], at("2026-10-30T09:00"), switchTo = "NEXT"),
+            OrgMutations.clockIn(doc, doc.headlines[0], at("2026-10-30T09:00"), switchTo = "NEXT")?.text,
         )
         // Already in that state: only the clock line.
         val next = OrgParser.parse("* NEXT Task\n", keywords)
         assertEquals(
             "* NEXT Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n",
-            OrgMutations.clockIn(next, next.headlines[0], at("2026-10-30T09:00"), switchTo = "NEXT"),
+            OrgMutations.clockIn(next, next.headlines[0], at("2026-10-30T09:00"), switchTo = "NEXT")?.text,
         )
     }
 
