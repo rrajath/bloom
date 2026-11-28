@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,13 +62,36 @@ fun ReadClockChip(
     val running = runningStart != null
     val fg = if (running) c.green else c.ink2
     var confirmCancel by remember { mutableStateOf(false) }
-    // A clock that stops elsewhere while the dialog is up leaves nothing to cancel.
-    if (confirmCancel && running) {
-        ClockCancelDialog(
-            onConfirm = { confirmCancel = false; onCancel() },
-            onDismiss = { confirmCancel = false },
-        )
+    // The chip sits inside Read mode's SelectionContainer. Its long-press must not
+    // start a text selection, and the dialog's texts (another window) must not
+    // register with that container: either crashes when the selection sorts its
+    // texts ("layouts are not part of the same hierarchy").
+    DisableSelection {
+        // A clock that stops elsewhere while the dialog is up leaves nothing to cancel.
+        if (confirmCancel && running) {
+            ClockCancelDialog(
+                onConfirm = { confirmCancel = false; onCancel() },
+                onDismiss = { confirmCancel = false },
+            )
+        }
+        ChipBody(runningStart, closedMinutes, loggedMinutes, fg, onClockIn, onClockOut, onLongPress = { confirmCancel = true }, modifier)
     }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChipBody(
+    runningStart: LocalDateTime?,
+    closedMinutes: Int,
+    loggedMinutes: Int,
+    fg: Color,
+    onClockIn: () -> Unit,
+    onClockOut: () -> Unit,
+    onLongPress: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = MaterialTheme.grove
+    val running = runningStart != null
     Row(
         modifier
             .clip(ChipShape)
@@ -79,7 +103,7 @@ fun ReadClockChip(
                 onLongClickLabel = if (running) stringResource(R.string.clock_chip_action_cancel) else null,
                 // Idle it must still consume the long-press: with no handler the
                 // release counts as a tap and would clock in.
-                onLongClick = { if (running) confirmCancel = true },
+                onLongClick = { if (running) onLongPress() },
                 onClick = if (running) onClockOut else onClockIn,
             )
             .padding(horizontal = 10.dp, vertical = 4.dp)

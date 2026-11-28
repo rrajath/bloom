@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.components.clock
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -139,6 +141,29 @@ class ClockTickerLeakRobolectricTest {
         composeRule.onNodeWithTag("read_clock_chip").performTouchInput { longClick() }
         composeRule.onNodeWithTag("clock_cancel_dialog").assertDoesNotExist()
         assertEquals(1, ins)
+    }
+
+    @Test
+    fun `a long-press inside Read mode's SelectionContainer opens the dialog without crashing`() {
+        var cancels = 0
+        composeRule.setContent {
+            GroveTheme {
+                SelectionContainer {
+                    Column {
+                        Text("Body text the reader can select")
+                        ReadClockChip(
+                            runningStart = start, closedMinutes = 0, loggedMinutes = 0,
+                            onClockIn = {}, onClockOut = {}, onCancel = { cancels++ },
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("read_clock_chip").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Cancel this clock?").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel it").performClick()
+        assertEquals(1, cancels)
     }
 
     @Test
