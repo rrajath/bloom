@@ -116,7 +116,7 @@ sealed interface ClockResult {
  */
 class ClockService(
     private val vault: StateFlow<Vault?>,
-    runningRows: Flow<List<RunningClockRow>>,
+    private val runningRows: Flow<List<RunningClockRow>>,
     private val settings: SettingsSource,
     private val reindex: suspend (fileName: String, text: String) -> Unit,
     scope: CoroutineScope,
@@ -168,7 +168,7 @@ class ClockService(
         // target's own open clock is matched by its start, not its indexed
         // line, which a stale index may have wrong.
         val own = doc.clocks(target).filter { it.isRunning }.mapTo(HashSet()) { it.start }
-        val others = running.value
+        val others = runningRows.first().toRunningClocks()
             .filterNot { it.fileName == fileName && it.start in own }
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(others, fixes, switchConfirmed, at)?.let { return@locked it }
@@ -256,7 +256,7 @@ class ClockService(
         }.withOccurrences()
         val bufferStarts = buffer.headlines.flatMapTo(HashSet()) { h -> buffer.clocks(h).filter { it.isRunning }.map { it.start } }
         val batch = Batch(vault, null)
-        val onDisk = running.value
+        val onDisk = runningRows.first().toRunningClocks()
             .filterNot { (fileName == null || it.fileName == fileName) && it.start in bufferStarts }
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(inBuffer + onDisk, fixes, switchConfirmed, at)?.let { return@locked it }

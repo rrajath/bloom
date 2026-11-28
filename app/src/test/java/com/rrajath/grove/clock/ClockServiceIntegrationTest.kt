@@ -493,4 +493,24 @@ class ClockServiceIntegrationTest {
         assertNull(service.clockOutBuffer(bufferOf("* TODO Gamma\n"), 0))
         assertTrue(reindexed.isEmpty())
     }
+
+    @Test
+    fun `cold-start clockIn reads open clocks from Room even before running StateFlow emits`() = runTest {
+        store.write("work.org", "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:30]\n:END:\n* TODO Beta\n")
+        indexed()
+        // Fresh ClockService whose `running` StateFlow still holds its emptyList() seed.
+        val coldScope = CoroutineScope(kotlinx.coroutines.test.StandardTestDispatcher(testScheduler))
+        try {
+            val cold = TestClockService.create(
+                vaultFlow, db, store, settings, coldScope, keywords, now = { now },
+            )
+            assertTrue("precondition: cold StateFlow still seeded empty", cold.running.value.isEmpty())
+
+            val result = cold.clockIn("home.org", line("home.org", "Gamma"), switchConfirmed = false)
+            assertTrue("expected NeedsSwitch, got $result", result is ClockResult.NeedsSwitch)
+            assertEquals("Alpha", (result as ClockResult.NeedsSwitch).current.title)
+        } finally {
+            coldScope.cancel()
+        }
+    }
 }
