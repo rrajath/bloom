@@ -287,6 +287,23 @@ class AppViewModel(
         _captureSavedSnack.value = null
     }
 
+    private val _clockNotificationsOff = MutableStateFlow(false)
+
+    /** The one-time "Clock notifications are off" snackbar (see `ClockPermissionPrompt`) is up. */
+    val clockNotificationsOff: StateFlow<Boolean> = _clockNotificationsOff
+
+    fun showClockNotificationsOff() {
+        _clockNotificationsOff.value = true
+        viewModelScope.launch {
+            delay(6000)
+            _clockNotificationsOff.value = false
+        }
+    }
+
+    fun dismissClockNotificationsOff() {
+        _clockNotificationsOff.value = false
+    }
+
     /**
      * @param customId the heading's existing or newly-written stable id — see
      *   [com.rrajath.grove.ui.vault.DocumentViewModel.ensureStableId], which the caller

@@ -33,4 +33,32 @@ class ClockPermissionPromptTest {
 
     @Test
     fun `does not ask below Android 13, where there is no runtime prompt`() = assertFalse(ask(sdk = 32))
+
+    private val spent = fresh.copy(clockNotificationPermissionAsked = true)
+
+    private fun hint(
+        running: Boolean = true,
+        settings: com.rrajath.grove.settings.GroveSettings = spent,
+        enabled: Boolean = false,
+        askedNow: Boolean = false,
+    ) = shouldHintClockNotificationsOff(running, settings, enabled, askedNow)
+
+    @Test
+    fun `hints once notifications stay blocked after the prompt was used`() = assertTrue(hint())
+
+    @Test
+    fun `no hint before the prompt was used`() = assertFalse(hint(settings = fresh))
+
+    @Test
+    fun `no hint right after asking in this session`() = assertFalse(hint(askedNow = true))
+
+    @Test
+    fun `no hint twice`() = assertFalse(hint(settings = spent.copy(clockNotificationsOffHintShown = true)))
+
+    @Test
+    fun `no hint when notifications work or are switched off in Bloom`() {
+        assertFalse(hint(enabled = true))
+        assertFalse(hint(settings = spent.copy(clockNotification = false)))
+        assertFalse(hint(running = false))
+    }
 }

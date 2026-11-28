@@ -1331,6 +1331,22 @@ private fun GroveNavigation(
                 .navigationBarsPadding()
                 .padding(bottom = 14.dp),
         )
+        // The one-time "Clock notifications are off" hint (ClockPermissionPrompt).
+        val clockNotificationsOff by viewModel.clockNotificationsOff.collectAsStateWithLifecycle()
+        val notificationsContext = androidx.compose.ui.platform.LocalContext.current
+        GroveActionSnackbar(
+            visible = clockNotificationsOff,
+            message = stringResource(R.string.clock_snack_notifications_off),
+            actionLabel = stringResource(R.string.clock_snack_notifications_settings),
+            onAction = {
+                viewModel.dismissClockNotificationsOff()
+                com.rrajath.grove.ui.reminders.ReminderAccessIntents.openNotificationSettings(notificationsContext)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+        )
         val captureSavedSnack by viewModel.captureSavedSnack.collectAsStateWithLifecycle()
         GroveActionSnackbar(
             visible = captureSavedSnack != null,
@@ -1392,6 +1408,7 @@ private fun GroveNavigation(
     com.rrajath.grove.ui.clock.ClockPermissionPrompt(
         settings = settings,
         enabled = settings.onboardingDone && whatsNew.isEmpty() && !exactAlarmPrompt,
+        onNotificationsOff = viewModel::showClockNotificationsOff,
     )
 
     // One-time warning for a vault folder served by another app (Seafile, Nextcloud...),

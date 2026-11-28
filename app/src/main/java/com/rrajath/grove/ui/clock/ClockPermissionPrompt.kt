@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.reminders.AlarmScheduler
@@ -32,14 +33,31 @@ internal fun shouldAskClockNotificationPermission(
     sdk >= Build.VERSION_CODES.TIRAMISU && !granted
 
 /**
+ * Whether a running clock should show the one-time "Clock notifications are
+ * off" hint: the Clock notification setting is on, the app's notifications are
+ * blocked, the permission prompt was already used in an earlier session (the
+ * system won't show it again, or the user just answered it), and the hint
+ * hasn't shown before.
+ */
+internal fun shouldHintClockNotificationsOff(
+    clockRunning: Boolean,
+    settings: GroveSettings,
+    notificationsEnabled: Boolean,
+    askedThisSession: Boolean,
+): Boolean = clockRunning && settings.clockNotification && !notificationsEnabled &&
+    settings.clockNotificationPermissionAsked && !askedThisSession && !settings.clockNotificationsOffHintShown
+
+/**
  * The first clock-in without notification access shows the system permission
  * prompt, once, so the clock notification can appear. Lives at the app root
  * so every clock-in surface is covered; [enabled] holds it back while another
  * app-level dialog is up. A grant shows the clock notification right away and
- * arms reminders that were waiting on the same permission.
+ * arms reminders that were waiting on the same permission. Once the prompt is
+ * spent, a clock running with notifications blocked calls [onNotificationsOff]
+ * once (see [shouldHintClockNotificationsOff]).
  */
 @Composable
-internal fun ClockPermissionPrompt(settings: GroveSettings, enabled: Boolean) {
+internal fun ClockPermissionPrompt(settings: GroveSettings, enabled: Boolean, onNotificationsOff: () -> Unit) {
     val context = LocalContext.current
     val app = context.applicationContext as GroveApplication
     val running by app.clockService.running.collectAsStateWithLifecycle()
@@ -63,5 +81,20 @@ internal fun ClockPermissionPrompt(settings: GroveSettings, enabled: Boolean) {
         asked = true
         app.settingsRepository.markClockNotificationPermissionAsked()
         launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    // Later, with the prompt spent and notifications still blocked: say so once.
+    var hinted by remember { mutableStateOf(false) }
+    val hint = enabled && !hinted && shouldHintClockNotificationsOff(
+        clockRunning = running.isNotEmpty(),
+        settings = settings,
+        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+        askedThisSession = asked,
+    )
+    LaunchedEffect(hint) {
+        if (!hint) return@LaunchedEffect
+        hinted = true
+        app.settingsRepository.markClockNotificationsOffHintShown()
+        onNotificationsOff()
     }
 }

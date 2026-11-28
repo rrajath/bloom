@@ -114,6 +114,11 @@ data class GroveSettings(
      */
     val clockNotificationPermissionAsked: Boolean = false,
     /**
+     * The one-time "Clock notifications are off" hint was shown (a clock ran with
+     * notifications blocked after the permission prompt had been used). Device-specific: not exported.
+     */
+    val clockNotificationsOffHintShown: Boolean = false,
+    /**
      * The vault URI whose "this folder isn't on your device" warning was answered with
      * Use anyway. A different non-local folder warns again. Device-specific: not exported.
      */
@@ -429,6 +434,7 @@ class SettingsRepository(
         val exactAlarmAccessLastKnown = booleanPreferencesKey("exact_alarm_access_last_known")
         val exactAlarmPromptHandled = booleanPreferencesKey("exact_alarm_prompt_handled")
         val clockNotificationPermissionAsked = booleanPreferencesKey("clock_notification_permission_asked")
+        val clockNotificationsOffHintShown = booleanPreferencesKey("clock_notifications_off_hint_shown")
         val providerWarningAckedUri = stringPreferencesKey("provider_warning_acked_uri")
         val providerBannerDismissedUri = stringPreferencesKey("provider_banner_dismissed_uri")
         val vaultTreeUri = stringPreferencesKey("vault_tree_uri")
@@ -582,6 +588,7 @@ class SettingsRepository(
             exactAlarmAccessLastKnown = prefs[Keys.exactAlarmAccessLastKnown],
             exactAlarmPromptHandled = prefs[Keys.exactAlarmPromptHandled] ?: false,
             clockNotificationPermissionAsked = prefs[Keys.clockNotificationPermissionAsked] ?: false,
+            clockNotificationsOffHintShown = prefs[Keys.clockNotificationsOffHintShown] ?: false,
             providerWarningAckedUri = prefs[Keys.providerWarningAckedUri],
             providerBannerDismissedUri = prefs[Keys.providerBannerDismissedUri],
             vaultTreeUri = prefs[Keys.vaultTreeUri],
@@ -938,6 +945,10 @@ class SettingsRepository(
 
     suspend fun markClockNotificationPermissionAsked() {
         editSettings { it[Keys.clockNotificationPermissionAsked] = true }
+    }
+
+    suspend fun markClockNotificationsOffHintShown() {
+        editSettings { it[Keys.clockNotificationsOffHintShown] = true }
     }
 
     /**

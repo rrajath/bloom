@@ -163,6 +163,10 @@
     <string name="clock_snack_clocked_out_after">Clocked out after %1$s</string>
     <!-- The running clock was stopped without logging any time. -->
     <string name="clock_snack_canceled">Clock canceled</string>
+    <!-- One-time snackbar when a clock runs but the app's notifications are blocked, so its notification can't show. -->
+    <string name="clock_snack_notifications_off">Clock notifications are off</string>
+    <!-- The action on clock_snack_notifications_off: opens the app's notification settings. -->
+    <string name="clock_snack_notifications_settings">Settings</string>
     <!-- Clock in on a heading whose clock already runs: nothing changes. -->
     <string name="clock_toast_continues">Clock continues</string>
     <string name="clock_toast_changed_on_disk">That clock changed on disk; reloaded</string>
