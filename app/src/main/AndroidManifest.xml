@@ -440,7 +440,7 @@
         <receiver
             android:name=".widget.ClockWidgetReceiver"
             android:exported="true"
-            android:label="Clock">
+            android:label="@string/clock_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

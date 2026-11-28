@@ -13,7 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.glance.GlanceId
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
@@ -35,7 +38,6 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
-import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -102,13 +104,13 @@ private fun ClockTile(context: Context, colors: GroveColors, clock: RunningClock
             .padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "◷",
-            style = TextStyle(
-                color = ColorProvider(if (clock != null) colors.accent else colors.ink3),
-                fontSize = 17.sp,
-                fontFamily = FontFamily.Monospace,
-            ),
+        // Vector drawables, not "◷" / "◼" text: launcher fonts may lack those
+        // glyphs (the same tofu problem as the Capture widget's mark).
+        Image(
+            provider = ImageProvider(R.drawable.ic_clock_timer),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(ColorProvider(if (clock != null) colors.accent else colors.ink3)),
+            modifier = GlanceModifier.size(18.dp),
         )
         Spacer(GlanceModifier.width(10.dp))
         if (clock == null) {
@@ -143,7 +145,12 @@ private fun RowScope.RunningClockContent(context: Context, colors: GroveColors, 
             .semantics { contentDescription = context.getString(R.string.widget_clock_out) },
         contentAlignment = Alignment.Center,
     ) {
-        Text("◼", style = TextStyle(color = ColorProvider(colors.accent), fontSize = 16.sp, fontFamily = FontFamily.Monospace))
+        Image(
+            provider = ImageProvider(R.drawable.ic_clock_stop),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(ColorProvider(colors.accent)),
+            modifier = GlanceModifier.size(20.dp),
+        )
     }
 }
 

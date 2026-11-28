@@ -3,6 +3,8 @@
     <!-- Home-screen widget picker descriptions (res/xml widget info). -->
     <string name="widget_description">One-tap capture into your org notes</string>
     <string name="ledger_widget_description">Agenda ledger: overdue and upcoming tasks grouped by day</string>
+    <!-- Widget picker name of the Clock widget (AndroidManifest ClockWidgetReceiver). -->
+    <string name="clock_widget_label">Clock</string>
     <string name="clock_widget_description">The running org clock, with a button to clock out</string>
 
     <!-- Capture widget (widget/CaptureWidget.kt): the label on the one-tap capture pill. -->
