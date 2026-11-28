@@ -427,14 +427,17 @@ object OrgMutations {
 
     /**
      * Delete [h]'s clock line at [line], and its `:LOGBOOK:` drawer with it when
-     * nothing else is left between the markers, as `org-remove-empty-drawer-at`
-     * does (a drawer holding even a blank line still has contents, so it stays).
+     * only blank lines are left between the markers, as `org-remove-empty-drawer-at`
+     * does (Org counts a whitespace-only drawer as empty; golden
+     * `cancel-blank-line-drawer`).
      */
     private fun removeClockLine(doc: OrgDocument, h: OrgHeadline, line: Int): String {
         val drawer = headingDrawerRange(doc, h, ":LOGBOOK:")?.takeIf { line in it }
         val lines = doc.lines.toMutableList()
-        if (drawer != null && drawer.last - drawer.first == 2) {
-            repeat(3) { lines.removeAt(drawer.first) }
+        val emptyAfter = drawer != null &&
+            (drawer.first + 1 until drawer.last).all { it == line || doc.lines[it].isBlank() }
+        if (drawer != null && emptyAfter) {
+            repeat(drawer.last - drawer.first + 1) { lines.removeAt(drawer.first) }
         } else {
             lines.removeAt(line)
         }

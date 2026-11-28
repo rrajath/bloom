@@ -1,6 +1,8 @@
 package com.rrajath.grove.org
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -65,12 +67,46 @@ class OrgClockGoldenTest {
         }
     }
 
+    /**
+     * Deviation E2, documented rather than matched: clocking in on a heading
+     * whose clock is still open. Org with `org-clock-in-resume nil` (its
+     * default) writes a second open CLOCK line above the first; Bloom resumes
+     * the open line and changes nothing, so the file never holds two open
+     * clocks on one heading.
+     */
+    @Test
+    fun `clocking in on an open clock resumes it where Org writes a second line (E2)`() {
+        val input = resource("resume-open-clock.org")
+        val org = resource("resume-open-clock.expected.org")
+        assertEquals("Org's golden has two open CLOCK lines", 2, Regex("^CLOCK: \\[[^\\]]*\\]$", RegexOption.MULTILINE).findAll(org).count())
+
+        val doc = OrgParser.parse(input, keywords)
+        val result = OrgMutations.clockIn(doc, doc.headlines.single { it.title == "Task" }, time("2026-10-30T10:00"))
+        assertNull("Bloom resumes the open clock: nothing to write", result)
+        assertNotEquals(org, input)
+    }
+
+    /**
+     * A documented deviation: clock in then cancel on the last heading of a file
+     * with no trailing newline. Org's clock-in adds a newline at EOF that the
+     * cancel leaves behind; Bloom gives back the file byte for byte.
+     */
+    @Test
+    fun `cancel at the end of a file without a newline restores it, where Org adds one`() {
+        val input = resource("cancel-eof-no-newline.org")
+        assertEquals(input + "\n", resource("cancel-eof-no-newline.expected.org"))
+        assertEquals(input, run(input))
+    }
+
     private companion object {
         val ZONE: ZoneId = ZoneId.of("America/New_York")
 
         val CASES = listOf(
             "adapt-indentation",
+            "cancel-blank-line-drawer",
+            "cancel-child-heading",
             "cancel-drops-drawer",
+            "cancel-indented-drawer",
             "cancel-keeps-drawer",
             "dst-spring-forward",
             "existing-logbook",

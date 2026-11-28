@@ -36,20 +36,13 @@ class ClockActionReceiver : BroadcastReceiver() {
             }
             return
         }
-        val clock = clockFrom(intent) ?: return
-        val lineHint = intent.getIntExtra(EXTRA_LINE, -1)
+        if (clockFrom(intent) == null) return
         val pending = goAsync()
         app.appScope.launch {
             try {
-                val result = when (intent.action) {
-                    ACTION_CLOCK_OUT -> app.clockService.clockOut(clock, lineHint = lineHint)
-                    ACTION_CANCEL -> app.clockService.cancel(clock, lineHint = lineHint)
-                    else -> null
-                }
-                if (result == ClockResult.NotFound) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.clock_toast_already_stopped), Toast.LENGTH_SHORT).show()
-                    }
+                val toast = perform(app.clockService, intent) ?: return@launch
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, context.getString(toast), Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 pending.finish()
@@ -72,8 +65,26 @@ class ClockActionReceiver : BroadcastReceiver() {
                 .putExtra(EXTRA_LINE, clock.lineIndex)
                 .putExtra(EXTRA_START, clock.start.toString())
 
+        /**
+         * Run [intent]'s Clock out or Cancel through [service], which may be a
+         * cold one (the broadcast started the process: nothing collected yet,
+         * the vault maybe still coming up), so the clock is found by its
+         * [ClockId] in the file. The string to toast, or null: only a clock
+         * that is gone (closed elsewhere first) says so.
+         */
+        internal suspend fun perform(service: ClockService, intent: Intent): Int? {
+            val clock = clockFrom(intent) ?: return null
+            val lineHint = intent.getIntExtra(EXTRA_LINE, -1)
+            val result = when (intent.action) {
+                ACTION_CLOCK_OUT -> service.clockOut(clock, lineHint = lineHint)
+                ACTION_CANCEL -> service.cancel(clock, lineHint = lineHint)
+                else -> return null
+            }
+            return if (result == ClockResult.NotFound) R.string.clock_toast_already_stopped else null
+        }
+
         /** The clock an action names: its file and start stamp; the line extra is only a hint. */
-        private fun clockFrom(intent: Intent): ClockId? {
+        internal fun clockFrom(intent: Intent): ClockId? {
             val file = intent.getStringExtra(EXTRA_FILE) ?: return null
             val start = intent.getStringExtra(EXTRA_START)
                 ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null

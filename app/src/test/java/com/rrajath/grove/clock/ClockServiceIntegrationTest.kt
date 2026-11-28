@@ -267,6 +267,35 @@ class ClockServiceIntegrationTest {
         assertTrue(service.running.value.isEmpty())
     }
 
+    @Test
+    fun `a clock-out state switch that auto-archives writes both files with undo for each`() = runTest {
+        store.write("archive.org", "#+TITLE: Archive\n")
+        settings.update {
+            it.copy(clockOutState = "DONE", autoArchiveDoneItems = true, autoArchiveFile = "archive.org")
+        }
+        indexed()
+        clockIn("home.org", "Gamma")
+        val homeBefore = store.read("home.org")
+        reindexed.clear()
+
+        now = LocalDateTime.parse("2026-10-30T09:20")
+        val result = service.clockOut(service.running.value.single()) as ClockResult.Done
+        advanceUntilIdle()
+
+        assertTrue("Gamma left home.org", doc("home.org").headlines.none { it.title == "Gamma" })
+        val archive = doc("archive.org")
+        val gamma = archive.headlines.single { it.title == "Gamma" }
+        assertEquals("DONE", gamma.keyword)
+        assertEquals("the closed clock moved with it", 20, archive.clockedMinutes(gamma))
+        assertTrue(service.running.value.isEmpty())
+
+        val befores = result.writes.associate { it.fileName to it.before }
+        assertEquals(setOf("home.org", "archive.org"), befores.keys)
+        assertEquals(homeBefore, befores["home.org"])
+        assertEquals("#+TITLE: Archive\n", befores["archive.org"])
+        assertEquals("each written file reindexed once", listOf("archive.org", "home.org"), reindexed.sorted())
+    }
+
     // --- switch confirmation ---------------------------------------------
 
     @Test
