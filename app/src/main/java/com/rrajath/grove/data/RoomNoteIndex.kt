@@ -56,8 +56,9 @@ class RoomNoteIndex(
     ) {
         val doc = OrgParser.parse(text, keywords())
         val inheritedTagsAll = doc.inheritedTagsAll()
-        // Skip the clock pass for the (common) file with no CLOCK lines at all.
-        val clockSummary = doc.clockSummary.takeIf { doc.clockIndex.any { it.isNotEmpty() } }
+        // Skip the clock scan/summary pass for the (common) file with no CLOCK lines at all.
+        val hasClockLine = text.contains("CLOCK:")
+        val clockSummary = if (hasClockLine) doc.clockSummary else null
         val indexedAt = java.time.LocalDateTime.now()
         val notes = doc.headlines.mapIndexed { i, h ->
             NoteEntity(
@@ -83,7 +84,11 @@ class RoomNoteIndex(
                 lastModified = lastModified,
                 dirProperty = h.attachDirProperty(),
                 propertyKeys = joinPropertyKeys(h.properties.keys),
-                clockStart = doc.clocks(h).filter { it.isRunning }.maxOfOrNull { it.start!! }?.toString(),
+                clockStart = if (hasClockLine) {
+                    doc.clocks(h).filter { it.isRunning }.maxOfOrNull { it.start!! }?.toString()
+                } else {
+                    null
+                },
                 clockedMinutes = clockSummary?.modeLineClosedMinutes(h, indexedAt) ?: 0,
             )
         } + introNote(doc, fileName, lastModified)
