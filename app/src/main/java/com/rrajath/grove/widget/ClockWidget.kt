@@ -8,7 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -17,10 +20,13 @@ import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionSendBroadcast
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
@@ -30,9 +36,10 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
-import androidx.glance.layout.RowScope
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
@@ -60,13 +67,20 @@ import kotlinx.coroutines.flow.map
 import java.time.ZoneId
 
 /**
- * Home-screen "Clock" widget: the running clock's heading and its time so far,
- * with a stop button, or "Not clocked in". The open clocks are collected from
- * the index inside the composition, as [LedgerWidget] collects its rows (see
- * its doc for why that placement matters); the elapsed time is a RemoteViews
- * Chronometer, which the launcher advances itself.
+ * Home-screen "Clock in/out" widget: the running clock's heading and its time
+ * so far, with Clock out and Cancel, or "Not clocked in". The open clocks are
+ * collected from the index inside the composition, as [LedgerWidget] collects
+ * its rows (see its doc for why that placement matters); the elapsed time is a
+ * RemoteViews Chronometer, which the launcher advances itself.
+ *
+ * The layout follows the widget's size ([SizeMode.Responsive]): one row when it
+ * is one cell tall (the title only when there is width for it, icon-only
+ * buttons), two rows when taller (title, then the time and the buttons, labeled
+ * when wide enough).
  */
 class ClockWidget : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(COMPACT, COMPACT_WIDE, TALL, TALL_WIDE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as GroveApplication
@@ -81,13 +95,37 @@ class ClockWidget : GlanceAppWidget() {
             // Light/Dark/System like the Agenda widget: System follows the phone's night mode.
             val systemIsDark by app.systemNightMode.collectAsState()
             val theme = settings.themeSelection.resolve(systemIsDark, systemDarkThemeSupported)
-            ClockTile(context, groveColorsFor(theme), clocks.firstOrNull())
+            ClockTile(context, groveColorsFor(theme), clocks.firstOrNull(), ClockWidgetLayout.of(LocalSize.current))
         }
+    }
+
+    companion object {
+        /** The default 2x1 tile. */
+        val COMPACT = DpSize(110.dp, 57.dp)
+        val COMPACT_WIDE = DpSize(ClockWidgetLayout.WIDE_MIN, 57.dp)
+        val TALL = DpSize(110.dp, ClockWidgetLayout.TALL_MIN)
+        val TALL_WIDE = DpSize(ClockWidgetLayout.WIDE_MIN, ClockWidgetLayout.TALL_MIN)
+    }
+}
+
+/**
+ * Which arrangement a widget of a given size gets. [tall]: two rows (title, then
+ * time and buttons). [wide]: the compact row has room for the title, the tall
+ * one for button labels.
+ */
+internal data class ClockWidgetLayout(val tall: Boolean, val wide: Boolean) {
+    companion object {
+        /** Two launcher cells tall, give or take the launcher's padding. */
+        val TALL_MIN = 100.dp
+        /** Room for the title beside the time and two buttons, or for two labeled buttons. */
+        val WIDE_MIN = 220.dp
+
+        fun of(size: DpSize): ClockWidgetLayout = ClockWidgetLayout(tall = size.height >= TALL_MIN, wide = size.width >= WIDE_MIN)
     }
 }
 
 @Composable
-private fun ClockTile(context: Context, colors: GroveColors, clock: RunningClock?) {
+private fun ClockTile(context: Context, colors: GroveColors, clock: RunningClock?, layout: ClockWidgetLayout) {
     val open = if (clock != null) {
         val noteId = Routes.encode(NoteRef(clock.fileName, clock.lineIndex).encode())
         Intent(Intent.ACTION_VIEW, DeepLinks.note(noteId, mode = "read", isNew = false).toUri())
@@ -95,61 +133,156 @@ private fun ClockTile(context: Context, colors: GroveColors, clock: RunningClock
     } else {
         Intent(context, MainActivity::class.java)
     }
-    Row(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(17.dp)
-            .background(ColorProvider(colors.surface))
-            .clickable(actionStartActivity(open))
-            .padding(start = 14.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Vector drawables, not "◷" / "◼" text: launcher fonts may lack those
-        // glyphs (the same tofu problem as the Capture widget's mark).
-        Image(
-            provider = ImageProvider(R.drawable.ic_clock_timer),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(ColorProvider(if (clock != null) colors.green else colors.ink3)),
-            modifier = GlanceModifier.size(18.dp),
-        )
-        Spacer(GlanceModifier.width(10.dp))
-        if (clock == null) {
+    val tile = GlanceModifier
+        .fillMaxSize()
+        .cornerRadius(17.dp)
+        .background(ColorProvider(colors.surface))
+        .clickable(actionStartActivity(open))
+    when {
+        clock == null -> Row(
+            tile.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TimerMark(colors.ink3)
+            Spacer(GlanceModifier.width(10.dp))
             Text(
                 context.getString(R.string.widget_clock_not_clocked_in),
+                maxLines = 1,
                 style = TextStyle(color = ColorProvider(colors.ink3), fontSize = 13.5.sp),
                 modifier = GlanceModifier.defaultWeight(),
             )
-        } else {
-            RunningClockContent(context, colors, clock)
+        }
+        layout.tall -> Column(
+            tile.padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TimerMark(colors.green)
+                Spacer(GlanceModifier.width(10.dp))
+                Title(clock, colors, GlanceModifier.defaultWeight())
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(GlanceModifier.defaultWeight()) { Chronometer(context, clock, colors) }
+                ClockButtons(context, colors, clock, labeled = layout.wide)
+            }
+        }
+        else -> Row(
+            tile.padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TimerMark(colors.green)
+            Spacer(GlanceModifier.width(10.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                if (layout.wide) Title(clock, colors)
+                Chronometer(context, clock, colors)
+            }
+            ClockButtons(context, colors, clock, labeled = false)
         }
     }
 }
 
-/** The running clock's title, elapsed time and stop button. */
+/**
+ * Vector drawables, not "◷" / "◼" text: launcher fonts may lack those glyphs
+ * (the same tofu problem as the Capture widget's mark).
+ */
 @Composable
-private fun RowScope.RunningClockContent(context: Context, colors: GroveColors, clock: RunningClock) {
-    Column(GlanceModifier.defaultWeight()) {
-        Text(
-            orgInlinePlainText(clock.title),
-            maxLines = 1,
-            style = TextStyle(color = ColorProvider(colors.ink), fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
-        )
-        val chronometer = remember(clock.start, colors) { chronometerViews(context, clock, colors) }
-        AndroidRemoteViews(chronometer)
+private fun TimerMark(tint: Color) {
+    Image(
+        provider = ImageProvider(R.drawable.ic_clock_timer),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(ColorProvider(tint)),
+        modifier = GlanceModifier.size(18.dp),
+    )
+}
+
+@Composable
+private fun Title(clock: RunningClock, colors: GroveColors, modifier: GlanceModifier = GlanceModifier) {
+    Text(
+        orgInlinePlainText(clock.title),
+        maxLines = 1,
+        style = TextStyle(color = ColorProvider(colors.ink), fontSize = 13.5.sp, fontWeight = FontWeight.Medium),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun Chronometer(context: Context, clock: RunningClock, colors: GroveColors) {
+    val chronometer = remember(clock.start, colors) { chronometerViews(context, clock, colors) }
+    AndroidRemoteViews(chronometer)
+}
+
+/**
+ * Clock out and Cancel, through [ClockActionReceiver] as the notification's buttons
+ * are. Icon-only: 40dp targets (12dp radius), the filled stop in `green` and the
+ * close in `red`. [labeled]: the app's button colors, Clock out `greenInk` on
+ * `green` and Cancel `red` on `surface2`, 6dp apart.
+ */
+@Composable
+private fun ClockButtons(context: Context, colors: GroveColors, clock: RunningClock, labeled: Boolean) {
+    val out = actionSendBroadcast(ClockActionReceiver.intent(context, ClockActionReceiver.ACTION_CLOCK_OUT, clock))
+    val cancel = actionSendBroadcast(ClockActionReceiver.intent(context, ClockActionReceiver.ACTION_CANCEL, clock))
+    if (labeled) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LabeledButton(
+                R.drawable.ic_clock_stop, context.getString(R.string.widget_clock_out),
+                fg = colors.greenInk, bg = colors.green, onClick = out,
+            )
+            Spacer(GlanceModifier.width(6.dp))
+            LabeledButton(
+                R.drawable.ic_clock_cancel, context.getString(R.string.widget_clock_cancel),
+                fg = colors.red, bg = colors.surface2, onClick = cancel,
+            )
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(R.drawable.ic_clock_stop, context.getString(R.string.widget_clock_out), colors.green, 20.dp, out)
+            IconButton(R.drawable.ic_clock_cancel, context.getString(R.string.widget_clock_cancel_description), colors.red, 18.dp, cancel)
+        }
     }
+}
+
+@Composable
+private fun IconButton(icon: Int, description: String, tint: Color, iconSize: Dp, onClick: Action) {
     Box(
         modifier = GlanceModifier
             .size(40.dp)
             .cornerRadius(12.dp)
-            .clickable(actionSendBroadcast(ClockActionReceiver.intent(context, ClockActionReceiver.ACTION_CLOCK_OUT, clock)))
-            .semantics { contentDescription = context.getString(R.string.widget_clock_out) },
+            .clickable(onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            provider = ImageProvider(R.drawable.ic_clock_stop),
+            provider = ImageProvider(icon),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(ColorProvider(colors.green)),
-            modifier = GlanceModifier.size(20.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(tint)),
+            modifier = GlanceModifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+private fun LabeledButton(icon: Int, label: String, fg: Color, bg: Color, onClick: Action) {
+    Row(
+        modifier = GlanceModifier
+            .height(34.dp)
+            .cornerRadius(10.dp)
+            .background(ColorProvider(bg))
+            .clickable(onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            provider = ImageProvider(icon),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(ColorProvider(fg)),
+            modifier = GlanceModifier.size(15.dp),
+        )
+        Spacer(GlanceModifier.width(5.dp))
+        Text(
+            label,
+            maxLines = 1,
+            style = TextStyle(color = ColorProvider(fg), fontSize = 12.sp, fontWeight = FontWeight.Medium),
         )
     }
 }

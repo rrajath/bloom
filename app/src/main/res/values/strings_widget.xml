@@ -4,8 +4,8 @@
     <string name="widget_description">One-tap capture into your org notes</string>
     <string name="ledger_widget_description">Agenda ledger: overdue and upcoming tasks grouped by day</string>
     <!-- Widget picker name of the Clock widget (AndroidManifest ClockWidgetReceiver). -->
-    <string name="clock_widget_label">Clock</string>
-    <string name="clock_widget_description">The running org clock, with a button to clock out</string>
+    <string name="clock_widget_label">Clock in/out</string>
+    <string name="clock_widget_description">The running org clock, with buttons to clock out or cancel</string>
 
     <!-- Capture widget (widget/CaptureWidget.kt): the label on the one-tap capture pill. -->
     <string name="widget_capture_label">Capture</string>
@@ -76,8 +76,12 @@
 
     <!-- Clock widget (widget/ClockWidget.kt): shown when no org clock is running. -->
     <string name="widget_clock_not_clocked_in">Not clocked in</string>
-    <!-- Screen reader label for the widget's stop button. -->
+    <!-- The widget's stop button: its label on a tall widget, its screen reader label otherwise. -->
     <string name="widget_clock_out">Clock out</string>
+    <!-- Label on a tall widget's cancel button: stops the clock without logging any time. -->
+    <string name="widget_clock_cancel">Cancel</string>
+    <!-- Screen reader label for the widget's cancel button. -->
+    <string name="widget_clock_cancel_description">Cancel clock</string>
 
     <!-- Running-clock notification (clock/ClockNotification.kt). The channel name shows in
          Android's notification settings for the app. -->

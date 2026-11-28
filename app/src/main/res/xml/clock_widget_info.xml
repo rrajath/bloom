@@ -8,8 +8,8 @@
     android:targetCellWidth="2"
     android:targetCellHeight="1"
     android:maxResizeWidth="360dp"
-    android:maxResizeHeight="57dp"
-    android:resizeMode="horizontal"
+    android:maxResizeHeight="130dp"
+    android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
     android:description="@string/clock_widget_description" />
