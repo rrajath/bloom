@@ -150,6 +150,13 @@ data class NoteEntity(
      * this column only lets the app find it without opening every file.
      */
     val clockStart: String? = null,
+    /**
+     * The heading's closed clocked minutes as the mode line totals them
+     * (`ClockSummary.modeLineClosedMinutes`: its subtree, all time or since
+     * `LAST_REPEAT`), as of indexing. The running clock's session is not in it.
+     * Lets the Agenda show a logged total without opening the file.
+     */
+    val clockedMinutes: Int = 0,
 )
 
 /**
@@ -346,6 +353,8 @@ data class PlannedNoteRow(
     val lastModified: Long,
     val orgId: String? = null,
     val customId: String? = null,
+    /** See [NoteEntity.clockedMinutes]. */
+    val clockedMinutes: Int = 0,
 )
 
 /** A heading with an open clock: [IndexDao.runningClocks]' projection. */
@@ -513,7 +522,7 @@ abstract class IndexDao {
     @Query(
         "SELECT fileName, lineIndex, title, keyword, priority, tags, inheritedTags, " +
             "scheduled, deadline, closed, activeTimestamps, createdAt, isDone, lastModified, " + // i18n: SQL
-            "orgId, customId " + // i18n: SQL
+            "orgId, customId, clockedMinutes " + // i18n: SQL
             "FROM notes WHERE scheduled IS NOT NULL OR deadline IS NOT NULL " +
             "OR activeTimestamps IS NOT NULL"
     )
@@ -753,6 +762,10 @@ interface ReminderDao {
     // line, indexed) so the app finds the running clock without opening every
     // file. Destructive migration drops the rebuildable index; the next sync
     // repopulates it from the .org files, no file data touched.
+    // v24: added NoteEntity.clockedMinutes (the heading's closed mode-line
+    // clock total, computed at index time) so the Agenda shows a logged total
+    // without reading files. Destructive migration drops the rebuildable index;
+    // the next sync repopulates it from the .org files, no file data touched.
     // v21: added NoteEntity.propertyKeys / NotebookEntity.propertyKeys (the
     // keys of each heading's or file's property drawer, so the editor can
     // suggest property keys ranked by how often the vault uses them).
@@ -819,7 +832,7 @@ interface ReminderDao {
     // v5: added NotebookEntity.isIndexed (stub vs fully-parsed notebook rows);
     // v4: added NotebookEntity.title (cached #+TITLE: preamble value). Destructive
     // migration drops the index so the next sync rebuilds it from the .org files.
-    version = 23,
+    version = 24,
     exportSchema = false,
 )
 abstract class GroveDatabase : RoomDatabase() {

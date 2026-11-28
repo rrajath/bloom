@@ -266,16 +266,20 @@ private fun ClockCancelButton(label: String?, testTag: String, onClick: () -> Un
  * clock: a 6dp pulsing dot and the session as `mm:ss`, or `h:mm:ss` past an hour.
  */
 @Composable
-fun LiveClockPill(start: LocalDateTime, modifier: Modifier = Modifier) {
+fun LiveClockPill(
+    start: LocalDateTime,
+    modifier: Modifier = Modifier,
+    description: String = stringResource(R.string.notebooks_clock_pill),
+    testTag: String = "notebook_clock_pill",
+) {
     val c = MaterialTheme.grove
-    val description = stringResource(R.string.notebooks_clock_pill)
     Row(
         modifier
             .clip(PillShape)
             .background(c.accentSoft)
             .padding(horizontal = 7.dp, vertical = 2.dp)
             .semantics { contentDescription = description }
-            .testTag("notebook_clock_pill"),
+            .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

@@ -65,6 +65,7 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.NoteRef
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 
 /** Navigation drawer per design spec §3. */
 @Composable
@@ -165,6 +166,12 @@ fun GroveDrawerContent(
                         DrawerItem(
                             icon = favoriteIcon(), label = fav.title, active = false,
                             onLongClick = { favMenuTarget = fav },
+                            // Static: the clock card above already ticks.
+                            badge = if (clock?.clock?.let { it.fileName == fav.fileName && it.lineIndex == fav.lineIndex } == true) {
+                                { RunningClockMark(15.dp, c.accent, contentDescription = stringResource(R.string.clock_clocked_in)) }
+                            } else {
+                                null
+                            },
                         ) { onNavigate(Routes.note(NoteRef(fav.fileName, fav.lineIndex, fav.customId).encode())) }
                         DrawerActionMenu(
                             expanded = favMenuTarget == fav,

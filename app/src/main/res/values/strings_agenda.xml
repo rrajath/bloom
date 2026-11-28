@@ -106,4 +106,6 @@
         <item quantity="one">in %dd</item>
         <item quantity="other">in %dd</item>
     </plurals>
+    <!-- Screen reader text for an Agenda row's clocked total; %1$s is h:mm ("1:20"). -->
+    <string name="agenda_clock_logged">%1$s logged</string>
 </resources>

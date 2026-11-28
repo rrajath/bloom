@@ -171,6 +171,15 @@
     <!-- A running clock's live figure: %1$s is this session as h:mm:ss ("0:25:13"), %2$s the
          heading's clocked total as h:mm ("1:40"). -->
     <string name="clock_figure">%1$s · %2$s</string>
+    <!-- Read mode clock chip, running: the heading's clocked total after the live session timer.
+         %1$s is h:mm ("1:40"). -->
+    <string name="clock_chip_total">· %1$s total</string>
+    <!-- Read mode clock chip, idle: time already clocked into the heading; %1$s is h:mm ("1:20"). -->
+    <string name="clock_chip_logged">%1$s logged</string>
+    <!-- Read mode clock chip, idle with no clocked time. Tapping it opens the heading's sheet. -->
+    <string name="clock_chip_clock_in">Clock in</string>
+    <!-- Screen reader action for tapping the Read mode clock chip. -->
+    <string name="clock_chip_open">Open time tracking</string>
     <!-- Screen reader label for the timer mark on a heading whose clock is running. -->
     <string name="clock_clocked_in">Clocked in</string>
 

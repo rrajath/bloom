@@ -28,6 +28,8 @@ data class NoteMeta(
     /** The heading's own `:ID:` and `:CUSTOM_ID:`, for `id.` searches. */
     val orgId: String? = null,
     val customId: String? = null,
+    /** Closed mode-line clock minutes at index time (see `NoteEntity.clockedMinutes`). */
+    val clockedMinutes: Int = 0,
 ) {
     // Parsed once per instance; matching, sorting, and the agenda view would
     // otherwise re-run the timestamp regex per comparison / per agenda day.

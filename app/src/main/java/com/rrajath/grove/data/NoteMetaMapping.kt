@@ -25,6 +25,7 @@ fun NoteEntity.toNoteMeta() = NoteMeta(
     searchText = title + "\n" + body,
     orgId = orgId,
     customId = customId,
+    clockedMinutes = clockedMinutes,
 )
 
 /**
@@ -50,4 +51,5 @@ fun PlannedNoteRow.toNoteMeta() = NoteMeta(
     searchText = title,
     orgId = orgId,
     customId = customId,
+    clockedMinutes = clockedMinutes,
 )

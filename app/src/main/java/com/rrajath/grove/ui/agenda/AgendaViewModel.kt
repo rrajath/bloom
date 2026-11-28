@@ -10,13 +10,11 @@ import com.rrajath.grove.attach.FileRewrite
 import com.rrajath.grove.attach.FollowAction
 import com.rrajath.grove.attach.rewritesFor
 import com.rrajath.grove.clock.ClockFix
-import com.rrajath.grove.ui.clock.ClockAction
-import com.rrajath.grove.ui.clock.ClockActions
+import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
-import com.rrajath.grove.clock.ClockId
-import com.rrajath.grove.data.NoteKey
 import com.rrajath.grove.data.GroveDatabase
+import com.rrajath.grove.data.NoteKey
 import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgDocument
@@ -35,6 +33,8 @@ import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.sync.SyncTrigger
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
@@ -43,6 +43,27 @@ import com.rrajath.grove.ui.vault.headlineAtLine
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
+import kotlin.math.abs
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -50,24 +71,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.math.abs
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.persistentSetOf
-import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Which theme color one meta chip on an agenda row renders in. */
 enum class AgendaMetaTone { NORMAL, MUTED, DANGER, TAG, EVENT }
@@ -109,6 +112,8 @@ data class AgendaRow(
      * actions still run on the heading and its stored stamps.
      */
     val previewKind: PlanningKind? = null,
+    /** Closed clocked minutes from the index, for the idle row's quiet logged total. */
+    val clockedMinutes: Int = 0,
 )
 
 /**
@@ -251,6 +256,11 @@ class AgendaViewModel(
     val clocking: StateFlow<ImmutableSet<NoteKey>> = clockService.running
         .map { clocks -> clocks.map { NoteKey(it.fileName, it.lineIndex) }.toImmutableSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), persistentSetOf())
+
+    /** Each open clock's start, by index key: the running row's ticking badge. */
+    val clockStarts: StateFlow<ImmutableMap<NoteKey, LocalDateTime>> = clockService.running
+        .map { clocks -> clocks.associate { NoteKey(it.fileName, it.lineIndex) to it.start }.toImmutableMap() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), persistentMapOf())
 
     /** The switch and resolve dialogs a row's clock-in waits on; shown by `ClockDialogsHost`. */
     val clockActions = ClockActions()
@@ -877,6 +887,7 @@ class AgendaViewModel(
                     deadlineTs = deadlineTs,
                     activeTs = activeTs,
                     activeTimestamps = allActive,
+                    clockedMinutes = m.clockedMinutes,
                 )
             }
 
@@ -938,6 +949,7 @@ class AgendaViewModel(
                     deadlineTs = deadlineTs,
                     activeTimestamps = allActive,
                     previewKind = (placement as? RowPlacement.Repeat)?.kind,
+                    clockedMinutes = m.clockedMinutes,
                 )
             }
 
@@ -1026,6 +1038,7 @@ class AgendaViewModel(
                 scheduledTs = scheduledTs,
                 deadlineTs = deadlineTs,
                 activeTimestamps = allActive,
+                clockedMinutes = m.clockedMinutes,
             )
         }
     }

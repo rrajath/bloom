@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.screens
 
 import com.rrajath.grove.ui.components.clock.RunningClockMark
+import com.rrajath.grove.ui.components.clock.ReadClockChip
 import com.rrajath.grove.ui.components.clock.ClockControl
 import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.ClipData
@@ -112,7 +113,6 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.runningClock
-import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.ui.components.rememberMinuteTicker
 import com.rrajath.grove.settings.FontSizePreference
@@ -457,6 +457,7 @@ fun ReadNoteScreen(
                             favorites = favorites,
                             repeatAdvance = repeatAdvance,
                             onRepeatAdvanceShown = viewModel::clearRepeatAdvanced,
+                            onOpenClockSheet = { metadataOpen = true },
                         )
                         }
                         }
@@ -801,6 +802,8 @@ private fun NoteContent(
     repeatAdvance: RepeatAdvance? = null,
     /** [repeatAdvance] has been flashed; the arg is its id. */
     onRepeatAdvanceShown: (Long) -> Unit = {},
+    /** The clock chip was tapped: open the heading's sheet (its clock strip). */
+    onOpenClockSheet: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     // Marking a recurring task done keeps its keyword and only moves the date,
@@ -946,18 +949,23 @@ private fun NoteContent(
                         // renders first here too, matching edit mode's line order.
                         // Both chips share a row and wrap to a second line only if
                         // they don't fit side by side.
-                        // Clocked time, `org-clock-display`'s all-time subtree total,
-                        // ticking while a clock runs in the subtree.
-                        // One summary per parse, shared by every heading on screen.
-                        val clockRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
-                        val clockNow = if (clockRunning) rememberMinuteTicker() else null
-                        val clockedMinutes = remember(doc, headline, clockNow) {
-                            doc.clockSummary.displayMinutes(headline, clockNow ?: java.time.LocalDateTime.now())
+                        // The clock chip (always shown, so this row always is): the
+                        // heading's own running clock ticks each second in its leaf;
+                        // idle, it shows the mode-line total, refreshed each minute
+                        // while a clock runs further down the subtree. One summary
+                        // per parse, shared by every heading on screen.
+                        val ownClockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
+                        val subtreeRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
+                        val clockNow = if (subtreeRunning && ownClockStart == null) rememberMinuteTicker() else null
+                        val closedClockMinutes = remember(doc, headline, ownClockStart) {
+                            if (ownClockStart == null) 0
+                            else doc.clockSummary.modeLineClosedMinutes(headline, java.time.LocalDateTime.now())
                         }
-                        if (headline.planning.scheduled != null || headline.planning.deadline != null ||
-                            headline.planning.closed != null || headline.dedicatedActiveTimestamps.isNotEmpty() ||
-                            clockRunning || clockedMinutes > 0
-                        ) {
+                        val loggedClockMinutes = remember(doc, headline, ownClockStart, clockNow) {
+                            if (ownClockStart != null) 0
+                            else doc.clockSummary.modeLineMinutes(headline, clockNow ?: java.time.LocalDateTime.now())
+                        }
+                        run {
                             Spacer(Modifier.height(6.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -997,14 +1005,13 @@ private fun NoteContent(
                                 headline.planning.closed?.let {
                                     PlanningChip(remember(it) { it.formatHuman() }, icon = Icons.Filled.Check, fg = c.ink3, bg = c.surface2)
                                 }
-                                if (clockRunning || clockedMinutes > 0) {
-                                    PlanningChip(
-                                        OrgClock.hmm(clockedMinutes),
-                                        icon = Icons.Outlined.Timer,
-                                        fg = if (clockRunning) c.accent else c.ink2,
-                                        bg = if (clockRunning) c.accentSoft else c.surface2,
-                                    )
-                                }
+                                ReadClockChip(
+                                    runningStart = ownClockStart,
+                                    closedMinutes = closedClockMinutes,
+                                    loggedMinutes = loggedClockMinutes,
+                                    onClick = onOpenClockSheet,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                )
                             }
                         }
 

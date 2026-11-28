@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.agenda
 
-import com.rrajath.grove.ui.components.clock.RunningClockMark
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.Icon
@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -57,11 +58,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
@@ -72,32 +75,35 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
-import com.rrajath.grove.ui.util.asString
-import com.rrajath.grove.ui.util.backArrowGlyph
-import com.rrajath.grove.ui.util.uppercaseForUi
-import androidx.compose.ui.res.pluralStringResource
+import com.rrajath.grove.data.NoteKey
+import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.settings.AgendaSwipeAction
-import com.rrajath.grove.ui.components.GroveUndoSnackbar
 import com.rrajath.grove.ui.clock.ClockDialogsHost
+import com.rrajath.grove.ui.components.GroveUndoSnackbar
 import com.rrajath.grove.ui.components.PlanningDatesScreen
 import com.rrajath.grove.ui.components.SwipeAction
 import com.rrajath.grove.ui.components.SwipeCommitRow
 import com.rrajath.grove.ui.components.annotateOrgInline
-import com.rrajath.grove.ui.components.orgInlineStartsRtl
+import com.rrajath.grove.ui.components.clock.LiveClockPill
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 import com.rrajath.grove.ui.components.notebookIcon
+import com.rrajath.grove.ui.components.orgInlineStartsRtl
 import com.rrajath.grove.ui.screens.NoteDialog
 import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.util.asString
+import com.rrajath.grove.ui.util.backArrowGlyph
+import com.rrajath.grove.ui.util.uppercaseForUi
 import com.rrajath.grove.ui.vault.NoteRef
-import androidx.compose.ui.semantics.contentDescription
-import com.rrajath.grove.data.NoteKey
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.LocalDateTime
 
@@ -142,7 +148,7 @@ fun AgendaScreen(
     val c = MaterialTheme.grove
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snack by viewModel.snack.collectAsStateWithLifecycle()
-    val clocking by viewModel.clocking.collectAsStateWithLifecycle()
+    val clockStarts by viewModel.clockStarts.collectAsStateWithLifecycle()
     // One scroll position per tab: sharing a single state carried Today's
     // offset over to Upcoming. Picked by state.tab, which flips in the same
     // emission as the list contents, so a tab never renders with the other's offset.
@@ -230,7 +236,7 @@ fun AgendaScreen(
                     onOpenDatePicker = openDatePicker,
                     onOpenNoteDialog = { row -> noteDialogFor = row },
                     onShowInNotebook = onShowInNotebook,
-                    clocking = clocking,
+                    clockStarts = clockStarts,
                     onToggleClock = { row -> viewModel.toggleClock(row.fileName, row.lineIndex, row.title) },
                 )
 
@@ -508,7 +514,7 @@ private fun AgendaList(
     onOpenDatePicker: (AgendaRow, PlanningKind) -> Unit,
     onOpenNoteDialog: (AgendaRow) -> Unit,
     onShowInNotebook: (NoteRef) -> Unit,
-    clocking: ImmutableSet<NoteKey> = persistentSetOf(),
+    clockStarts: ImmutableMap<NoteKey, LocalDateTime> = persistentMapOf(),
     onToggleClock: (AgendaRow) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
@@ -576,7 +582,8 @@ private fun AgendaList(
                 // full swipe still commits the configured action. On an event (a
                 // heading with no TODO keyword) the Done side is dropped and that
                 // side offers Add-note alone instead.
-                val isClocking = NoteKey(row.fileName, row.lineIndex) in clocking
+                val clockStart = clockStarts[NoteKey(row.fileName, row.lineIndex)]
+                val isClocking = clockStart != null
                 val (leftPrimary, leftSecondary) = remember(row, state.swipeLeftAction, c, swipeLabels, isClocking) {
                     agendaSwipeActions(
                         state.swipeLeftAction, row, c, swipeLabels, icNote, icNotebook, onOpenDatePicker, onToggleDone,
@@ -605,7 +612,7 @@ private fun AgendaList(
                     onTap = { onOpenNote(NoteRef(row.fileName, row.lineIndex)) },
                     shape = RoundedCornerShape(12.dp),
                 ) {
-                    AgendaRowContent(row, onToggleDone = { onToggleDone(row) }, clocking = isClocking)
+                    AgendaRowContent(row, onToggleDone = { onToggleDone(row) }, clockStart = clockStart)
                 }
             }
             item("gap-${group.key}") { Spacer(Modifier.height(14.dp)) }
@@ -688,8 +695,9 @@ private fun OverdueCard(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clocking: Boolean = false) {
+private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clockStart: LocalDateTime? = null) {
     val c = MaterialTheme.grove
+    val clocking = clockStart != null
     val titleText = remember(row.title, c) { annotateOrgInline(row.title, c) }
     // An RTL title mirrors the row, like Outline rows: checkbox and state chip on
     // the right, priority on the left. Swipe actions stay physical.
@@ -698,6 +706,17 @@ private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clocking:
     Row(
         Modifier
             .fillMaxWidth()
+            // The running clock's row: the prototype's `.agenda-card.clocked`,
+            // `accentSoft` at 35% with an `accent` 55% hairline.
+            .then(
+                if (clocking) {
+                    Modifier
+                        .background(c.accentSoft.copy(alpha = c.accentSoft.alpha * 0.35f), AgendaRowShape)
+                        .border(1.dp, c.accent.copy(alpha = 0.55f), AgendaRowShape)
+                } else {
+                    Modifier
+                },
+            )
             // The prototype fades a completed row wholesale, checkbox and meta included.
             .alpha(if (row.isDone) 0.55f else 1f)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -729,17 +748,13 @@ private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clocking:
                     textDecoration = if (row.isDone) TextDecoration.LineThrough else null,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (clocking) {
-                    Spacer(Modifier.width(6.dp))
-                    val clockedIn = stringResource(R.string.clock_clocked_in)
-                    RunningClockMark(14.dp, c.accent, contentDescription = clockedIn)
-                }
             }
-            if (row.meta.isNotEmpty()) {
+            if (row.meta.isNotEmpty() || clocking || row.clockedMinutes > 0) {
                 FlowRow(
                     Modifier.padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     row.meta.forEach { meta ->
                         if (meta.icon == AgendaMetaIcon.NONE) {
@@ -747,6 +762,17 @@ private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clocking:
                         } else {
                             MetaIconChip(meta)
                         }
+                    }
+                    // Running: the live session badge (ticks in its own leaf).
+                    // Idle: a quiet logged total from the index, nothing ticking.
+                    if (clockStart != null) {
+                        LiveClockPill(
+                            clockStart,
+                            description = stringResource(R.string.clock_clocked_in),
+                            testTag = "agenda_clock_badge",
+                        )
+                    } else if (row.clockedMinutes > 0) {
+                        LoggedClockMeta(row.clockedMinutes)
                     }
                 }
             }
@@ -791,6 +817,27 @@ private fun MetaIconChip(meta: AgendaMeta) {
             modifier = Modifier.size(if (meta.icon == AgendaMetaIcon.EVENT_DOT) 7.dp else 11.5.dp),
         )
         Text(meta.text.asString(), fontFamily = PlexMono, fontSize = 11.5.sp, color = tint)
+    }
+}
+
+/** The running row's tint and hairline follow the `SwipeCommitRow`'s 12dp card shape. */
+private val AgendaRowShape = RoundedCornerShape(12.dp)
+
+/**
+ * An idle row's clocked total (`1:20`), muted like the other meta: a timer mark
+ * and the mono figure, the prototype's `◷ 1:20` with the mark as an icon.
+ */
+@Composable
+private fun LoggedClockMeta(minutes: Int) {
+    val c = MaterialTheme.grove
+    val description = stringResource(R.string.agenda_clock_logged, OrgClock.hmm(minutes))
+    Row(
+        Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        RunningClockMark(11.5.dp, c.ink3)
+        Text(OrgClock.hmm(minutes), fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3)
     }
 }
 
@@ -946,7 +993,7 @@ private fun agendaSwipeActions(
                 label = if (clocking) labels.clockOut else labels.clockIn,
                 fg = c.accent,
                 bg = c.accentSoft,
-                icon = if (clocking) Icons.Outlined.TimerOff else Icons.Outlined.Timer,
+                icon = if (clocking) Icons.Outlined.Stop else Icons.Outlined.Timer,
             ) { onToggleClock(row) } to note
     }
 }

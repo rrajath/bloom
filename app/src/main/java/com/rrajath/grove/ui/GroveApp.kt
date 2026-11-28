@@ -997,6 +997,7 @@ private fun GroveNavigation(
                     onOpenNote = { ref -> navController.navigate(Routes.note(ref.encode())) },
                     onOpenOutline = { fileName -> navController.navigate(Routes.outline(fileName, autoOpen = true)) },
                     onShowInNotebook = { ref -> navController.navigate(Routes.outline(ref.fileName, reveal = ref.lineIndex)) },
+                    runningClock = liveClock?.clock,
                 )
             }
             screen(
