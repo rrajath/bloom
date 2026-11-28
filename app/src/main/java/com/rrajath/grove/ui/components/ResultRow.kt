@@ -50,6 +50,8 @@ fun ResultRowContent(
     modifier: Modifier = Modifier,
     titleWeight: FontWeight = FontWeight.SemiBold,
     metaContent: (@Composable ColumnScope.() -> Unit)? = null,
+    /** After the title on its row, 6dp off (Search's running-clock mark). */
+    titleTrailing: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
     // An RTL title mirrors the row (keyword and priority on the right), like Outline
@@ -74,7 +76,12 @@ fun ResultRowContent(
                 fontFamily = PlexSans, fontWeight = titleWeight, fontSize = 14.5.sp,
                 color = if (isDone) c.ink3 else c.ink,
                 textDecoration = if (isDone) TextDecoration.LineThrough else null,
+                modifier = Modifier.weight(1f, fill = false),
             )
+            if (titleTrailing != null) {
+                Spacer(Modifier.width(6.dp))
+                titleTrailing()
+            }
         }
         if (snippetText != null && snippetText.text.isNotEmpty()) {
             Text(

@@ -6,6 +6,10 @@ import android.content.Intent
 import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.vault.TestVaultHook
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Test-only activation of the directory-vault hook, driven by extras on
@@ -46,7 +50,24 @@ object DebugTestVault {
      */
     const val EXTRA_VAULT_SIZE = "grove_test_vault_size"
 
+    /**
+     * Boolean extra, with [EXTRA_VAULT_SIZE]: the large vault also carries
+     * clock data for the clock perf gate. Every notebook gets a scheduled TODO
+     * with logged time (Agenda rows), and the outline opens with a long,
+     * scheduled-today heading that has an open clock (one clock running).
+     */
+    const val EXTRA_CLOCK = "grove_test_clock"
+
     private const val LARGE_OUTLINE_HEADINGS = 500
+
+    /** Body lines under the clocked heading, so Read mode has something to scroll. */
+    private const val CLOCKED_BODY_LINES = 150
+
+    /** The open clock's age at seed time. */
+    private const val CLOCK_AGE_MINUTES = 25L
+
+    /** Hours per reseed bucket, well under `ClockService`'s 12 h stale threshold. */
+    private const val CLOCK_RESEED_HOURS = 4
 
     /** Directory name under the app's external files dir used as the test vault root. */
     private const val VAULT_DIR = "testvault"
@@ -76,7 +97,7 @@ object DebugTestVault {
         val size = intent.getIntExtra(EXTRA_VAULT_SIZE, 0)
         when {
             intent.getBooleanExtra(EXTRA_CLEANUP, false) -> DebugTestAttachments.wipe(root)
-            size > 0 -> seedLarge(root, size)
+            size > 0 -> seedLarge(root, size, intent.getBooleanExtra(EXTRA_CLOCK, false))
             intent.getStringExtra(EXTRA_SEED_SET) == DebugTestAttachments.SET_NAME -> DebugTestAttachments.seedVault(root)
             intent.getBooleanExtra(EXTRA_SEED, false) -> seed(context, root)
         }
@@ -101,13 +122,28 @@ object DebugTestVault {
      * Wipe [root] and fill it with generated content sized for the scroll
      * benchmarks: [notebooks] short files plus one long single-file outline.
      */
-    private fun seedLarge(root: File, notebooks: Int) {
-        val signature = "large:$notebooks:$LARGE_OUTLINE_HEADINGS"
+    private fun seedLarge(root: File, notebooks: Int, clock: Boolean = false) {
+        val now = LocalDateTime.now()
+        // The clocked seed dates its schedules and open clock from now, so it
+        // reseeds per day and per [CLOCK_RESEED_HOURS] bucket: the clock never
+        // goes stale (which would raise the resolve dialog mid-benchmark).
+        val clockTag = if (clock) ":clock:${now.toLocalDate()}:${now.hour / CLOCK_RESEED_HOURS}" else ""
+        val signature = "large:$notebooks:$LARGE_OUTLINE_HEADINGS$clockTag"
         if (isSeeded(root, signature)) return
         wipe(root)
+        val today = now.toLocalDate()
         File(root, "big-outline.org").writeText(
             buildString {
                 append("#+TITLE: Big Outline\n\n")
+                if (clock) {
+                    append("* TODO Clocked heading\n")
+                    append("SCHEDULED: ${active(today)}\n")
+                    append(":LOGBOOK:\n")
+                    append("CLOCK: ${inactive(now.minusMinutes(CLOCK_AGE_MINUTES))}\n")
+                    append(closedClock(now.minusDays(1), 60))
+                    append(":END:\n")
+                    repeat(CLOCKED_BODY_LINES) { i -> append("Body paragraph ${i + 1} of the clocked heading.\n\n") }
+                }
                 repeat(LARGE_OUTLINE_HEADINGS) { i ->
                     append("* Heading ${i + 1}\n")
                     append("  Body line for heading ${i + 1}.\n")
@@ -115,11 +151,30 @@ object DebugTestVault {
             },
         )
         repeat(notebooks) { i ->
+            val task = if (!clock) {
+                ""
+            } else {
+                "* TODO Task ${i + 1}\nSCHEDULED: ${active(today.plusDays((i % 7).toLong()))}\n" +
+                    ":LOGBOOK:\n" + closedClock(now.minusDays(2L + i % 5), 15 + (i % 4) * 15) + ":END:\n"
+            }
             File(root, "notebook-%03d.org".format(i + 1)).writeText(
-                "#+TITLE: Notebook ${i + 1}\n\n* Item A\n  Note body.\n* Item B\n",
+                "#+TITLE: Notebook ${i + 1}\n\n* Item A\n  Note body.\n* Item B\n$task",
             )
         }
         markSeeded(root, signature)
+    }
+
+    private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd EEE", Locale.ENGLISH)
+    private val MINUTE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd EEE HH:mm", Locale.ENGLISH)
+
+    private fun active(day: LocalDate): String = "<${DAY.format(day)}>"
+
+    private fun inactive(at: LocalDateTime): String = "[${MINUTE.format(at)}]"
+
+    /** A closed `CLOCK:` line of [minutes] starting at [start], newline-terminated. */
+    private fun closedClock(start: LocalDateTime, minutes: Int): String {
+        val cookie = "%d:%02d".format(minutes / 60, minutes % 60)
+        return "CLOCK: ${inactive(start)}--${inactive(start.plusMinutes(minutes.toLong()))} =>  $cookie\n"
     }
 
     /** True when [root] was last seeded with exactly [signature] (see [SEED_MARKER]). */

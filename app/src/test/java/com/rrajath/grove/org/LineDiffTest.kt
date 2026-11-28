@@ -48,4 +48,21 @@ class LineDiffTest {
         assertEquals(1, diff(before.text.replace("- [ ] one", "- [X] one")).bodyLine(1))
         assertNull(diff(before.text.replace("- [ ] one", "- [ ] uno")).bodyLine(1))
     }
+
+    @Test
+    fun `headingRemap follows every heading through changes in two places`() {
+        val was = OrgParser.parse("* TODO A\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n* TODO B\nBody.\n")
+        val now = OrgParser.parse("* TODO A\n* TODO B\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\nBody.\n")
+        val remap = headingRemap(was, now)
+        assertEquals(0, remap(0))
+        assertEquals(1, remap(4))
+        assertNull("a body line is not a heading", remap(5))
+    }
+
+    @Test
+    fun `headingRemap falls back to the line diff when headings changed`() {
+        val after = OrgParser.parse(before.text.lines().filterNot { it.startsWith("* ") && it.contains(before.headlines.last().title) }.joinToString("\n"))
+        val remap = headingRemap(before, after)
+        assertEquals(LineDiff(before, after).heading(line(before.headlines.first().title)), remap(line(before.headlines.first().title)))
+    }
 }

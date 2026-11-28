@@ -44,4 +44,15 @@
     <string name="onboarding_step_point">Point %1$s at that folder below: sync is automatic</string>
     <string name="onboarding_choose_folder">Choose a local folder</string>
     <string name="onboarding_later">I\'ll set this up later</string>
+
+    <!-- Drawer card for the running org clock: this label above the heading's title, with the time so far.
+         Written in normal case; the app shows it in capitals. -->
+    <string name="nav_clocked_in">Clocked in</string>
+    <!-- Button on the drawer's running-clock card: stop the clock and log the time. -->
+    <string name="nav_clock_out">Clock out</string>
+    <!-- Button on the drawer's running-clock card: stop the clock without logging any time. -->
+    <string name="nav_clock_cancel">Cancel</string>
+    <!-- Under the running clock's heading in the drawer card. %1$s is the file name ("tasks.org"),
+         %2$s the time of day the clock started ("12:08" or "12:08 PM"). -->
+    <string name="nav_clock_file_since">%1$s · since %2$s</string>
 </resources>

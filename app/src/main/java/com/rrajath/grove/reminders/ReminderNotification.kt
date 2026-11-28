@@ -8,8 +8,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
+import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
+import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.settings.ReminderLeadTime
@@ -18,8 +20,36 @@ import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.reminders.RescheduleActivity
 
 /**
+ * How a reminder's "Clock in" action works, decided when it is posted: a
+ * broadcast can't open Bloom (Android blocks notification trampolines), so
+ * whether the tap needs the switch dialog has to be known up front.
+ */
+internal enum class ReminderClockIn {
+    /** Not a task, or its heading already holds the running clock. */
+    HIDDEN,
+
+    /** No clock runs: clock in from the notification, Bloom stays closed. */
+    DIRECT,
+
+    /** Another clock runs: open Bloom on the task, where the switch dialog asks first. */
+    OPEN,
+}
+
+/**
+ * Which [ReminderClockIn] [reminder] gets while [running] are the open clocks.
+ * A running clock is matched to the heading by file and title, since the
+ * reminder row keeps no line index.
+ */
+internal fun reminderClockIn(reminder: ReminderEntity, running: List<RunningClock>): ReminderClockIn = when {
+    !reminder.isTask -> ReminderClockIn.HIDDEN
+    running.any { it.fileName == reminder.fileName && it.title == reminder.headingTitle } -> ReminderClockIn.HIDDEN
+    running.isEmpty() -> ReminderClockIn.DIRECT
+    else -> ReminderClockIn.OPEN
+}
+
+/**
  * The "<heading> is due now" notification: title = heading text, body = fixed
- * copy, with Complete/Reschedule actions. Separate high-importance channel
+ * copy, with Complete/Reschedule actions, and Clock in on tasks. Separate high-importance channel
  * from `capture-shortcut` (PRD/CLAUDE.md notification pattern) so it heads-up.
  */
 object ReminderNotification {
@@ -31,7 +61,17 @@ object ReminderNotification {
 
     fun canShow(context: Context): Boolean = AlarmScheduler.hasNotificationPermission(context)
 
-    fun show(context: Context, reminder: ReminderEntity) {
+    /**
+     * Post [reminder]'s notification. [running] are the open clocks, which
+     * decide its Clock in action ([reminderClockIn]); [quiet] re-posts it
+     * without alerting again, for an update to one already showing.
+     */
+    fun show(
+        context: Context,
+        reminder: ReminderEntity,
+        running: List<RunningClock> = runningNow(context),
+        quiet: Boolean = false,
+    ) {
         if (!canShow(context)) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -69,10 +109,14 @@ object ReminderNotification {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(quiet)
         if (isTask || reminder.hasRepeater) {
             builder.addAction(0, context.getString(R.string.reminders_action_complete), completeAction(context, reminder))
         }
         builder.addAction(0, context.getString(R.string.reminders_action_reschedule), rescheduleAction(context, reminder))
+        clockInAction(context, reminder, reminderClockIn(reminder, running))?.let {
+            builder.addAction(0, context.getString(R.string.reminders_action_clock_in), it)
+        }
         nm.notify(reminder.notificationId, builder.build())
     }
 
@@ -125,6 +169,32 @@ object ReminderNotification {
     }
 
     /**
+     * "Clock in": a broadcast to [ReminderActionReceiver] when no clock runs,
+     * else the task opened in Bloom with its clock-in started, so the switch
+     * dialog asks before the running clock is closed.
+     */
+    private fun clockInAction(context: Context, reminder: ReminderEntity, mode: ReminderClockIn): PendingIntent? =
+        when (mode) {
+            ReminderClockIn.HIDDEN -> null
+            ReminderClockIn.DIRECT -> PendingIntent.getBroadcast(
+                context, reminder.notificationId,
+                Intent(context, ReminderActionReceiver::class.java)
+                    .setAction(ReminderActionReceiver.ACTION_CLOCK_IN)
+                    .putExtra(ReminderActionReceiver.EXTRA_KEY, reminder.key),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            ReminderClockIn.OPEN -> PendingIntent.getActivity(
+                context, reminder.notificationId,
+                Intent(Intent.ACTION_VIEW, contentUri(reminder, clockIn = true)).setClass(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+        }
+
+    /** The open clocks as the app last saw them; empty on a cold start before the index answered. */
+    private fun runningNow(context: Context): List<RunningClock> =
+        (context.applicationContext as? GroveApplication)?.clockService?.running?.value.orEmpty()
+
+    /**
      * "Reschedule" opens [RescheduleActivity] (its own task, not Grove's), so
      * picking a date and confirming returns the user to whatever app they pulled
      * the shade down from, rather than leaving them parked in Grove's editor.
@@ -141,6 +211,6 @@ object ReminderNotification {
      * lands on the due heading in read mode. `ReminderResolveScreen` turns the
      * composite key into the heading's current line index.
      */
-    private fun contentUri(reminder: ReminderEntity): android.net.Uri =
-        DeepLinks.reminder(reminder.fileName, reminder.headingPath, reminder.headingLevel).toUri()
+    private fun contentUri(reminder: ReminderEntity, clockIn: Boolean = false): android.net.Uri =
+        DeepLinks.reminder(reminder.fileName, reminder.headingPath, reminder.headingLevel, clockIn).toUri()
 }

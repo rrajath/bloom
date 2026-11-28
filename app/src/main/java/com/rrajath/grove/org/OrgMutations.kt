@@ -3,6 +3,7 @@ package com.rrajath.grove.org
 
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /** Where a new note lands among its siblings: first child or last child. */
@@ -67,13 +68,14 @@ object OrgMutations {
 
     /**
      * Write [h]'s bare active timestamps as one dedicated line right after any
-     * planning line, above its drawers. If a "pure active-timestamp line"
-     * (only `<…>` stamps + whitespace) is already there it is replaced;
-     * otherwise one is inserted. An empty [stamps] removes the dedicated line.
-     * A pre-flip file that still has the line below the drawers (this app's
-     * old convention) gets it migrated up to the canonical slot on any edit.
-     * Active timestamps typed inline in prose are left untouched — only this
-     * one managed line is edited, mirroring [writePlanning].
+     * planning line, above its drawers, unless [h] has a `:PROPERTIES:` drawer:
+     * then the line goes below the drawer run ([keepPropertiesVisible]), since
+     * Org ignores a property drawer that doesn't directly follow the headline
+     * or planning line. If a "pure active-timestamp line" (only `<…>` stamps +
+     * whitespace) is already in either slot it is replaced and moved to the
+     * right one; otherwise one is inserted. An empty [stamps] removes the
+     * dedicated line. Active timestamps typed inline in prose are left
+     * untouched — only this one managed line is edited, mirroring [writePlanning].
      */
     fun setActiveTimestamps(doc: OrgDocument, h: OrgHeadline, stamps: List<OrgTimestamp>): String {
         val lines = doc.lines.toMutableList()
@@ -101,7 +103,37 @@ object OrgMutations {
             hasNewSlotLine -> lines.removeAt(newSlot)
             newLine != null -> lines.add(newSlot, newLine)
         }
+        keepPropertiesVisible(lines, h.lineIndex, h.contentEnd + lines.size - doc.lines.size)
         return lines.joinToString("\n")
+    }
+
+    /**
+     * Org only sees a heading's `:PROPERTIES:` drawer when it directly follows
+     * the headline or its planning line (`org-get-property-block`), so a
+     * dedicated active-timestamp line above it hides every property, `:ID:`
+     * included, from Emacs. When the drawer run right after that line holds a
+     * `:PROPERTIES:` drawer, move the line below the whole run. A
+     * `:LOGBOOK:`-only run keeps the line above it: Org finds the logbook by
+     * searching the entry. [end] is the heading's content end in [lines].
+     */
+    private fun keepPropertiesVisible(lines: MutableList<String>, headingLine: Int, end: Int) {
+        var slot = headingLine + 1
+        if (slot < end && isPlanningLine(lines[slot])) slot++
+        if (slot >= end || !isPureActiveTimestampLine(lines[slot])) return
+        var cursor = slot + 1
+        var hasProperties = false
+        while (cursor < end) {
+            val marker = lines[cursor].trim().uppercase()
+            if (marker != ":PROPERTIES:" && marker != ":LOGBOOK:") break
+            var close = cursor + 1
+            while (close < end && !lines[close].trim().equals(":END:", ignoreCase = true)) close++
+            if (close >= end) break
+            if (marker == ":PROPERTIES:") hasProperties = true
+            cursor = close + 1
+        }
+        if (!hasProperties) return
+        // Removing the line shifts the run up by one, so the run's end is now cursor - 1.
+        lines.add(cursor - 1, lines.removeAt(slot))
     }
 
     /**
@@ -235,14 +267,27 @@ object OrgMutations {
      * [doneKeyword] and a CLOSED stamp is added. Leaving a todo-type keyword (or
      * none) also logs a `- State` entry at the top of the LOGBOOK drawer; a
      * done-to-done change (DONE to CANCELLED) never repeats and only refreshes
-     * CLOSED.
+     * CLOSED. A clock running on [h] is first closed at [now] when [clock] says
+     * so (`org-clock-out-when-done`), on the repeating path too, as Emacs' hook
+     * still sees the DONE state there.
      */
     fun markDone(
         doc: OrgDocument,
         h: OrgHeadline,
         doneKeyword: String,
         now: LocalDateTime,
+        clock: ClockOutPolicy = ClockOutPolicy(),
     ): String {
+        // Close the clock first, then mark done on the result. Closing never
+        // moves the heading line, so it is re-found by that line.
+        val closed = if (clock.whenDone) clockOut(doc, h, now, clock.removeZero) else null
+        if (closed == null) return markDoneUnclocked(doc, h, doneKeyword, now)
+        val redoc = OrgParser.parse(closed, doc.keywords)
+        return markDoneUnclocked(redoc, redoc.headlines.first { it.lineIndex == h.lineIndex }, doneKeyword, now)
+    }
+
+    /** [markDone] past its clock-out step. */
+    private fun markDoneUnclocked(doc: OrgDocument, h: OrgHeadline, doneKeyword: String, now: LocalDateTime): String {
         val today = now.toLocalDate()
         val wasDone = h.keyword != null && doc.keywords.isDone(h.keyword)
         return if (!wasDone && isRepeating(doc, h)) {
@@ -305,10 +350,98 @@ object OrgMutations {
         newKeyword: String?,
         keywords: OrgKeywords,
         now: LocalDateTime,
+        clock: ClockOutPolicy = ClockOutPolicy(),
     ): String = when {
-        newKeyword != null && keywords.isDone(newKeyword) -> markDone(doc, h, newKeyword, now)
+        newKeyword != null && keywords.isDone(newKeyword) -> markDone(doc, h, newKeyword, now, clock)
         h.keyword != null && keywords.isDone(h.keyword) -> reopen(doc, h, newKeyword)
         else -> setKeyword(doc, h, newKeyword)
+    }
+
+    // --- clocking ---
+
+    /**
+     * Clock in on [h] (`org-clock-in`): `CLOCK: [now]` at the top of its
+     * `:LOGBOOK:` drawer, which is created after the planning line and any
+     * `:PROPERTIES:` drawer when missing ([appendLogbookEntry], the same slot
+     * `org-clock-find-position` picks). With [switchTo] set and [h] not already
+     * in that state, the keyword changes first (`org-clock-in-switch-to-state`),
+     * with full [changeKeyword] semantics. A clock already running on [h] is
+     * resumed rather than doubled (`org-clock-in-resume`): then only the state
+     * switch, if any, is written ([ClockInResult.stateOnlyChanged]), and the
+     * result is null when that leaves nothing to change.
+     */
+    fun clockIn(doc: OrgDocument, h: OrgHeadline, now: LocalDateTime, switchTo: String? = null): ClockInResult? {
+        val switched = switchTo != null && h.keyword != switchTo
+        val d = if (switched) {
+            OrgParser.parse(changeKeyword(doc, h, switchTo, doc.keywords, now, ClockOutPolicy(whenDone = false)), doc.keywords)
+        } else doc
+        val head = if (switched) d.headlines.first { it.lineIndex == h.lineIndex } else h
+        if (d.runningClock(head) == null) {
+            return ClockInResult(appendLogbookEntry(d, head, OrgClock.runningLine(now)), stateOnlyChanged = false)
+        }
+        return if (switched) ClockInResult(d.text, stateOnlyChanged = true) else null
+    }
+
+    /**
+     * What [clockIn] wrote: [text] is the new file, and [stateOnlyChanged] says
+     * a clock already ran on the heading, so only its state switched.
+     */
+    data class ClockInResult(val text: String, val stateOnlyChanged: Boolean)
+
+    /**
+     * Clock out [h]'s running clock at [now] (`org-clock-out`): the open line
+     * becomes `CLOCK: [start]--[now] => H:MM` in place ([OrgClock.closedLine]).
+     * [start] picks one open clock when the heading has several; null takes the
+     * first, as Emacs' search does. A `0:00` result with [removeZero] deletes the
+     * line instead (`org-clock-out-remove-zero-time-clocks`), and the drawer with
+     * it if that leaves it empty. Null when no matching clock runs on [h]. The
+     * duration is wall-clock time in [zone], so a DST change is counted as Emacs counts it.
+     */
+    fun clockOut(
+        doc: OrgDocument,
+        h: OrgHeadline,
+        now: LocalDateTime,
+        removeZero: Boolean,
+        start: LocalDateTime? = null,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): String? {
+        val open = doc.clocks(h).firstOrNull { it.isRunning && (start == null || it.start == start) } ?: return null
+        val closed = OrgClock.closedLine(doc.lines[open.lineIndex], now, zone) ?: return null
+        if (removeZero && OrgClock.parse(closed, open.lineIndex)?.minutes(zone = zone) == 0) {
+            return removeClockLine(doc, h, open.lineIndex)
+        }
+        val lines = doc.lines.toMutableList()
+        lines[open.lineIndex] = closed
+        return lines.joinToString("\n")
+    }
+
+    /**
+     * Cancel [h]'s running clock (`org-clock-cancel`): delete the open line, and
+     * the drawer around it if that leaves it empty. [start] picks the clock as in
+     * [clockOut]. Null when no matching clock runs on [h].
+     */
+    fun cancelClock(doc: OrgDocument, h: OrgHeadline, start: LocalDateTime? = null): String? {
+        val open = doc.clocks(h).firstOrNull { it.isRunning && (start == null || it.start == start) } ?: return null
+        return removeClockLine(doc, h, open.lineIndex)
+    }
+
+    /**
+     * Delete [h]'s clock line at [line], and its `:LOGBOOK:` drawer with it when
+     * only blank lines are left between the markers, as `org-remove-empty-drawer-at`
+     * does (Org counts a whitespace-only drawer as empty; golden
+     * `cancel-blank-line-drawer`).
+     */
+    private fun removeClockLine(doc: OrgDocument, h: OrgHeadline, line: Int): String {
+        val drawer = headingDrawerRange(doc, h, ":LOGBOOK:")?.takeIf { line in it }
+        val lines = doc.lines.toMutableList()
+        val emptyAfter = drawer != null &&
+            (drawer.first + 1 until drawer.last).all { it == line || doc.lines[it].isBlank() }
+        if (drawer != null && emptyAfter) {
+            repeat(drawer.last - drawer.first + 1) { lines.removeAt(drawer.first) }
+        } else {
+            lines.removeAt(line)
+        }
+        return lines.joinToString("\n")
     }
 
     private val CHECKBOX_LINE = Regex("""^(\s*(?:[-+]|\d+[.)])\s+)\[([ Xx-])\](.*)$""")
@@ -479,11 +612,11 @@ object OrgMutations {
     fun regionText(doc: OrgDocument, range: IntRange): String =
         doc.lines.subList(range.first, range.last + 1).joinToString("\n")
 
-    private val BLOCK_BEGIN = Regex("""^\s*#\+(?i:BEGIN_)(\S+)""")
-    private val BLOCK_END = Regex("""^\s*#\+(?i:END_)(\S+)\s*$""")
+    private val BLOCK_BEGIN get() = BlockScan.BEGIN
+    private val BLOCK_END get() = BlockScan.END
 
-    /** Any standalone `#+KEYWORD:` line — mirrors `BlockParser.KEYWORD`. */
-    private val BLOCK_AFFILIATED = Regex("""^\s*#\+(?!(?i:BEGIN_|END_))[A-Za-z][\w-]*:.*$""")
+    /** Any standalone `#+KEYWORD:` line ([BlockScan.KEYWORD], as Read mode folds them). */
+    private val BLOCK_AFFILIATED get() = BlockScan.KEYWORD
 
     /**
      * Inclusive line range of the `#+BEGIN_x … #+END_x` block whose `#+BEGIN`
@@ -1144,8 +1277,8 @@ object OrgMutations {
 
     /**
      * First line right after any planning line: the dedicated active-timestamp
-     * line's canonical slot ([setActiveTimestamps]), and where the drawer run
-     * starts when there's no such line there.
+     * line's slot when [h] has no `:PROPERTIES:` drawer ([setActiveTimestamps]),
+     * and where the drawer run starts when there's no such line there.
      */
     private fun planningAdjacentStart(doc: OrgDocument, h: OrgHeadline): Int {
         val planningLineIndex = h.lineIndex + 1
@@ -1254,7 +1387,10 @@ object OrgMutations {
     /**
      * Set [key] to [value] in [h]'s `:PROPERTIES:` drawer, replacing an
      * existing entry for that key or inserting a new one, creating the
-     * drawer at the top of the drawer run if it doesn't exist yet.
+     * drawer at the top of the drawer run if it doesn't exist yet. A dedicated
+     * active-timestamp line above the drawer run then moves below it
+     * ([keepPropertiesVisible]), which also repairs files written that way
+     * before 1.18.0.
      */
     fun upsertProperty(doc: OrgDocument, h: OrgHeadline, key: String, value: String): String {
         val lines = doc.lines.toMutableList()
@@ -1274,6 +1410,7 @@ object OrgMutations {
             val indent = metadataIndent(doc, h)
             lines.addAll(start, listOf(":PROPERTIES:", newLine, ":END:").map { indent + it })
         }
+        keepPropertiesVisible(lines, h.lineIndex, h.contentEnd + lines.size - doc.lines.size)
         return lines.joinToString("\n")
     }
 

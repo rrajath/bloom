@@ -139,4 +139,16 @@
     <!-- Separator above a block of changed lines. %1$d is the line number in the current file. -->
     <string name="conflict_hunk_line">Line %1$d</string>
     <string name="conflict_no_differences">No textual differences between the two copies.</string>
+    <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›
+         Show running clock). %1$s is the file name ("tasks.org"), %2$s the time of day the
+         clock started ("12:08" or "12:08 PM"). -->
+    <string name="notebooks_clock_file_started">%1$s · started %2$s</string>
+    <!-- Banner button: stop the running clock and log the time. -->
+    <string name="notebooks_clock_out">Clock out</string>
+    <!-- Banner button: stop the running clock without logging any time. -->
+    <string name="notebooks_clock_cancel">Cancel</string>
+    <!-- Banner button: open the clocked heading. -->
+    <string name="notebooks_clock_open">Open</string>
+    <!-- Screen reader label for the live timer pill on the notebook (or folder) holding the running clock. -->
+    <string name="notebooks_clock_pill">Clock running</string>
 </resources>

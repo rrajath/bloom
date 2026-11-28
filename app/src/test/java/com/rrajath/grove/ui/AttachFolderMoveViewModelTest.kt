@@ -11,6 +11,7 @@ import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.JvmFileStore
@@ -59,17 +60,19 @@ class AttachFolderMoveViewModelTest {
 
     private suspend fun appVm(): AppViewModel {
         settingsRepository.settings.first()
+        val vaultFlow = MutableStateFlow<Vault?>(Vault(FakeFileStore(emptyMap())))
         return AppViewModel(
             settingsRepository = settingsRepository,
             searchRepository = SearchRepository(app),
             favoritesRepository = FavoritesRepository(app),
             database = db,
             sync = sync,
-            vaultFlow = MutableStateFlow<Vault?>(Vault(FakeFileStore(emptyMap()))),
+            vaultFlow = vaultFlow,
             pendingShare = MutableStateFlow<SharedPayload?>(null),
             dispatchers = mainDispatcherRule.appDispatchers,
             app = app,
             attachStore = { JvmFileStore(tmp.root, skipAttachShards = true) },
+            clockService = TestClockService.create(vaultFlow, db, FakeFileStore(emptyMap()), settingsRepository, repoScope),
         ).also { liveVms += it }
     }
 

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.rrajath.grove.org.ClockOutPolicy
 import com.rrajath.grove.org.NotePlacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +108,16 @@ data class GroveSettings(
      * it never shows again after that. Device-specific, like [onboardingDone]: not exported.
      */
     val exactAlarmPromptHandled: Boolean = false,
+    /**
+     * True once the first clock-in asked for notification access (granted or not), so the
+     * system prompt shows at most once. Device-specific, like [onboardingDone]: not exported.
+     */
+    val clockNotificationPermissionAsked: Boolean = false,
+    /**
+     * The one-time "Clock notifications are off" hint was shown (a clock ran with
+     * notifications blocked after the permission prompt had been used). Device-specific: not exported.
+     */
+    val clockNotificationsOffHintShown: Boolean = false,
     /**
      * The vault URI whose "this folder isn't on your device" warning was answered with
      * Use anyway. A different non-local folder warns again. Device-specific: not exported.
@@ -239,6 +250,18 @@ data class GroveSettings(
     val autoArchiveFile: String? = null,
     /** '/'-separated heading path within [autoArchiveFile]; empty = top level. */
     val autoArchiveHeadingPath: String = "",
+    /** Marking a heading done closes a clock running on it (`org-clock-out-when-done`). */
+    val clockOutWhenDone: Boolean = true,
+    /** A clock closed at `0:00` is deleted, not logged (`org-clock-out-remove-zero-time-clocks`). */
+    val discardZeroClocks: Boolean = true,
+    /** Ongoing notification for the running clock (see `clock` package). */
+    val clockNotification: Boolean = true,
+    /** Keyword a heading switches to when clocked in (`org-clock-in-switch-to-state`); null = unchanged. */
+    val clockInState: String? = null,
+    /** Keyword a heading switches to when clocked out (`org-clock-out-switch-to-state`); null = unchanged. */
+    val clockOutState: String? = null,
+    /** Where the running clock's card shows: Notebooks banner, drawer card, both or neither (Settings › Clocking). */
+    val clockCardPlacement: ClockCardPlacement = ClockCardPlacement.BOTH,
     /** SCHEDULED/DEADLINE reminder notifications (see `reminders` package). */
     val remindersEnabled: Boolean = true,
     /** Daily digest ("You have X tasks due today") opt-in; requires [remindersEnabled] too. */
@@ -353,6 +376,10 @@ data class GroveSettings(
     val pinnedFolders: List<String>
         get() = pinnedItems.filter { it.kind == PinKind.FOLDER }.map { it.path }
 
+    /** What closing a clock does, from [clockOutWhenDone] and [discardZeroClocks]. */
+    val clockOutPolicy: ClockOutPolicy
+        get() = ClockOutPolicy(whenDone = clockOutWhenDone, removeZero = discardZeroClocks)
+
     /** Backlinks are both enabled and visible; the backlinks scan runs only then. */
     val roamBacklinksActive: Boolean
         get() = roamFeaturesEnabled && roamShowBacklinks
@@ -406,6 +433,8 @@ class SettingsRepository(
         val seenNewFeatures = stringPreferencesKey("seen_new_features")
         val exactAlarmAccessLastKnown = booleanPreferencesKey("exact_alarm_access_last_known")
         val exactAlarmPromptHandled = booleanPreferencesKey("exact_alarm_prompt_handled")
+        val clockNotificationPermissionAsked = booleanPreferencesKey("clock_notification_permission_asked")
+        val clockNotificationsOffHintShown = booleanPreferencesKey("clock_notifications_off_hint_shown")
         val providerWarningAckedUri = stringPreferencesKey("provider_warning_acked_uri")
         val providerBannerDismissedUri = stringPreferencesKey("provider_banner_dismissed_uri")
         val vaultTreeUri = stringPreferencesKey("vault_tree_uri")
@@ -467,6 +496,14 @@ class SettingsRepository(
         val autoArchiveDoneItems = booleanPreferencesKey("auto_archive_done_items")
         val autoArchiveFile = stringPreferencesKey("auto_archive_file")
         val autoArchiveHeadingPath = stringPreferencesKey("auto_archive_heading_path")
+        val clockOutWhenDone = booleanPreferencesKey("clock_out_when_done")
+        val discardZeroClocks = booleanPreferencesKey("discard_zero_clocks")
+        val clockNotification = booleanPreferencesKey("clock_notification")
+        val clockInState = stringPreferencesKey("clock_in_state")
+        val clockOutState = stringPreferencesKey("clock_out_state")
+        /** Pre-placement "Show clock on Notebooks" toggle: read only to migrate it into [clockCardPlacement]. */
+        val showClockOnNotebooks = booleanPreferencesKey("show_clock_on_notebooks")
+        val clockCardPlacement = stringPreferencesKey("clock_card_placement")
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
         val morningBriefEnabled = booleanPreferencesKey("morning_brief_enabled")
         val notifyUntimedTasks = booleanPreferencesKey("notify_untimed_tasks")
@@ -552,6 +589,8 @@ class SettingsRepository(
             seenNewFeatures = decodeStringSet(prefs[Keys.seenNewFeatures]),
             exactAlarmAccessLastKnown = prefs[Keys.exactAlarmAccessLastKnown],
             exactAlarmPromptHandled = prefs[Keys.exactAlarmPromptHandled] ?: false,
+            clockNotificationPermissionAsked = prefs[Keys.clockNotificationPermissionAsked] ?: false,
+            clockNotificationsOffHintShown = prefs[Keys.clockNotificationsOffHintShown] ?: false,
             providerWarningAckedUri = prefs[Keys.providerWarningAckedUri],
             providerBannerDismissedUri = prefs[Keys.providerBannerDismissedUri],
             vaultTreeUri = prefs[Keys.vaultTreeUri],
@@ -599,6 +638,12 @@ class SettingsRepository(
             autoArchiveDoneItems = prefs[Keys.autoArchiveDoneItems] ?: false,
             autoArchiveFile = prefs[Keys.autoArchiveFile],
             autoArchiveHeadingPath = prefs[Keys.autoArchiveHeadingPath] ?: "",
+            clockOutWhenDone = prefs[Keys.clockOutWhenDone] ?: true,
+            discardZeroClocks = prefs[Keys.discardZeroClocks] ?: true,
+            clockNotification = prefs[Keys.clockNotification] ?: true,
+            clockInState = prefs[Keys.clockInState],
+            clockOutState = prefs[Keys.clockOutState],
+            clockCardPlacement = ClockCardPlacement.fromStorage(prefs[Keys.clockCardPlacement], prefs[Keys.showClockOnNotebooks]),
             remindersEnabled = prefs[Keys.remindersEnabled] ?: true,
             morningBriefEnabled = prefs[Keys.morningBriefEnabled] ?: true,
             notifyUntimedTasks = prefs[Keys.notifyUntimedTasks] ?: false,
@@ -778,6 +823,13 @@ class SettingsRepository(
             if (s.autoArchiveFile == null) p.remove(Keys.autoArchiveFile)
             else p[Keys.autoArchiveFile] = s.autoArchiveFile
             p[Keys.autoArchiveHeadingPath] = s.autoArchiveHeadingPath
+            p[Keys.clockOutWhenDone] = s.clockOutWhenDone
+            p[Keys.discardZeroClocks] = s.discardZeroClocks
+            p[Keys.clockNotification] = s.clockNotification
+            if (s.clockInState == null) p.remove(Keys.clockInState) else p[Keys.clockInState] = s.clockInState
+            if (s.clockOutState == null) p.remove(Keys.clockOutState) else p[Keys.clockOutState] = s.clockOutState
+            p[Keys.clockCardPlacement] = s.clockCardPlacement.storageKey
+            p.remove(Keys.showClockOnNotebooks)
             if (s.lastRefileFile == null) p.remove(Keys.lastRefileFile)
             else p[Keys.lastRefileFile] = s.lastRefileFile
             p[Keys.lastRefileHeadingPath] = s.lastRefileHeadingPath
@@ -892,6 +944,14 @@ class SettingsRepository(
 
     suspend fun markExactAlarmPromptHandled() {
         editSettings { it[Keys.exactAlarmPromptHandled] = true }
+    }
+
+    suspend fun markClockNotificationPermissionAsked() {
+        editSettings { it[Keys.clockNotificationPermissionAsked] = true }
+    }
+
+    suspend fun markClockNotificationsOffHintShown() {
+        editSettings { it[Keys.clockNotificationsOffHintShown] = true }
     }
 
     /**
@@ -1255,6 +1315,33 @@ class SettingsRepository(
 
     suspend fun setAutoArchiveDoneItems(enabled: Boolean) {
         editSettings { it[Keys.autoArchiveDoneItems] = enabled }
+    }
+
+    suspend fun setClockOutWhenDone(enabled: Boolean) {
+        editSettings { it[Keys.clockOutWhenDone] = enabled }
+    }
+
+    suspend fun setDiscardZeroClocks(enabled: Boolean) {
+        editSettings { it[Keys.discardZeroClocks] = enabled }
+    }
+
+    suspend fun setClockNotification(enabled: Boolean) {
+        editSettings { it[Keys.clockNotification] = enabled }
+    }
+
+    suspend fun setClockInState(keyword: String?) {
+        editSettings { if (keyword == null) it.remove(Keys.clockInState) else it[Keys.clockInState] = keyword }
+    }
+
+    suspend fun setClockOutState(keyword: String?) {
+        editSettings { if (keyword == null) it.remove(Keys.clockOutState) else it[Keys.clockOutState] = keyword }
+    }
+
+    suspend fun setClockCardPlacement(placement: ClockCardPlacement) {
+        editSettings {
+            it[Keys.clockCardPlacement] = placement.storageKey
+            it.remove(Keys.showClockOnNotebooks)
+        }
     }
 
     suspend fun setAutoArchiveLocation(fileName: String, headingPath: List<String>) {

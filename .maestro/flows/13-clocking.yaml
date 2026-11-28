@@ -1,0 +1,125 @@
+# Journey 13: org clocking across three surfaces.
+#
+# Part A -- Read mode's metadata sheet: "Backlog" -> "☰" -> Clock in -> the
+#   strip turns running and the Read clock chip shows.
+# Part B -- Agenda: set Settings › Agenda › Swipe left to "Clock In / Out",
+#   then swipe "Ship v2 release" (SCHEDULED in the past, so carried onto
+#   today) -> Clock -> "Switch active clock?" -> Switch clock.
+# Part C -- navigation drawer: the clock card shows the switched-to task;
+#   Clock out empties it.
+#
+# UNVERIFIED ON-DEVICE: written against the test tags and string resources.
+# The Settings › Agenda picker step is the likeliest to need adjusting.
+appId: com.rrajath.grove.debug
+tags:
+  - e2e
+---
+- runFlow: ../subflows/launch-seeded.yaml
+- runFlow: ../subflows/open-outline-projects.yaml
+
+# Part A: clock in from the metadata sheet.
+- extendedWaitUntil:
+    visible:
+      text: "Backlog"
+    timeout: 10000
+- tapOn:
+    text: "Backlog"
+- extendedWaitUntil:
+    visible:
+      id: "read_note_screen"
+    timeout: 10000
+- tapOn:
+    text: "☰"
+- extendedWaitUntil:
+    visible:
+      id: "metadata_clock_in"
+    timeout: 5000
+- tapOn:
+    id: "metadata_clock_in"
+- extendedWaitUntil:
+    visible:
+      id: "metadata_clock_out"
+    timeout: 5000
+- assertVisible:
+    id: "metadata_clock_cancel"
+- back
+- extendedWaitUntil:
+    visible:
+      id: "read_clock_chip"
+    timeout: 5000
+- back
+- back
+
+# Part B: bind the Agenda's left swipe to Clock In / Out.
+- tapOn:
+    text: "☰"
+- extendedWaitUntil:
+    visible:
+      text: "Settings"
+    timeout: 10000
+- tapOn:
+    text: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Agenda"
+    direction: DOWN
+- tapOn:
+    text: "Agenda"
+- extendedWaitUntil:
+    visible:
+      text: "Swipe left"
+    timeout: 5000
+- tapOn:
+    text: "Swipe left"
+- tapOn:
+    text: "Clock In / Out"
+- extendedWaitUntil:
+    visible:
+      text: "Swiping an agenda item left will clock in on it, or out when its clock is running"
+    timeout: 5000
+- back
+- back
+
+# Open the Agenda and clock in on another task: the switch dialog asks.
+- tapOn:
+    text: "☰"
+- tapOn:
+    text: "Agenda"
+- extendedWaitUntil:
+    visible:
+      text: "Ship v2 release"
+    timeout: 10000
+- swipe:
+    direction: LEFT
+    from:
+      text: "Ship v2 release"
+- tapOn:
+    text: "Clock"
+- extendedWaitUntil:
+    visible:
+      text: "Switch active clock?"
+    timeout: 5000
+- assertVisible:
+    text: "Backlog"
+- tapOn:
+    text: "Switch clock"
+- extendedWaitUntil:
+    visible:
+      id: "agenda_clock_badge"
+    timeout: 5000
+
+# Part C: the drawer's clock card names the new task; Clock out clears it.
+- tapOn:
+    text: "☰"
+- extendedWaitUntil:
+    visible:
+      id: "drawer_clock_card"
+    timeout: 5000
+- assertVisible:
+    text: "Ship v2 release"
+- tapOn:
+    id: "drawer_clock_out"
+- extendedWaitUntil:
+    notVisible:
+      id: "drawer_clock_card"
+    timeout: 5000

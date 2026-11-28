@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.ui.components.clock.ClockControl
+import androidx.compose.runtime.rememberUpdatedState
+import com.rrajath.grove.ui.util.resolve
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.res.Resources
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -627,6 +631,21 @@ fun CaptureEditorScreen(
      *  write the result back into the field. No auto-archive path (unlike
      *  EditorViewModel.changeKeyword): the entry isn't saved anywhere yet, so
      *  marking it done has nothing to archive. */
+    // The clock actions read and replace the draft after a suspend (and again
+    // from the switch dialog), so they go through the field, not this frame's draftDoc.
+    val currentKeywords by rememberUpdatedState(keywords)
+    val readDraft = remember(textState) { { OrgParser.parse(textState.text.toString(), currentKeywords) } }
+    val replaceDraft = remember(textState) {
+        { from: String, to: String ->
+            if (textState.text.toString() != from) {
+                false
+            } else {
+                textState.applyEdit { tfv -> TextFieldValue(to, TextRange(tfv.selection.start.coerceAtMost(to.length))) }
+                true
+            }
+        }
+    }
+
     fun mutateDraft(block: (OrgDocument, OrgHeadline) -> String) {
         textState.applyEdit { tfv ->
             val doc = OrgParser.parse(tfv.text, keywords)
@@ -1281,8 +1300,21 @@ fun CaptureEditorScreen(
                     Toast.LENGTH_SHORT,
                 ).show()
             },
+            clock = if (!viewModel.clocking) ClockControl.Hidden else ClockControl.of(
+                draftDoc, draftHeadline,
+                onIn = { viewModel.clockInDraft(readDraft, replaceDraft) },
+                onOut = { viewModel.clockOutDraft(readDraft, replaceDraft) },
+                onCancel = { viewModel.cancelClockDraft(readDraft, replaceDraft) },
+            ),
             onDismiss = { metadataOpen = false },
         )
+    }
+
+    ClockDialogsHost(viewModel.clockActions)
+    LaunchedEffect(viewModel) {
+        viewModel.clockMessages.collect { message ->
+            Toast.makeText(toastContext, message.resolve(toastContext), Toast.LENGTH_SHORT).show()
+        }
     }
 }
 

@@ -34,6 +34,12 @@
     <!-- Notification action buttons: mark the task done, or pick a new date. -->
     <string name="reminders_action_complete">Complete</string>
     <string name="reminders_action_reschedule">Reschedule</string>
+    <!-- Reminder notification button: start the org clock on the task. -->
+    <string name="reminders_action_clock_in">Clock in</string>
+    <!-- Toast when the reminder's task can't be found in its file any more (moved, renamed or deleted). -->
+    <string name="reminders_toast_clock_in_not_found">Couldn\'t find that task in its file</string>
+    <!-- Toast when a clock started after the reminder was shown: tapping Clock in again opens the app to switch clocks. -->
+    <string name="reminders_toast_clock_in_switch">Another clock is running. Tap Clock in again to switch.</string>
     <!-- Daily digest notification, bundling every task due or overdue today. -->
     <plurals name="reminders_digest_title">
         <item quantity="one">You have %1$d task due today</item>

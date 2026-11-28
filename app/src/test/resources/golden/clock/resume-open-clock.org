@@ -1,0 +1,8 @@
+# E2 (documents a deviation): Org with org-clock-in-resume nil writes a second
+# CLOCK line; Bloom resumes the open one instead. Not in OrgClockGoldenTest.CASES.
+# ops: in Task 2026-10-30T10:00
+* TODO Task
+:LOGBOOK:
+CLOCK: [2026-10-30 Fri 09:15]
+:END:
+Body text.

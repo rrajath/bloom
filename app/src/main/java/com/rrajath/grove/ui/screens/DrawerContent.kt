@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +44,9 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.components.clock.LiveClock
+import com.rrajath.grove.ui.components.clock.SidebarClockCard
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.ui.components.BrandMark
@@ -61,6 +65,7 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.NoteRef
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 
 /** Navigation drawer per design spec §3. */
 @Composable
@@ -82,6 +87,10 @@ fun GroveDrawerContent(
     onDeleteFavorite: (FavoriteNote) -> Unit = {},
     onRenameFavorite: (FavoriteNote, String) -> Unit = { _, _ -> },
     onMoveFavorite: (FavoriteNote, Int) -> Unit = { _, _ -> },
+    /** The running clock, if any: a "Clocked in" card on top, `org-clock-goto` on tap. */
+    clock: LiveClock? = null,
+    onClockOut: (RunningClock) -> Unit = {},
+    onClockCancel: (RunningClock) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     var searchMenuTarget by remember { mutableStateOf<SavedSearch?>(null) }
@@ -116,6 +125,17 @@ fun GroveDrawerContent(
         ) {
             Spacer(Modifier.height(8.dp))
 
+            clock?.let { live ->
+                val running = live.clock
+                SidebarClockCard(
+                    live = live,
+                    onOpen = { onNavigate(Routes.note(NoteRef(running.fileName, running.lineIndex).encode())) },
+                    onClockOut = { onClockOut(running) },
+                    onCancel = { onClockCancel(running) },
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                )
+            }
+
             DrawerItem(icon = searchIcon(), label = stringResource(R.string.nav_search), active = false) { onNavigate(Routes.search()) }
             DrawerItem(icon = notebookIcon(), label = stringResource(R.string.nav_notebooks), active = currentRoute == Routes.NOTEBOOKS) { onNavigate(Routes.NOTEBOOKS) }
 
@@ -146,6 +166,12 @@ fun GroveDrawerContent(
                         DrawerItem(
                             icon = favoriteIcon(), label = fav.title, active = false,
                             onLongClick = { favMenuTarget = fav },
+                            // Static: the clock card above already ticks.
+                            badge = if (clock?.clock?.let { it.fileName == fav.fileName && it.lineIndex == fav.lineIndex } == true) {
+                                { RunningClockMark(15.dp, c.green, contentDescription = stringResource(R.string.clock_clocked_in)) }
+                            } else {
+                                null
+                            },
                         ) { onNavigate(Routes.note(NoteRef(fav.fileName, fav.lineIndex, fav.customId).encode())) }
                         DrawerActionMenu(
                             expanded = favMenuTarget == fav,
