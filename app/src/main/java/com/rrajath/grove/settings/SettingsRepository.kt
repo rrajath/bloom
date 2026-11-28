@@ -1288,23 +1288,23 @@ class SettingsRepository(
     }
 
     suspend fun setClockOutWhenDone(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.clockOutWhenDone] = enabled }
+        editSettings { it[Keys.clockOutWhenDone] = enabled }
     }
 
     suspend fun setDiscardZeroClocks(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.discardZeroClocks] = enabled }
+        editSettings { it[Keys.discardZeroClocks] = enabled }
     }
 
     suspend fun setClockNotification(enabled: Boolean) {
-        context.settingsDataStore.edit { it[Keys.clockNotification] = enabled }
+        editSettings { it[Keys.clockNotification] = enabled }
     }
 
     suspend fun setClockInState(keyword: String?) {
-        context.settingsDataStore.edit { if (keyword == null) it.remove(Keys.clockInState) else it[Keys.clockInState] = keyword }
+        editSettings { if (keyword == null) it.remove(Keys.clockInState) else it[Keys.clockInState] = keyword }
     }
 
     suspend fun setClockOutState(keyword: String?) {
-        context.settingsDataStore.edit { if (keyword == null) it.remove(Keys.clockOutState) else it[Keys.clockOutState] = keyword }
+        editSettings { if (keyword == null) it.remove(Keys.clockOutState) else it[Keys.clockOutState] = keyword }
     }
 
     suspend fun setAutoArchiveLocation(fileName: String, headingPath: List<String>) {
