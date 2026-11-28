@@ -47,6 +47,7 @@ import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.SafFileStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.widget.LedgerWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -117,9 +118,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         val night = newConfig.isNightMode()
         if (systemNightMode.value == night) return
         systemNightMode.value = night
-        // The widget resolves its colors and icon from systemNightMode: a live
+        // The widgets resolve their colors and icons from systemNightMode: a live
         // session recomposes on its own, this starts one if none is running.
-        appScope.launch { LedgerWidget().updateAll(this@GroveApplication) }
+        appScope.launch {
+            LedgerWidget().updateAll(this@GroveApplication)
+            ClockWidget().updateAll(this@GroveApplication)
+        }
     }
 
     /** Real dispatchers, injected into ViewModels so tests can swap in a test one. */
