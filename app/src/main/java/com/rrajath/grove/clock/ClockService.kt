@@ -257,7 +257,7 @@ class ClockService(
         val bufferStarts = buffer.headlines.flatMapTo(HashSet()) { h -> buffer.clocks(h).filter { it.isRunning }.map { it.start } }
         val batch = Batch(vault, null)
         val onDisk = runningRows.first().toRunningClocks()
-            .filterNot { (fileName == null || it.fileName == fileName) && it.start in bufferStarts }
+            .filterNot { it.fileName == fileName && it.start in bufferStarts }
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(inBuffer + onDisk, fixes, switchConfirmed, at)?.let { return@locked it }
 

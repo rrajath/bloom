@@ -513,4 +513,17 @@ class ClockServiceIntegrationTest {
             coldScope.cancel()
         }
     }
+
+    @Test
+    fun `capture draft with same-minute clock still closes running disk clock`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha") // clocked in at 09:00
+        // Unsaved capture draft (fileName == null) with a clock started in the same minute (09:00).
+        val draft = bufferOf("* TODO Draft A\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n* TODO Draft B\n")
+
+        val result = service.clockInBuffer(null, draft, 4, switchConfirmed = true)
+        assertTrue("expected NeedsResolution for 2 open clocks (draft + disk), got $result", result is ClockResult.NeedsResolution)
+        val openFiles = (result as ClockResult.NeedsResolution).clocks.map { it.fileName }.toSet()
+        assertTrue("disk clock must still be included", "work.org" in openFiles)
+    }
 }
