@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +119,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ClockStripButton(
-                    icon = Icons.Outlined.Stop,
+                    icon = Icons.Filled.Stop,
                     label = stringResource(R.string.metadata_clock_out),
                     fg = c.greenInk,
                     bg = c.green,

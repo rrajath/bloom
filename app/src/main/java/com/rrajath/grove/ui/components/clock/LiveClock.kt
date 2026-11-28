@@ -19,7 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -227,12 +227,12 @@ fun NotebooksClockBanner(
     }
 }
 
-/** Clock out: `greenInk` on `green`, a 13dp `Outlined.Stop`, 11.5sp label. */
+/** Clock out: `greenInk` on `green`, a 13dp `Filled.Stop`, 11.5sp label. */
 @Composable
 private fun ClockOutButton(label: String, testTag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.grove
     ClockStripButton(
-        icon = Icons.Outlined.Stop,
+        icon = Icons.Filled.Stop,
         label = label,
         fg = c.greenInk,
         bg = c.green,

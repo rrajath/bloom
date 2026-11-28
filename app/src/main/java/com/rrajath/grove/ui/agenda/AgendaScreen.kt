@@ -32,7 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.Icon
@@ -993,7 +993,7 @@ private fun agendaSwipeActions(
                 label = if (clocking) labels.clockOut else labels.clockIn,
                 fg = c.green,
                 bg = c.greenSoft,
-                icon = if (clocking) Icons.Outlined.Stop else Icons.Outlined.Timer,
+                icon = if (clocking) Icons.Filled.Stop else Icons.Outlined.Timer,
             ) { onToggleClock(row) } to note
     }
 }
