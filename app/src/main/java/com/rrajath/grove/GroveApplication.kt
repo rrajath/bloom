@@ -485,10 +485,11 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             settings = settingsRepository,
             reindex = { fileName, text ->
                 // Straight into Room, so the notification and widget follow even
-                // before the sync engine attaches; the queued reindex then logs it
-                // and nudges the agenda widget, as the widget's own actions do.
+                // before the sync engine attaches. One parse per write: a queued
+                // syncManager.requestReindex would index the same text again, so
+                // only its agenda-widget nudge is kept.
                 reindexNow(fileName, text)
-                syncManager.requestReindex(fileName, text, "clock")
+                widgetRefreshRequests.tryEmit(Unit)
             },
             scope = appScope,
         )

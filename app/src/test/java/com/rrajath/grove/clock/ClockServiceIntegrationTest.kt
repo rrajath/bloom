@@ -59,7 +59,10 @@ class ClockServiceIntegrationTest {
     private val settings = FakeSettingsRepository(GroveSettings())
     private val scope = CoroutineScope(mainDispatcherRule.dispatcher)
     private var now = LocalDateTime.parse("2026-10-30T09:00")
-    private val service = TestClockService.create(vaultFlow, db, store, settings, scope, keywords) { now }
+    private val reindexed = mutableListOf<String>()
+    private val service = TestClockService.create(
+        vaultFlow, db, store, settings, scope, keywords, now = { now }, onReindex = { reindexed += it },
+    )
 
     @After
     fun tearDown() {
@@ -98,6 +101,24 @@ class ClockServiceIntegrationTest {
         val home = doc("home.org")
         assertEquals(LocalDateTime.parse("2026-10-30T10:15"), home.runningClock(home.headlines[0])?.start)
         assertEquals(listOf("Gamma"), service.running.value.map { it.title })
+    }
+
+    @Test
+    fun `each clock write reindexes each written file exactly once`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        assertEquals(listOf("work.org"), reindexed)
+
+        reindexed.clear()
+        now = LocalDateTime.parse("2026-10-30T10:15")
+        clockIn("home.org", "Gamma")
+        // Closing Alpha writes work.org, opening Gamma writes home.org: one pass each.
+        assertEquals(listOf("home.org", "work.org"), reindexed.sorted())
+
+        reindexed.clear()
+        service.clockOut(service.running.value.single())
+        advanceUntilIdle()
+        assertEquals(listOf("home.org"), reindexed)
     }
 
     @Test

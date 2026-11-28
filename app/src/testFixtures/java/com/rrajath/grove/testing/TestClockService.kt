@@ -15,7 +15,7 @@ import java.time.LocalDateTime
 /**
  * A [ClockService] over test fakes: its writes are reindexed straight into
  * [db] from [store], as `GroveApplication.reindexNow` does in the app, so the
- * running-clock flow follows every clock edit.
+ * running-clock flow follows every clock edit. [onReindex] sees each call.
  */
 object TestClockService {
     // Core library desugaring provides java.time in every APK these fixtures go
@@ -29,11 +29,13 @@ object TestClockService {
         scope: CoroutineScope,
         keywords: OrgKeywords = OrgKeywords.DEFAULT,
         now: () -> LocalDateTime = { LocalDateTime.now() },
+        onReindex: (fileName: String) -> Unit = {},
     ): ClockService = ClockService(
         vault = vault,
         runningRows = db.indexDao().runningClocks(),
         settings = settings,
         reindex = reindex@{ fileName, text ->
+            onReindex(fileName)
             val stat = store.stat(fileName) ?: return@reindex
             RoomNoteIndex(db, { keywords }).indexNotebook(
                 fileName = fileName,
