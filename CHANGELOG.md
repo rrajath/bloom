@@ -62,6 +62,7 @@ re-uploads the APKs to the existing release instead of failing.
 - A running clock shows in an ongoing notification, the navigation drawer, and a Clock home-screen widget.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
 - Clocking in while another task's clock runs asks before switching it off.
+- A new Settings › Clocking page holds every clocking option, including the Notebooks banner.
 - The drawer and an optional Notebooks banner show the running clock live, with Clock out, Cancel, and Undo.
 - The notebook or collapsed folder holding the running clock shows a live timer pill.
 - Read mode shows a live clock chip; Outline and Agenda tint the running task with a ticking timer.

@@ -1,0 +1,79 @@
+---
+title: Clocking
+description: Org-mode time tracking. Clock in, out, or cancel on any heading, with CLOCK lines written exactly as Emacs writes them.
+---
+
+Bloom tracks time on a heading the way Org does: clocking in writes an open `CLOCK:` line into the heading's `:LOGBOOK:` drawer, and clocking out closes it with its duration. The file stays the source of truth, so a clock you start on your phone shows up in Emacs after a sync, and a clock you start in Emacs shows up in Bloom.
+
+```org
+* TODO Write the report
+:LOGBOOK:
+CLOCK: [2026-11-28 Sat 09:05]--[2026-11-28 Sat 10:20] =>  1:15
+:END:
+```
+
+## Clocking in and out
+
+Open a heading's [metadata sheet](/features/metadata-sheet#time-tracking) and tap **Clock in**. The time-tracking strip then shows a live timer (this session, then the heading's total, for example `0:25:13 · 1:40`), with these buttons:
+
+- **Out** closes the clock and logs the time.
+- **Cancel** (the X button) removes the open clock without logging anything. If that leaves the `:LOGBOOK:` drawer empty, the drawer goes too, as in Emacs.
+
+A snackbar confirms each action, with **Undo** for a few seconds after.
+
+You can also clock in or out from:
+
+- **Agenda**: set a swipe to **Clock In / Out** in Settings › Agenda. The same swipe clocks out a task whose clock is running.
+- **Read mode**: the clock chip next to the heading's dates opens the strip.
+- **Reminders**: a task reminder has a [Clock in](/features/reminders#task-reminders) button.
+
+Marking a task done stops its clock (turn this off with **Clock out when marked done**).
+
+### One clock at a time
+
+Only one clock runs at a time, as in Emacs. Clocking in while another task's clock runs asks **Switch active clock?**, showing both tasks. **Switch clock** closes the running clock and starts the new one; **Keep current** leaves things as they were.
+
+If a clock has been open for 12 hours or more, or several clocks are open at once (for example, started in Emacs and never closed), Bloom asks how to resolve each one first: **Out now**, **Out at…** a time you pick, **Cancel it**, or **Leave open**.
+
+### Clocking while you edit
+
+In Edit mode and Capture, clocking changes only the text you're editing, and it's written when you save. If you switch away from a clock in another file, that clock is closed right away. If you then discard your edit, the new clock goes with it, and the other clock stays closed.
+
+## Seeing the running clock
+
+While a clock runs, Bloom shows it everywhere it's useful:
+
+- **Navigation drawer**: a card at the top with the live timer, the task, its file and start time, and **Clock out** and **Cancel**. Tap the card to open the task.
+- **Notebooks**: a banner pinned above the list with the same controls (turn it off with **Show clock on Notebooks**). The notebook holding the clock, and any collapsed folder above it, shows a live timer pill.
+- **Read mode**: a chip reads `0:25:13 · 1:40 total` while the clock runs, `1:20 logged` when the heading has logged time, and **Clock in** otherwise.
+- **Outline and Agenda**: the running task is tinted, with a ticking timer. Idle Agenda tasks show their logged time.
+- **Search and Favorites**: a timer icon marks the running task.
+
+### Clock notification
+
+An ongoing notification shows the task, a timer for this session, and the time logged before it, with **Clock out** and **Cancel**. Tap it to open the task. If you swipe it away while the clock runs, it comes back. It's posted again after a reboot. The first time you clock in, Bloom asks for permission to post notifications.
+
+### Clock widget
+
+Add the **Clock** widget from your home screen's widget picker. It shows the running task with a live timer and a stop button, or "Not clocked in". Tap it to open the task.
+
+## Settings
+
+Settings › Clocking holds every clocking option:
+
+| Setting | What it does | Emacs equivalent |
+|---|---|---|
+| State while clocked in | Switches the heading to this keyword when you clock in | `org-clock-in-switch-to-state` |
+| State after clocking out | Switches the heading to this keyword when you clock out | `org-clock-out-switch-to-state` |
+| Clock out when marked done | Marking a heading done stops its clock (on by default) | `org-clock-out-when-done` |
+| Discard 0:00 clocks | A clock stopped in the same minute it started is deleted instead of logged (on by default) | `org-clock-out-remove-zero-time-clocks` |
+| Clock notification | Shows the running clock in the notification shade (on by default) | |
+| Show clock on Notebooks | The banner at the top of Notebooks (on by default) | |
+
+These settings are included in [settings export and import](/features/backup-export-import).
+
+## Differences from Emacs
+
+- **Clocking in on a heading whose clock is already open resumes it.** Emacs, by default, writes a second open `CLOCK:` line instead.
+- **Clocks always go into `:LOGBOOK:`.** A `CLOCK_INTO_DRAWER` property isn't used when writing.
+- **There's no clock history or time report.** Effort estimates and `org-clock-report` tables aren't supported yet.
