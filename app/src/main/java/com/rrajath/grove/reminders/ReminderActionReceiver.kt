@@ -110,28 +110,33 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val vault = withTimeoutOrNull(VAULT_WAIT_MILLIS) { app.vault.filterNotNull().first() }
 
         val completed = if (vault != null) {
-            val doc = vault.open(reminder.fileName)
-            val headline = doc?.let { ReminderKeys.findHeadline(it, reminder.headingPath, reminder.headingLevel) }
-            val newText = if (doc == null || headline == null) {
-                null
-            } else {
-                val activeDate = reminder.activeTimestampDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                when {
-                    activeDate != null ->
-                        OrgMutations.advanceActiveTimestamp(doc, headline, activeDate, LocalDateTime.now())
-                    !reminder.isTask && reminder.hasRepeater -> {
-                        val kind = runCatching { PlanningKind.valueOf(reminder.planningType) }.getOrNull()
-                        kind?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
-                    }
-                    else -> app.keywords.value.done.firstOrNull()?.let { doneKeyword ->
-                        val clock = app.settingsRepository.settings.first().clockOutPolicy
-                        OrgMutations.changeKeyword(doc, headline, doneKeyword, doc.keywords, LocalDateTime.now(), clock)
+            val savedText = vault.withWriteLock {
+                val doc = vault.open(reminder.fileName)
+                val headline = doc?.let { ReminderKeys.findHeadline(it, reminder.headingPath, reminder.headingLevel) }
+                val newText = if (doc == null || headline == null) {
+                    null
+                } else {
+                    val activeDate = reminder.activeTimestampDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    when {
+                        activeDate != null ->
+                            OrgMutations.advanceActiveTimestamp(doc, headline, activeDate, LocalDateTime.now())
+                        !reminder.isTask && reminder.hasRepeater -> {
+                            val kind = runCatching { PlanningKind.valueOf(reminder.planningType) }.getOrNull()
+                            kind?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
+                        }
+                        else -> app.keywords.value.done.firstOrNull()?.let { doneKeyword ->
+                            val clock = app.settingsRepository.settings.first().clockOutPolicy
+                            OrgMutations.changeKeyword(doc, headline, doneKeyword, doc.keywords, LocalDateTime.now(), clock)
+                        }
                     }
                 }
+                if (newText != null) {
+                    vault.save(reminder.fileName, newText)
+                }
+                newText
             }
-            if (newText != null) {
-                vault.save(reminder.fileName, newText)
-                app.syncManager.requestReindex(reminder.fileName, newText, "reminder completed")
+            if (savedText != null) {
+                app.syncManager.requestReindex(reminder.fileName, savedText, "reminder completed")
                 true
             } else false
         } else false
