@@ -306,7 +306,9 @@ fun ReadNoteScreen(
         val h = currentHeadline
         if (clockInPending && h != null) {
             clockInPending = false
-            viewModel.clockIn(h)
+            // Already running (a second tap on a reminder's Clock in): just show it.
+            val doc = (state as? DocumentUiState.Loaded)?.document
+            if (doc?.runningClock(h) == null) viewModel.clockIn(h)
         }
     }
     // Reload whenever the screen comes back to the foreground (e.g. returning

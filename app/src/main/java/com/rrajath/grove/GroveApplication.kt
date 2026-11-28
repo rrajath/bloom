@@ -679,6 +679,17 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
         // Re-posts the clock notification on every app start the index shows an open clock.
         appScope.launch { clockSurfaces.follow() }
+        // Reminders still showing get the Clock in that matches the clocks now open.
+        appScope.launch {
+            com.rrajath.grove.reminders.ReminderClockInRefresh(
+                running = clockService.running,
+                shownIds = { com.rrajath.grove.reminders.ReminderClockInRefresh.shownIds(this@GroveApplication) },
+                reminders = { database.reminderDao().all() },
+                repost = { reminder, clocks ->
+                    com.rrajath.grove.reminders.ReminderNotification.show(this@GroveApplication, reminder, clocks, quiet = true)
+                },
+            ).follow()
+        }
 
         appScope.launch {
             settingsRepository.settings
