@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.components.clock.RunningClockMark
+import com.rrajath.grove.ui.components.clock.ClockControl
 import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.ClipData
 import android.content.Intent
@@ -58,7 +60,6 @@ import androidx.compose.ui.Modifier
 import com.rrajath.grove.R
 import com.rrajath.grove.ui.components.GroveDropdownMenu
 import androidx.compose.material3.AlertDialog
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
@@ -586,10 +587,12 @@ fun ReadNoteScreen(
                         if (inv.isEmpty) confirmDelete = true else deleteInventory = inv
                     }
                 },
-                clockRunning = doc.runningClock(headline) != null,
-                onClockIn = { viewModel.clockIn(headline) },
-                onClockOut = { viewModel.clockOut(headline) },
-                onCancelClock = { viewModel.cancelClock(headline) },
+                clock = ClockControl.of(
+                    doc, headline,
+                    onIn = { viewModel.clockIn(headline) },
+                    onOut = { viewModel.clockOut(headline) },
+                    onCancel = { viewModel.cancelClock(headline) },
+                ),
                 onDismiss = { metadataOpen = false },
             )
         }
@@ -1203,9 +1206,10 @@ internal fun ReadHeadingRow(
                     if (remember(doc, child) { doc.runningClock(child) != null }) {
                         Spacer(Modifier.width(8.dp))
                         val clockedIn = stringResource(R.string.clock_clocked_in)
-                        Text(
-                            "◷", fontFamily = PlexMono, fontSize = 13.sp, color = c.accent,
-                            modifier = Modifier.padding(top = 2.dp).semantics { contentDescription = clockedIn },
+                        RunningClockMark(
+                            15.dp, c.accent,
+                            modifier = Modifier.padding(top = 2.dp),
+                            contentDescription = clockedIn,
                         )
                     }
                     if (isFavorite) {

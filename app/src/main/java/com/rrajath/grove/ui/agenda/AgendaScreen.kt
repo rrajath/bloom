@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,7 +96,6 @@ import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.NoteRef
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.rrajath.grove.data.NoteKey
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
@@ -732,10 +732,7 @@ private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clocking:
                 if (clocking) {
                     Spacer(Modifier.width(6.dp))
                     val clockedIn = stringResource(R.string.clock_clocked_in)
-                    Text(
-                        "◷", fontFamily = PlexMono, fontSize = 13.sp, color = c.accent,
-                        modifier = Modifier.semantics { contentDescription = clockedIn },
-                    )
+                    RunningClockMark(14.dp, c.accent, contentDescription = clockedIn)
                 }
             }
             if (row.meta.isNotEmpty()) {

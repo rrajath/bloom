@@ -1,7 +1,7 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.ui.components.clock.ClockControl
 import androidx.compose.runtime.rememberUpdatedState
-import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.res.Resources
@@ -1300,10 +1300,12 @@ fun CaptureEditorScreen(
                     Toast.LENGTH_SHORT,
                 ).show()
             },
-            clockRunning = if (viewModel.clocking) draftHeadline?.let { draftDoc.runningClock(it) != null } else null,
-            onClockIn = { viewModel.clockInDraft(readDraft, replaceDraft) },
-            onClockOut = { viewModel.clockOutDraft(readDraft, replaceDraft) },
-            onCancelClock = { viewModel.cancelClockDraft(readDraft, replaceDraft) },
+            clock = if (!viewModel.clocking) ClockControl.Hidden else ClockControl.of(
+                draftDoc, draftHeadline,
+                onIn = { viewModel.clockInDraft(readDraft, replaceDraft) },
+                onOut = { viewModel.clockOutDraft(readDraft, replaceDraft) },
+                onCancel = { viewModel.cancelClockDraft(readDraft, replaceDraft) },
+            ),
             onDismiss = { metadataOpen = false },
         )
     }

@@ -134,12 +134,17 @@
     <!-- Action tiles under the dates (short labels for a 3-column icon-above-label grid). -->
     <string name="metadata_add_note">Add note</string>
     <string name="metadata_refile">Refile</string>
-    <!-- Org clocking (Emacs' org-clock-in / org-clock-out / org-clock-cancel): start or stop
-         timing the heading. Keep the leading symbol. -->
-    <string name="metadata_clock_in">◷ Clock in</string>
-    <string name="metadata_clock_out">◼ Clock out</string>
-    <!-- Stops the clock without logging any time. -->
-    <string name="metadata_clock_cancel">✕ Cancel clock</string>
+    <!-- Org clocking strip above the action tiles (Emacs' org-clock-in / org-clock-out /
+         org-clock-cancel): start or stop timing the heading. -->
+    <string name="metadata_clock_title">Time tracking</string>
+    <string name="metadata_clock_idle">Not clocked in</string>
+    <string name="metadata_clock_in">Clock in</string>
+    <!-- Short button label: clock out of the running clock. -->
+    <string name="metadata_clock_out">Out</string>
+    <!-- %1$s is the time of day the clock started, e.g. "12:08" or "12:08 PM". -->
+    <string name="metadata_clock_since">Clocked in · %1$s</string>
+    <!-- Screen reader label for the ✕ button: stops the clock without logging any time. -->
+    <string name="metadata_clock_cancel">Cancel clock</string>
     <string name="metadata_favorite">Favorite</string>
     <string name="metadata_unfavorite">Favorited</string>
     <!-- org-id is the org-mode ID property; keep the term. -->
@@ -163,7 +168,10 @@
     <string name="clock_toast_changed_on_disk">That clock changed on disk; reloaded</string>
     <!-- A notification or widget button stopped a clock that a sync had already closed. -->
     <string name="clock_toast_already_stopped">That clock was already stopped</string>
-    <!-- Screen reader label for the ◷ mark on a heading whose clock is running. -->
+    <!-- A running clock's live figure: %1$s is this session as h:mm:ss ("0:25:13"), %2$s the
+         heading's clocked total as h:mm ("1:40"). -->
+    <string name="clock_figure">%1$s · %2$s</string>
+    <!-- Screen reader label for the timer mark on a heading whose clock is running. -->
     <string name="clock_clocked_in">Clocked in</string>
 
     <!-- Dialog before clocking in while other clocks look forgotten (several open at once, or one

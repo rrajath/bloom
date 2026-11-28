@@ -685,8 +685,9 @@ class EditorViewModel(
     val clockMessages: SharedFlow<UiText> = _clockMessages
 
     /** Whether the buffer's heading has a clock running; null when there's no heading or no clocking. */
-    val currentClockRunning: Boolean?
-        get() = if (clockService == null) null else bufferHeadline()?.let { (d, h) -> d.runningClock(h) != null }
+    /** The buffer's parsed document and heading the clock strip shows, or null when clocking is off. */
+    val clockTarget: Pair<OrgDocument, OrgHeadline>?
+        get() = if (clockService == null) null else bufferHeadline()
 
     /**
      * Clock in on the buffer's heading (`org-clock-in`) in the buffer only: the

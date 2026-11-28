@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.components.clock.RunningClockMark
+import com.rrajath.grove.ui.components.clock.ClockControl
 import com.rrajath.grove.ui.clock.ClockDialogsHost
 import androidx.compose.ui.text.AnnotatedString
 import com.rrajath.grove.attach.AttachmentInventory
@@ -83,7 +85,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -1009,10 +1010,12 @@ fun OutlineScreen(
                                 metadataOpen = false
                                 requestDeleteSelected()
                             },
-                            clockRunning = doc.runningClock(single) != null,
-                            onClockIn = { viewModel.clockIn(single) },
-                            onClockOut = { viewModel.clockOut(single) },
-                            onCancelClock = { viewModel.cancelClock(single) },
+                            clock = ClockControl.of(
+                                doc, single,
+                                onIn = { viewModel.clockIn(single) },
+                                onOut = { viewModel.clockOut(single) },
+                                onCancel = { viewModel.cancelClock(single) },
+                            ),
                             onDismiss = { metadataOpen = false },
                         )
                     } else {
@@ -1510,10 +1513,7 @@ private fun OutlineNode(
                         {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (isClocking) {
-                                    Text(
-                                        "◷", fontFamily = PlexMono, fontSize = 12.sp, color = c.accent,
-                                        modifier = Modifier.semantics { contentDescription = clockedIn },
-                                    )
+                                    RunningClockMark(13.dp, c.accent, contentDescription = clockedIn)
                                 }
                                 if (isClocking && isFavorite) Spacer(Modifier.width(6.dp))
                                 if (isFavorite) FavoriteStar()

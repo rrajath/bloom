@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.components.clock.ClockControl
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.widget.Toast
@@ -791,10 +792,11 @@ fun EditNoteScreen(
                     if (inv.isEmpty) confirmDelete = true else deleteInventory = inv
                 }
             },
-            clockRunning = remember(state.buffer, state.keywords) { viewModel.currentClockRunning },
-            onClockIn = { viewModel.clockIn() },
-            onClockOut = viewModel::clockOut,
-            onCancelClock = viewModel::cancelClock,
+            clock = remember(state.buffer, state.keywords) {
+                viewModel.clockTarget?.let { (d, h) ->
+                    ClockControl.of(d, h, onIn = { viewModel.clockIn() }, onOut = viewModel::clockOut, onCancel = viewModel::cancelClock)
+                } ?: ClockControl.Hidden
+            },
             onDismiss = { metadataOpen = false },
         )
     }

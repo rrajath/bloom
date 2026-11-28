@@ -113,7 +113,7 @@ class EditorClockIntegrationTest {
         assertTrue(vm.state.value.dirty)
         assertEquals(text, store.read("home.org"))
         assertEquals("no Vault.save", revision, store.revisionOf("home.org"))
-        assertEquals(true, vm.currentClockRunning)
+        assertTrue(vm.clockTarget?.let { (d, h) -> d.runningClock(h) != null } == true)
 
         now = LocalDateTime.parse("2026-10-30T09:20")
         vm.clockOut()

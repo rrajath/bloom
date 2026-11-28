@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Stop
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -348,7 +352,7 @@ private fun ClockedInDrawerRow(clock: RunningClock, onOpen: () -> Unit, onClockO
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(30.dp)) {
-            Text("◷", fontFamily = PlexMono, fontSize = 18.sp, color = c.accent)
+            RunningClockMark(18.dp, c.accent)
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -364,7 +368,7 @@ private fun ClockedInDrawerRow(clock: RunningClock, onOpen: () -> Unit, onClockO
         }
         Text(OrgClock.hmm(elapsed), fontFamily = PlexMono, fontSize = 13.sp, color = c.accent)
         TextButton(onClick = onClockOut, modifier = Modifier.semantics { contentDescription = clockOut }) {
-            Text("◼", fontFamily = PlexMono, fontSize = 16.sp, color = c.accent)
+            Icon(Icons.Outlined.Stop, contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp))
         }
     }
 }

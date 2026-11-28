@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.components.clock.ClockControl
+import com.rrajath.grove.ui.components.clock.ClockStrip
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.background
@@ -140,14 +142,11 @@ fun MetadataSheet(
     /** When non-null, shows the destructive Delete tile in the action grid. */
     onDelete: (() -> Unit)? = null,
     /**
-     * Whether a clock runs on [headline]: shows Clock in, or Clock out plus
-     * Cancel clock. Null hides clocking, for surfaces with no heading or no
+     * The time-tracking strip above the action grid: Clock in, or the running
+     * clock with Out and Cancel. Hidden for surfaces with no heading or no
      * clocking. In the editor and Capture the actions change the buffer only.
      */
-    clockRunning: Boolean? = null,
-    onClockIn: () -> Unit = {},
-    onClockOut: () -> Unit = {},
-    onCancelClock: () -> Unit = {},
+    clock: ClockControl = ClockControl.Hidden,
 ) {
     val c = MaterialTheme.grove
     val clipboard = LocalClipboard.current
@@ -377,6 +376,11 @@ fun MetadataSheet(
             Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = c.line)
             Spacer(Modifier.height(14.dp))
+
+            if (clock !is ClockControl.Hidden) {
+                ClockStrip(clock)
+                Spacer(Modifier.height(10.dp))
+            }
 
             val idClipLabel = stringResource(R.string.metadata_generate_id)
             val existingId = headline?.id
