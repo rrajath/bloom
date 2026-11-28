@@ -437,3 +437,31 @@ sealed interface AgendaStateFilter {
         }
     }
 }
+
+/**
+ * Where the running clock's card shows (Settings › Clocking): the Notebooks banner, the
+ * navigation drawer's card, both, or neither. The notebook row's live pill and the
+ * notification don't depend on it.
+ */
+enum class ClockCardPlacement(val storageKey: String, @StringRes val labelRes: Int) {
+    NONE("none", R.string.settings_clock_card_placement_none),
+    NOTEBOOKS("notebooks", R.string.settings_clock_card_placement_notebooks),
+    SIDEBAR("sidebar", R.string.settings_clock_card_placement_sidebar),
+    BOTH("both", R.string.settings_clock_card_placement_both);
+
+    val onNotebooks: Boolean get() = this == NOTEBOOKS || this == BOTH
+    val inSidebar: Boolean get() = this == SIDEBAR || this == BOTH
+
+    companion object {
+        /**
+         * [value] when it names a placement; else the old "Show clock on Notebooks" toggle
+         * ([legacyShowOnNotebooks]) maps on to BOTH / SIDEBAR, since the sidebar card
+         * always showed then; else [BOTH], the default.
+         */
+        fun fromStorage(value: String?, legacyShowOnNotebooks: Boolean? = null): ClockCardPlacement =
+            entries.firstOrNull { it.storageKey == value } ?: when (legacyShowOnNotebooks) {
+                false -> SIDEBAR
+                else -> BOTH
+            }
+    }
+}

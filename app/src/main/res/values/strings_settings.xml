@@ -500,6 +500,15 @@
     <string name="settings_clock_notification">Clock notification</string>
     <string name="settings_clock_notification_desc">Shows the running clock, with Clock out and Cancel, in the notification shade</string>
     <!-- "Notebooks" is the app's main screen listing the user's .org files. -->
-    <string name="settings_clock_show_on_notebooks">Show clock on Notebooks</string>
-    <string name="settings_clock_show_on_notebooks_desc">A banner at the top of Notebooks shows the running clock</string>
+    <!-- Settings › Clocking dropdown: where the running clock's card shows. -->
+    <string name="settings_clock_card_placement">Show running clock</string>
+    <string name="settings_clock_card_placement_desc">A card with the running clock, on Notebooks, in the sidebar, or both</string>
+    <!-- Choice of settings_clock_card_placement: the card shows nowhere. -->
+    <string name="settings_clock_card_placement_none">None</string>
+    <!-- Choice of settings_clock_card_placement: a banner at the top of Notebooks only. -->
+    <string name="settings_clock_card_placement_notebooks">Notebooks</string>
+    <!-- Choice of settings_clock_card_placement: the navigation drawer's card only. -->
+    <string name="settings_clock_card_placement_sidebar">Sidebar</string>
+    <!-- Choice of settings_clock_card_placement: Notebooks banner and sidebar card. -->
+    <string name="settings_clock_card_placement_both">Both</string>
 </resources>

@@ -29,6 +29,7 @@ import com.rrajath.grove.reminders.ExactAlarmPrompt
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.search.SearchRepository
 import com.rrajath.grove.settings.AgendaSwipeAction
+import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.WeekStart
@@ -207,8 +208,8 @@ class AppViewModel(
     fun setClockOutState(keyword: String?) =
         viewModelScope.launch { settingsRepository.setClockOutState(keyword) }
 
-    fun setShowClockOnNotebooks(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.setShowClockOnNotebooks(enabled) }
+    fun setClockCardPlacement(placement: ClockCardPlacement) =
+        viewModelScope.launch { settingsRepository.setClockCardPlacement(placement) }
 
     /** Null until the DataStore emits, so the UI can gate on first load. */
     val settings: StateFlow<GroveSettings?> = settingsRepository.settings

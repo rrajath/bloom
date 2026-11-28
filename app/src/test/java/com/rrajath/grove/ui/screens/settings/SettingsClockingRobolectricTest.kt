@@ -1,5 +1,8 @@
 package com.rrajath.grove.ui.screens.settings
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
+import com.rrajath.grove.settings.ClockCardPlacement
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,15 +60,16 @@ class SettingsClockingRobolectricTest {
     }
 
     @Test
-    fun `the Notebooks banner toggle writes through its setter`() {
-        val writes = mutableListOf<Boolean>()
+    fun `the card placement dropdown writes through its setter`() {
+        val writes = mutableListOf<ClockCardPlacement>()
         composeRule.setContent {
             GroveTheme {
-                SettingsClockingScreen(GroveSettings(), {}, {}, {}, {}, {}, {}, onSetShowClockOnNotebooks = { writes += it })
+                SettingsClockingScreen(GroveSettings(), {}, {}, {}, {}, {}, {}, onSetClockCardPlacement = { writes += it })
             }
         }
-        composeRule.onNodeWithTag(SettingSpecs.ClockingShowOnNotebooks.testTag, useUnmergedTree = true).performClick()
+        composeRule.onNodeWithTag("settings_clock_card_placement").performScrollTo().performClick()
+        composeRule.onNodeWithText("Sidebar").performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf(false), writes)
+        assertEquals(listOf(ClockCardPlacement.SIDEBAR), writes)
     }
 }

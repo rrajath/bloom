@@ -1,6 +1,8 @@
 package com.rrajath.grove.settings
 
 import android.app.Application
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +49,7 @@ class ClockSettingsTest {
         assertTrue(s.clockNotification)
         assertNull(s.clockInState)
         assertNull(s.clockOutState)
-        assertTrue(s.showClockOnNotebooks)
+        assertEquals(ClockCardPlacement.BOTH, s.clockCardPlacement)
     }
 
     @Test
@@ -56,7 +58,7 @@ class ClockSettingsTest {
         repo.setDiscardZeroClocks(false)
         repo.setClockNotification(false)
         repo.setClockInState("NEXT")
-        repo.setShowClockOnNotebooks(false)
+        repo.setClockCardPlacement(ClockCardPlacement.NOTEBOOKS)
         repo.setClockOutState("WAITING")
         val s = after { it.clockOutState != null }
         assertFalse(s.clockOutWhenDone)
@@ -64,7 +66,25 @@ class ClockSettingsTest {
         assertFalse(s.clockNotification)
         assertEquals("NEXT", s.clockInState)
         assertEquals("WAITING", s.clockOutState)
-        assertFalse(s.showClockOnNotebooks)
+        assertEquals(ClockCardPlacement.NOTEBOOKS, s.clockCardPlacement)
+    }
+
+    @Test
+    fun `the old Notebooks toggle migrates, on to Both and off to Sidebar`() = runBlocking {
+        val legacy = booleanPreferencesKey("show_clock_on_notebooks")
+        store.store.edit { it[legacy] = false }
+        assertEquals(ClockCardPlacement.SIDEBAR, after { it.clockCardPlacement == ClockCardPlacement.SIDEBAR }.clockCardPlacement)
+        store.store.edit { it[legacy] = true }
+        assertEquals(ClockCardPlacement.BOTH, after { it.clockCardPlacement == ClockCardPlacement.BOTH }.clockCardPlacement)
+    }
+
+    @Test
+    fun `a placement once chosen wins over the old toggle, which it clears`() = runBlocking {
+        val legacy = booleanPreferencesKey("show_clock_on_notebooks")
+        store.store.edit { it[legacy] = true }
+        repo.setClockCardPlacement(ClockCardPlacement.NONE)
+        assertEquals(ClockCardPlacement.NONE, after { it.clockCardPlacement == ClockCardPlacement.NONE }.clockCardPlacement)
+        assertNull(store.store.data.first()[legacy])
     }
 
     @Test

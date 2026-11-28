@@ -251,9 +251,9 @@ object SettingSpecs {
         "clocking.notification", SettingsPageId.CLOCKING,
         R.string.settings_clock_notification, R.string.settings_clock_notification_desc, TOGGLE, inline = true,
     )
-    val ClockingShowOnNotebooks = s(
-        "clocking.showOnNotebooks", SettingsPageId.CLOCKING,
-        R.string.settings_clock_show_on_notebooks, R.string.settings_clock_show_on_notebooks_desc, TOGGLE, inline = true,
+    val ClockingCardPlacement = s(
+        "clocking.cardPlacement", SettingsPageId.CLOCKING,
+        R.string.settings_clock_card_placement, R.string.settings_clock_card_placement_desc, CHOICE, inline = true,
     )
 
     // Widget
@@ -394,7 +394,7 @@ object SettingSpecs {
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
         AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,
         ClockingInState, ClockingOutState, ClockingOutWhenDone, ClockingDiscardZero, ClockingNotification,
-        ClockingShowOnNotebooks,
+        ClockingCardPlacement,
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,

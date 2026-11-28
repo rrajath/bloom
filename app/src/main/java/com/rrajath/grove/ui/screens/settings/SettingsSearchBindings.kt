@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.rrajath.grove.R
 import com.rrajath.grove.org.NotePlacement
+import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.AttachImageWidth
 import com.rrajath.grove.settings.AttachPhotoSize
 import com.rrajath.grove.settings.FontSizePreference
@@ -118,7 +119,9 @@ internal val INLINE_BINDINGS: Map<String, Binding> = mapOf(
     SettingSpecs.ClockingOutWhenDone.id to toggle({ it.clockOutWhenDone }, AppViewModel::setClockOutWhenDone),
     SettingSpecs.ClockingDiscardZero.id to toggle({ it.discardZeroClocks }, AppViewModel::setDiscardZeroClocks),
     SettingSpecs.ClockingNotification.id to toggle({ it.clockNotification }, AppViewModel::setClockNotification),
-    SettingSpecs.ClockingShowOnNotebooks.id to toggle({ it.showClockOnNotebooks }, AppViewModel::setShowClockOnNotebooks),
+    SettingSpecs.ClockingCardPlacement.id to choice(
+        ClockCardPlacement.entries, { stringResource(it.labelRes) }, { it.clockCardPlacement }, AppViewModel::setClockCardPlacement,
+    ),
 
     SettingSpecs.WidgetShowFileName.id to toggle({ it.agendaWidgetShowFileName }, AppViewModel::setAgendaWidgetShowFileName),
     SettingSpecs.WidgetShowTags.id to toggle({ it.agendaWidgetShowTags }, AppViewModel::setAgendaWidgetShowTags),

@@ -185,7 +185,10 @@ data class SettingsExport(
     val clockNotification: Boolean = true,
     val clockInState: String? = null,
     val clockOutState: String? = null,
-    val showClockOnNotebooks: Boolean = true,
+    /** v21+: a [ClockCardPlacement] storage key; null in older exports, which use [showClockOnNotebooks]. */
+    val clockCardPlacement: String? = null,
+    /** v20 only: the pre-placement toggle, mapped by [ClockCardPlacement.fromStorage]. Never written now. */
+    val showClockOnNotebooks: Boolean? = null,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
     val roamFeaturesEnabled: Boolean = false,
@@ -287,7 +290,7 @@ data class SettingsExport(
         clockNotification = clockNotification,
         clockInState = clockInState,
         clockOutState = clockOutState,
-        showClockOnNotebooks = showClockOnNotebooks,
+        clockCardPlacement = ClockCardPlacement.fromStorage(clockCardPlacement, showClockOnNotebooks),
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
         roamFeaturesEnabled = roamFeaturesEnabled,
@@ -353,7 +356,9 @@ data class SettingsExport(
         // v20: added the Clocking fields (clockOutWhenDone/discardZeroClocks/
         // clockNotification/clockInState/clockOutState/showClockOnNotebooks). Additive: older exports
         // omit them and import at their defaults.
-        const val CURRENT_VERSION = 20
+        // v21: clockCardPlacement (none/notebooks/sidebar/both) replaces showClockOnNotebooks.
+        // A v20 export's showClockOnNotebooks imports as both (true) or sidebar (false).
+        const val CURRENT_VERSION = 21
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -430,7 +435,7 @@ data class SettingsExport(
             clockNotification = s.clockNotification,
             clockInState = s.clockInState,
             clockOutState = s.clockOutState,
-            showClockOnNotebooks = s.showClockOnNotebooks,
+            clockCardPlacement = s.clockCardPlacement.storageKey,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
             roamFeaturesEnabled = s.roamFeaturesEnabled,

@@ -260,8 +260,8 @@ data class GroveSettings(
     val clockInState: String? = null,
     /** Keyword a heading switches to when clocked out (`org-clock-out-switch-to-state`); null = unchanged. */
     val clockOutState: String? = null,
-    /** A banner at the top of Notebooks shows the running clock (Settings › Clocking). */
-    val showClockOnNotebooks: Boolean = true,
+    /** Where the running clock's card shows: Notebooks banner, drawer card, both or neither (Settings › Clocking). */
+    val clockCardPlacement: ClockCardPlacement = ClockCardPlacement.BOTH,
     /** SCHEDULED/DEADLINE reminder notifications (see `reminders` package). */
     val remindersEnabled: Boolean = true,
     /** Daily digest ("You have X tasks due today") opt-in; requires [remindersEnabled] too. */
@@ -501,7 +501,9 @@ class SettingsRepository(
         val clockNotification = booleanPreferencesKey("clock_notification")
         val clockInState = stringPreferencesKey("clock_in_state")
         val clockOutState = stringPreferencesKey("clock_out_state")
+        /** Pre-placement "Show clock on Notebooks" toggle: read only to migrate it into [clockCardPlacement]. */
         val showClockOnNotebooks = booleanPreferencesKey("show_clock_on_notebooks")
+        val clockCardPlacement = stringPreferencesKey("clock_card_placement")
         val remindersEnabled = booleanPreferencesKey("reminders_enabled")
         val morningBriefEnabled = booleanPreferencesKey("morning_brief_enabled")
         val notifyUntimedTasks = booleanPreferencesKey("notify_untimed_tasks")
@@ -641,7 +643,7 @@ class SettingsRepository(
             clockNotification = prefs[Keys.clockNotification] ?: true,
             clockInState = prefs[Keys.clockInState],
             clockOutState = prefs[Keys.clockOutState],
-            showClockOnNotebooks = prefs[Keys.showClockOnNotebooks] ?: true,
+            clockCardPlacement = ClockCardPlacement.fromStorage(prefs[Keys.clockCardPlacement], prefs[Keys.showClockOnNotebooks]),
             remindersEnabled = prefs[Keys.remindersEnabled] ?: true,
             morningBriefEnabled = prefs[Keys.morningBriefEnabled] ?: true,
             notifyUntimedTasks = prefs[Keys.notifyUntimedTasks] ?: false,
@@ -826,7 +828,8 @@ class SettingsRepository(
             p[Keys.clockNotification] = s.clockNotification
             if (s.clockInState == null) p.remove(Keys.clockInState) else p[Keys.clockInState] = s.clockInState
             if (s.clockOutState == null) p.remove(Keys.clockOutState) else p[Keys.clockOutState] = s.clockOutState
-            p[Keys.showClockOnNotebooks] = s.showClockOnNotebooks
+            p[Keys.clockCardPlacement] = s.clockCardPlacement.storageKey
+            p.remove(Keys.showClockOnNotebooks)
             if (s.lastRefileFile == null) p.remove(Keys.lastRefileFile)
             else p[Keys.lastRefileFile] = s.lastRefileFile
             p[Keys.lastRefileHeadingPath] = s.lastRefileHeadingPath
@@ -1334,8 +1337,11 @@ class SettingsRepository(
         editSettings { if (keyword == null) it.remove(Keys.clockOutState) else it[Keys.clockOutState] = keyword }
     }
 
-    suspend fun setShowClockOnNotebooks(enabled: Boolean) {
-        editSettings { it[Keys.showClockOnNotebooks] = enabled }
+    suspend fun setClockCardPlacement(placement: ClockCardPlacement) {
+        editSettings {
+            it[Keys.clockCardPlacement] = placement.storageKey
+            it.remove(Keys.showClockOnNotebooks)
+        }
     }
 
     suspend fun setAutoArchiveLocation(fileName: String, headingPath: List<String>) {

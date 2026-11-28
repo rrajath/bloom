@@ -2,6 +2,7 @@ package com.rrajath.grove.settings
 
 import com.rrajath.grove.org.NotePlacement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -78,7 +79,7 @@ class SettingsSerializationTest {
         clockNotification = false,
         clockInState = "NEXT",
         clockOutState = "DONE",
-        showClockOnNotebooks = false,
+        clockCardPlacement = ClockCardPlacement.SIDEBAR,
         quickAddTargetFile = "tasks.org",
         quickAddHeadingPath = "Work/Inbox",
         shareTargetHeadingPath = "Projects/Reading",
@@ -164,7 +165,7 @@ class SettingsSerializationTest {
         assertEquals(sample.clockNotification, restored.clockNotification)
         assertEquals(sample.clockInState, restored.clockInState)
         assertEquals(sample.clockOutState, restored.clockOutState)
-        assertEquals(sample.showClockOnNotebooks, restored.showClockOnNotebooks)
+        assertEquals(sample.clockCardPlacement, restored.clockCardPlacement)
         assertEquals(sample.quickAddTargetFile, restored.quickAddTargetFile)
         assertEquals(sample.quickAddHeadingPath, restored.quickAddHeadingPath)
         assertEquals(sample.shareTargetHeadingPath, restored.shareTargetHeadingPath)
@@ -489,7 +490,30 @@ class SettingsSerializationTest {
         assertTrue(restored.clockNotification)
         assertNull(restored.clockInState)
         assertNull(restored.clockOutState)
-        assertTrue(restored.showClockOnNotebooks)
+        assertEquals(ClockCardPlacement.BOTH, restored.clockCardPlacement)
+    }
+
+    @Test
+    fun `a v20 export's Notebooks toggle imports as a placement`() {
+        assertEquals(
+            ClockCardPlacement.SIDEBAR,
+            SettingsSerialization.import("""{"version": 20, "showClockOnNotebooks": false}""").clockCardPlacement,
+        )
+        assertEquals(
+            ClockCardPlacement.BOTH,
+            SettingsSerialization.import("""{"version": 20, "showClockOnNotebooks": true}""").clockCardPlacement,
+        )
+    }
+
+    @Test
+    fun `an unknown placement imports as Both, and an export no longer writes the old toggle`() {
+        assertEquals(
+            ClockCardPlacement.BOTH,
+            SettingsSerialization.import("""{"version": 21, "clockCardPlacement": "ceiling"}""").clockCardPlacement,
+        )
+        val json = SettingsSerialization.export(GroveSettings(clockCardPlacement = ClockCardPlacement.NONE))
+        assertTrue(json.contains("\"clockCardPlacement\": \"none\"") || json.contains("\"clockCardPlacement\":\"none\""))
+        assertFalse(json.contains("showClockOnNotebooks\": true") || json.contains("showClockOnNotebooks\": false"))
     }
 
     @Test

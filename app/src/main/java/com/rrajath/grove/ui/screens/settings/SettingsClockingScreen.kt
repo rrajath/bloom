@@ -10,12 +10,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.org.OrgKeywords
+import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.components.DropdownPicker
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
@@ -33,7 +35,7 @@ fun SettingsClockingScreen(
     onSetClockOutWhenDone: (Boolean) -> Unit,
     onSetDiscardZeroClocks: (Boolean) -> Unit,
     onSetClockNotification: (Boolean) -> Unit,
-    onSetShowClockOnNotebooks: (Boolean) -> Unit,
+    onSetClockCardPlacement: (ClockCardPlacement) -> Unit,
 ) {
     // Leaving the page retires the Clocking NEW dot from its whole trail
     // (menu glyph, drawer, Settings hub row).
@@ -80,12 +82,34 @@ fun SettingsClockingScreen(
                 onToggle = onSetClockNotification,
             )
             RowDivider()
-            ToggleRow(
-                spec = SettingSpecs.ClockingShowOnNotebooks,
-                checked = settings.showClockOnNotebooks,
-                onToggle = onSetShowClockOnNotebooks,
-            )
+            ClockCardPlacementPicker(settings.clockCardPlacement, onSetClockCardPlacement)
         }
+    }
+}
+
+/** Where the running clock's card shows: Notebooks, the sidebar, both or neither. */
+@Composable
+private fun ClockCardPlacementPicker(selected: ClockCardPlacement, onSelect: (ClockCardPlacement) -> Unit) {
+    val c = MaterialTheme.grove
+    val spec = SettingSpecs.ClockingCardPlacement
+    Column(Modifier.settingAnchor(spec).padding(horizontal = 15.dp, vertical = 10.dp)) {
+        Text(
+            spec.labelText(),
+            fontFamily = PlexSans, fontWeight = FontWeight.Medium,
+            fontSize = 14.5.sp, color = c.ink,
+            modifier = Modifier.padding(bottom = 2.dp),
+        )
+        Text(
+            spec.descriptionText().orEmpty(),
+            fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        DropdownPicker(
+            options = ClockCardPlacement.entries.map { stringResource(it.labelRes) },
+            selectedIndex = ClockCardPlacement.entries.indexOf(selected),
+            onSelect = { onSelect(ClockCardPlacement.entries[it]) },
+            modifier = Modifier.fillMaxWidth().testTag("settings_clock_card_placement"),
+        )
     }
 }
 

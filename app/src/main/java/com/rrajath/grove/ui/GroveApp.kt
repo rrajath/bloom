@@ -411,7 +411,7 @@ private fun GroveNavigation(
                     onDeleteFavorite = { viewModel.removeFavorite(it.fileName, it.lineIndex, it.customId) },
                     onRenameFavorite = { fav, title -> viewModel.renameFavorite(fav.fileName, fav.lineIndex, title, fav.customId) },
                     onMoveFavorite = { fav, delta -> viewModel.moveFavorite(fav.fileName, fav.lineIndex, delta, fav.customId) },
-                    clock = liveClock,
+                    clock = liveClock?.takeIf { settings.clockCardPlacement.inSidebar },
                     // Close the drawer first, so its scrim doesn't cover the Undo snackbar.
                     onClockOut = { clock -> closeDrawerAnd { viewModel.clockOut(clock) } },
                     onClockCancel = { clock -> closeDrawerAnd { viewModel.cancelClock(clock) } },
@@ -459,7 +459,7 @@ private fun GroveNavigation(
                     onOpenNotebook = { id -> navController.navigate(Routes.outline(id, autoOpen = true)) },
                     onOpenConflict = { id -> navController.navigate(Routes.conflict(id)) },
                     liveClock = liveClock,
-                    showClockBanner = settings.showClockOnNotebooks,
+                    showClockBanner = settings.clockCardPlacement.onNotebooks,
                     onOpenClock = { clock ->
                         navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
                     },
@@ -1156,7 +1156,7 @@ private fun GroveNavigation(
                     onSetClockOutWhenDone = viewModel::setClockOutWhenDone,
                     onSetDiscardZeroClocks = viewModel::setDiscardZeroClocks,
                     onSetClockNotification = viewModel::setClockNotification,
-                    onSetShowClockOnNotebooks = viewModel::setShowClockOnNotebooks,
+                    onSetClockCardPlacement = viewModel::setClockCardPlacement,
                 )
             }
             settingsScreen(Routes.SETTINGS_WIDGET) {
