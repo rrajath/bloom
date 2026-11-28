@@ -227,14 +227,14 @@ fun NotebooksClockBanner(
     }
 }
 
-/** Clock out: `accentInk` on `green`, a 13dp `Outlined.Stop`, 11.5sp label. */
+/** Clock out: `greenInk` on `green`, a 13dp `Outlined.Stop`, 11.5sp label. */
 @Composable
 private fun ClockOutButton(label: String, testTag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.grove
     ClockStripButton(
         icon = Icons.Outlined.Stop,
         label = label,
-        fg = c.accentInk,
+        fg = c.greenInk,
         bg = c.green,
         testTag = testTag,
         onClick = onClick,

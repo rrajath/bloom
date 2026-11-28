@@ -114,7 +114,7 @@ fun ClockSwitchDialog(
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 DialogButton(stringResource(R.string.clock_switch_keep), fg = c.ink2, bg = Color.Transparent, onClick = onDismiss)
-                DialogButton(stringResource(R.string.clock_switch_confirm), fg = c.accentInk, bg = c.green, onClick = onConfirm)
+                DialogButton(stringResource(R.string.clock_switch_confirm), fg = c.greenInk, bg = c.green, onClick = onConfirm)
             }
         }
     }

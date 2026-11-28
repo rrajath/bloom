@@ -121,7 +121,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
                 ClockStripButton(
                     icon = Icons.Outlined.Stop,
                     label = stringResource(R.string.metadata_clock_out),
-                    fg = c.accentInk,
+                    fg = c.greenInk,
                     bg = c.green,
                     testTag = "metadata_clock_out",
                     onClick = control.onOut,
