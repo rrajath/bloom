@@ -496,6 +496,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.rrajath.grove.action.REMINDER_COMPLETE" />
+                <action android:name="com.rrajath.grove.action.REMINDER_CLOCK_IN" />
             </intent-filter>
         </receiver>
         <receiver
@@ -504,6 +505,7 @@
             <intent-filter>
                 <action android:name="com.rrajath.grove.action.CLOCK_OUT" />
                 <action android:name="com.rrajath.grove.action.CLOCK_CANCEL" />
+                <action android:name="com.rrajath.grove.action.CLOCK_REPOST" />
             </intent-filter>
         </receiver>
         <receiver

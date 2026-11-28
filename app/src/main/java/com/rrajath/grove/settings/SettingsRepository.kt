@@ -109,6 +109,11 @@ data class GroveSettings(
      */
     val exactAlarmPromptHandled: Boolean = false,
     /**
+     * True once the first clock-in asked for notification access (granted or not), so the
+     * system prompt shows at most once. Device-specific, like [onboardingDone]: not exported.
+     */
+    val clockNotificationPermissionAsked: Boolean = false,
+    /**
      * The vault URI whose "this folder isn't on your device" warning was answered with
      * Use anyway. A different non-local folder warns again. Device-specific: not exported.
      */
@@ -423,6 +428,7 @@ class SettingsRepository(
         val seenNewFeatures = stringPreferencesKey("seen_new_features")
         val exactAlarmAccessLastKnown = booleanPreferencesKey("exact_alarm_access_last_known")
         val exactAlarmPromptHandled = booleanPreferencesKey("exact_alarm_prompt_handled")
+        val clockNotificationPermissionAsked = booleanPreferencesKey("clock_notification_permission_asked")
         val providerWarningAckedUri = stringPreferencesKey("provider_warning_acked_uri")
         val providerBannerDismissedUri = stringPreferencesKey("provider_banner_dismissed_uri")
         val vaultTreeUri = stringPreferencesKey("vault_tree_uri")
@@ -575,6 +581,7 @@ class SettingsRepository(
             seenNewFeatures = decodeStringSet(prefs[Keys.seenNewFeatures]),
             exactAlarmAccessLastKnown = prefs[Keys.exactAlarmAccessLastKnown],
             exactAlarmPromptHandled = prefs[Keys.exactAlarmPromptHandled] ?: false,
+            clockNotificationPermissionAsked = prefs[Keys.clockNotificationPermissionAsked] ?: false,
             providerWarningAckedUri = prefs[Keys.providerWarningAckedUri],
             providerBannerDismissedUri = prefs[Keys.providerBannerDismissedUri],
             vaultTreeUri = prefs[Keys.vaultTreeUri],
@@ -927,6 +934,10 @@ class SettingsRepository(
 
     suspend fun markExactAlarmPromptHandled() {
         editSettings { it[Keys.exactAlarmPromptHandled] = true }
+    }
+
+    suspend fun markClockNotificationPermissionAsked() {
+        editSettings { it[Keys.clockNotificationPermissionAsked] = true }
     }
 
     /**

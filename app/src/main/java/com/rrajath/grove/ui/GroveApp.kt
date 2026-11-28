@@ -696,6 +696,7 @@ private fun GroveNavigation(
             ) { entry ->
                 val noteId = entry.arguments?.getString("noteId").orEmpty()
                 val isNew = entry.arguments?.getString("isNew") == "true"
+                val clockInOnOpen = entry.arguments?.getString("clockIn") == "true"
                 val ref = NoteRef.decode(noteId)
                 if (ref == null) {
                     navController.popBackStack()
@@ -852,6 +853,7 @@ private fun GroveNavigation(
                         }
                         ReadNoteScreen(
                             noteRef = ref,
+                            clockInOnOpen = clockInOnOpen,
                             onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
                             onBack = leaveRead,
                             pendingEdit = pendingEdit,
@@ -905,8 +907,9 @@ private fun GroveNavigation(
                     headingPath = entry.arguments?.getString("headingPath").orEmpty(),
                     level = entry.arguments?.getString("level")?.toIntOrNull() ?: 1,
                     onResolved = { ref ->
+                        val clockIn = entry.arguments?.getString("clockIn") == "true"
                         navController.navigate(
-                            Routes.note(ref.encode(), mode = "read")
+                            Routes.note(ref.encode(), mode = "read", clockIn = clockIn)
                         ) { popUpTo(Routes.REMINDER) { inclusive = true } }
                     },
                     onFailed = {
@@ -1379,6 +1382,12 @@ private fun GroveNavigation(
             onNotNow = viewModel::onExactAlarmPromptNotNow,
         )
     }
+
+    // One-time notification access ask on the first clock-in, queued behind the above.
+    com.rrajath.grove.ui.clock.ClockPermissionPrompt(
+        settings = settings,
+        enabled = settings.onboardingDone && whatsNew.isEmpty() && !exactAlarmPrompt,
+    )
 
     // One-time warning for a vault folder served by another app (Seafile, Nextcloud...),
     // once per folder; queued behind What's New and the exact-alarm prompt. Hidden while

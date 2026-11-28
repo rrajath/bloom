@@ -37,7 +37,9 @@ object DeepLinks {
     fun note(encodedNoteId: String, mode: String, isNew: Boolean): String =
         "$SCHEME://note/$encodedNoteId?mode=$mode&isNew=$isNew"
 
-    fun reminder(fileName: String, headingPath: String, level: Int): String =
+    /** [clockIn]: the reminder's Clock in action, which clocks in on the heading once it opens. */
+    fun reminder(fileName: String, headingPath: String, level: Int, clockIn: Boolean = false): String =
         "$SCHEME://reminder/${Routes.encode(fileName)}" +
-            "?headingPath=${Routes.encode(headingPath)}&level=$level"
+            "?headingPath=${Routes.encode(headingPath)}&level=$level" +
+            (if (clockIn) "&clockIn=true" else "")
 }

@@ -233,6 +233,12 @@ fun ReadNoteScreen(
     onPendingPersisted: () -> Unit = {},
     /** Tapping the unsaved-changes indicator: write [pendingEdit] to disk now. */
     onSavePending: () -> Unit = {},
+    /**
+     * Opened from a reminder's Clock in while another clock runs: clock in on
+     * the heading once it shows, so the switch dialog asks about the other clock.
+     * Runs once per screen, not again after a rotation or a return.
+     */
+    clockInOnOpen: Boolean = false,
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -282,6 +288,14 @@ fun ReadNoteScreen(
         }
     }
     val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(noteRef)
+    var clockInPending by rememberSaveable(noteRef) { mutableStateOf(clockInOnOpen) }
+    LaunchedEffect(clockInPending, currentHeadline != null) {
+        val h = currentHeadline
+        if (clockInPending && h != null) {
+            clockInPending = false
+            viewModel.clockIn(h)
+        }
+    }
     // Reload whenever the screen comes back to the foreground (e.g. returning
     // from the editor) so saved edits show immediately. The ON_RESUME right
     // after this screen enters composition is skipped: the LaunchedEffect

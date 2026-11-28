@@ -17,12 +17,27 @@ import java.time.LocalDateTime
  * here: it follows the index, so it goes away once the write is reindexed, and
  * stays when the write didn't happen (the clock was closed elsewhere first, or
  * the vault never came up), leaving the user something to retry.
+ *
+ * [ACTION_REPOST] is the notification's delete intent: a swipe (allowed on
+ * ongoing notifications from Android 14) puts it back while a clock still runs
+ * and the Clock notification setting is on, as [ClockSurfaces.refresh] decides.
  */
 class ClockActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as GroveApplication
+        if (intent.action == ACTION_REPOST) {
+            val pending = goAsync()
+            app.appScope.launch {
+                try {
+                    app.clockSurfaces.refresh()
+                } finally {
+                    pending.finish()
+                }
+            }
+            return
+        }
         val clock = clockFrom(intent) ?: return
         val lineHint = intent.getIntExtra(EXTRA_LINE, -1)
-        val app = context.applicationContext as GroveApplication
         val pending = goAsync()
         app.appScope.launch {
             try {
@@ -45,6 +60,7 @@ class ClockActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_CLOCK_OUT = "com.rrajath.grove.action.CLOCK_OUT"
         const val ACTION_CANCEL = "com.rrajath.grove.action.CLOCK_CANCEL"
+        const val ACTION_REPOST = "com.rrajath.grove.action.CLOCK_REPOST"
         private const val EXTRA_FILE = "file"
         private const val EXTRA_LINE = "line"
         private const val EXTRA_START = "start"

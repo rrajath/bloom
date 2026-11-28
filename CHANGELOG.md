@@ -66,6 +66,7 @@ re-uploads the APKs to the existing release instead of failing.
 - The notebook or collapsed folder holding the running clock shows a live timer pill.
 - Read mode shows a live clock chip; Outline and Agenda tint the running task with a ticking timer.
 - Agenda rows show logged clock time, and Search and Favorites mark the running task.
+- Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
 
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.

@@ -783,6 +783,9 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 // Back from system Settings (or anywhere) with exact-alarm access
                 // changed: re-arm so existing alarms switch exact/inexact.
                 appScope.launch { exactAlarmAccessWatcher.check() }
+                // The clock notification may have been swiped away (Android 14+
+                // allows it even while ongoing) with nothing since to put it back.
+                appScope.launch { clockSurfaces.refresh() }
                 // Attachments may have changed while we were away; re-check them.
                 if (attachmentStatusCacheLazy.isInitialized()) {
                     fileStore.value?.dropRawSnapshots()

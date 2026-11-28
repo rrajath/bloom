@@ -13,6 +13,7 @@ import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.org.LocalDates
+import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.nav.DeepLinks
@@ -26,9 +27,10 @@ import java.time.ZoneId
 internal data class ClockNotificationContent(val title: String, val text: String, val chronometerBase: Long)
 
 /**
- * [clock]'s notification text. The chronometer counts from [clock]'s start
- * moved back by [priorMinutes], the time already closed on the heading, so it
- * reads as the total, the way Emacs' mode line does.
+ * [clock]'s notification text. The chronometer counts the session, from
+ * [clock]'s start. Notification text can't tick, so the total isn't in it:
+ * [priorMinutes], the time already closed on the heading by the mode line's
+ * rule, is shown as "logged", which stays true for as long as the clock runs.
  */
 internal fun clockNotificationContent(
     context: Context,
@@ -42,7 +44,11 @@ internal fun clockNotificationContent(
     val time = clock.start.toLocalTime().format(LocalDates.clock(is24Hour))
     val since = if (clock.start.toLocalDate() == today) time
     else LocalDates.format(clock.start.toLocalDate(), "MMMd", "MMM d") + ", " + time
-    val sinceText = context.getString(R.string.clock_notification_since, since)
+    val sinceText = if (priorMinutes > 0) {
+        context.getString(R.string.clock_notification_logged_since, OrgClock.hmm(priorMinutes), since)
+    } else {
+        context.getString(R.string.clock_notification_since, since)
+    }
     val text = if (others > 0) {
         context.resources.getQuantityString(R.plurals.clock_notification_others, others, sinceText, others)
     } else {
@@ -52,7 +58,7 @@ internal fun clockNotificationContent(
     return ClockNotificationContent(
         title = orgInlinePlainText(clock.title).ifBlank { clock.fileName.substringAfterLast('/') },
         text = text,
-        chronometerBase = startMillis - priorMinutes * 60_000L,
+        chronometerBase = startMillis,
     )
 }
 
@@ -66,6 +72,7 @@ object ClockNotification {
 
     private const val CHANNEL_ID = "clock"
     private const val NOTIFICATION_ID = 300
+    private const val REPOST_REQUEST_CODE = 3
 
     fun show(context: Context, clock: RunningClock, priorMinutes: Int, others: Int) {
         if (!AlarmScheduler.hasNotificationPermission(context)) return
@@ -99,6 +106,15 @@ object ClockNotification {
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
+            // Android 14+ lets an ongoing notification be swiped away; put it back
+            // while the clock still runs (ClockActionReceiver.ACTION_REPOST).
+            .setDeleteIntent(
+                PendingIntent.getBroadcast(
+                    context, REPOST_REQUEST_CODE,
+                    Intent(context, ClockActionReceiver::class.java).setAction(ClockActionReceiver.ACTION_REPOST),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            )
             .addAction(0, context.getString(R.string.clock_notification_clock_out), action(context, ClockActionReceiver.ACTION_CLOCK_OUT, clock, 1))
             .addAction(0, context.getString(R.string.action_cancel), action(context, ClockActionReceiver.ACTION_CANCEL, clock, 2))
             .build()

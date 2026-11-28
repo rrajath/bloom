@@ -82,7 +82,10 @@
     <string name="clock_notification_channel">Clock</string>
     <!-- %1$s is when the clock started: a time ("9:05 AM"), or a date and time on another day. -->
     <string name="clock_notification_since">Clocked in since %1$s</string>
-    <!-- Appended when other clocks are open too. %1$s is clock_notification_since, %2$d how many others. -->
+    <!-- When time was already logged on the heading. %1$s is that time as hours:minutes ("1:15"),
+         %2$s when the clock started, as in clock_notification_since. -->
+    <string name="clock_notification_logged_since">%1$s logged · since %2$s</string>
+    <!-- Appended when other clocks are open too. %1$s is clock_notification_since or _logged_since, %2$d how many others. -->
     <plurals name="clock_notification_others">
         <item quantity="one">%1$s · %2$d other open clock</item>
         <item quantity="other">%1$s · %2$d other open clocks</item>
