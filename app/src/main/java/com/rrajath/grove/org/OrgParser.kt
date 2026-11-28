@@ -434,10 +434,12 @@ object OrgParser {
             cursor++
         }
 
-        // Dedicated active-timestamp line, in its canonical slot right after
-        // the planning line and before any drawers. A pre-flip file with the
-        // line below the drawers instead is picked up further down, once the
-        // drawer run has been scanned.
+        // Dedicated active-timestamp line right after the planning line, before
+        // any drawers: where Bloom writes it when the heading has no
+        // :PROPERTIES: drawer. With one, Bloom writes it below the drawer run
+        // instead (Org hides a property drawer that doesn't directly follow
+        // the planning line); that layout is picked up further down, once the
+        // drawer run has been scanned. Both positions are read.
         var dedicatedActiveTimestamps = emptyList<OrgTimestamp>()
         if (cursor < contentEnd && PURE_ACTIVE_TS_LINE.matches(lines[cursor])) {
             val stamps = OrgTimestamp.parseAll(lines[cursor].trim()).filter { it.active }

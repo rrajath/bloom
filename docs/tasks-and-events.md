@@ -21,7 +21,7 @@ This is independent of which timestamp fields are set. A keyword-less heading wi
 
 A bare active timestamp comes in two flavors:
 
-- **Dedicated**: sits alone on the managed line right after the planning line (or right after the heading if there's no planning line). This is the line `OrgMutations.setActiveTimestamps` rewrites and the Dates editor's ACTIVE tab manages.
+- **Dedicated**: sits alone on the managed line right after the planning line (or right after the heading if there's no planning line). When the heading has a `:PROPERTIES:` drawer, the line goes below the drawers instead, because Org ignores a property drawer that doesn't directly follow the headline or planning line. This is the line `OrgMutations.setActiveTimestamps` rewrites and the Dates editor's ACTIVE tab manages. Bloom reads it in either position, and moves a line found above a `:PROPERTIES:` drawer below it on the next date or property edit.
 - **Inline in prose**: a `<date>` typed anywhere else in the body text. Bloom reads and displays it; a Complete/Done action on a repeating one rewrites just that stamp in place, leaving the rest of the line untouched.
 
 A heading can carry any combination of the three fields at once (e.g. both SCHEDULED and DEADLINE), and each is tracked independently.

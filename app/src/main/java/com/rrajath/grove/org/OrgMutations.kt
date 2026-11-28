@@ -67,13 +67,14 @@ object OrgMutations {
 
     /**
      * Write [h]'s bare active timestamps as one dedicated line right after any
-     * planning line, above its drawers. If a "pure active-timestamp line"
-     * (only `<…>` stamps + whitespace) is already there it is replaced;
-     * otherwise one is inserted. An empty [stamps] removes the dedicated line.
-     * A pre-flip file that still has the line below the drawers (this app's
-     * old convention) gets it migrated up to the canonical slot on any edit.
-     * Active timestamps typed inline in prose are left untouched — only this
-     * one managed line is edited, mirroring [writePlanning].
+     * planning line, above its drawers, unless [h] has a `:PROPERTIES:` drawer:
+     * then the line goes below the drawer run ([keepPropertiesVisible]), since
+     * Org ignores a property drawer that doesn't directly follow the headline
+     * or planning line. If a "pure active-timestamp line" (only `<…>` stamps +
+     * whitespace) is already in either slot it is replaced and moved to the
+     * right one; otherwise one is inserted. An empty [stamps] removes the
+     * dedicated line. Active timestamps typed inline in prose are left
+     * untouched — only this one managed line is edited, mirroring [writePlanning].
      */
     fun setActiveTimestamps(doc: OrgDocument, h: OrgHeadline, stamps: List<OrgTimestamp>): String {
         val lines = doc.lines.toMutableList()
@@ -101,7 +102,37 @@ object OrgMutations {
             hasNewSlotLine -> lines.removeAt(newSlot)
             newLine != null -> lines.add(newSlot, newLine)
         }
+        keepPropertiesVisible(lines, h.lineIndex, h.contentEnd + lines.size - doc.lines.size)
         return lines.joinToString("\n")
+    }
+
+    /**
+     * Org only sees a heading's `:PROPERTIES:` drawer when it directly follows
+     * the headline or its planning line (`org-get-property-block`), so a
+     * dedicated active-timestamp line above it hides every property, `:ID:`
+     * included, from Emacs. When the drawer run right after that line holds a
+     * `:PROPERTIES:` drawer, move the line below the whole run. A
+     * `:LOGBOOK:`-only run keeps the line above it: Org finds the logbook by
+     * searching the entry. [end] is the heading's content end in [lines].
+     */
+    private fun keepPropertiesVisible(lines: MutableList<String>, headingLine: Int, end: Int) {
+        var slot = headingLine + 1
+        if (slot < end && isPlanningLine(lines[slot])) slot++
+        if (slot >= end || !isPureActiveTimestampLine(lines[slot])) return
+        var cursor = slot + 1
+        var hasProperties = false
+        while (cursor < end) {
+            val marker = lines[cursor].trim().uppercase()
+            if (marker != ":PROPERTIES:" && marker != ":LOGBOOK:") break
+            var close = cursor + 1
+            while (close < end && !lines[close].trim().equals(":END:", ignoreCase = true)) close++
+            if (close >= end) break
+            if (marker == ":PROPERTIES:") hasProperties = true
+            cursor = close + 1
+        }
+        if (!hasProperties) return
+        // Removing the line shifts the run up by one, so the run's end is now cursor - 1.
+        lines.add(cursor - 1, lines.removeAt(slot))
     }
 
     /**
@@ -1144,8 +1175,8 @@ object OrgMutations {
 
     /**
      * First line right after any planning line: the dedicated active-timestamp
-     * line's canonical slot ([setActiveTimestamps]), and where the drawer run
-     * starts when there's no such line there.
+     * line's slot when [h] has no `:PROPERTIES:` drawer ([setActiveTimestamps]),
+     * and where the drawer run starts when there's no such line there.
      */
     private fun planningAdjacentStart(doc: OrgDocument, h: OrgHeadline): Int {
         val planningLineIndex = h.lineIndex + 1
@@ -1254,7 +1285,10 @@ object OrgMutations {
     /**
      * Set [key] to [value] in [h]'s `:PROPERTIES:` drawer, replacing an
      * existing entry for that key or inserting a new one, creating the
-     * drawer at the top of the drawer run if it doesn't exist yet.
+     * drawer at the top of the drawer run if it doesn't exist yet. A dedicated
+     * active-timestamp line above the drawer run then moves below it
+     * ([keepPropertiesVisible]), which also repairs files written that way
+     * before 1.18.0.
      */
     fun upsertProperty(doc: OrgDocument, h: OrgHeadline, key: String, value: String): String {
         val lines = doc.lines.toMutableList()
@@ -1274,6 +1308,7 @@ object OrgMutations {
             val indent = metadataIndent(doc, h)
             lines.addAll(start, listOf(":PROPERTIES:", newLine, ":END:").map { indent + it })
         }
+        keepPropertiesVisible(lines, h.lineIndex, h.contentEnd + lines.size - doc.lines.size)
         return lines.joinToString("\n")
     }
 

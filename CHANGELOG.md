@@ -57,6 +57,9 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Fixed
+- Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
+
 ## [1.17.0] - 2026-11-27
 
 ### Added
