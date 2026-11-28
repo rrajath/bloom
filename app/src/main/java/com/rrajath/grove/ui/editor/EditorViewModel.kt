@@ -1,5 +1,15 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.FileWrite
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.AppDispatchers
@@ -174,6 +184,8 @@ class EditorViewModel(
     private val attachmentLifecycle: () -> AttachmentLifecycle? = { null },
     /** A fresh vault-unique `:ID:` ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend () -> String = { newOrgId() },
+    /** Clocking in the buffer; null leaves the editor without clock actions. */
+    private val clockService: ClockService? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -250,6 +262,15 @@ class EditorViewModel(
                     delay(5_000)
                     if (settings.settings.first().autoSaveNotes) save(explicit = false)
                 }
+        }
+    }
+
+    // A clock write elsewhere in this file (another heading's clock closed from
+    // here, the notification, the sidebar) would otherwise make the next save
+    // ask to reload; when it missed the lines this buffer owns, move onto it.
+    init {
+        clockService?.let { service ->
+            viewModelScope.launch { service.writes.collect { onClockWrites(it) } }
         }
     }
 
@@ -651,6 +672,106 @@ class EditorViewModel(
         val now = LocalDateTime.now()
         val stamp = OrgTimestamp(now.toLocalDate(), time = now.toLocalTime().withSecond(0).withNano(0), active = false)
         mutateBuffer { d, h -> OrgMutations.appendLogbookNote(d, h, note.trim(), stamp) }
+    }
+
+    // --- clocking (buffer only) ---
+
+    /** The switch and resolve dialogs a clock-in from this buffer waits on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
+
+    private val _clockMessages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+
+    /** What to tell the user after a clock action, shown as a toast (an Undo here would have nothing to undo). */
+    val clockMessages: SharedFlow<UiText> = _clockMessages
+
+    /** Whether the buffer's heading has a clock running; null when there's no heading or no clocking. */
+    val currentClockRunning: Boolean?
+        get() = if (clockService == null) null else bufferHeadline()?.let { (d, h) -> d.runningClock(h) != null }
+
+    /**
+     * Clock in on the buffer's heading (`org-clock-in`) in the buffer only: the
+     * new clock is saved with the buffer, never on its own. A clock running in
+     * another file, or elsewhere in this one, is closed on disk once the switch
+     * (or resolve) dialog is answered; [fixes] and [switchConfirmed] carry those
+     * answers. The buffer changes as any metadata-sheet edit does.
+     */
+    fun clockIn(fixes: Map<ClockId, ClockFix> = emptyMap(), switchConfirmed: Boolean = false) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val (doc, h) = bufferHeadline() ?: return@launch
+            val fileName = _state.value.fileName.ifEmpty { null }
+            val result = service.clockInBuffer(fileName, doc, h.lineIndex, fixes, switchConfirmed)
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockIn(f, confirmed) }) return@launch
+            if (result is ClockResult.Done) onClockWrites(result.writes)
+            applyClockBuffer(doc.text, result, ClockAction.IN)
+        }
+    }
+
+    /** Clock out the buffer's heading (`org-clock-out`), in the buffer only. */
+    fun clockOut() {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val (doc, h) = bufferHeadline() ?: return@launch
+            val start = doc.runningClock(h)?.start ?: return@launch
+            val text = service.clockOutBuffer(doc, h.lineIndex)
+            val result = text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
+            val minutes = text?.let { ClockActions.loggedMinutes(OrgParser.parse(it, doc.keywords), start) }
+            applyClockBuffer(doc.text, result, ClockAction.OUT, minutes)
+        }
+    }
+
+    /** Cancel the buffer's running clock (`org-clock-cancel`), in the buffer only. */
+    fun cancelClock() {
+        val service = clockService ?: return
+        val (doc, h) = bufferHeadline() ?: return
+        val result = service.cancelBuffer(doc, h.lineIndex)?.let { ClockResult.Done(emptyList(), buffer = it) }
+            ?: ClockResult.NotFound
+        applyClockBuffer(doc.text, result, ClockAction.CANCEL)
+    }
+
+    /**
+     * Put a clock action's buffer into the field, when the buffer is still the
+     * [from] it was computed on (a keystroke in between would be lost otherwise).
+     */
+    private fun applyClockBuffer(from: String, result: ClockResult, action: ClockAction, minutes: Int? = null) {
+        val buffer = (result as? ClockResult.Done)?.buffer
+        var applied = buffer == null
+        if (buffer != null) {
+            _state.update {
+                if (it.buffer != from) return@update it
+                applied = true
+                if (buffer == from) it else it.copy(buffer = buffer, dirty = true, bufferRevision = it.bufferRevision + 1)
+            }
+        }
+        val message = if (applied) ClockActions.message(action, result, minutes) else ClockActions.message(action, ClockResult.NotFound)
+        message?.let { _clockMessages.tryEmit(it) }
+    }
+
+    /**
+     * A clock action saved [writes]. When one is this subtree editor's file, at
+     * the revision it loaded, and missed the lines it owns, the editor moves to
+     * the new revision (shifting its span when lines landed above it), so the
+     * next save splices in cleanly instead of asking to reload. A write that hit
+     * its lines leaves it on the old revision, and the save asks as before.
+     */
+    private suspend fun onClockWrites(writes: List<FileWrite>) = saveMutex.withLock {
+        val s = _state.value
+        if (s.region != null || s.error != null) return@withLock
+        val w = writes.firstOrNull { it.fileName == s.fileName } ?: return@withLock
+        if (w.revisionBefore == null || w.revisionBefore != s.loadedRevision) return@withLock
+        val before = w.before.split("\n")
+        val span = s.ownedSpan ?: OrgParser.parse(w.before, s.keywords).let { d ->
+            d.headlines.firstOrNull { it.lineIndex == s.lineIndex }?.let { it.lineIndex until d.subtreeEndLine(it) }
+        } ?: return@withLock
+        val moved = rebaseSpanAfterWrite(before, w.after.split("\n"), span) ?: return@withLock
+        _state.update { cur ->
+            if (cur.fileName != s.fileName || cur.loadedRevision != w.revisionBefore) return@update cur
+            cur.copy(
+                loadedRevision = w.revisionAfter,
+                ownedSpan = cur.ownedSpan?.let { moved },
+                lineIndex = if (cur.lineIndex >= 0) cur.lineIndex + (moved.first - span.first) else cur.lineIndex,
+            )
+        }
     }
 
     /** Metadata sheet's "Generate org-id": writes a fresh `:ID:` into the heading's PROPERTIES drawer. */
@@ -1208,6 +1329,7 @@ class EditorViewModel(
                 attachDirMoves = it.attachDirMoves,
                 attachmentLifecycle = it::attachmentLifecycle,
                 orgIds = it.orgIdAllocator::next,
+                clockService = it.clockService,
             )
         }
     }
@@ -1220,6 +1342,32 @@ data class AttachDirNotice(
     /** OK was tapped: files are moving. */
     val busy: Boolean = false,
 )
+
+/**
+ * Where [span] (lines of [before]) sits in [after], when the change between
+ * them, found as the run between their common prefix and suffix, lies wholly
+ * before or after it: shifted by the line count change when before, the same
+ * when after. Null when the change touched [span], so its lines aren't the ones
+ * it had.
+ */
+internal fun rebaseSpanAfterWrite(before: List<String>, after: List<String>, span: IntRange): IntRange? {
+    if (span.isEmpty() || span.last >= before.size) return null
+    val max = minOf(before.size, after.size)
+    var prefix = 0
+    while (prefix < max && before[prefix] == after[prefix]) prefix++
+    var suffix = 0
+    while (suffix < max - prefix && before[before.size - 1 - suffix] == after[after.size - 1 - suffix]) suffix++
+    if (prefix == before.size && prefix == after.size) return span
+    val changedEnd = before.size - suffix // exclusive, in [before]
+    val moved = when {
+        changedEnd <= span.first -> span.first + (after.size - before.size)..span.last + (after.size - before.size)
+        prefix > span.last -> span
+        else -> return null
+    }
+    // The run found may not be the edit itself when lines repeat; only trust it
+    // when the span's lines really are where it says.
+    return moved.takeIf { it.last < after.size && after.subList(it.first, it.last + 1) == before.subList(span.first, span.last + 1) }
+}
 
 /** [patchBufferForEdit]'s result: the new buffer and the file lines it now occupies. */
 internal data class BufferPatch(val buffer: String, val start: Int, val count: Int)

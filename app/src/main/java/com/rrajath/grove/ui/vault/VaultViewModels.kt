@@ -30,6 +30,8 @@ import com.rrajath.grove.attach.attachDirLabel
 import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.clock.ClockId
@@ -53,7 +55,6 @@ import com.rrajath.grove.org.OrgLinkTarget
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
-import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.advancedRepeatingPlanning
@@ -836,8 +837,6 @@ data class RefileUiState(
  */
 data class PendingEdit(val fileName: String, val lineIndex: Int, val text: String, val wholeFile: Boolean = false)
 
-/** Clocking in on the heading at [lineIndex] waits on how to close [clocks], which look dangling. */
-data class ClockResolve(val lineIndex: Int, val clocks: List<RunningClock>)
 
 /**
  * @param fileIndexed every file the index just took in (see [GroveApplication.fileIndexed]):
@@ -2053,49 +2052,50 @@ class DocumentViewModel(
 
     // --- clocking ---
 
-    private val _clockResolve = MutableStateFlow<ClockResolve?>(null)
-
-    /** Set while a clock-in waits on the resolve dialog; answered by [clockIn] with fixes, or [dismissClockResolve]. */
-    val clockResolve: StateFlow<ClockResolve?> = _clockResolve
-
-    fun dismissClockResolve() { _clockResolve.value = null }
+    /** The switch and resolve dialogs this screen's clock-ins wait on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
 
     /**
      * Clock in on [headline] (`org-clock-in`), closing whatever clock runs
-     * elsewhere; [fixes] answers [clockResolve]. Clocking writes straight to
-     * disk even while the editor holds unsaved edits to this file: a clock that
-     * isn't on disk isn't running anywhere, so those edits go out with it. Runs
-     * as a [mutate] edit, so it lands after any edit asked for before it.
+     * elsewhere once the switch (or resolve) dialog is answered: [fixes] and
+     * [switchConfirmed] carry those answers. With no unsaved editor buffer the
+     * clock goes straight to disk. With one, a heading inside it is clocked in
+     * the buffer only, nothing is saved, and the editor picks the change up;
+     * clocks running in other files are still closed on disk. Runs as a
+     * [mutate] edit, so it lands after any edit asked for before it.
      */
-    fun clockIn(headline: OrgHeadline, fixes: Map<ClockId, ClockFix> = emptyMap()) {
-        _clockResolve.value = null
+    fun clockIn(headline: OrgHeadline, fixes: Map<ClockId, ClockFix> = emptyMap(), switchConfirmed: Boolean = false) {
         // ClockService takes the vault's write lock itself.
         mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
-            val result = clockService.clockIn(loaded.fileName, h.lineIndex, pendingBase(loaded), fixes)
-            if (result is ClockResult.NeedsResolution) {
-                _clockResolve.value = ClockResolve(h.lineIndex, result.clocks)
-                return@mutate
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                clockService.clockInBuffer(loaded.fileName, region.doc, h.lineIndex - region.offset, fixes, switchConfirmed)
+            } else {
+                clockService.clockIn(loaded.fileName, h.lineIndex, pendingBase(loaded), fixes, switchConfirmed)
             }
-            applyClockResult(loaded, result, UiText.res(R.string.clock_snack_clocked_in))
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockIn(headline, f, confirmed) }) return@mutate
+            applyClockResult(loaded, result, ClockAction.IN, region)
         }
     }
 
-    /** Clock out [headline]'s running clock (`org-clock-out`). */
+    /** Clock out [headline]'s running clock (`org-clock-out`); in the editor's buffer when it holds the heading. */
     fun clockOut(headline: OrgHeadline) {
         mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
             val clock = runningClockOf(loaded, h) ?: return@mutate
-            val result = clockService.clockOut(clock, base = pendingBase(loaded))
-            val minutes = (result as? ClockResult.Done)?.writes
-                ?.firstOrNull { it.fileName == loaded.fileName }?.doc
-                ?.let { doc -> doc.headlines.firstNotNullOfOrNull { x -> doc.clocks(x).firstOrNull { it.start == clock.start } } }
-                ?.minutes()
-            applyClockResult(
-                loaded, result,
-                minutes?.let { UiText.res(R.string.clock_snack_clocked_out_after, OrgClock.hmm(it)) }
-                    ?: UiText.res(R.string.clock_snack_clocked_out),
-            )
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                bufferResult(clockService.clockOutBuffer(region.doc, h.lineIndex - region.offset))
+            } else {
+                clockService.clockOut(clock, base = pendingBase(loaded))
+            }
+            val after = when (result) {
+                is ClockResult.Done -> result.buffer?.let { OrgParser.parse(it, loaded.document.keywords) }
+                    ?: result.writes.firstOrNull { it.fileName == loaded.fileName }?.doc
+                else -> null
+            }
+            applyClockResult(loaded, result, ClockAction.OUT, region, ClockActions.loggedMinutes(after, clock.start))
         }
     }
 
@@ -2104,12 +2104,18 @@ class DocumentViewModel(
         mutate(lockVault = false) {
             val h = this.headline(headline) ?: return@mutate
             val clock = runningClockOf(loaded, h) ?: return@mutate
-            applyClockResult(
-                loaded, clockService.cancel(clock, base = pendingBase(loaded)),
-                UiText.res(R.string.clock_snack_canceled),
-            )
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                bufferResult(clockService.cancelBuffer(region.doc, h.lineIndex - region.offset))
+            } else {
+                clockService.cancel(clock, base = pendingBase(loaded))
+            }
+            applyClockResult(loaded, result, ClockAction.CANCEL, region)
         }
     }
+
+    private fun bufferResult(text: String?): ClockResult =
+        text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
 
     private fun runningClockOf(loaded: DocumentUiState.Loaded, headline: OrgHeadline): RunningClock? {
         val open = loaded.document.runningClock(headline)?.start ?: return null
@@ -2120,9 +2126,53 @@ class DocumentViewModel(
     private fun pendingBase(loaded: DocumentUiState.Loaded): OrgDocument? =
         loaded.document.takeIf { pending?.fileName == loaded.fileName }
 
-    private fun applyClockResult(loaded: DocumentUiState.Loaded, result: ClockResult, done: UiText) {
+    /** The editor's unsaved buffer of this file, parsed, starting at line [offset] of the loaded document. */
+    private class PendingRegion(val edit: PendingEdit, val doc: OrgDocument, val offset: Int)
+
+    /**
+     * The editor's buffer when it holds [h] (Read mode over unsaved edits), so a
+     * clock action on [h] changes the buffer instead of the file; null otherwise.
+     * The loaded document is the file with that buffer spliced in at
+     * [PendingEdit.lineIndex], so [h]'s line maps into the buffer by that offset.
+     */
+    private suspend fun pendingRegion(loaded: DocumentUiState.Loaded, h: OrgHeadline): PendingRegion? {
+        val p = pending?.takeIf { it.fileName == loaded.fileName } ?: return null
+        val doc = withContext(dispatchers.default) { OrgParser.parse(p.text, loaded.document.keywords) }
+        val offset = if (p.wholeFile) 0 else p.lineIndex
+        val inBuffer = doc.headlines.any { it.lineIndex == h.lineIndex - offset && it.title == h.title }
+        return if (inBuffer) PendingRegion(p, doc, offset) else null
+    }
+
+    private suspend fun applyClockResult(
+        loaded: DocumentUiState.Loaded,
+        result: ClockResult,
+        action: ClockAction,
+        region: PendingRegion? = null,
+        minutes: Int? = null,
+    ) {
+        val message = ClockActions.message(action, result, minutes) ?: return
         when (result) {
             is ClockResult.Done -> {
+                val buffer = result.buffer
+                if (region != null && buffer != null) {
+                    // Into the editor's buffer only: it saves it, and its own
+                    // undo covers it, so no Undo here (ours would drop the buffer).
+                    pending = region.edit.copy(text = buffer)
+                    onPendingBufferChanged(buffer)
+                    val spliced = withContext(dispatchers.default) {
+                        val text = if (region.edit.wholeFile) {
+                            buffer
+                        } else {
+                            loaded.document.headlineAtLine(region.offset)
+                                ?.let { OrgMutations.replaceSubtree(loaded.document, it, buffer) }
+                        }
+                        text?.let { OrgParser.parse(it, loaded.document.keywords) }
+                    }
+                    spliced?.let { publish(loaded.fileName, loaded.document, it) }
+                    undoSnapshot = null
+                    showToast(message)
+                    return
+                }
                 result.writes.firstOrNull { it.fileName == loaded.fileName }?.let { write ->
                     if (pending?.fileName == loaded.fileName) {
                         // The buffer went to disk with the clock line; the editor lets it go.
@@ -2131,15 +2181,14 @@ class DocumentViewModel(
                     }
                     publish(loaded.fileName, loaded.document, write.doc)
                 }
-                undoSnapshot = UndoSnapshot(result.writes.map { it.fileName to it.before })
-                showSnack(done)
+                undoSnapshot = UndoSnapshot(ClockActions.undoFiles(result))
+                showSnack(message)
             }
-            ClockResult.Continues -> showToast(UiText.res(R.string.clock_toast_continues))
             ClockResult.NotFound -> {
-                showToast(UiText.res(R.string.clock_toast_changed_on_disk))
+                showToast(message)
                 load(loaded.fileName, refreshTags = false)
             }
-            is ClockResult.NeedsResolution -> Unit
+            else -> showToast(message)
         }
     }
 

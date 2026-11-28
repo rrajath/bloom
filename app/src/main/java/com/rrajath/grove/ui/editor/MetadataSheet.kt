@@ -141,8 +141,8 @@ fun MetadataSheet(
     onDelete: (() -> Unit)? = null,
     /**
      * Whether a clock runs on [headline]: shows Clock in, or Clock out plus
-     * Cancel clock. Null hides clocking, for surfaces whose edits only reach an
-     * unsaved buffer (the editor, a capture draft) or that have no heading yet.
+     * Cancel clock. Null hides clocking, for surfaces with no heading or no
+     * clocking. In the editor and Capture the actions change the buffer only.
      */
     clockRunning: Boolean? = null,
     onClockIn: () -> Unit = {},

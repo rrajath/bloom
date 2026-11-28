@@ -21,6 +21,7 @@ import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestClockService
+import com.rrajath.grove.ui.clock.ClockDialog
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.MainDispatcherRule
@@ -1119,24 +1120,102 @@ class DocumentViewModelIntegrationTest {
         assertEquals(before, store.read("projects.org"))
     }
 
-    @Test
-    fun `a clock action writes the editor's pending buffer with it`() = runTest {
-        val vm = loaded("projects.org")
+    /** The editor's unsaved edit of Ship v2's subtree, handed to [vm]; returns the buffer updates it gets. */
+    private suspend fun TestScope.pendingShipEdit(vm: DocumentViewModel, persisted: () -> Unit = {}): MutableList<String> {
         val ship = headline(vm, "Ship v2 release")
         val edited = com.rrajath.grove.org.OrgMutations.subtreeText(loadedDoc(vm), ship)
             .replace("* TODO Ship v2 release", "* TODO Ship v2 release, edited")
-        var persisted = false
-        vm.setPendingEdit(PendingEdit("projects.org", ship.lineIndex, edited), onPersisted = { persisted = true })
+        val updates = mutableListOf<String>()
+        vm.setPendingEdit(PendingEdit("projects.org", ship.lineIndex, edited), onBufferChanged = { updates += it }, onPersisted = persisted)
         vm.load("projects.org")
         advanceUntilIdle()
+        return updates
+    }
+
+    /** A clock running on inbox.org's "Captured", started through the service the way another screen would. */
+    private suspend fun TestScope.clockRunningInInbox() {
+        TestVaultSeeder.index(db, store)
+        val line = OrgParser.parse(store.read("inbox.org")).headlines.first { it.title == "Captured" }.lineIndex
+        clockService.clockIn("inbox.org", line, switchConfirmed = true)
+        advanceUntilIdle()
+    }
+
+    private suspend fun inboxClockRuns(): Boolean =
+        OrgParser.parse(store.read("inbox.org")).let { d -> d.runningClock(d.headlines.first { it.title == "Captured" }) != null }
+
+    @Test
+    fun `a clock-in in Read mode over unsaved edits changes only the buffer`() = runTest {
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+        var persisted = false
+        val updates = pendingShipEdit(vm) { persisted = true }
 
         vm.clockIn(headline(vm, "Ship v2 release, edited"))
+        advanceTimeBy(1000)
+
+        assertEquals("nothing saved", before, store.read("projects.org"))
+        assertFalse("the editor keeps its buffer", persisted)
+        val buffer = updates.last()
+        assertTrue(buffer.startsWith("* TODO Ship v2 release, edited"))
+        assertTrue(buffer.contains("CLOCK: ["))
+        assertNotNull("the screen shows it", loadedDoc(vm).runningClock(headline(vm, "Ship v2 release, edited")))
+        assertNull("no Undo that would drop the buffer", vm.snack.value)
+    }
+
+    @Test
+    fun `clocking in while another file's clock runs asks to switch, and confirming closes it`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+
+        vm.clockIn(headline(vm, "Tag the release"))
+        advanceTimeBy(1000)
+        val ask = vm.clockActions.dialog.value as ClockDialog.Switch
+        assertEquals("Captured", ask.current.title)
+        assertEquals("Tag the release", ask.targetTitle)
+        assertEquals("nothing written while asking", before, store.read("projects.org"))
+        assertTrue(inboxClockRuns())
+
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+        assertNull(vm.clockActions.dialog.value)
+        assertFalse(inboxClockRuns())
+        val doc = OrgParser.parse(store.read("projects.org"))
+        assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Tag the release" }))
+    }
+
+    @Test
+    fun `keeping the current clock changes nothing`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+
+        vm.clockIn(headline(vm, "Tag the release"))
+        advanceTimeBy(1000)
+        vm.clockActions.dismiss()
         advanceUntilIdle()
 
-        val disk = store.read("projects.org")
-        assertTrue(disk.contains("Ship v2 release, edited"))
-        assertTrue(disk.contains("CLOCK: ["))
-        assertTrue("the editor lets go of its buffer", persisted)
+        assertNull(vm.clockActions.dialog.value)
+        assertEquals(before, store.read("projects.org"))
+        assertTrue(inboxClockRuns())
+    }
+
+    @Test
+    fun `a buffer clock-in closes another file's clock on disk once confirmed`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+        val updates = pendingShipEdit(vm)
+
+        vm.clockIn(headline(vm, "Ship v2 release, edited"))
+        advanceTimeBy(1000)
+        assertTrue(vm.clockActions.dialog.value is ClockDialog.Switch)
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+
+        assertFalse(inboxClockRuns())
+        assertEquals(before, store.read("projects.org"))
+        assertTrue(updates.last().contains("CLOCK: ["))
     }
 
     @Test

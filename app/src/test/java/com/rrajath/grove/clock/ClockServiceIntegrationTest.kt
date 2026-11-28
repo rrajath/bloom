@@ -81,8 +81,14 @@ class ClockServiceIntegrationTest {
         advanceUntilIdle()
     }
 
-    private suspend fun TestScope.clockIn(file: String, title: String, fixes: Map<ClockId, ClockFix> = emptyMap()): ClockResult {
-        val result = service.clockIn(file, line(file, title), fixes = fixes)
+    /** A clock-in with the switch dialog already confirmed, unless [confirmed] says otherwise. */
+    private suspend fun TestScope.clockIn(
+        file: String,
+        title: String,
+        fixes: Map<ClockId, ClockFix> = emptyMap(),
+        confirmed: Boolean = true,
+    ): ClockResult {
+        val result = service.clockIn(file, line(file, title), fixes = fixes, switchConfirmed = confirmed)
         advanceUntilIdle()
         return result
     }
@@ -259,5 +265,138 @@ class ClockServiceIntegrationTest {
         assertEquals("DONE", gamma.keyword)
         assertEquals(20, home.clockedMinutes(gamma))
         assertTrue(service.running.value.isEmpty())
+    }
+
+    // --- switch confirmation ---------------------------------------------
+
+    @Test
+    fun `clocking in while another clock runs asks to switch and writes nothing`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        val workBefore = store.read("work.org")
+        val homeBefore = store.read("home.org")
+
+        val ask = clockIn("home.org", "Gamma", confirmed = false) as ClockResult.NeedsSwitch
+        assertEquals("Alpha", ask.current.title)
+        assertEquals(workBefore, store.read("work.org"))
+        assertEquals(homeBefore, store.read("home.org"))
+        assertEquals(listOf("Alpha"), service.running.value.map { it.title })
+    }
+
+    @Test
+    fun `no switch is asked with no other clock running`() = runTest {
+        indexed()
+        assertTrue(clockIn("work.org", "Alpha", confirmed = false) is ClockResult.Done)
+    }
+
+    @Test
+    fun `a dangling clock asks only to resolve, not to switch`() = runTest {
+        store.write("work.org", "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-29 Thu 17:00]\n:END:\n* TODO Beta\n")
+        indexed()
+        assertTrue(clockIn("home.org", "Gamma", confirmed = false) is ClockResult.NeedsResolution)
+    }
+
+    // --- buffer clocking ---------------------------------------------------
+
+    private suspend fun bufferOf(text: String) = OrgParser.parse(text, keywords)
+
+    @Test
+    fun `a buffer clock-in changes only the buffer`() = runTest {
+        indexed()
+        val before = store.read("home.org")
+        val buffer = bufferOf("* TODO Gamma\nBody, edited.\n")
+
+        val result = service.clockInBuffer("home.org", buffer, 0) as ClockResult.Done
+        advanceUntilIdle()
+
+        assertEquals(before, store.read("home.org"))
+        assertTrue(result.writes.isEmpty())
+        val out = bufferOf(result.buffer!!)
+        assertEquals(now, out.runningClock(out.headlines[0])?.start)
+        assertTrue(result.buffer!!.contains("Body, edited."))
+        assertTrue("nothing reindexed", reindexed.isEmpty())
+    }
+
+    @Test
+    fun `a buffer clock-in asks to switch, then closes another file's clock on disk`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        now = LocalDateTime.parse("2026-10-30T10:00")
+        val homeBefore = store.read("home.org")
+        val buffer = bufferOf(homeBefore)
+
+        assertTrue(service.clockInBuffer("home.org", buffer, 0) is ClockResult.NeedsSwitch)
+        val result = service.clockInBuffer("home.org", buffer, 0, switchConfirmed = true) as ClockResult.Done
+        advanceUntilIdle()
+
+        val work = doc("work.org")
+        assertNull(work.runningClock(work.headlines[0]))
+        assertEquals(60, work.clockedMinutes(work.headlines[0]))
+        assertEquals(listOf("work.org"), result.writes.map { it.fileName })
+        assertEquals(homeBefore, store.read("home.org"))
+        assertTrue(result.buffer!!.contains("CLOCK: [2026-10-30 Fri 10:00]"))
+    }
+
+    @Test
+    fun `a clock running in the same buffer is closed in the buffer, not on disk`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        val diskBefore = store.read("work.org")
+        now = LocalDateTime.parse("2026-10-30T09:30")
+        val buffer = bufferOf(diskBefore)
+
+        val result = service.clockInBuffer("work.org", buffer, line("work.org", "Beta"), switchConfirmed = true) as ClockResult.Done
+        advanceUntilIdle()
+
+        assertTrue(result.writes.isEmpty())
+        assertEquals(diskBefore, store.read("work.org"))
+        val out = bufferOf(result.buffer!!)
+        val alpha = out.headlines.first { it.title == "Alpha" }
+        val beta = out.headlines.first { it.title == "Beta" }
+        assertNull(out.runningClock(alpha))
+        assertEquals(30, out.clockedMinutes(alpha))
+        assertEquals(now, out.runningClock(beta)?.start)
+    }
+
+    @Test
+    fun `a clock elsewhere in the buffer's file, outside the buffer, is closed on disk`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        now = LocalDateTime.parse("2026-10-30T09:45")
+        // The editor holds Beta's subtree only.
+        val buffer = bufferOf("* TODO Beta\n")
+
+        val result = service.clockInBuffer("work.org", buffer, 0, switchConfirmed = true) as ClockResult.Done
+        advanceUntilIdle()
+
+        assertEquals(listOf("work.org"), result.writes.map { it.fileName })
+        val work = doc("work.org")
+        assertNull(work.runningClock(work.headlines.first { it.title == "Alpha" }))
+        assertTrue("Beta's clock is only in the buffer", work.clocks(work.headlines.first { it.title == "Beta" }).isEmpty())
+        assertTrue(result.buffer!!.contains("CLOCK: [2026-10-30 Fri 09:45]"))
+        val w = result.writes.single()
+        assertTrue(w.revisionBefore != null && w.revisionBefore != w.revisionAfter)
+    }
+
+    @Test
+    fun `a capture draft with no file closes the running clock on disk`() = runTest {
+        indexed()
+        clockIn("work.org", "Alpha")
+        val result = service.clockInBuffer(null, bufferOf("* TODO Draft\n"), 0, switchConfirmed = true) as ClockResult.Done
+        advanceUntilIdle()
+
+        assertTrue(service.running.value.isEmpty())
+        assertTrue(result.buffer!!.contains("CLOCK: ["))
+    }
+
+    @Test
+    fun `buffer clock-out and cancel change only the buffer`() = runTest {
+        indexed()
+        val open = "* TODO Gamma\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\n"
+        val out = bufferOf(service.clockOutBuffer(bufferOf(open), 0)!!)
+        assertEquals(60, out.clockedMinutes(out.headlines[0]))
+        assertEquals("* TODO Gamma", service.cancelBuffer(bufferOf(open), 0)!!.trimEnd())
+        assertNull(service.clockOutBuffer(bufferOf("* TODO Gamma\n"), 0))
+        assertTrue(reindexed.isEmpty())
     }
 }

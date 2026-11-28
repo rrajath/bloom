@@ -1,6 +1,7 @@
 package com.rrajath.grove.clock
 
 import com.rrajath.grove.data.RunningClockRow
+import com.rrajath.grove.org.ClockOutPolicy
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
@@ -14,6 +15,8 @@ import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -46,8 +49,20 @@ data class RunningClock(
     val start: LocalDateTime get() = id.start
 }
 
-/** One file a clock action rewrote: [before] is what an undo writes back, [doc] the parse of [after]. */
-data class FileWrite(val fileName: String, val before: String, val after: String, val doc: OrgDocument)
+/**
+ * One file a clock action rewrote: [before] is what an undo writes back, [doc]
+ * the parse of [after]. [revisionBefore] / [revisionAfter] are the file's
+ * [Vault.revision] around the save, so an editor holding a buffer of this file
+ * can tell the write landed on the version it loaded (see [ClockService.writes]).
+ */
+data class FileWrite(
+    val fileName: String,
+    val before: String,
+    val after: String,
+    val doc: OrgDocument,
+    val revisionBefore: String? = null,
+    val revisionAfter: String? = null,
+)
 
 /** What the user picked for an open clock in the resolve dialog. */
 sealed interface ClockFix {
@@ -62,8 +77,15 @@ sealed interface ClockFix {
 }
 
 sealed interface ClockResult {
-    /** The files were written; [writes] carries their before/after text for undo. */
-    data class Done(val writes: List<FileWrite>) : ClockResult
+    /**
+     * The files were written; [writes] carries their before/after text for undo.
+     * [buffer] is the new text of the unsaved buffer a buffer action was given
+     * ([ClockService.clockInBuffer]), which nothing wrote to disk.
+     */
+    data class Done(val writes: List<FileWrite>, val buffer: String? = null) : ClockResult
+
+    /** Another clock runs (and looks fine); clocking in would switch off it, so ask first. */
+    data class NeedsSwitch(val current: RunningClock) : ClockResult
 
     /** The heading's own clock was already running and nothing else needed closing. */
     data object Continues : ClockResult
@@ -97,6 +119,15 @@ class ClockService(
     scope: CoroutineScope,
     private val now: () -> LocalDateTime = LocalDateTime::now,
 ) {
+    private val _writes = MutableSharedFlow<List<FileWrite>>(extraBufferCapacity = 16)
+
+    /**
+     * Every file set a clock action saved, as it lands. An editor holding an
+     * unsaved buffer of one of those files uses it to move onto the new
+     * revision when the write missed the lines it owns.
+     */
+    val writes: SharedFlow<List<FileWrite>> = _writes
+
     /** Open clocks, newest start first; the first is "the" running clock. */
     val running: StateFlow<List<RunningClock>> = runningRows
         .map { rows -> rows.mapNotNull { it.toRunningClock() } }
@@ -105,13 +136,15 @@ class ClockService(
     /**
      * Clock in on the heading at [lineIndex] of [fileName]. [base] stands in for
      * that file's disk text, when the caller holds unsaved edits to it that this
-     * write should keep. [fixes] answers an earlier [ClockResult.NeedsResolution].
+     * write should keep. [fixes] answers an earlier [ClockResult.NeedsResolution];
+     * [switchConfirmed] an earlier [ClockResult.NeedsSwitch].
      */
     suspend fun clockIn(
         fileName: String,
         lineIndex: Int,
         base: OrgDocument? = null,
         fixes: Map<ClockId, ClockFix> = emptyMap(),
+        switchConfirmed: Boolean = false,
     ): ClockResult = locked { vault ->
         val settings = settings.settings.first()
         val at = now().withSecond(0).withNano(0)
@@ -126,9 +159,7 @@ class ClockService(
         val others = running.value
             .filterNot { it.fileName == fileName && it.start in own }
             .filter { batch.locate(it.id, it.lineIndex) != null }
-        val unanswered = others.filter { fixes[it.id] == null }
-        val ask = others.size > 1 || others.any { Duration.between(it.start, at) >= STALE_AFTER }
-        if (ask && unanswered.isNotEmpty()) return@locked ClockResult.NeedsResolution(unanswered)
+        gate(others, fixes, switchConfirmed, at)?.let { return@locked it }
 
         // The new clock first: the others are re-found by their start stamps,
         // so lines this inserts above them don't matter.
@@ -175,6 +206,126 @@ class ClockService(
 
     suspend fun cancel(clock: RunningClock, base: OrgDocument? = null): ClockResult =
         cancel(clock.id, base, clock.lineIndex)
+
+    /**
+     * Clock in on the heading at [lineIndex] of [buffer], an editor's or a
+     * capture's unsaved text, without saving it: the new clock (and the close of
+     * any other clock open in [buffer]) lands in [ClockResult.Done.buffer] only,
+     * for the caller to put back in its field. Clocks running anywhere else,
+     * including elsewhere in [fileName] outside the buffer, are closed on disk
+     * right away, so one clock still runs at a time. [fileName] is the buffer's
+     * file (null for a capture draft with none yet); an indexed clock of that
+     * file whose start [buffer] also holds is the buffer's, not the disk's.
+     * [fixes] and [switchConfirmed] answer the gates as for [clockIn].
+     */
+    suspend fun clockInBuffer(
+        fileName: String?,
+        buffer: OrgDocument,
+        lineIndex: Int,
+        fixes: Map<ClockId, ClockFix> = emptyMap(),
+        switchConfirmed: Boolean = false,
+    ): ClockResult = locked { vault ->
+        val settings = settings.settings.first()
+        val at = now().withSecond(0).withNano(0)
+        val target = buffer.headlines.firstOrNull { it.lineIndex == lineIndex } ?: return@locked ClockResult.NotFound
+        val bufferFile = fileName ?: BUFFER_FILE
+        val own = buffer.clocks(target).filter { it.isRunning }.mapTo(HashSet()) { it.start }
+
+        // Open clocks the buffer itself holds on other headings, then the
+        // index's, minus those the buffer holds (it's the newer copy of them).
+        val inBuffer = buffer.headlines.filter { it.lineIndex != lineIndex }.flatMap { h ->
+            buffer.clocks(h).filter { it.isRunning && it.start !in own }
+                .mapNotNull { e -> e.start?.let { RunningClock(ClockId(bufferFile, it), h.lineIndex, h.title, h.keyword) } }
+        }
+        val bufferStarts = buffer.headlines.flatMapTo(HashSet()) { h -> buffer.clocks(h).filter { it.isRunning }.map { it.start } }
+        val batch = Batch(vault, null)
+        val onDisk = running.value
+            .filterNot { (fileName == null || it.fileName == fileName) && it.start in bufferStarts }
+            .filter { batch.locate(it.id, it.lineIndex) != null }
+        gate(inBuffer + onDisk, fixes, switchConfirmed, at)?.let { return@locked it }
+
+        val switchTo = settings.clockInState?.takeIf { it in buffer.keywords.all }
+        var doc = buffer
+        OrgMutations.clockIn(doc, target, at, switchTo)?.let { doc = OrgParser.parse(it.text, buffer.keywords) }
+        for (other in inBuffer) {
+            val fix = fixes[other.id] ?: ClockFix.OutAt(at)
+            val h = doc.headlines.firstOrNull { h -> doc.clocks(h).any { it.isRunning && it.start == other.start } } ?: continue
+            val text = when (fix) {
+                is ClockFix.OutAt -> closeInBuffer(doc, h, settings, fix.at, other.start)
+                ClockFix.Cancel -> OrgMutations.cancelClock(doc, h, start = other.start)
+                ClockFix.Keep -> null
+            } ?: continue
+            doc = OrgParser.parse(text, buffer.keywords)
+        }
+        for (other in onDisk) {
+            when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {
+                is ClockFix.OutAt -> closeInto(batch, settings, other.id, fix.at, other.lineIndex)
+                ClockFix.Cancel -> cancelInto(batch, other.id, other.lineIndex)
+                ClockFix.Keep -> Unit
+            }
+        }
+        val writes = commit(batch)
+        if (doc.text == buffer.text && writes.isEmpty()) ClockResult.Continues
+        else ClockResult.Done(writes, buffer = doc.text)
+    }
+
+    /**
+     * Clock out the heading at [lineIndex] of [buffer] (its running clock), in
+     * the buffer only, switching state per Settings as [clockOut] does, minus
+     * auto-archive, which needs the file on disk. Null when no clock runs there.
+     */
+    suspend fun clockOutBuffer(buffer: OrgDocument, lineIndex: Int): String? {
+        val h = buffer.headlines.firstOrNull { it.lineIndex == lineIndex } ?: return null
+        return closeInBuffer(buffer, h, settings.settings.first(), now().withSecond(0).withNano(0), start = null)
+    }
+
+    /** Cancel the running clock of the heading at [lineIndex] of [buffer], in the buffer only. */
+    fun cancelBuffer(buffer: OrgDocument, lineIndex: Int): String? {
+        val h = buffer.headlines.firstOrNull { it.lineIndex == lineIndex } ?: return null
+        return OrgMutations.cancelClock(buffer, h)
+    }
+
+    /**
+     * Close [h]'s clock (the one started at [start], or its first open one) at
+     * [at] in [doc]'s text, then switch to `clockOutState` as a plain keyword
+     * change. Null when no such clock runs.
+     */
+    private fun closeInBuffer(
+        doc: OrgDocument,
+        h: OrgHeadline,
+        settings: GroveSettings,
+        at: LocalDateTime,
+        start: LocalDateTime?,
+    ): String? {
+        val closed = OrgMutations.clockOut(doc, h, at, settings.discardZeroClocks, start = start) ?: return null
+        val switchTo = settings.clockOutState?.takeIf { it in doc.keywords.all } ?: return closed
+        val redoc = OrgParser.parse(closed, doc.keywords)
+        val again = redoc.headlines.firstOrNull { it.lineIndex == h.lineIndex } ?: return closed
+        if (again.keyword == switchTo) return closed
+        return OrgMutations.changeKeyword(redoc, again, switchTo, redoc.keywords, at, ClockOutPolicy(whenDone = false))
+    }
+
+    /**
+     * The confirmation a clock-in needs before closing [others], or null to go
+     * ahead: the resolve dialog when they look dangling (several open, or one
+     * running past [STALE_AFTER]) and some are unanswered, else the switch
+     * dialog for the one other clock, unless [fixes] or [switchConfirmed]
+     * already answered it.
+     */
+    private fun gate(
+        others: List<RunningClock>,
+        fixes: Map<ClockId, ClockFix>,
+        switchConfirmed: Boolean,
+        at: LocalDateTime,
+    ): ClockResult? {
+        if (others.isEmpty()) return null
+        val dangling = others.size > 1 || others.any { Duration.between(it.start, at) >= STALE_AFTER }
+        if (dangling) {
+            val unanswered = others.filter { fixes[it.id] == null }
+            return if (unanswered.isNotEmpty()) ClockResult.NeedsResolution(unanswered) else null
+        }
+        return if (switchConfirmed || fixes.isNotEmpty()) null else ClockResult.NeedsSwitch(others.single())
+    }
 
     /** [block] under the vault's write lock, or [ClockResult.NotFound] when no vault comes up. */
     private suspend fun locked(block: suspend (Vault) -> ClockResult): ClockResult {
@@ -224,11 +375,13 @@ class ClockService(
     }
 
     private suspend fun commit(batch: Batch): List<FileWrite> {
-        val writes = batch.writes()
-        for (w in writes) {
+        val writes = batch.writes().map { w ->
+            val revisionBefore = batch.vault.revision(w.fileName)
             batch.vault.save(w.fileName, w.after, w.doc)
             reindex(w.fileName, w.after)
+            w.copy(revisionBefore = revisionBefore, revisionAfter = batch.vault.revision(w.fileName))
         }
+        if (writes.isNotEmpty()) _writes.tryEmit(writes)
         return writes
     }
 
@@ -290,6 +443,9 @@ class ClockService(
          * hand instead of logging the whole span.
          */
         val STALE_AFTER: Duration = Duration.ofHours(12)
+
+        /** [ClockId.fileName] of a clock in a capture draft, which has no file yet. */
+        const val BUFFER_FILE = ""
     }
 }
 

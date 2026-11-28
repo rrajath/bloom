@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import androidx.compose.ui.text.AnnotatedString
 import com.rrajath.grove.attach.AttachmentInventory
 import com.rrajath.grove.ui.attach.HeadingDeleteAttachmentsSheet
@@ -962,7 +963,7 @@ fun OutlineScreen(
                     )
                 }
 
-                ClockResolveHost(viewModel, doc)
+                ClockDialogsHost(viewModel.clockActions)
 
                 noteDialogFor?.let { line ->
                     val headline = doc.headlineAtLine(line)

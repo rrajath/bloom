@@ -101,6 +101,11 @@ data class OrgClock(
         /** `org-duration-from-minutes` in its `h:mm` format (`1:15`, `0:05`): how Bloom shows a total. */
         fun hmm(minutes: Int): String = String.format(Locale.ROOT, "%d:%02d", minutes / 60, minutes % 60)
 
+        /** A live session's `h:mm:ss` (`0:25:13`), for timers that tick each second. */
+        fun hmmss(seconds: Long): String = seconds.coerceAtLeast(0).let {
+            String.format(Locale.ROOT, "%d:%02d:%02d", it / 3600, it % 3600 / 60, it % 60)
+        }
+
         /**
          * The section-level clock scan behind [OrgDocument.clocks]. A
          * terminated block's interior is skipped (a `CLOCK:` line in an example

@@ -151,7 +151,7 @@
     <!-- After SCHEDULED / DEADLINE when several headings are selected and their dates differ. -->
     <string name="metadata_multiple">multiple</string>
 
-    <!-- Org clocking: messages after Clock in / Clock out / Cancel clock (Outline, Read mode). -->
+    <!-- Org clocking: messages after Clock in / Clock out / Cancel clock (Outline, Read mode, Agenda, editor, Capture). -->
     <string name="clock_snack_clocked_in">Clocked in</string>
     <string name="clock_snack_clocked_out">Clocked out</string>
     <!-- %1$s is the time logged on that clock as hours:minutes, e.g. "1:05". -->
@@ -186,4 +186,16 @@
     <string name="clock_resolve_leave_open">Leave open</string>
     <!-- Confirm button: applies the choices, then clocks in on the new heading. -->
     <string name="clock_resolve_confirm">Clock in</string>
+
+    <!-- Dialog before clocking in while another heading's clock runs (ui/components/ClockSwitchDialog.kt). -->
+    <string name="clock_switch_title">Switch active clock?</string>
+    <!-- %1$s is the literal org drawer name ":LOGBOOK:", shown in monospace. -->
+    <string name="clock_switch_body">Another task is currently clocked in. Switching will clock out the current task and log its time to %1$s.</string>
+    <!-- Tag on the row of the task whose clock stops. -->
+    <string name="clock_switch_tag_out">Clock out</string>
+    <!-- Tag on the row of the task whose clock starts. -->
+    <string name="clock_switch_tag_in">Clock in</string>
+    <!-- Dismiss: the running clock keeps running, nothing changes. -->
+    <string name="clock_switch_keep">Keep current</string>
+    <string name="clock_switch_confirm">Switch clock</string>
 </resources>

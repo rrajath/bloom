@@ -10,10 +10,11 @@ import com.rrajath.grove.attach.FileRewrite
 import com.rrajath.grove.attach.FollowAction
 import com.rrajath.grove.attach.rewritesFor
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.clock.ClockId
-import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.NoteKey
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.toNoteMeta
@@ -251,11 +252,8 @@ class AgendaViewModel(
         .map { clocks -> clocks.map { NoteKey(it.fileName, it.lineIndex) }.toImmutableSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), persistentSetOf())
 
-    /** Clocking in on a row waits on how to close these dangling clocks; see [toggleClock]. */
-    private val _clockResolve = MutableStateFlow<Pair<NoteKey, List<RunningClock>>?>(null)
-    val clockResolve: StateFlow<Pair<NoteKey, List<RunningClock>>?> = _clockResolve
-
-    fun dismissClockResolve() { _clockResolve.value = null }
+    /** The switch and resolve dialogs a row's clock-in waits on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
 
     /** Undo snackbar for the mutating actions (design spec: ~4.2s with an UNDO action). */
     private val _snack = MutableStateFlow<OutlineSnack?>(null)
@@ -704,23 +702,29 @@ class AgendaViewModel(
     /**
      * Swipe panel's "Clock" action, the agenda's `I` / `O`: clock out the row's
      * heading when its clock runs, else clock in on it, closing whatever runs
-     * elsewhere. [fixes] answers [clockResolve].
+     * elsewhere once the switch or resolve dialog ([clockActions]) is answered:
+     * [fixes] and [switchConfirmed] carry those answers. [title] names the row there.
      */
-    fun toggleClock(fileName: String, lineIndex: Int, fixes: Map<ClockId, ClockFix> = emptyMap()) {
-        _clockResolve.value = null
+    fun toggleClock(
+        fileName: String,
+        lineIndex: Int,
+        title: String = "",
+        fixes: Map<ClockId, ClockFix> = emptyMap(),
+        switchConfirmed: Boolean = false,
+    ) {
         viewModelScope.launch {
             val open = clockService.running.value.firstOrNull { it.fileName == fileName && it.lineIndex == lineIndex }
-            val result = if (open != null) clockService.clockOut(open) else clockService.clockIn(fileName, lineIndex, fixes = fixes)
-            when (result) {
-                is ClockResult.Done -> {
-                    undoSnapshot = result.writes.map { FileSnapshot(it.fileName, it.before) }
-                    showSnack(UiText.res(if (open != null) R.string.agenda_snack_clocked_out else R.string.agenda_snack_clocked_in))
-                }
-                is ClockResult.NeedsResolution -> _clockResolve.value = NoteKey(fileName, lineIndex) to result.clocks
-                ClockResult.Continues -> showSnack(UiText.res(R.string.agenda_snack_clock_continues))
-                // The row's line went stale; the next index pass redraws the agenda.
-                ClockResult.NotFound -> showSnack(UiText.res(R.string.agenda_snack_heading_changed))
+            val result = if (open != null) {
+                clockService.clockOut(open)
+            } else {
+                clockService.clockIn(fileName, lineIndex, fixes = fixes, switchConfirmed = switchConfirmed)
             }
+            if (clockActions.offer(result, title) { f, confirmed -> toggleClock(fileName, lineIndex, title, f, confirmed) }) return@launch
+            if (result is ClockResult.Done) {
+                undoSnapshot = ClockActions.undoFiles(result).map { (name, before) -> FileSnapshot(name, before) }
+            }
+            // A NotFound row went stale; the next index pass redraws the agenda.
+            ClockActions.message(if (open != null) ClockAction.OUT else ClockAction.IN, result)?.let(::showSnack)
         }
     }
 

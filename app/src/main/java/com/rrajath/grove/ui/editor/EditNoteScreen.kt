@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.util.resolve
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -789,8 +791,19 @@ fun EditNoteScreen(
                     if (inv.isEmpty) confirmDelete = true else deleteInventory = inv
                 }
             },
+            clockRunning = remember(state.buffer, state.keywords) { viewModel.currentClockRunning },
+            onClockIn = { viewModel.clockIn() },
+            onClockOut = viewModel::clockOut,
+            onCancelClock = viewModel::cancelClock,
             onDismiss = { metadataOpen = false },
         )
+    }
+
+    ClockDialogsHost(viewModel.clockActions)
+    LaunchedEffect(viewModel) {
+        viewModel.clockMessages.collect { message ->
+            android.widget.Toast.makeText(context, message.resolve(context), android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     deleteInventory?.let { inv ->

@@ -1,5 +1,14 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -74,7 +83,81 @@ class CaptureViewModel(
     private val dispatchers: AppDispatchers,
     /** A fresh vault-unique `:ID:` ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend () -> String = { com.rrajath.grove.org.newOrgId() },
+    /** Clocking in the draft; null leaves Capture without clock actions. */
+    private val clockService: ClockService? = null,
 ) : ViewModel() {
+
+    // --- clocking (draft only) ---
+
+    /** The switch and resolve dialogs a clock-in from the draft waits on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
+
+    private val _clockMessages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+
+    /** What to tell the user after a clock action on the draft, shown as a toast. */
+    val clockMessages: SharedFlow<UiText> = _clockMessages
+
+    /** Whether Capture offers clock actions at all. */
+    val clocking: Boolean get() = clockService != null
+
+    /**
+     * Clock in on the draft's heading, in the draft only: it's written when the
+     * capture is. A clock running anywhere in the vault is closed on disk once
+     * the switch (or resolve) dialog is answered. [draft] reads the field now;
+     * [replace] swaps its text for the result when it still reads `from`.
+     */
+    fun clockInDraft(
+        draft: () -> OrgDocument,
+        replace: (from: String, to: String) -> Boolean,
+        fixes: Map<ClockId, ClockFix> = emptyMap(),
+        switchConfirmed: Boolean = false,
+    ) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val doc = draft()
+            val h = doc.headlines.firstOrNull() ?: return@launch
+            val result = service.clockInBuffer(null, doc, h.lineIndex, fixes, switchConfirmed)
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockInDraft(draft, replace, f, confirmed) }) return@launch
+            finishDraftClock(doc.text, result, ClockAction.IN, replace)
+        }
+    }
+
+    /** Clock out the draft heading's running clock, in the draft only. */
+    fun clockOutDraft(draft: () -> OrgDocument, replace: (from: String, to: String) -> Boolean) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val doc = draft()
+            val h = doc.headlines.firstOrNull() ?: return@launch
+            val start = doc.runningClock(h)?.start ?: return@launch
+            val text = service.clockOutBuffer(doc, h.lineIndex)
+            val minutes = text?.let { ClockActions.loggedMinutes(OrgParser.parse(it, doc.keywords), start) }
+            finishDraftClock(doc.text, draftResult(text), ClockAction.OUT, replace, minutes)
+        }
+    }
+
+    /** Cancel the draft heading's running clock, in the draft only. */
+    fun cancelClockDraft(draft: () -> OrgDocument, replace: (from: String, to: String) -> Boolean) {
+        val service = clockService ?: return
+        val doc = draft()
+        val h = doc.headlines.firstOrNull() ?: return
+        finishDraftClock(doc.text, draftResult(service.cancelBuffer(doc, h.lineIndex)), ClockAction.CANCEL, replace)
+    }
+
+    private fun draftResult(text: String?): ClockResult =
+        text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
+
+    private fun finishDraftClock(
+        from: String,
+        result: ClockResult,
+        action: ClockAction,
+        replace: (from: String, to: String) -> Boolean,
+        minutes: Int? = null,
+    ) {
+        val buffer = (result as? ClockResult.Done)?.buffer
+        val applied = buffer == null || buffer == from || replace(from, buffer)
+        val message = if (applied) ClockActions.message(action, result, minutes) else ClockActions.message(action, ClockResult.NotFound)
+        message?.let { _clockMessages.tryEmit(it) }
+    }
 
     val templates: StateFlow<List<CaptureTemplate>> = templatesRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -625,6 +708,7 @@ class CaptureViewModel(
                     app.settingsRepository,
                     app.dispatchers,
                     app.orgIdAllocator::next,
+                    app.clockService,
                 ) as T
             }
         }

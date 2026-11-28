@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.org.runningClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.GroveDatabase
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -453,5 +456,32 @@ class AgendaViewModelIntegrationTest {
         assertEquals(1, previews.size)
         assertEquals(PlanningKind.SCHEDULED, previews.single().previewKind)
         assertTrue(vm.state.value.groups.none { it.key == AgendaViewModel.DUE_SOON_KEY })
+    }
+
+    @Test
+    fun `clocking in on a row while another clock runs asks to switch, and confirming does`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val renew = headlineLine("agenda.org", "Renew the domain")
+        val garage = headlineLine("agenda.org", "Clean out the garage")
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        advanceUntilIdle()
+        assertNull("nothing else ran, so no dialog", vm.clockActions.dialog.value)
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Clean out the garage"), "Clean out the garage")
+        advanceUntilIdle()
+        val ask = vm.clockActions.dialog.value as com.rrajath.grove.ui.clock.ClockDialog.Switch
+        assertEquals("Renew the domain", ask.current.title)
+        assertEquals("Clean out the garage", ask.targetTitle)
+
+        vm.clockActions.confirmSwitch()
+        advanceUntilIdle()
+        val doc = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org"))
+        assertNull(doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
+        assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Clean out the garage" }))
+        assertTrue(garage >= 0)
     }
 }

@@ -61,6 +61,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock.
 - A running clock shows in an ongoing notification, the navigation drawer, and a Clock home-screen widget.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
+- Clocking in while another task's clock runs asks before switching it off.
 
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.

@@ -22,3 +22,15 @@ fun rememberMinuteTicker(): LocalDateTime {
     }
     return now
 }
+
+/** The current time, recomposing each second: for a live `h:mm:ss` session timer. Call it only while it shows. */
+@Composable
+fun rememberSecondTicker(): LocalDateTime {
+    val now by produceState(LocalDateTime.now()) {
+        while (true) {
+            delay(1_000L - LocalDateTime.now().nano / 1_000_000)
+            value = LocalDateTime.now()
+        }
+    }
+    return now
+}

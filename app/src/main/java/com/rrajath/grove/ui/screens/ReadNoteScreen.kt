@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -643,7 +644,7 @@ fun ReadNoteScreen(
         )
     }
 
-    ClockResolveHost(viewModel, (state as? DocumentUiState.Loaded)?.document)
+    ClockDialogsHost(viewModel.clockActions)
 
     refileState?.let { refile ->
         val doc = (state as? DocumentUiState.Loaded)?.document

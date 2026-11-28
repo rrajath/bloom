@@ -81,7 +81,7 @@ import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.ui.components.GroveUndoSnackbar
-import com.rrajath.grove.ui.components.ClockResolveDialog
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import com.rrajath.grove.ui.components.PlanningDatesScreen
 import com.rrajath.grove.ui.components.SwipeAction
 import com.rrajath.grove.ui.components.SwipeCommitRow
@@ -143,7 +143,6 @@ fun AgendaScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snack by viewModel.snack.collectAsStateWithLifecycle()
     val clocking by viewModel.clocking.collectAsStateWithLifecycle()
-    val clockResolve by viewModel.clockResolve.collectAsStateWithLifecycle()
     // One scroll position per tab: sharing a single state carried Today's
     // offset over to Upcoming. Picked by state.tab, which flips in the same
     // emission as the list contents, so a tab never renders with the other's offset.
@@ -232,7 +231,7 @@ fun AgendaScreen(
                     onOpenNoteDialog = { row -> noteDialogFor = row },
                     onShowInNotebook = onShowInNotebook,
                     clocking = clocking,
-                    onToggleClock = { row -> viewModel.toggleClock(row.fileName, row.lineIndex) },
+                    onToggleClock = { row -> viewModel.toggleClock(row.fileName, row.lineIndex, row.title) },
                 )
 
                 val nearBottom by remember(listState) {
@@ -281,15 +280,7 @@ fun AgendaScreen(
         )
     }
 
-    clockResolve?.let { (key, clocks) ->
-        val now = remember(key, clocks) { LocalDateTime.now().withSecond(0).withNano(0) }
-        ClockResolveDialog(
-            clocks = clocks,
-            now = now,
-            onResolve = { fixes -> viewModel.toggleClock(key.fileName, key.lineIndex, fixes) },
-            onDismiss = viewModel::dismissClockResolve,
-        )
-    }
+    ClockDialogsHost(viewModel.clockActions)
 }
 
 // ---------------------------------------------------------------- header
