@@ -32,8 +32,10 @@ import java.time.LocalDateTime
  * Which open clock: its file and its start stamp. [ClockService] re-finds the
  * open `CLOCK:` line by these, so a clock survives lines shifting above it, and
  * an external edit that closed it is noticed instead of overwritten.
+ * [occurrence] tells apart open clocks of one file that share a stamp (hand
+ * written, or copied): it is the clock's place among them in file order.
  */
-data class ClockId(val fileName: String, val start: LocalDateTime)
+data class ClockId(val fileName: String, val start: LocalDateTime, val occurrence: Int = 0)
 
 /**
  * A heading with an open clock, as the index last saw it: [id] says which
@@ -133,12 +135,12 @@ class ClockService(
 
     /** Open clocks, newest start first; the first is "the" running clock. */
     val running: StateFlow<List<RunningClock>> = runningRows
-        .map { rows -> rows.mapNotNull { it.toRunningClock() } }
+        .map { rows -> rows.toRunningClocks() }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     init {
         scope.launch {
-            runningRows.collect { rows -> startSeconds.prune(rows.mapNotNull { it.toRunningClock()?.id }, now()) }
+            runningRows.collect { rows -> startSeconds.prune(rows.toRunningClocks().map { it.id }, now()) }
         }
     }
 
@@ -180,7 +182,7 @@ class ClockService(
             if (!it.stateOnlyChanged) startSeconds.record(ClockId(fileName, at), exact)
         }
 
-        for (other in others) {
+        for (other in others.bottomUp()) {
             when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {
                 is ClockFix.OutAt -> closeInto(batch, settings, other.id, fix.at, other.lineIndex)
                 ClockFix.Cancel -> cancelInto(batch, other.id, other.lineIndex)
@@ -251,7 +253,7 @@ class ClockService(
         val inBuffer = buffer.headlines.filter { it.lineIndex != lineIndex }.flatMap { h ->
             buffer.clocks(h).filter { it.isRunning && it.start !in own }
                 .mapNotNull { e -> e.start?.let { RunningClock(ClockId(bufferFile, it), h.lineIndex, h.title, h.keyword) } }
-        }
+        }.withOccurrences()
         val bufferStarts = buffer.headlines.flatMapTo(HashSet()) { h -> buffer.clocks(h).filter { it.isRunning }.map { it.start } }
         val batch = Batch(vault, null)
         val onDisk = running.value
@@ -265,9 +267,11 @@ class ClockService(
             doc = OrgParser.parse(it.text, buffer.keywords)
             if (!it.stateOnlyChanged) startSeconds.record(ClockId(bufferFile, at), exact)
         }
-        for (other in inBuffer) {
+        for (other in inBuffer.bottomUp()) {
             val fix = fixes[other.id] ?: ClockFix.OutAt(at)
-            val h = doc.headlines.firstOrNull { h -> doc.clocks(h).any { it.isRunning && it.start == other.start } } ?: continue
+            // Bottom-up, so the same-stamp clocks above [other] are all still open and its rank holds.
+            val h = doc.headlines.filter { h -> doc.clocks(h).any { it.isRunning && it.start == other.start } }
+                .getOrNull(other.id.occurrence) ?: continue
             val text = when (fix) {
                 is ClockFix.OutAt -> closeInBuffer(doc, h, settings, fix.at, other.start)
                 ClockFix.Cancel -> OrgMutations.cancelClock(doc, h, start = other.start)
@@ -275,7 +279,7 @@ class ClockService(
             } ?: continue
             doc = OrgParser.parse(text, buffer.keywords)
         }
-        for (other in onDisk) {
+        for (other in onDisk.bottomUp()) {
             when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {
                 is ClockFix.OutAt -> closeInto(batch, settings, other.id, fix.at, other.lineIndex)
                 ClockFix.Cancel -> cancelInto(batch, other.id, other.lineIndex)
@@ -444,7 +448,7 @@ class ClockService(
             val doc = doc(clock.fileName) ?: return null
             fun holds(h: OrgHeadline) = doc.clocks(h).any { it.isRunning && it.start == clock.start }
             val h = doc.headlines.firstOrNull { it.lineIndex == lineHint }?.takeIf(::holds)
-                ?: doc.headlines.firstOrNull(::holds)
+                ?: doc.headlines.filter(::holds).getOrNull(clock.occurrence)
                 ?: return null
             return doc to h
         }
@@ -466,6 +470,27 @@ class ClockService(
         const val BUFFER_FILE = ""
     }
 }
+
+/**
+ * Index rows as [RunningClock]s, with [ClockId.occurrence] set for clocks of
+ * one file that share a stamp (their order by line), in the rows' own order.
+ */
+internal fun List<RunningClockRow>.toRunningClocks(): List<RunningClock> = mapNotNull { it.toRunningClock() }.withOccurrences()
+
+/** [this] with each [ClockId.occurrence] set: the clock's place, by line, among its file's clocks with its stamp. */
+internal fun List<RunningClock>.withOccurrences(): List<RunningClock> {
+    val groups = groupBy { it.fileName to it.start }
+    if (groups.values.all { it.size == 1 }) return this
+    val rank = HashMap<RunningClock, Int>()
+    groups.values.forEach { same -> same.sortedBy { it.lineIndex }.forEachIndexed { i, c -> rank[c] = i } }
+    return map { c -> rank.getValue(c).let { if (it == 0) c else c.copy(id = c.id.copy(occurrence = it)) } }
+}
+
+/**
+ * Within each file, lowest heading first, so closing or cancelling one clock
+ * never moves the lines (or the same-stamp ranks) of the ones still to do.
+ */
+private fun List<RunningClock>.bottomUp(): List<RunningClock> = sortedWith(compareBy<RunningClock> { it.fileName }.thenByDescending { it.lineIndex })
 
 /** An index row as a [RunningClock]; null for a start the index holds but can't be read back. */
 internal fun RunningClockRow.toRunningClock(): RunningClock? {

@@ -9,7 +9,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.RunningClock
-import com.rrajath.grove.clock.toRunningClock
+import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.PlanningKind
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +73,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
             ?.let { ReminderKeys.findHeadline(it, reminder.headingPath, reminder.headingLevel) }
             ?: return toast(context, R.string.reminders_toast_clock_in_not_found)
         val result = app.clockService.clockIn(reminder.fileName, headline.lineIndex)
-        val running = app.database.indexDao().runningClocks().first().mapNotNull { it.toRunningClock() }
+        val running = app.database.indexDao().runningClocks().first().toRunningClocks()
         when (result) {
             is ClockResult.Done, ClockResult.Continues -> {
                 // The fresh index may not hold the new clock yet; say it does.

@@ -202,6 +202,45 @@ class ClockServiceIntegrationTest {
     }
 
     @Test
+    fun `open clocks sharing a stamp in one file are resolved one by one`() = runTest {
+        store.write(
+            "work.org",
+            "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\n" +
+                "* TODO Beta\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\n",
+        )
+        indexed()
+
+        val ask = clockIn("home.org", "Gamma") as ClockResult.NeedsResolution
+        assertEquals(2, ask.clocks.map { it.id }.toSet().size)
+        clockIn("home.org", "Gamma", ask.clocks.associate { it.id to ClockFix.Cancel })
+
+        val work = doc("work.org")
+        assertTrue(work.clocks(work.headlines[0]).isEmpty())
+        assertTrue(work.clocks(work.headlines[1]).isEmpty())
+        assertEquals(listOf("Gamma"), service.running.value.map { it.title })
+    }
+
+    @Test
+    fun `of two clocks sharing a stamp, the one picked is closed and the other kept`() = runTest {
+        store.write(
+            "work.org",
+            "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\n" +
+                "* TODO Beta\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\n",
+        )
+        indexed()
+
+        val ask = clockIn("home.org", "Gamma") as ClockResult.NeedsResolution
+        val alpha = ask.clocks.first { it.title == "Alpha" }
+        val beta = ask.clocks.first { it.title == "Beta" }
+        clockIn("home.org", "Gamma", mapOf(alpha.id to ClockFix.Keep, beta.id to ClockFix.OutAt(now)))
+
+        val work = doc("work.org")
+        assertEquals(LocalDateTime.parse("2026-10-30T08:00"), work.runningClock(work.headlines[0])?.start)
+        assertNull(work.runningClock(work.headlines[1]))
+        assertEquals(60, work.clockedMinutes(work.headlines[1]))
+    }
+
+    @Test
     fun `clocking out finds the clock after lines moved above it`() = runTest {
         indexed()
         clockIn("home.org", "Gamma")

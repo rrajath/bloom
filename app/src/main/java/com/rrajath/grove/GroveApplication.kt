@@ -18,7 +18,7 @@ import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.clock.ClockSurfaces
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.clock.ClockStartSeconds
-import com.rrajath.grove.clock.toRunningClock
+import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
@@ -543,7 +543,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     /** The clock notification and widget, following the index's open clocks (see `clock` package). */
     val clockSurfaces: ClockSurfaces by lazy {
         ClockSurfaces(
-            running = database.indexDao().runningClocks().map { rows -> rows.mapNotNull { it.toRunningClock() } },
+            running = database.indexDao().runningClocks().map { rows -> rows.toRunningClocks() },
             notificationEnabled = settingsRepository.settings.map { it.clockNotification },
             openDoc = { fileName ->
                 val v = vault.value ?: withTimeoutOrNull(5_000) { vault.filterNotNull().first() }

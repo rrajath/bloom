@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.rrajath.grove.GroveApplication
-import com.rrajath.grove.clock.toRunningClock
+import com.rrajath.grove.clock.toRunningClocks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,7 +35,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 if (reminder.firesOwnNotification) {
                     // From the index itself: on the cold start this alarm may have
                     // caused, ClockService.running is still its empty seed.
-                    val running = app.database.indexDao().runningClocks().first().mapNotNull { it.toRunningClock() }
+                    val running = app.database.indexDao().runningClocks().first().toRunningClocks()
                     ReminderNotification.show(context, reminder, running)
                 }
                 app.database.reminderDao().markFired(key, System.currentTimeMillis())

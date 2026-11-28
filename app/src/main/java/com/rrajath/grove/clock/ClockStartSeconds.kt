@@ -43,7 +43,7 @@ class ClockStartSeconds(private val store: Store = Store.InMemory()) {
     /** Remember that the clock [id] (stamped to the minute) was started at [exact]. */
     fun record(id: ClockId, exact: LocalDateTime) {
         if (!fits(id.start, exact)) return
-        _exact.update { it + (id to exact) }
+        _exact.update { it + (id.copy(occurrence = 0) to exact) }
         store.save(_exact.value)
     }
 
@@ -57,7 +57,7 @@ class ClockStartSeconds(private val store: Store = Store.InMemory()) {
      * Edit-mode clock-in that hasn't been saved yet.
      */
     fun prune(running: Collection<ClockId>, now: LocalDateTime) {
-        val keep = running.toHashSet()
+        val keep = running.mapTo(HashSet()) { it.copy(occurrence = 0) }
         val cutoff = now.minus(KEEP_STOPPED)
         val before = _exact.value
         val after = before.filter { (id, at) -> id in keep || at.isAfter(cutoff) }

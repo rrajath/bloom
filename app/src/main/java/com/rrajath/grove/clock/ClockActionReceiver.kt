@@ -57,6 +57,7 @@ class ClockActionReceiver : BroadcastReceiver() {
         private const val EXTRA_FILE = "file"
         private const val EXTRA_LINE = "line"
         private const val EXTRA_START = "start"
+        private const val EXTRA_OCCURRENCE = "occurrence"
 
         fun intent(context: Context, action: String, clock: RunningClock): Intent =
             Intent(context, ClockActionReceiver::class.java)
@@ -64,6 +65,7 @@ class ClockActionReceiver : BroadcastReceiver() {
                 .putExtra(EXTRA_FILE, clock.fileName)
                 .putExtra(EXTRA_LINE, clock.lineIndex)
                 .putExtra(EXTRA_START, clock.start.toString())
+                .putExtra(EXTRA_OCCURRENCE, clock.id.occurrence)
 
         /**
          * Run [intent]'s Clock out or Cancel through [service], which may be a
@@ -88,7 +90,7 @@ class ClockActionReceiver : BroadcastReceiver() {
             val file = intent.getStringExtra(EXTRA_FILE) ?: return null
             val start = intent.getStringExtra(EXTRA_START)
                 ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() } ?: return null
-            return ClockId(file, start)
+            return ClockId(file, start, intent.getIntExtra(EXTRA_OCCURRENCE, 0))
         }
     }
 }

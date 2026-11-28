@@ -47,7 +47,7 @@ import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
 import com.rrajath.grove.clock.ClockActionReceiver
 import com.rrajath.grove.clock.RunningClock
-import com.rrajath.grove.clock.toRunningClock
+import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.nav.Routes
@@ -72,11 +72,11 @@ class ClockWidget : GlanceAppWidget() {
         val app = context.applicationContext as GroveApplication
         val dao = app.database.indexDao()
         val initialSettings = app.settingsRepository.settings.first()
-        val initialClocks = dao.runningClocks().first().mapNotNull { it.toRunningClock() }
+        val initialClocks = dao.runningClocks().first().toRunningClocks()
 
         provideContent {
             val settings by app.settingsRepository.settings.collectAsState(initial = initialSettings)
-            val clocks by remember { dao.runningClocks().map { rows -> rows.mapNotNull { it.toRunningClock() } } }
+            val clocks by remember { dao.runningClocks().map { rows -> rows.toRunningClocks() } }
                 .collectAsState(initial = initialClocks)
             // Light/Dark/System like the Agenda widget: System follows the phone's night mode.
             val systemIsDark by app.systemNightMode.collectAsState()
