@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.TimerOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -102,9 +101,7 @@ import com.rrajath.grove.ui.util.backArrowGlyph
 import com.rrajath.grove.ui.util.uppercaseForUi
 import com.rrajath.grove.ui.vault.NoteRef
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentMapOf
-import kotlinx.collections.immutable.persistentSetOf
 import java.time.LocalDateTime
 
 /**

@@ -121,13 +121,13 @@ class OrgDocument(
                 for (i in introStart until preambleEnd) {
                     val trimmed = lines[i].trim()
                     if (inBlock != null) {
-                        val endMatch = OrgParser.BLOCK_END.matchEntire(trimmed)
+                        val endMatch = BlockScan.END.matchEntire(trimmed)
                         if (endMatch != null && endMatch.groupValues[1].equals(inBlock, ignoreCase = true)) {
                             inBlock = null
                         }
                         continue
                     }
-                    val beginMatch = OrgParser.BLOCK_BEGIN.matchEntire(trimmed)
+                    val beginMatch = BlockScan.BEGIN.matchEntire(trimmed)
                     if (beginMatch != null) {
                         inBlock = beginMatch.groupValues[1]
                         continue
@@ -360,8 +360,6 @@ object OrgParser {
     private val PLANNING_PART = Regex("""(SCHEDULED|DEADLINE|CLOSED):\s*""")
 
     internal val PREAMBLE_KEYWORD = Regex("""^#\+([A-Za-z][A-Za-z0-9_-]*):(.*)$""")
-    internal val BLOCK_BEGIN = Regex("""^#\+(?i:BEGIN_)(\S+)(?:\s.*)?$""")
-    internal val BLOCK_END = Regex("""^#\+(?i:END_)(\S+)$""")
 
     /**
      * Org-mode comment line: optional leading whitespace, `#`, then whitespace

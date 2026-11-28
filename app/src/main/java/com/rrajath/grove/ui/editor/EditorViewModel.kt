@@ -697,7 +697,6 @@ class EditorViewModel(
     /** What to tell the user after a clock action, shown as a toast (an Undo here would have nothing to undo). */
     val clockMessages: SharedFlow<UiText> = _clockMessages
 
-    /** Whether the buffer's heading has a clock running; null when there's no heading or no clocking. */
     /** The buffer's parsed document and heading the clock strip shows, or null when clocking is off. */
     val clockTarget: Pair<OrgDocument, OrgHeadline>?
         get() = if (clockService == null) null else bufferHeadline()
