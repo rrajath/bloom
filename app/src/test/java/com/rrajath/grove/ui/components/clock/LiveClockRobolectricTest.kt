@@ -1,0 +1,85 @@
+package com.rrajath.grove.ui.components.clock
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.theme.GroveTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+
+/** The sidebar card, the Notebooks banner and the notebook row's live pill. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestGroveApplication::class)
+class LiveClockRobolectricTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val start = LocalDateTime.now().minusMinutes(5).withSecond(0).withNano(0)
+    private val live = LiveClock(RunningClock(ClockId("work/tasks.org", start), 3, "Write *the* report", "TODO"), 100)
+
+    private var opened = 0
+    private var out = 0
+    private var canceled = 0
+
+    @Test
+    fun `sidebar card shows the heading and file, and each control calls back`() {
+        composeRule.setContent {
+            GroveTheme { SidebarClockCard(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ }) }
+        }
+        composeRule.onNodeWithText("CLOCKED IN").assertIsDisplayed()
+        // Inline markup is stripped; the file shows by its last path segment.
+        composeRule.onNodeWithText("Write the report").assertIsDisplayed()
+        composeRule.onNodeWithText("tasks.org · since", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithTag("drawer_clock_out").performClick()
+        composeRule.onNodeWithContentDescription("Cancel clock").performClick()
+        composeRule.onNodeWithText("Write the report").performClick()
+        assertEquals(Triple(1, 1, 1), Triple(out, canceled, opened))
+    }
+
+    @Test
+    fun `banner shows the session and total, and each control calls back`() {
+        composeRule.setContent {
+            GroveTheme { NotebooksClockBanner(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ }) }
+        }
+        // 5 minutes in, on top of 1:40 closed.
+        composeRule.onNodeWithText("· 1:45", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("tasks.org · started", substring = true).assertIsDisplayed()
+
+        composeRule.onNodeWithText("Clock out").performClick()
+        composeRule.onNodeWithText("Cancel").performClick()
+        composeRule.onNodeWithText("Open").performClick()
+        composeRule.onNodeWithText("Write the report").performClick()
+        assertEquals(Triple(1, 1, 2), Triple(out, canceled, opened))
+    }
+
+    @Test
+    fun `pill shows the short session`() {
+        composeRule.setContent { GroveTheme { LiveClockPill(start) } }
+        composeRule.onNodeWithContentDescription("Clock running").assertIsDisplayed()
+        composeRule.onNodeWithText("05:", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `shortElapsed is mm_ss under an hour and h_mm_ss past it`() {
+        assertEquals("00:00", shortElapsed(-4))
+        assertEquals("04:07", shortElapsed(247))
+        assertEquals("59:59", shortElapsed(3599))
+        assertEquals("1:00:00", shortElapsed(3600))
+        assertEquals("12:03:09", shortElapsed(12 * 3600 + 189))
+    }
+}

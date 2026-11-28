@@ -3,7 +3,12 @@ package com.rrajath.grove.ui
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.R
 import com.rrajath.grove.capture.ShareIntake
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.util.UiText
+import java.time.LocalDateTime
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.FavoriteNote
@@ -36,6 +41,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -476,5 +483,63 @@ class AppViewModelIntegrationTest {
         vm.consumeSharedContent()
         advanceUntilIdle()
         assertEquals(1, sync.reindexCalls.size)
+    }
+
+    private val clockText = "* TODO Write\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 10:00]\n:END:\n"
+    private val clock = RunningClock(ClockId("clock.org", LocalDateTime.parse("2026-10-30T10:00")), 0, "Write", "TODO")
+
+    private suspend fun clockFile(): String? = vaultFlow.value?.open("clock.org")?.text
+
+    /**
+     * [settleUntil] without moving virtual time, so the clock snack's 4.2 s
+     * auto-dismiss (which also drops its Undo) doesn't run under the test.
+     */
+    private suspend fun TestScope.settleNow(timeoutMs: Long = 5_000, condition: suspend () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            testScheduler.runCurrent()
+            if (condition()) return
+            @Suppress("BlockingMethodInNonBlockingContext")
+            Thread.sleep(20)
+        }
+        throw AssertionError("condition not met within ${timeoutMs}ms")
+    }
+
+    @Test
+    fun `sidebar clock out closes the clock, then Undo puts it back`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.clockOut(clock)
+        settleNow { vm.clockSnack.value != null }
+        assertTrue(clockFile()!!.contains("CLOCK: [2026-10-30 Fri 10:00]--["))
+
+        vm.undoClock()
+        settleNow { clockFile() == clockText }
+        assertNull(vm.clockSnack.value)
+    }
+
+    @Test
+    fun `sidebar cancel drops the clock and says so`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.cancelClock(clock)
+        settleNow { vm.clockSnack.value != null }
+        assertEquals(UiText.res(R.string.clock_snack_canceled), vm.clockSnack.value!!.message)
+        assertFalse(clockFile()!!.contains("CLOCK:"))
+    }
+
+    @Test
+    fun `clock Undo writes nothing once the file changed again`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.cancelClock(clock)
+        settleNow { vm.clockSnack.value != null }
+        val edited = clockFile()!! + "* Later\n"
+        vaultFlow.value!!.save("clock.org", edited)
+
+        vm.undoClock()
+        settleNow { vm.clockSnack.value != null }
+        assertEquals(UiText.res(R.string.clock_toast_changed_on_disk), vm.clockSnack.value!!.message)
+        assertEquals(edited, clockFile())
     }
 }

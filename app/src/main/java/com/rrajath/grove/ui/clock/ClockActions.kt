@@ -7,6 +7,7 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.OrgDocument
+import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.ui.util.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -95,6 +96,16 @@ class ClockActions {
 
         /** Each file [result] wrote, with the text an undo puts back. */
         fun undoFiles(result: ClockResult.Done): List<Pair<String, String>> = result.writes.map { it.fileName to it.before }
+
+        /**
+         * The mode-line total, without the session, of the heading whose clock
+         * started at [start] still runs in [doc]; null when no such heading is there.
+         */
+        fun runningClosedMinutes(doc: OrgDocument?, start: LocalDateTime, now: LocalDateTime = LocalDateTime.now()): Int? {
+            val d = doc ?: return null
+            val h = d.headlines.firstOrNull { h -> d.clocks(h).any { it.isRunning && it.start == start } } ?: return null
+            return d.clockSummary.modeLineClosedMinutes(h, now)
+        }
 
         /** Minutes the clock started at [start] logged in [doc] once closed; null when it isn't there. */
         fun loggedMinutes(doc: OrgDocument?, start: LocalDateTime): Int? = doc?.let { d ->

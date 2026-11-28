@@ -62,6 +62,8 @@ re-uploads the APKs to the existing release instead of failing.
 - A running clock shows in an ongoing notification, the navigation drawer, and a Clock home-screen widget.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
 - Clocking in while another task's clock runs asks before switching it off.
+- The drawer and an optional Notebooks banner show the running clock live, with Clock out, Cancel, and Undo.
+- The notebook or collapsed folder holding the running clock shows a live timer pill.
 
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.

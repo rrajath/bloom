@@ -57,6 +57,7 @@ import com.rrajath.grove.ui.editor.UnsavedNoteDialog
 import com.rrajath.grove.ui.capture.CapturePickerSheet
 import com.rrajath.grove.ui.capture.TemplateEditScreen
 import com.rrajath.grove.ui.components.GroveActionSnackbar
+import com.rrajath.grove.ui.components.GroveUndoSnackbar
 import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.theme.groveColorsFor
@@ -377,7 +378,7 @@ private fun GroveNavigation(
         }
     }
 
-    val runningClocks by viewModel.runningClocks.collectAsStateWithLifecycle()
+    val liveClock by viewModel.liveClock.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalNewBadges provides newBadges) {
     ModalNavigationDrawer(
@@ -405,8 +406,10 @@ private fun GroveNavigation(
                     onDeleteFavorite = { viewModel.removeFavorite(it.fileName, it.lineIndex, it.customId) },
                     onRenameFavorite = { fav, title -> viewModel.renameFavorite(fav.fileName, fav.lineIndex, title, fav.customId) },
                     onMoveFavorite = { fav, delta -> viewModel.moveFavorite(fav.fileName, fav.lineIndex, delta, fav.customId) },
-                    clock = runningClocks.firstOrNull(),
-                    onClockOut = { clock -> viewModel.clockOut(clock) },
+                    clock = liveClock,
+                    // Close the drawer first, so its scrim doesn't cover the Undo snackbar.
+                    onClockOut = { clock -> closeDrawerAnd { viewModel.clockOut(clock) } },
+                    onClockCancel = { clock -> closeDrawerAnd { viewModel.cancelClock(clock) } },
                 )
             }
         },
@@ -450,6 +453,13 @@ private fun GroveNavigation(
                     // file under the line limit lands on the whole-file view instead.
                     onOpenNotebook = { id -> navController.navigate(Routes.outline(id, autoOpen = true)) },
                     onOpenConflict = { id -> navController.navigate(Routes.conflict(id)) },
+                    liveClock = liveClock,
+                    showClockBanner = settings.showClockOnNotebooks,
+                    onOpenClock = { clock ->
+                        navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
+                    },
+                    onClockOut = viewModel::clockOut,
+                    onClockCancel = viewModel::cancelClock,
                 )
             }
             screen(Routes.OUTLINE) { entry ->
@@ -1302,6 +1312,16 @@ private fun GroveNavigation(
         // Overlays whatever the capture route's onSaved popped back onto, since
         // AppViewModel (not a route-scoped ViewModel) owns this state -- see
         // AppViewModel.captureSavedSnack.
+        // Clock out / Cancel from the sidebar card or the Notebooks banner (AppViewModel.clockSnack).
+        val clockSnack by viewModel.clockSnack.collectAsStateWithLifecycle()
+        GroveUndoSnackbar(
+            snack = clockSnack,
+            onUndo = viewModel::undoClock,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+        )
         val captureSavedSnack by viewModel.captureSavedSnack.collectAsStateWithLifecycle()
         GroveActionSnackbar(
             visible = captureSavedSnack != null,

@@ -5,6 +5,8 @@ import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.org.OrgKeywords
+import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.ui.util.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,5 +67,18 @@ class ClockActionsTest {
         assertEquals(UiText.res(R.string.clock_toast_continues), ClockActions.message(ClockAction.IN, ClockResult.Continues))
         assertEquals(UiText.res(R.string.clock_toast_changed_on_disk), ClockActions.message(ClockAction.OUT, ClockResult.NotFound))
         assertNull(ClockActions.message(ClockAction.IN, ClockResult.NeedsSwitch(running)))
+    }
+
+    @Test
+    fun `runningClosedMinutes is the running heading's closed total, null when that clock is gone`() {
+        val doc = OrgParser.parse(
+            "* TODO Write\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 10:00]\n" +
+                "CLOCK: [2026-10-30 Fri 08:00]--[2026-10-30 Fri 09:40] =>  1:40\n:END:\n",
+            OrgKeywords.parse("TODO | DONE"),
+        )
+        val now = LocalDateTime.parse("2026-10-30T10:25")
+        assertEquals(100, ClockActions.runningClosedMinutes(doc, LocalDateTime.parse("2026-10-30T10:00"), now))
+        assertNull(ClockActions.runningClosedMinutes(doc, LocalDateTime.parse("2026-10-30T11:00"), now))
+        assertNull(ClockActions.runningClosedMinutes(null, LocalDateTime.parse("2026-10-30T10:00"), now))
     }
 }

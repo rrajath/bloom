@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
@@ -142,7 +144,11 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small clock button: 8dp radius, 6dp/10dp padding, a 15dp icon and an optional 12sp SemiBold label 5dp after it. */
+/**
+ * A small clock button: 8dp radius, 6dp/[horizontalPadding] padding, an [iconSize]
+ * icon and an optional [fontSize] SemiBold label 5dp after it. [iconAfter] puts the
+ * icon after the label instead (the Notebooks banner's "Open →").
+ */
 @Composable
 fun ClockStripButton(
     icon: ImageVector,
@@ -153,6 +159,10 @@ fun ClockStripButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     border: BorderStroke? = null,
+    iconSize: Dp = 15.dp,
+    fontSize: TextUnit = 12.sp,
+    horizontalPadding: Dp = 10.dp,
+    iconAfter: Boolean = false,
 ) {
     Row(
         modifier
@@ -160,14 +170,15 @@ fun ClockStripButton(
             .background(bg)
             .then(if (border != null) Modifier.border(border, ButtonShape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = horizontalPadding, vertical = 6.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
+        if (!iconAfter) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(iconSize))
         if (label != null) {
-            Text(label, fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = fg, maxLines = 1)
+            Text(label, fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = fontSize, color = fg, maxLines = 1)
         }
+        if (iconAfter) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(iconSize))
     }
 }

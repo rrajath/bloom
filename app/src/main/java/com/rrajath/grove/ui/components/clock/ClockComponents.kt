@@ -159,12 +159,12 @@ fun RunningClockMark(
 private val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 
 /**
- * The live dot of a running clock: [size] across, ringed 3dp wide in [color] at
+ * The live dot of a running clock: [size] across, ringed [ring] wide in [color] at
  * 28%, pulsing (opacity 1 to 0.55, scale 1 to 0.88) every 1.8 s. The ring is drawn
  * outside the layout bounds, like a CSS box-shadow, so it takes no space.
  */
 @Composable
-fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp) {
+fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp, ring: Dp = 3.dp) {
     val pulse = rememberInfiniteTransition(label = "clockDot")
     val t by pulse.animateFloat(
         initialValue = 0f,
@@ -181,7 +181,7 @@ fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp
                 scaleY = scaleX
             }
             .drawBehind {
-                drawCircle(color.copy(alpha = 0.28f), radius = this.size.minDimension / 2 + 3.dp.toPx())
+                drawCircle(color.copy(alpha = 0.28f), radius = this.size.minDimension / 2 + ring.toPx())
                 drawCircle(color)
             },
     )

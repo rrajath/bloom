@@ -10,8 +10,15 @@ import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.ShareIntake
+import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.FileWrite
 import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import com.rrajath.grove.ui.components.clock.LiveClock
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
@@ -100,10 +107,90 @@ class AppViewModel(
     private val repairAutoBackup: suspend () -> Unit = { app.autoBackupManager.repairIfMissing() },
 ) : ViewModel() {
 
-    /** Open clocks, newest first: the nav drawer's "Clocked in" row shows the first. */
+    /** Open clocks, newest first: the sidebar card and the Notebooks banner show the first. */
     val runningClocks: StateFlow<List<RunningClock>> get() = clockService.running
 
-    fun clockOut(clock: RunningClock) = viewModelScope.launch { clockService.clockOut(clock) }
+    /**
+     * The running clock with its heading's closed mode-line total, read from its
+     * file each time the running clock changes, so the sidebar card and the
+     * Notebooks banner can show `0:25:13 · 1:40`.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val liveClock: StateFlow<LiveClock?> = clockService.running
+        .map { it.firstOrNull() }
+        .distinctUntilChanged()
+        .mapLatest { clock ->
+            clock?.let {
+                val doc = withContext(dispatchers.io) {
+                    runCatching { vaultFlow.value?.open(it.fileName) }.getOrNull()
+                }
+                LiveClock(it, ClockActions.runningClosedMinutes(doc, it.start))
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var clockSnackId = 0L
+    private val _clockSnack = MutableStateFlow<OutlineSnack?>(null)
+
+    /** The sidebar card's and Notebooks banner's Clock out / Cancel message, with Undo. */
+    val clockSnack: StateFlow<OutlineSnack?> = _clockSnack
+
+    // What the shown clockSnack's Undo puts back.
+    private var clockUndo: List<FileWrite> = emptyList()
+
+    /** Clock out [clock] (sidebar card, Notebooks banner), then offer Undo. */
+    fun clockOut(clock: RunningClock) = viewModelScope.launch {
+        val result = clockService.clockOut(clock)
+        val minutes = (result as? ClockResult.Done)?.writes
+            ?.firstOrNull { it.fileName == clock.fileName }
+            ?.let { ClockActions.loggedMinutes(it.doc, clock.start) }
+        clockDone(ClockAction.OUT, result, minutes)
+    }
+
+    /** Cancel [clock] without logging it (sidebar card, Notebooks banner), then offer Undo. */
+    fun cancelClock(clock: RunningClock) = viewModelScope.launch {
+        clockDone(ClockAction.CANCEL, clockService.cancel(clock), null)
+    }
+
+    private fun clockDone(action: ClockAction, result: ClockResult, minutes: Int?) {
+        clockUndo = (result as? ClockResult.Done)?.writes.orEmpty()
+        ClockActions.message(action, result, minutes)?.let(::showClockSnack)
+    }
+
+    /**
+     * Put back the files the last clock out or cancel wrote, unless one changed
+     * since (a sync, another edit): then nothing is written and the snack says so.
+     */
+    fun undoClock() {
+        val writes = clockUndo
+        clockUndo = emptyList()
+        _clockSnack.value = null
+        if (writes.isEmpty()) return
+        viewModelScope.launch {
+            val vault = vaultFlow.value ?: return@launch
+            val restored = vault.withWriteLock {
+                if (writes.any { vault.revision(it.fileName) != it.revisionAfter }) return@withWriteLock false
+                writes.forEach {
+                    vault.save(it.fileName, it.before)
+                    sync.requestReindex(it.fileName, it.before, "clock undo")
+                }
+                true
+            }
+            if (!restored) ClockActions.message(ClockAction.OUT, ClockResult.NotFound)?.let(::showClockSnack)
+        }
+    }
+
+    private fun showClockSnack(message: UiText) {
+        val snack = OutlineSnack(message, ++clockSnackId)
+        _clockSnack.value = snack
+        viewModelScope.launch {
+            delay(4200)
+            if (_clockSnack.value?.id == snack.id) {
+                _clockSnack.value = null
+                clockUndo = emptyList()
+            }
+        }
+    }
 
     fun setClockOutWhenDone(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setClockOutWhenDone(enabled) }
