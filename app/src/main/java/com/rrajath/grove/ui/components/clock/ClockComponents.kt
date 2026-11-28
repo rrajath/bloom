@@ -20,7 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -178,13 +178,13 @@ private val CssEase = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 
 /**
  * The live dot of a running clock: [size] across, ringed [ring] wide in [color] at
- * 28%, pulsing (opacity 1 to 0.55, scale 1 to 0.88) every 1.8 s. The ring is drawn
+ * 28%, pulsing (opacity 1 to 0.55, scale 1 to 0.86) every 1.8 s. The ring is drawn
  * outside the layout bounds, like a CSS box-shadow, so it takes no space.
  */
 @Composable
 fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp, ring: Dp = 3.dp) {
     val pulse = rememberInfiniteTransition(label = "clockDot")
-    val t by pulse.animateFloat(
+    val t = pulse.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(900, easing = CssEase), RepeatMode.Reverse),
@@ -193,14 +193,26 @@ fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp
     Box(
         modifier
             .size(size)
-            .graphicsLayer {
-                alpha = 1f - 0.45f * t
-                scaleX = 1f - 0.12f * t
-                scaleY = scaleX
-            }
             .drawBehind {
-                drawCircle(color.copy(alpha = 0.28f), radius = this.size.minDimension / 2 + ring.toPx())
-                drawCircle(color)
+                // Draw alpha and scale directly instead of via graphicsLayer: an
+                // alpha < 1f layer allocates an offscreen buffer at the Box's
+                // layout bounds (`size`), which clips the outer halo ring at the
+                // dot's edge. Drawing the halo as a Stroke avoids overlap with the
+                // translucent core while letting it extend past `size`.
+                val progress = t.value
+                val dotAlpha = 1f - 0.45f * progress
+                val scale = 1f - 0.14f * progress
+                val coreRadius = (this.size.minDimension / 2f) * scale
+                val ringWidth = ring.toPx() * scale
+                drawCircle(
+                    color = color.copy(alpha = 0.28f * dotAlpha),
+                    radius = coreRadius + ringWidth / 2f,
+                    style = Stroke(width = ringWidth),
+                )
+                drawCircle(
+                    color = color.copy(alpha = dotAlpha),
+                    radius = coreRadius,
+                )
             },
     )
 }
