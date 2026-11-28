@@ -168,7 +168,7 @@ fun GroveDrawerContent(
                             onLongClick = { favMenuTarget = fav },
                             // Static: the clock card above already ticks.
                             badge = if (clock?.clock?.let { it.fileName == fav.fileName && it.lineIndex == fav.lineIndex } == true) {
-                                { RunningClockMark(15.dp, c.accent, contentDescription = stringResource(R.string.clock_clocked_in)) }
+                                { RunningClockMark(15.dp, c.green, contentDescription = stringResource(R.string.clock_clocked_in)) }
                             } else {
                                 null
                             },

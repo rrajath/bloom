@@ -93,8 +93,8 @@ fun SidebarClockCard(
         modifier
             .fillMaxWidth()
             .clip(CardShape)
-            .background(c.accentSoft)
-            .border(1.dp, c.accent.copy(alpha = 0.36f), CardShape)
+            .background(c.greenSoft)
+            .border(1.dp, c.green.copy(alpha = 0.36f), CardShape)
             .clickable(onClick = onOpen)
             .padding(horizontal = 11.dp, vertical = 10.dp)
             .testTag("drawer_clock_card"),
@@ -108,15 +108,15 @@ fun SidebarClockCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PulsingClockDot(c.accent, size = 6.dp, ring = 2.dp)
+                PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
                 Text(
                     stringResource(R.string.nav_clocked_in).uppercase(locale),
                     fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 10.5.sp,
-                    letterSpacing = 0.5.sp, color = c.accent,
+                    letterSpacing = 0.5.sp, color = c.green,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            ClockFigure(clock.start, live.closedMinutes, c.accent, fontWeight = FontWeight.Bold)
+            ClockFigure(clock.start, live.closedMinutes, c.green, fontWeight = FontWeight.Bold)
         }
         Text(
             orgInlinePlainText(clock.title),
@@ -166,8 +166,8 @@ fun NotebooksClockBanner(
         modifier
             .fillMaxWidth()
             .clip(BannerShape)
-            .background(c.accentSoft)
-            .border(1.dp, c.accent.copy(alpha = 0.36f), BannerShape)
+            .background(c.greenSoft)
+            .border(1.dp, c.green.copy(alpha = 0.36f), BannerShape)
             .testTag("notebooks_clock_banner"),
     ) {
         Row(
@@ -177,7 +177,7 @@ fun NotebooksClockBanner(
                 .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PulsingClockDot(c.accent)
+            PulsingClockDot(c.green)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -192,7 +192,7 @@ fun NotebooksClockBanner(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            ClockFigure(clock.start, live.closedMinutes, c.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            ClockFigure(clock.start, live.closedMinutes, c.green, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Row(
             Modifier
@@ -213,7 +213,7 @@ fun NotebooksClockBanner(
             ClockStripButton(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 label = stringResource(R.string.notebooks_clock_open),
-                fg = c.accent,
+                fg = c.green,
                 bg = Color.Transparent,
                 testTag = "notebooks_clock_open",
                 onClick = onOpen,
@@ -227,7 +227,7 @@ fun NotebooksClockBanner(
     }
 }
 
-/** Clock out: `accentInk` on `accent`, a 13dp `Outlined.Stop`, 11.5sp label. */
+/** Clock out: `accentInk` on `green`, a 13dp `Outlined.Stop`, 11.5sp label. */
 @Composable
 private fun ClockOutButton(label: String, testTag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.grove
@@ -235,7 +235,7 @@ private fun ClockOutButton(label: String, testTag: String, onClick: () -> Unit, 
         icon = Icons.Outlined.Stop,
         label = label,
         fg = c.accentInk,
-        bg = c.accent,
+        bg = c.green,
         testTag = testTag,
         onClick = onClick,
         iconSize = 13.dp,
@@ -276,15 +276,15 @@ fun LiveClockPill(
     Row(
         modifier
             .clip(PillShape)
-            .background(c.accentSoft)
+            .background(c.greenSoft)
             .padding(horizontal = 7.dp, vertical = 2.dp)
             .semantics { contentDescription = description }
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PulsingClockDot(c.accent, size = 6.dp, ring = 2.dp)
-        ShortElapsed(start, c.accent)
+        PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
+        ShortElapsed(start, c.green)
     }
 }
 

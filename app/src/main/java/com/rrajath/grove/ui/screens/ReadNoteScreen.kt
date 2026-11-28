@@ -1228,7 +1228,7 @@ internal fun ReadHeadingRow(
                         Spacer(Modifier.width(8.dp))
                         val clockedIn = stringResource(R.string.clock_clocked_in)
                         RunningClockMark(
-                            15.dp, c.accent,
+                            15.dp, c.green,
                             modifier = Modifier.padding(top = 2.dp),
                             contentDescription = clockedIn,
                         )

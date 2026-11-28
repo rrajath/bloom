@@ -108,7 +108,7 @@ fun ClockResolveDialog(
         },
         confirmButton = {
             TextButton(onClick = { onResolve(fixes.mapKeys { it.key.id }) }) {
-                Text(stringResource(R.string.clock_resolve_confirm), fontFamily = PlexSans, color = c.accent, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.clock_resolve_confirm), fontFamily = PlexSans, color = c.green, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -152,10 +152,10 @@ private fun FixChip(label: String, selected: Boolean, onClick: () -> Unit) {
         label,
         fontFamily = PlexSans, fontSize = 12.5.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-        color = if (selected) c.accent else c.ink2,
+        color = if (selected) c.green else c.ink2,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) c.accentSoft else c.surface2)
+            .background(if (selected) c.greenSoft else c.surface2)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     )

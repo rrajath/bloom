@@ -1306,7 +1306,7 @@ private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>, is
         snippetText = null,
         titleWeight = FontWeight.Normal,
         titleTrailing = if (isClocking) {
-            { RunningClockMark(14.dp, c.accent, contentDescription = stringResource(R.string.clock_clocked_in)) }
+            { RunningClockMark(14.dp, c.green, contentDescription = stringResource(R.string.clock_clocked_in)) }
         } else {
             null
         },

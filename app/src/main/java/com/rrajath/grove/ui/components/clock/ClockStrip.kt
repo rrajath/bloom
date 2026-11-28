@@ -52,8 +52,8 @@ private val ButtonShape = RoundedCornerShape(8.dp)
  * The metadata sheet's time-tracking strip (prototype `internal/heading-sheet-actions`,
  * Variant 4). Idle: timer mark, "Time tracking", "Not clocked in" and a Clock in
  * button. Running: pulsing dot, the live [ClockFigure], "Clocked in · 12:08", Out and
- * a cancel button. Draws nothing for [ClockControl.Hidden]. The prototype's green is
- * `accent` here.
+ * a cancel button. Draws nothing for [ClockControl.Hidden]. Clock surfaces use `green` /
+ * `greenSoft`, as the prototype does.
  */
 @Composable
 fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
@@ -64,8 +64,8 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(StripShape)
-            .background(if (running != null) c.accentSoft else c.surface2)
-            .border(1.dp, if (running != null) c.accent.copy(alpha = 0.35f) else c.line, StripShape)
+            .background(if (running != null) c.greenSoft else c.surface2)
+            .border(1.dp, if (running != null) c.green.copy(alpha = 0.35f) else c.line, StripShape)
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("metadata_clock_strip"),
         verticalAlignment = Alignment.CenterVertically,
@@ -79,7 +79,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
             if (running == null) {
                 RunningClockMark(18.dp, c.ink2)
             } else {
-                PulsingClockDot(c.accent)
+                PulsingClockDot(c.green)
             }
             Column {
                 if (running == null) {
@@ -89,7 +89,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 } else {
-                    ClockFigure(running.start, running.closedMinutes, c.accent)
+                    ClockFigure(running.start, running.closedMinutes, c.green)
                 }
                 val sub = if (running == null) {
                     stringResource(R.string.metadata_clock_idle)
@@ -108,8 +108,8 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
             is ClockControl.Idle -> ClockStripButton(
                 icon = Icons.Filled.PlayArrow,
                 label = stringResource(R.string.metadata_clock_in),
-                fg = c.accent,
-                bg = c.accentSoft,
+                fg = c.green,
+                bg = c.greenSoft,
                 testTag = "metadata_clock_in",
                 onClick = control.onIn,
             )
@@ -122,7 +122,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
                     icon = Icons.Outlined.Stop,
                     label = stringResource(R.string.metadata_clock_out),
                     fg = c.accentInk,
-                    bg = c.accent,
+                    bg = c.green,
                     testTag = "metadata_clock_out",
                     onClick = control.onOut,
                     modifier = Modifier.fillMaxHeight(),

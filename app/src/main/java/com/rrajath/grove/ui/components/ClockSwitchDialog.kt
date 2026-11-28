@@ -105,16 +105,16 @@ fun ClockSwitchDialog(
                 )
                 SwitchRow(
                     tag = stringResource(R.string.clock_switch_tag_in),
-                    tagFg = c.accent, tagBg = c.accentSoft,
+                    tagFg = c.green, tagBg = c.greenSoft,
                     title = orgInlinePlainText(targetTitle),
                     timer = OrgClock.hmmss(0),
-                    timerColor = c.accent,
+                    timerColor = c.green,
                 )
             }
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 DialogButton(stringResource(R.string.clock_switch_keep), fg = c.ink2, bg = Color.Transparent, onClick = onDismiss)
-                DialogButton(stringResource(R.string.clock_switch_confirm), fg = c.accentInk, bg = c.accent, onClick = onConfirm)
+                DialogButton(stringResource(R.string.clock_switch_confirm), fg = c.accentInk, bg = c.green, onClick = onConfirm)
             }
         }
     }

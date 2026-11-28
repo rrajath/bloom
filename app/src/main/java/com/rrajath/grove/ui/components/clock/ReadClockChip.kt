@@ -34,7 +34,7 @@ private val ChipShape = RoundedCornerShape(20.dp)
 /**
  * Read mode's clock chip next to the planning chips; a tap opens the heading's sheet.
  *
- * - **Running** ([runningStart] set): `accentSoft` with an `accent` 42% border, a pulsing
+ * - **Running** ([runningStart] set): `greenSoft` with an `green` 42% border, a pulsing
  *   dot and the live session, then `· 1:40 total` at 75% when [closedMinutes] > 0.
  * - **Idle**: `surface2`, a timer mark and `1:20 logged` ([loggedMinutes] > 0) or `Clock in`.
  */
@@ -48,12 +48,12 @@ fun ReadClockChip(
 ) {
     val c = MaterialTheme.grove
     val running = runningStart != null
-    val fg = if (running) c.accent else c.ink2
+    val fg = if (running) c.green else c.ink2
     Row(
         modifier
             .clip(ChipShape)
-            .background(if (running) c.accentSoft else c.surface2)
-            .border(1.dp, if (running) c.accent.copy(alpha = 0.42f) else Color.Transparent, ChipShape)
+            .background(if (running) c.greenSoft else c.surface2)
+            .border(1.dp, if (running) c.green.copy(alpha = 0.42f) else Color.Transparent, ChipShape)
             .clickable(onClickLabel = stringResource(R.string.clock_chip_open), role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .testTag("read_clock_chip"),
@@ -61,7 +61,7 @@ fun ReadClockChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (runningStart != null) {
-            PulsingClockDot(c.accent, size = 6.dp, ring = 2.dp)
+            PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
             SessionAndTotal(runningStart, closedMinutes, fg)
         } else {
             RunningClockMark(13.dp, fg)

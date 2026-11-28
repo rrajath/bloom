@@ -707,12 +707,12 @@ private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clockStar
         Modifier
             .fillMaxWidth()
             // The running clock's row: the prototype's `.agenda-card.clocked`,
-            // `accentSoft` at 35% with an `accent` 55% hairline.
+            // `greenSoft` at 35% with a `green` 55% hairline.
             .then(
                 if (clocking) {
                     Modifier
-                        .background(c.accentSoft.copy(alpha = c.accentSoft.alpha * 0.35f), AgendaRowShape)
-                        .border(1.dp, c.accent.copy(alpha = 0.55f), AgendaRowShape)
+                        .background(c.greenSoft.copy(alpha = c.greenSoft.alpha * 0.35f), AgendaRowShape)
+                        .border(1.dp, c.green.copy(alpha = 0.55f), AgendaRowShape)
                 } else {
                     Modifier
                 },
@@ -991,8 +991,8 @@ private fun agendaSwipeActions(
         AgendaSwipeAction.CLOCK ->
             SwipeAction(
                 label = if (clocking) labels.clockOut else labels.clockIn,
-                fg = c.accent,
-                bg = c.accentSoft,
+                fg = c.green,
+                bg = c.greenSoft,
                 icon = if (clocking) Icons.Outlined.Stop else Icons.Outlined.Timer,
             ) { onToggleClock(row) } to note
     }

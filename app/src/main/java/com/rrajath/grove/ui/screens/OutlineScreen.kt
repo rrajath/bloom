@@ -1389,7 +1389,7 @@ private fun OutlineNode(
     // An RTL title mirrors the row, like Read mode's headings: caret, stars and
     // keyword on the right, indent from the right. Swipe actions stay physical.
     val titleRtl = remember(headline.title) { orgInlineStartsRtl(headline.title) }
-    // The heading's own running clock: the row takes a resting accentSoft wash
+    // The heading's own running clock: the row takes a resting greenSoft wash
     // (the prototype's `.outline-row.clocked`, 45%) and a ticking badge.
     val clockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
     val isClocking = clockStart != null
@@ -1409,7 +1409,7 @@ private fun OutlineNode(
             )
         }
     } else {
-        val rest = if (isClocking) c.accentSoft.copy(alpha = c.accentSoft.alpha * 0.45f).compositeOver(c.bg) else c.bg
+        val rest = if (isClocking) c.greenSoft.copy(alpha = c.greenSoft.alpha * 0.45f).compositeOver(c.bg) else c.bg
         Modifier.clip(RoundedCornerShape(10.dp)).background(lerp(rest, c.accentSoft, highlight))
     }
 

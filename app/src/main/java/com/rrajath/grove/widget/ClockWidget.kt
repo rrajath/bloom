@@ -109,7 +109,7 @@ private fun ClockTile(context: Context, colors: GroveColors, clock: RunningClock
         Image(
             provider = ImageProvider(R.drawable.ic_clock_timer),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(ColorProvider(if (clock != null) colors.accent else colors.ink3)),
+            colorFilter = ColorFilter.tint(ColorProvider(if (clock != null) colors.green else colors.ink3)),
             modifier = GlanceModifier.size(18.dp),
         )
         Spacer(GlanceModifier.width(10.dp))
@@ -148,7 +148,7 @@ private fun RowScope.RunningClockContent(context: Context, colors: GroveColors, 
         Image(
             provider = ImageProvider(R.drawable.ic_clock_stop),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(ColorProvider(colors.accent)),
+            colorFilter = ColorFilter.tint(ColorProvider(colors.green)),
             modifier = GlanceModifier.size(20.dp),
         )
     }
