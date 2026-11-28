@@ -7,6 +7,8 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.OrgDocument
+import com.rrajath.grove.org.OrgKeywords
+import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.ui.util.UiText
@@ -107,9 +109,17 @@ class ClockActions {
             return d.clockSummary.modeLineClosedMinutes(h, now)
         }
 
+        /** Wrap a buffer-only clock mutation's new text as a [ClockResult]. */
+        fun bufferResult(text: String?): ClockResult =
+            text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
+
         /** Minutes the clock started at [start] logged in [doc] once closed; null when it isn't there. */
         fun loggedMinutes(doc: OrgDocument?, start: LocalDateTime): Int? = doc?.let { d ->
             d.headlines.firstNotNullOfOrNull { h -> d.clocks(h).firstOrNull { it.start == start && !it.isRunning } }
         }?.minutes()
+
+        /** Minutes the clock started at [start] logged in raw buffer [text] once closed; null when it isn't there. */
+        fun loggedMinutes(text: String?, keywords: OrgKeywords, start: LocalDateTime): Int? =
+            text?.let { loggedMinutes(OrgParser.parse(it, keywords), start) }
     }
 }

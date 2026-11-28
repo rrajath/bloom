@@ -728,8 +728,8 @@ class EditorViewModel(
             val (doc, h) = bufferHeadline() ?: return@launch
             val start = doc.runningClock(h)?.start ?: return@launch
             val text = service.clockOutBuffer(doc, h.lineIndex)
-            val result = text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
-            val minutes = text?.let { ClockActions.loggedMinutes(OrgParser.parse(it, doc.keywords), start) }
+            val result = ClockActions.bufferResult(text)
+            val minutes = ClockActions.loggedMinutes(text, doc.keywords, start)
             applyClockBuffer(doc.text, result, ClockAction.OUT, minutes)
         }
     }
@@ -738,8 +738,7 @@ class EditorViewModel(
     fun cancelClock() {
         val service = clockService ?: return
         val (doc, h) = bufferHeadline() ?: return
-        val result = service.cancelBuffer(doc, h.lineIndex)?.let { ClockResult.Done(emptyList(), buffer = it) }
-            ?: ClockResult.NotFound
+        val result = ClockActions.bufferResult(service.cancelBuffer(doc, h.lineIndex))
         applyClockBuffer(doc.text, result, ClockAction.CANCEL)
     }
 

@@ -252,11 +252,6 @@ class AgendaViewModel(
     private val _state = MutableStateFlow(AgendaUiState())
     val state: StateFlow<AgendaUiState> = _state
 
-    /** Headings with an open clock, by index key, like the rows themselves. */
-    val clocking: StateFlow<ImmutableSet<NoteKey>> = clockService.running
-        .map { clocks -> clocks.map { NoteKey(it.fileName, it.lineIndex) }.toImmutableSet() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), persistentSetOf())
-
     /** Each open clock's start, by index key: the running row's ticking badge. */
     val clockStarts: StateFlow<ImmutableMap<NoteKey, LocalDateTime>> = clockService.running
         .map { clocks -> clocks.associate { NoteKey(it.fileName, it.lineIndex) to it.start }.toImmutableMap() }
@@ -733,8 +728,15 @@ class AgendaViewModel(
             if (result is ClockResult.Done) {
                 undoSnapshot = ClockActions.undoFiles(result).map { (name, before) -> FileSnapshot(name, before) }
             }
+            val minutes = if (open != null) {
+                (result as? ClockResult.Done)?.writes
+                    ?.firstOrNull { it.fileName == fileName }
+                    ?.let { ClockActions.loggedMinutes(it.doc, open.start) }
+            } else {
+                null
+            }
             // A NotFound row went stale; the next index pass redraws the agenda.
-            ClockActions.message(if (open != null) ClockAction.OUT else ClockAction.IN, result)?.let(::showSnack)
+            ClockActions.message(if (open != null) ClockAction.OUT else ClockAction.IN, result, minutes)?.let(::showSnack)
         }
     }
 

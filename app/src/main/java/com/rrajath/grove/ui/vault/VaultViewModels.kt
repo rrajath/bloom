@@ -2087,16 +2087,16 @@ class DocumentViewModel(
             val clock = runningClockOf(loaded, h) ?: return@mutate
             val region = pendingRegion(loaded, h)
             val result = if (region != null) {
-                bufferResult(clockService.clockOutBuffer(region.doc, h.lineIndex - region.offset))
+                ClockActions.bufferResult(clockService.clockOutBuffer(region.doc, h.lineIndex - region.offset))
             } else {
                 clockService.clockOut(clock, base = pendingBase(loaded))
             }
-            val after = when (result) {
-                is ClockResult.Done -> result.buffer?.let { OrgParser.parse(it, loaded.document.keywords) }
-                    ?: result.writes.firstOrNull { it.fileName == loaded.fileName }?.doc
+            val minutes = when (result) {
+                is ClockResult.Done -> result.buffer?.let { ClockActions.loggedMinutes(it, loaded.document.keywords, clock.start) }
+                    ?: ClockActions.loggedMinutes(result.writes.firstOrNull { it.fileName == loaded.fileName }?.doc, clock.start)
                 else -> null
             }
-            applyClockResult(loaded, result, ClockAction.OUT, region, ClockActions.loggedMinutes(after, clock.start))
+            applyClockResult(loaded, result, ClockAction.OUT, region, minutes)
         }
     }
 
@@ -2107,16 +2107,13 @@ class DocumentViewModel(
             val clock = runningClockOf(loaded, h) ?: return@mutate
             val region = pendingRegion(loaded, h)
             val result = if (region != null) {
-                bufferResult(clockService.cancelBuffer(region.doc, h.lineIndex - region.offset))
+                ClockActions.bufferResult(clockService.cancelBuffer(region.doc, h.lineIndex - region.offset))
             } else {
                 clockService.cancel(clock, base = pendingBase(loaded))
             }
             applyClockResult(loaded, result, ClockAction.CANCEL, region)
         }
     }
-
-    private fun bufferResult(text: String?): ClockResult =
-        text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
 
     private fun runningClockOf(loaded: DocumentUiState.Loaded, headline: OrgHeadline): RunningClock? {
         val open = loaded.document.runningClock(headline)?.start ?: return null

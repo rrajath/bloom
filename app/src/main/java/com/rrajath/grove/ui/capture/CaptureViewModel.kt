@@ -130,8 +130,8 @@ class CaptureViewModel(
             val h = doc.headlines.firstOrNull() ?: return@launch
             val start = doc.runningClock(h)?.start ?: return@launch
             val text = service.clockOutBuffer(doc, h.lineIndex)
-            val minutes = text?.let { ClockActions.loggedMinutes(OrgParser.parse(it, doc.keywords), start) }
-            finishDraftClock(doc.text, draftResult(text), ClockAction.OUT, replace, minutes)
+            val minutes = ClockActions.loggedMinutes(text, doc.keywords, start)
+            finishDraftClock(doc.text, ClockActions.bufferResult(text), ClockAction.OUT, replace, minutes)
         }
     }
 
@@ -140,11 +140,8 @@ class CaptureViewModel(
         val service = clockService ?: return
         val doc = draft()
         val h = doc.headlines.firstOrNull() ?: return
-        finishDraftClock(doc.text, draftResult(service.cancelBuffer(doc, h.lineIndex)), ClockAction.CANCEL, replace)
+        finishDraftClock(doc.text, ClockActions.bufferResult(service.cancelBuffer(doc, h.lineIndex)), ClockAction.CANCEL, replace)
     }
-
-    private fun draftResult(text: String?): ClockResult =
-        text?.let { ClockResult.Done(emptyList(), buffer = it) } ?: ClockResult.NotFound
 
     private fun finishDraftClock(
         from: String,
