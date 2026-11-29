@@ -70,6 +70,9 @@ re-uploads the APKs to the existing release instead of failing.
 - Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
 - Resolving a clock left open overnight lets you pick the day it stopped; blocked clock notifications are flagged once.
 
+### Changed
+- Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
+
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 

@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,13 +33,24 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
 
 /**
+ * `#+BEGIN_<kind>` block kinds whose body wraps to the card width instead of
+ * scrolling horizontally. Every other block kind, standalone `#+KEYWORD:` runs,
+ * and metadata drawers (`:PROPERTIES:`, `PREFACE`, `:LOGBOOK:`) stay unwrapped
+ * and scroll horizontally.
+ */
+private val WORD_WRAP_BLOCK_KINDS = setOf("QUOTE", "COMMENT")
+
+internal fun blockWordWraps(kind: String, keywordRun: Boolean = false): Boolean =
+    !keywordRun && kind.uppercase() in WORD_WRAP_BLOCK_KINDS
+
+/**
  * Collapsible, faded (66% alpha), monospace key-value section for file-level
  * `#+` keyword lines or a `:PROPERTIES:` drawer (design/Grove.dc.html lines
  * 499-552, style block at 1682+). The header row expands/collapses; the body is
- * hidden unless [expanded]. Display-only by default: never mutates the source
- * file, unless the caller opts in via [onDoubleTap] (e.g. Outline's PREFACE and
- * file-level `:PROPERTIES:` sections, which double-tap-open a scoped editor;
- * see [doubleTapToEdit]).
+ * hidden unless [expanded] and scrolls horizontally without wrapping. Display-only
+ * by default: never mutates the source file, unless the caller opts in via
+ * [onDoubleTap] (e.g. Outline's PREFACE and file-level `:PROPERTIES:` sections,
+ * which double-tap-open a scoped editor; see [doubleTapToEdit]).
  */
 @Composable
 fun CollapsibleKvSection(
@@ -46,19 +59,25 @@ fun CollapsibleKvSection(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Double-tapping anywhere on a key/value row (not the header) opens an editor scoped to
+    /** Double-tapping anywhere on the expanded body (not the header) opens an editor scoped to
      *  this section. Null (default) leaves the section purely display-only. */
     onDoubleTap: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
-    CollapsibleDrawer(label, entries.size, expanded, onToggle, modifier) {
+    CollapsibleDrawer(
+        label = label,
+        count = entries.size,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier,
+        wordWrap = false,
+        onBodyDoubleTap = onDoubleTap,
+    ) {
         entries.forEach { (key, value) ->
-            // The whole row is the double-tap target (not just the glyphs): these
-            // rows carry no inline links, so the gesture takes a null layout.
             // The row stays LTR (the Latin key comes first, as in Emacs); only the
             // value takes its own direction, so an RTL value's punctuation and digits
             // land on the right side.
-            Row(Modifier.doubleTapEditRow(onDoubleTap)) {
+            Row {
                 KvText("$key ", color = c.synKw)
                 KvText(value, color = c.ink2, direction = TextDirection.Content)
             }
@@ -66,29 +85,29 @@ fun CollapsibleKvSection(
     }
 }
 
-/** A single key or value run within [CollapsibleKvSection]; the enclosing row owns the double-tap. */
+/** A single key or value run within [CollapsibleKvSection]. */
 @Composable
 private fun KvText(text: String, color: Color, direction: TextDirection = TextDirection.Unspecified) {
     Text(
         text, style = TextStyle(textDirection = direction),
         fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = color,
+        softWrap = false,
     )
 }
 
-/** Whole-row double-tap-to-edit for a link-free drawer line; no-op when [onDoubleTap] is null. */
+/** Whole-body double-tap-to-edit for a link-free drawer body; no-op when [onDoubleTap] is null. */
 private fun Modifier.doubleTapEditRow(onDoubleTap: (() -> Unit)?): Modifier =
-    this
-        .fillMaxWidth()
-        .doubleTapToEdit(
-            layoutResult = { null },
-            enabled = onDoubleTap != null,
-            onDoubleTap = { onDoubleTap?.invoke() },
-        )
+    this.doubleTapToEdit(
+        layoutResult = { null },
+        enabled = onDoubleTap != null,
+        onDoubleTap = { onDoubleTap?.invoke() },
+    )
 
 /**
  * Collapsible, faded, monospace section for a `:LOGBOOK:` drawer, same
  * header/body chrome as [CollapsibleKvSection], but each line is raw log text
- * (state changes, CLOCK entries) rather than a `:key: value` pair.
+ * (state changes, CLOCK entries) rather than a `:key: value` pair. Scrolls
+ * horizontally without wrapping.
  */
 @Composable
 fun CollapsibleLogSection(
@@ -97,20 +116,28 @@ fun CollapsibleLogSection(
     expanded: Boolean,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Double-tapping anywhere on a log line (not the header) opens an editor scoped to this
+    /** Double-tapping anywhere in the expanded body (not the header) opens an editor scoped to this
      *  drawer. Null (default) leaves the section purely display-only. */
     onDoubleTap: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
-    CollapsibleDrawer(label, lines.size, expanded, onToggle, modifier) {
+    CollapsibleDrawer(
+        label = label,
+        count = lines.size,
+        expanded = expanded,
+        onToggle = onToggle,
+        modifier = modifier,
+        wordWrap = false,
+        onBodyDoubleTap = onDoubleTap,
+    ) {
         // Each line takes its own direction: CLOCK/state lines start Latin and stay
-        // LTR, a Persian note body reads RTL and aligns right (the row is full width).
+        // LTR, a Persian note body reads RTL and aligns right.
         lines.forEach { line ->
             Text(
                 line.trim(),
                 style = TextStyle(textDirection = TextDirection.Content),
                 fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
-                modifier = Modifier.doubleTapEditRow(onDoubleTap),
+                softWrap = false,
             )
         }
     }
@@ -124,6 +151,9 @@ fun CollapsibleLogSection(
  * are the folded-in `#+ATTR_*` / `#+CAPTION:` / `#+NAME:` lines, shown dimmer
  * above the content. Unlike the drawer sections this opens **expanded**: block
  * content is note content, not metadata.
+ *
+ * When [wordWrap] is true (`QUOTE`, `COMMENT`), lines wrap to the card width;
+ * otherwise (the default) lines stay unwrapped and the body scrolls horizontally.
  */
 @Composable
 fun CollapsibleBlockSection(
@@ -136,6 +166,7 @@ fun CollapsibleBlockSection(
     modifier: Modifier = Modifier,
     /** Double-tapping anywhere in the block body opens an editor scoped to this block. */
     onDoubleTap: (() -> Unit)? = null,
+    wordWrap: Boolean = blockWordWraps(label),
 ) {
     val c = MaterialTheme.grove
     CollapsibleDrawer(
@@ -145,12 +176,16 @@ fun CollapsibleBlockSection(
         onToggle = onToggle,
         modifier = modifier,
         trailingLabel = trailingLabel,
+        wordWrap = wordWrap,
+        onBodyDoubleTap = onDoubleTap,
     ) {
+        val lineModifier = if (wordWrap) Modifier.fillMaxWidth() else Modifier
         affiliated.forEach { line ->
             Text(
                 line.trim(),
                 fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink3,
-                modifier = Modifier.doubleTapEditRow(onDoubleTap),
+                softWrap = wordWrap,
+                modifier = lineModifier,
             )
         }
         // Prose blocks (QUOTE, CENTER, ...) take each line's direction from its first
@@ -162,7 +197,8 @@ fun CollapsibleBlockSection(
                 line,
                 style = contentStyle,
                 fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
-                modifier = Modifier.fillMaxWidth().doubleTapEditRow(onDoubleTap),
+                softWrap = wordWrap,
+                modifier = lineModifier,
             )
         }
     }
@@ -176,6 +212,8 @@ private fun CollapsibleDrawer(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     trailingLabel: String? = null,
+    wordWrap: Boolean = false,
+    onBodyDoubleTap: (() -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -209,8 +247,17 @@ private fun CollapsibleDrawer(
             Text(count.toString(), fontFamily = PlexMono, fontSize = 11.sp, color = c.ink3)
         }
         if (expanded) {
+            val scrollModifier = if (wordWrap) {
+                Modifier
+            } else {
+                Modifier.horizontalScroll(rememberScrollState())
+            }
             Column(
-                Modifier.padding(start = 30.dp, end = 12.dp, bottom = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .doubleTapEditRow(onBodyDoubleTap)
+                    .then(scrollModifier)
+                    .padding(start = 30.dp, end = 12.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 body()

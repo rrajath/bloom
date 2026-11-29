@@ -121,6 +121,7 @@ import com.rrajath.grove.ui.vault.RepeatAdvance
 import com.rrajath.grove.ui.components.CollapsibleBlockSection
 import com.rrajath.grove.ui.components.CollapsibleKvSection
 import com.rrajath.grove.ui.components.CollapsibleLogSection
+import com.rrajath.grove.ui.components.blockWordWraps
 import com.rrajath.grove.ui.components.FavoriteStar
 import com.rrajath.grove.ui.components.GroveToast
 import com.rrajath.grove.ui.components.ProvideSheetToast
@@ -1766,6 +1767,7 @@ internal fun BodyBlocks(
                     expanded = expanded,
                     onToggle = { blockExpanded[block.startLine] = !expanded },
                     onDoubleTap = { onOpenBlock(lineOffset + block.startLine) },
+                    wordWrap = blockWordWraps(block.kind, block.keywordRun),
                 )
                 Spacer(Modifier.height(12.dp))
             }
