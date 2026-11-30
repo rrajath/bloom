@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.components.clock.ClockControl
+import com.rrajath.grove.ui.components.clock.ClockStrip
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.background
@@ -78,6 +80,9 @@ import com.rrajath.grove.ui.components.GroveModalBottomSheet
 import com.rrajath.grove.ui.components.PlanningDatesScreen
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.screens.NoteDialog
+import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
+import com.rrajath.grove.ui.newbadge.NewAnchors
+import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -136,6 +141,12 @@ fun MetadataSheet(
     onIdCopied: () -> Unit = {},
     /** When non-null, shows the destructive Delete tile in the action grid. */
     onDelete: (() -> Unit)? = null,
+    /**
+     * The time-tracking strip above the action grid: Clock in, or the running
+     * clock with Out and Cancel. Hidden for surfaces with no heading or no
+     * clocking. In the editor and Capture the actions change the buffer only.
+     */
+    clock: ClockControl = ClockControl.Hidden,
 ) {
     val c = MaterialTheme.grove
     val clipboard = LocalClipboard.current
@@ -365,6 +376,11 @@ fun MetadataSheet(
             Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = c.line)
             Spacer(Modifier.height(14.dp))
+
+            if (clock !is ClockControl.Hidden) {
+                ClockStrip(clock)
+                Spacer(Modifier.height(10.dp))
+            }
 
             val idClipLabel = stringResource(R.string.metadata_generate_id)
             val existingId = headline?.id

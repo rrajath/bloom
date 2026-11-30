@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.components.clock.RunningClockMark
+import com.rrajath.grove.ui.components.clock.ReadClockChip
+import com.rrajath.grove.ui.components.clock.ClockControl
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -56,8 +60,10 @@ import androidx.compose.ui.Modifier
 import com.rrajath.grove.R
 import com.rrajath.grove.ui.components.GroveDropdownMenu
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -106,6 +112,8 @@ import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.components.ReadEditToggle
 import com.rrajath.grove.ui.components.rememberTapFlash
@@ -224,10 +232,28 @@ fun ReadNoteScreen(
     onPendingPersisted: () -> Unit = {},
     /** Tapping the unsaved-changes indicator: write [pendingEdit] to disk now. */
     onSavePending: () -> Unit = {},
+    /**
+     * Opened from a reminder's Clock in while another clock runs: clock in on
+     * the heading once it shows, so the switch dialog asks about the other clock.
+     * Runs once per screen, not again after a rotation or a return.
+     */
+    clockInOnOpen: Boolean = false,
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The heading shown, followed through edits that move it (a clock switch that
+    // closed a clock above it), in the same composition the new document arrives in.
+    var shownLine by rememberSaveable(noteRef) { mutableIntStateOf(noteRef.lineIndex) }
+    var remappedFor by remember { mutableStateOf<DocumentUiState.Loaded?>(null) }
+    (state as? DocumentUiState.Loaded)?.let { loaded ->
+        val lineRemap = loaded.lineRemap
+        if (lineRemap != null && remappedFor !== loaded && !noteRef.isIntro) {
+            remappedFor = loaded
+            lineRemap(shownLine)?.let { shownLine = it }
+        }
+    }
+    val shownRef = if (shownLine == noteRef.lineIndex) noteRef else noteRef.copy(lineIndex = shownLine)
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
     val refileState by viewModel.refile.collectAsStateWithLifecycle()
     val introPromotedLine by viewModel.introPromotedLine.collectAsStateWithLifecycle()
@@ -242,8 +268,8 @@ fun ReadNoteScreen(
     val repeatAdvance by viewModel.repeatAdvanced.collectAsStateWithLifecycle()
     // Resolves a tapped org link (heading/id: → Read mode, whole file → outline,
     // external scheme → OS, unresolved → toast). See DocumentViewModel.openOrgLink.
-    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, noteRef) {
-        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = noteRef) }
+    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, shownRef) {
+        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = shownRef) }
     }
     val showToast: (String) -> Unit = remember(viewModel) { { message -> viewModel.showToast(message) } }
     val resources = LocalResources.current
@@ -272,7 +298,17 @@ fun ReadNoteScreen(
             onBack()
         }
     }
-    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(noteRef)
+    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(shownRef)
+    var clockInPending by rememberSaveable(noteRef) { mutableStateOf(clockInOnOpen) }
+    LaunchedEffect(clockInPending, currentHeadline != null) {
+        val h = currentHeadline
+        if (clockInPending && h != null) {
+            clockInPending = false
+            // Already running (a second tap on a reminder's Clock in): just show it.
+            val doc = (state as? DocumentUiState.Loaded)?.document
+            if (doc?.runningClock(h) == null) viewModel.clockIn(h)
+        }
+    }
     // Reload whenever the screen comes back to the foreground (e.g. returning
     // from the editor) so saved edits show immediately. The ON_RESUME right
     // after this screen enters composition is skipped: the LaunchedEffect
@@ -333,7 +369,7 @@ fun ReadNoteScreen(
                         if (noteRef.isIntro) {
                             // No heading segment: the intro sits above every heading.
                             ReadModeBreadcrumb(noteRef.fileName, emptyList(), onOpenBreadcrumb, onOpenNotebooks = onOpenNotebooks)
-                        } else doc.headlineFor(noteRef)?.let { h ->
+                        } else doc.headlineFor(shownRef)?.let { h ->
                             val path = remember(doc, h) {
                                 val chain = mutableListOf(h)
                                 var p = doc.parent(h)
@@ -362,7 +398,7 @@ fun ReadNoteScreen(
 
             is DocumentUiState.Loaded -> {
                 val doc = s.document
-                val headline = doc.headlineFor(noteRef)
+                val headline = doc.headlineFor(shownRef)
                 if (noteRef.isIntro && doc.hasIntro) {
                     val listState = rememberLazyListState()
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -448,6 +484,9 @@ fun ReadNoteScreen(
                             favorites = favorites,
                             repeatAdvance = repeatAdvance,
                             onRepeatAdvanceShown = viewModel::clearRepeatAdvanced,
+                            onClockIn = { viewModel.clockIn(headline) },
+                            onClockOut = { viewModel.clockOut(headline) },
+                            onCancelClock = { viewModel.cancelClock(headline) },
                         )
                         }
                         }
@@ -578,6 +617,12 @@ fun ReadNoteScreen(
                         if (inv.isEmpty) confirmDelete = true else deleteInventory = inv
                     }
                 },
+                clock = ClockControl.of(
+                    doc, headline,
+                    onIn = { viewModel.clockIn(headline) },
+                    onOut = { viewModel.clockOut(headline) },
+                    onCancel = { viewModel.cancelClock(headline) },
+                ),
                 onDismiss = { metadataOpen = false },
             )
         }
@@ -631,6 +676,8 @@ fun ReadNoteScreen(
             },
         )
     }
+
+    ClockDialogsHost(viewModel.clockActions)
 
     refileState?.let { refile ->
         val doc = (state as? DocumentUiState.Loaded)?.document
@@ -784,6 +831,12 @@ private fun NoteContent(
     repeatAdvance: RepeatAdvance? = null,
     /** [repeatAdvance] has been flashed; the arg is its id. */
     onRepeatAdvanceShown: (Long) -> Unit = {},
+    /** The idle clock chip was tapped: clock in on the shown heading. */
+    onClockIn: () -> Unit = {},
+    /** The running clock chip was tapped: clock it out. */
+    onClockOut: () -> Unit = {},
+    /** The running clock chip's long-press cancel was confirmed. */
+    onCancelClock: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     // Marking a recurring task done keeps its keyword and only moves the date,
@@ -929,9 +982,29 @@ private fun NoteContent(
                         // renders first here too, matching edit mode's line order.
                         // Both chips share a row and wrap to a second line only if
                         // they don't fit side by side.
-                        if (headline.planning.scheduled != null || headline.planning.deadline != null ||
-                            headline.planning.closed != null || headline.dedicatedActiveTimestamps.isNotEmpty()
-                        ) {
+                        // The clock chip (always shown, so this row always is): the
+                        // heading's own running clock ticks each second in its leaf;
+                        // idle, it shows the mode-line total, refreshed each minute
+                        // while a clock runs further down the subtree. One summary
+                        // per parse, shared by every heading on screen.
+                        val ownClockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
+                        val subtreeRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
+                        val closedClockMinutes = remember(doc, headline, ownClockStart) {
+                            if (ownClockStart == null) 0
+                            else doc.clockSummary.modeLineClosedMinutes(headline, java.time.LocalDateTime.now())
+                        }
+                        val loggedClockMinutes = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart != null || subtreeRunning) 0
+                            else doc.clockSummary.modeLineMinutes(headline, java.time.LocalDateTime.now())
+                        }
+                        val liveLoggedMinutes: ((java.time.LocalDateTime) -> Int)? = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart == null && subtreeRunning) {
+                                { now -> doc.clockSummary.modeLineMinutes(headline, now) }
+                            } else {
+                                null
+                            }
+                        }
+                        run {
                             Spacer(Modifier.height(6.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -971,6 +1044,16 @@ private fun NoteContent(
                                 headline.planning.closed?.let {
                                     PlanningChip(remember(it) { it.formatHuman() }, icon = Icons.Filled.Check, fg = c.ink3, bg = c.surface2)
                                 }
+                                ReadClockChip(
+                                    runningStart = ownClockStart,
+                                    closedMinutes = closedClockMinutes,
+                                    loggedMinutes = loggedClockMinutes,
+                                    onClockIn = onClockIn,
+                                    onClockOut = onClockOut,
+                                    onCancel = onCancelClock,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    liveLoggedMinutes = liveLoggedMinutes,
+                                )
                             }
                         }
 
@@ -1167,6 +1250,15 @@ internal fun ReadHeadingRow(
                             "… $directChildCount",
                             fontFamily = PlexMono, fontSize = 12.sp, color = c.ink3,
                             modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                    if (remember(doc, child) { doc.runningClock(child) != null }) {
+                        Spacer(Modifier.width(8.dp))
+                        val clockedIn = stringResource(R.string.clock_clocked_in)
+                        RunningClockMark(
+                            15.dp, c.green,
+                            modifier = Modifier.padding(top = 2.dp),
+                            contentDescription = clockedIn,
                         )
                     }
                     if (isFavorite) {

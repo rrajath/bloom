@@ -5,7 +5,9 @@ import com.rrajath.grove.attach.fileAttachDirProperty
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.clocks
 import com.rrajath.grove.org.INTRO_LINE_INDEX
+import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.sync.KnownNotebook
 import com.rrajath.grove.sync.NoteIndex
 import com.rrajath.grove.sync.NotebookStub
@@ -54,6 +56,10 @@ class RoomNoteIndex(
     ) {
         val doc = OrgParser.parse(text, keywords())
         val inheritedTagsAll = doc.inheritedTagsAll()
+        // Skip the clock scan/summary pass for the (common) file with no CLOCK lines at all.
+        val hasClockLine = text.contains("CLOCK:")
+        val clockSummary = if (hasClockLine) doc.clockSummary else null
+        val indexedAt = java.time.LocalDateTime.now()
         val notes = doc.headlines.mapIndexed { i, h ->
             NoteEntity(
                 fileName = fileName,
@@ -78,6 +84,12 @@ class RoomNoteIndex(
                 lastModified = lastModified,
                 dirProperty = h.attachDirProperty(),
                 propertyKeys = joinPropertyKeys(h.properties.keys),
+                clockStart = if (hasClockLine) {
+                    doc.clocks(h).filter { it.isRunning }.maxOfOrNull { it.start!! }?.toString()
+                } else {
+                    null
+                },
+                clockedMinutes = clockSummary?.modeLineClosedMinutes(h, indexedAt) ?: 0,
             )
         } + introNote(doc, fileName, lastModified)
         dao.replaceNotebook(

@@ -122,6 +122,11 @@ export default defineConfig({
           items: [{ label: 'Reminders', link: '/features/reminders' }],
         },
         {
+          label: 'Time tracking',
+          collapsed: true,
+          items: [{ label: 'Clocking', link: '/features/clocking' }],
+        },
+        {
           label: 'Settings',
           collapsed: true,
           items: [

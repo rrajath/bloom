@@ -121,13 +121,13 @@ class OrgDocument(
                 for (i in introStart until preambleEnd) {
                     val trimmed = lines[i].trim()
                     if (inBlock != null) {
-                        val endMatch = OrgParser.BLOCK_END.matchEntire(trimmed)
+                        val endMatch = BlockScan.END.matchEntire(trimmed)
                         if (endMatch != null && endMatch.groupValues[1].equals(inBlock, ignoreCase = true)) {
                             inBlock = null
                         }
                         continue
                     }
-                    val beginMatch = OrgParser.BLOCK_BEGIN.matchEntire(trimmed)
+                    val beginMatch = BlockScan.BEGIN.matchEntire(trimmed)
                     if (beginMatch != null) {
                         inBlock = beginMatch.groupValues[1]
                         continue
@@ -224,6 +224,16 @@ class OrgDocument(
 
     /** One-line label for the intro note: its first non-blank content line, trimmed. */
     val introTitle: String get() = introBody.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+
+    /**
+     * Each headline's own `CLOCK:` lines (indexed by [OrgHeadline.index]),
+     * scanned once on first use rather than during [OrgParser.parse], so the
+     * re-parse after every mutation pays nothing for clocks it never reads.
+     */
+    internal val clockIndex: List<List<OrgClock>> by lazy { OrgClock.scan(this) }
+
+    /** Backing field of [clockSummary], filled on first use like [clockIndex]. */
+    internal val clockSummaryCache: ClockSummary by lazy { OrgClock.summarize(this) }
 
     fun serialize(): String = text
 
@@ -350,8 +360,6 @@ object OrgParser {
     private val PLANNING_PART = Regex("""(SCHEDULED|DEADLINE|CLOSED):\s*""")
 
     internal val PREAMBLE_KEYWORD = Regex("""^#\+([A-Za-z][A-Za-z0-9_-]*):(.*)$""")
-    internal val BLOCK_BEGIN = Regex("""^#\+(?i:BEGIN_)(\S+)(?:\s.*)?$""")
-    internal val BLOCK_END = Regex("""^#\+(?i:END_)(\S+)$""")
 
     /**
      * Org-mode comment line: optional leading whitespace, `#`, then whitespace
@@ -434,10 +442,12 @@ object OrgParser {
             cursor++
         }
 
-        // Dedicated active-timestamp line, in its canonical slot right after
-        // the planning line and before any drawers. A pre-flip file with the
-        // line below the drawers instead is picked up further down, once the
-        // drawer run has been scanned.
+        // Dedicated active-timestamp line right after the planning line, before
+        // any drawers: where Bloom writes it when the heading has no
+        // :PROPERTIES: drawer. With one, Bloom writes it below the drawer run
+        // instead (Org hides a property drawer that doesn't directly follow
+        // the planning line); that layout is picked up further down, once the
+        // drawer run has been scanned. Both positions are read.
         var dedicatedActiveTimestamps = emptyList<OrgTimestamp>()
         if (cursor < contentEnd && PURE_ACTIVE_TS_LINE.matches(lines[cursor])) {
             val stamps = OrgTimestamp.parseAll(lines[cursor].trim()).filter { it.active }

@@ -30,6 +30,7 @@ data class NewFeature(
  */
 object NewAnchors {
     const val DRAWER_SETTINGS = "drawer.settings"
+
     const val SETTINGS_TIPS = "settings.tips"
 
     /** The search field at the top of the Settings hub. */
@@ -76,6 +77,10 @@ object NewAnchors {
 
     /** The Settings hub row leading to the Agenda page. */
     const val SETTINGS_AGENDA = "settings.agenda"
+
+    /** The Settings hub row leading to the Clocking page, and that page itself. */
+    const val SETTINGS_CLOCKING = "settings.clocking"
+    const val SETTINGS_CLOCKING_PAGE = "settings.clocking.page"
 
     /** The "Deadline warning" row inside Settings § Agenda. */
     const val SETTINGS_AGENDA_DEADLINE_WARNING = "settings.agenda.deadlineWarning"
@@ -659,5 +664,19 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.SETTINGS_BACKUP_AUTO,
         ),
         destination = NewAnchors.SETTINGS_BACKUP_AUTO,
+    ),
+    NewFeature(
+        // Org clocking: Settings gained a Clocking page. Visiting it retires the
+        // dot. `since` is the versionCode of the release that ships it: bump it
+        // to match `gradle.properties` versionName when cutting the release.
+        id = "org-clocking",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_CLOCKING,
+            NewAnchors.SETTINGS_CLOCKING_PAGE,
+        ),
+        destination = NewAnchors.SETTINGS_CLOCKING_PAGE,
     ),
 )

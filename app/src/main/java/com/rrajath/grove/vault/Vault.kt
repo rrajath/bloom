@@ -117,6 +117,20 @@ class Vault(
     // read+parse. Only ever touched under [cacheMutex].
     private val inFlight = mutableMapOf<CacheKey, CompletableDeferred<OrgDocument>>()
 
+    @PublishedApi internal val writeMutex = Mutex()
+
+    /**
+     * Run a read-modify-write of vault files under the vault's one write lock,
+     * so two writers (the open document, an Agenda edit, a widget or
+     * notification action, a clock action) can't both build on the same disk
+     * text and have the later save drop the earlier one's change. [block]
+     * should re-read ([open]) what it edits inside the lock. Not reentrant:
+     * nothing inside [block] may take it again. One lock for the whole vault,
+     * not one per file, because some writes span files (archiving) and only
+     * learn the second file partway through.
+     */
+    suspend inline fun <T> withWriteLock(block: () -> T): T = writeMutex.withLock(action = block)
+
     /** The [FileStore] backing this vault, for callers (e.g. Dailies) that need
      *  it directly rather than going through a `Vault`-level method. */
     fun fileStore(): FileStore = store

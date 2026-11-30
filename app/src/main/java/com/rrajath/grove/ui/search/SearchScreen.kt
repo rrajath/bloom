@@ -124,6 +124,8 @@ import java.time.LocalDate
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -133,6 +135,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import com.rrajath.grove.ui.components.FlyUpPositionProvider
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.components.clock.RunningClockMark
 
 private val OPERATOR_CHIPS = listOf(
     "t.TAG", "i.STATE", "s.PERIOD", "d.PERIOD", "a.PERIOD", "c.PERIOD", "cr.PERIOD", "b.NOTEBOOK", "p.PRIORITY",
@@ -159,6 +163,8 @@ fun SearchScreen(
      * to all notebooks, and the mirrored `b.` token in the search field follows.
      */
     initialNotebook: String? = null,
+    /** The vault's running clock, so its heading's result row shows a static mark. */
+    runningClock: RunningClock? = null,
     viewModel: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -216,6 +222,7 @@ fun SearchScreen(
     val handleBack = { if (!state.isBlank) viewModel.resetToBlank() else onBack() }
     BackHandler(enabled = !state.isBlank, onBack = { viewModel.resetToBlank() })
 
+    CompositionLocalProvider(LocalSearchRunningClock provides runningClock) {
     Scaffold(containerColor = c.bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             // Search field row
@@ -351,6 +358,7 @@ fun SearchScreen(
 
             FiltersBar(activeCount = state.filters.activeCount, onClick = { filterPanelOpen = true })
         }
+    }
     }
 
     if (filterPanelOpen) {
@@ -1011,9 +1019,16 @@ private fun ResultSwipeRow(
         // Agenda's row radius, so the swipe underlay and flood get rounded ends too.
         shape = RoundedCornerShape(12.dp),
     ) {
-        SearchResultRow(result, matchedTerms)
+        val running = LocalSearchRunningClock.current
+        SearchResultRow(
+            result, matchedTerms,
+            isClocking = running != null && running.fileName == result.fileName && running.lineIndex == result.lineIndex,
+        )
     }
 }
+
+/** The running clock, provided by [SearchScreen] so result rows deep in the list can mark it. */
+private val LocalSearchRunningClock = compositionLocalOf<RunningClock?> { null }
 
 /**
  * The `ad.N` layout: day sections (Overdue first) under the Agenda's
@@ -1275,7 +1290,7 @@ private fun highlightedPlainText(text: String, terms: List<String>, c: com.rraja
     highlightMatches(text, terms, c)
 
 @Composable
-private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>) {
+private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>, isClocking: Boolean = false) {
     val c = MaterialTheme.grove
     val titleText = remember(result.title, matchedTerms, c) { highlightedOrgText(result.title, matchedTerms, c) }
     // A done-type item's dates are no longer actionable, so they're not worth
@@ -1290,6 +1305,11 @@ private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>) {
         titleText = titleText,
         snippetText = null,
         titleWeight = FontWeight.Normal,
+        titleTrailing = if (isClocking) {
+            { RunningClockMark(14.dp, c.green, contentDescription = stringResource(R.string.clock_clocked_in)) }
+        } else {
+            null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))

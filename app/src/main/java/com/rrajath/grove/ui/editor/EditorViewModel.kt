@@ -1,5 +1,15 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.FileWrite
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.AppDispatchers
@@ -174,6 +184,8 @@ class EditorViewModel(
     private val attachmentLifecycle: () -> AttachmentLifecycle? = { null },
     /** A fresh vault-unique `:ID:` ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend () -> String = { newOrgId() },
+    /** Clocking in the buffer; null leaves the editor without clock actions. */
+    private val clockService: ClockService? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -250,6 +262,15 @@ class EditorViewModel(
                     delay(5_000)
                     if (settings.settings.first().autoSaveNotes) save(explicit = false)
                 }
+        }
+    }
+
+    // A clock write elsewhere in this file (another heading's clock closed from
+    // here, the notification, the sidebar) would otherwise make the next save
+    // ask to reload; when it missed the lines this buffer owns, move onto it.
+    init {
+        clockService?.let { service ->
+            viewModelScope.launch { service.writes.collect { onClockWrites(it) } }
         }
     }
 
@@ -552,21 +573,37 @@ class EditorViewModel(
             }
             saveMutex.withLock { writeBuffer(force = true, explicit = false) }
             val s = _state.value
-            val doc = vault.open(s.fileName)
-            val headline = doc?.headlines?.firstOrNull { it.lineIndex == s.lineIndex }
-            if (doc == null || headline == null) {
+            val currentSettings = settings.settings.first()
+            val outcome = vault.withWriteLock {
+                val doc = vault.open(s.fileName)
+                val headline = doc?.headlines?.firstOrNull { it.lineIndex == s.lineIndex }
+                if (doc == null || headline == null) return@withWriteLock null
+                when (
+                    val result = AutoArchive.apply(vault, currentSettings, doc, s.fileName, headline, keyword, LocalDateTime.now())
+                ) {
+                    is StateChangeResult.Plain -> {
+                        vault.save(s.fileName, result.text)
+                        Triple(doc, headline, result to vault.revision(s.fileName))
+                    }
+                    is StateChangeResult.Archived -> {
+                        vault.save(s.fileName, result.sourceText)
+                        if (result.destFile != s.fileName) {
+                            vault.save(result.destFile, result.destText)
+                        }
+                        Triple(doc, headline, result to vault.revision(result.destFile))
+                    }
+                }
+            }
+            if (outcome == null) {
                 mutateBuffer { d, h -> OrgMutations.changeKeyword(d, h, keyword, d.keywords, LocalDateTime.now()) }
                 return@launch
             }
-            val currentSettings = settings.settings.first()
-            when (
-                val result = AutoArchive.apply(vault, currentSettings, doc, s.fileName, headline, keyword, LocalDateTime.now())
-            ) {
+            val (doc, headline, resultAndRev) = outcome
+            val (result, revision) = resultAndRev
+            when (result) {
                 is StateChangeResult.Plain -> {
-                    vault.save(s.fileName, result.text)
                     sync.requestReindex(s.fileName, result.text, "note state set")
                     val newHeadline = result.doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                    val revision = vault.revision(s.fileName)
                     _state.update {
                         it.copy(
                             buffer = newHeadline?.let { h -> OrgMutations.subtreeText(result.doc, h) } ?: it.buffer,
@@ -601,10 +638,8 @@ class EditorViewModel(
                         buffer = s.buffer,
                         ownedSpan = s.ownedSpan,
                     )
-                    vault.save(s.fileName, result.sourceText)
                     sync.requestReindex(s.fileName, result.sourceText, "note state set")
                     if (result.destFile != s.fileName) {
-                        vault.save(result.destFile, result.destText)
                         sync.requestReindex(result.destFile, result.destText, "note state set")
                         attachFollow.filesRewritten(
                             listOf(
@@ -616,7 +651,6 @@ class EditorViewModel(
                     }
                     val destDoc = OrgParser.parse(result.destText, doc.keywords)
                     val destHeadline = destDoc.headlines.firstOrNull { it.lineIndex == result.destLineIndex }
-                    val destRevision = vault.revision(result.destFile)
                     _state.update {
                         it.copy(
                             fileName = result.destFile,
@@ -624,7 +658,7 @@ class EditorViewModel(
                             buffer = destHeadline?.let { h -> OrgMutations.subtreeText(destDoc, h) } ?: it.buffer,
                             ownedSpan = destHeadline?.let { h -> h.lineIndex until destDoc.subtreeEndLine(h) },
                             dirty = false,
-                            loadedRevision = destRevision,
+                            loadedRevision = revision,
                             bufferRevision = it.bufferRevision + 1,
                         )
                     }
@@ -651,6 +685,105 @@ class EditorViewModel(
         val now = LocalDateTime.now()
         val stamp = OrgTimestamp(now.toLocalDate(), time = now.toLocalTime().withSecond(0).withNano(0), active = false)
         mutateBuffer { d, h -> OrgMutations.appendLogbookNote(d, h, note.trim(), stamp) }
+    }
+
+    // --- clocking (buffer only) ---
+
+    /** The switch and resolve dialogs a clock-in from this buffer waits on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
+
+    private val _clockMessages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+
+    /** What to tell the user after a clock action, shown as a toast (an Undo here would have nothing to undo). */
+    val clockMessages: SharedFlow<UiText> = _clockMessages
+
+    /** The buffer's parsed document and heading the clock strip shows, or null when clocking is off. */
+    val clockTarget: Pair<OrgDocument, OrgHeadline>?
+        get() = if (clockService == null) null else bufferHeadline()
+
+    /**
+     * Clock in on the buffer's heading (`org-clock-in`) in the buffer only: the
+     * new clock is saved with the buffer, never on its own. A clock running in
+     * another file, or elsewhere in this one, is closed on disk once the switch
+     * (or resolve) dialog is answered; [fixes] and [switchConfirmed] carry those
+     * answers. The buffer changes as any metadata-sheet edit does.
+     */
+    fun clockIn(fixes: Map<ClockId, ClockFix> = emptyMap(), switchConfirmed: Boolean = false) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val (doc, h) = bufferHeadline() ?: return@launch
+            val fileName = _state.value.fileName.ifEmpty { null }
+            val result = service.clockInBuffer(fileName, doc, h.lineIndex, fixes, switchConfirmed)
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockIn(f, confirmed) }) return@launch
+            if (result is ClockResult.Done) onClockWrites(result.writes)
+            applyClockBuffer(doc.text, result, ClockAction.IN)
+        }
+    }
+
+    /** Clock out the buffer's heading (`org-clock-out`), in the buffer only. */
+    fun clockOut() {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val (doc, h) = bufferHeadline() ?: return@launch
+            val start = doc.runningClock(h)?.start ?: return@launch
+            val text = service.clockOutBuffer(doc, h.lineIndex)
+            val result = ClockActions.bufferResult(text)
+            val minutes = ClockActions.loggedMinutes(text, doc.keywords, start)
+            applyClockBuffer(doc.text, result, ClockAction.OUT, minutes)
+        }
+    }
+
+    /** Cancel the buffer's running clock (`org-clock-cancel`), in the buffer only. */
+    fun cancelClock() {
+        val service = clockService ?: return
+        val (doc, h) = bufferHeadline() ?: return
+        val result = ClockActions.bufferResult(service.cancelBuffer(doc, h.lineIndex))
+        applyClockBuffer(doc.text, result, ClockAction.CANCEL)
+    }
+
+    /**
+     * Put a clock action's buffer into the field, when the buffer is still the
+     * [from] it was computed on (a keystroke in between would be lost otherwise).
+     */
+    private fun applyClockBuffer(from: String, result: ClockResult, action: ClockAction, minutes: Int? = null) {
+        val buffer = (result as? ClockResult.Done)?.buffer
+        var applied = buffer == null
+        if (buffer != null) {
+            _state.update {
+                if (it.buffer != from) return@update it
+                applied = true
+                if (buffer == from) it else it.copy(buffer = buffer, dirty = true, bufferRevision = it.bufferRevision + 1)
+            }
+        }
+        val message = if (applied) ClockActions.message(action, result, minutes) else ClockActions.message(action, ClockResult.NotFound)
+        message?.let { _clockMessages.tryEmit(it) }
+    }
+
+    /**
+     * A clock action saved [writes]. When one is this subtree editor's file, at
+     * the revision it loaded, and missed the lines it owns, the editor moves to
+     * the new revision (shifting its span when lines landed above it), so the
+     * next save splices in cleanly instead of asking to reload. A write that hit
+     * its lines leaves it on the old revision, and the save asks as before.
+     */
+    private suspend fun onClockWrites(writes: List<FileWrite>) = saveMutex.withLock {
+        val s = _state.value
+        if (s.region != null || s.error != null) return@withLock
+        val w = writes.firstOrNull { it.fileName == s.fileName } ?: return@withLock
+        if (w.revisionBefore == null || w.revisionBefore != s.loadedRevision) return@withLock
+        val before = w.before.split("\n")
+        val span = s.ownedSpan ?: OrgParser.parse(w.before, s.keywords).let { d ->
+            d.headlines.firstOrNull { it.lineIndex == s.lineIndex }?.let { it.lineIndex until d.subtreeEndLine(it) }
+        } ?: return@withLock
+        val moved = rebaseSpanAfterWrite(before, w.after.split("\n"), span) ?: return@withLock
+        _state.update { cur ->
+            if (cur.fileName != s.fileName || cur.loadedRevision != w.revisionBefore) return@update cur
+            cur.copy(
+                loadedRevision = w.revisionAfter,
+                ownedSpan = cur.ownedSpan?.let { moved },
+                lineIndex = if (cur.lineIndex >= 0) cur.lineIndex + (moved.first - span.first) else cur.lineIndex,
+            )
+        }
     }
 
     /** Metadata sheet's "Generate org-id": writes a fresh `:ID:` into the heading's PROPERTIES drawer. */
@@ -832,73 +965,76 @@ class EditorViewModel(
         // The exact text this save is responsible for. Anything typed after
         // this line belongs to the next save, not this one.
         val savedBuffer = s.buffer
-        val currentRevision = vault.revision(s.fileName)
-        if (!force && currentRevision != s.loadedRevision) {
-            _state.update { it.copy(staleFile = true) }
-            return false
-        }
-        // Parsing and the subtree splice are pure CPU on a whole file; keep them
-        // off the main thread so a large notebook can't stall the keyboard
-        // mid-keystroke while an auto-save runs.
         // Subtree editor: the file lines this save wrote, which become the next ownedSpan.
         var writtenSpan: IntRange? = null
-        val newText = if (s.region == EditRegion.WHOLE_FILE) {
-            // The buffer *is* the file: nothing to open, nothing to splice —
-            // and, for a brand-new file (see loadNewWholeFile), there is
-            // nothing to open yet either.
-            savedBuffer
-        } else withContext(dispatchers.default) {
-            val doc = vault.open(s.fileName) ?: return@withContext null
-            // Extreme edge case for every branch below: the region/note vanished
-            // from the file (heavy external edit) and no stored range survives;
-            // append the buffer at the end rather than lose the user's work.
-            val appendFallback = doc.text.trimEnd('\n') + "\n" + savedBuffer.trimEnd('\n') + "\n"
-            when (s.region) {
-                EditRegion.INTRO -> {
-                    val range = OrgMutations.introRange(doc) ?: s.regionRange
-                    if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
-                }
-                EditRegion.PREFACE -> {
-                    val range = OrgMutations.prefaceRange(doc) ?: s.regionRange
-                    if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
-                }
-                EditRegion.FILE_PROPERTIES -> {
-                    val range = OrgMutations.fileDrawerRange(doc) ?: s.regionRange
-                    if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
-                }
-                EditRegion.HEADING_PROPERTIES, EditRegion.HEADING_LOGBOOK -> {
-                    val marker = if (s.region == EditRegion.HEADING_LOGBOOK) ":LOGBOOK:" else ":PROPERTIES:"
-                    val headline = doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                    val range = headline?.let { OrgMutations.headingDrawerRange(doc, it, marker) } ?: s.regionRange
-                    if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
-                }
-                EditRegion.BLOCK -> {
-                    val range = s.regionRange?.first?.let { OrgMutations.blockRange(doc, it) } ?: s.regionRange
-                    if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
-                }
-                null -> {
-                    val span = ownedSpanIn(doc, s, currentRevision)
-                        ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                            ?.let { it.lineIndex until doc.subtreeEndLine(it) }
-                    if (span != null) {
-                        val (text, count) = OrgMutations.replaceSpan(doc, span.first, span.last + 1, savedBuffer)
-                        writtenSpan = span.first until span.first + count
-                        text
-                    } else {
-                        // Own the appended lines so the next save replaces them
-                        // instead of appending another copy.
-                        val start = doc.text.trimEnd('\n').split("\n").size
-                        writtenSpan = start until start + savedBuffer.trimEnd('\n').split("\n").size
-                        appendFallback
-                    }
-                }
-                // Unreachable: handled by the outer `if` above, before this
-                // withContext block (and its vault.open) ever runs.
-                EditRegion.WHOLE_FILE -> error("WHOLE_FILE is handled before this withContext block")
+        val saved: Pair<String, String?>? = vault.withWriteLock {
+            val currentRevision = vault.revision(s.fileName)
+            if (!force && currentRevision != s.loadedRevision) {
+                _state.update { it.copy(staleFile = true) }
+                return@withWriteLock null
             }
-        } ?: return false
-        vault.save(s.fileName, newText)
-        val newRevision = vault.revision(s.fileName)
+            // Parsing and the subtree splice are pure CPU on a whole file; keep them
+            // off the main thread so a large notebook can't stall the keyboard
+            // mid-keystroke while an auto-save runs.
+            val newText = if (s.region == EditRegion.WHOLE_FILE) {
+                // The buffer *is* the file: nothing to open, nothing to splice —
+                // and, for a brand-new file (see loadNewWholeFile), there is
+                // nothing to open yet either.
+                savedBuffer
+            } else withContext(dispatchers.default) {
+                val doc = vault.open(s.fileName) ?: return@withContext null
+                // Extreme edge case for every branch below: the region/note vanished
+                // from the file (heavy external edit) and no stored range survives;
+                // append the buffer at the end rather than lose the user's work.
+                val appendFallback = doc.text.trimEnd('\n') + "\n" + savedBuffer.trimEnd('\n') + "\n"
+                when (s.region) {
+                    EditRegion.INTRO -> {
+                        val range = OrgMutations.introRange(doc) ?: s.regionRange
+                        if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
+                    }
+                    EditRegion.PREFACE -> {
+                        val range = OrgMutations.prefaceRange(doc) ?: s.regionRange
+                        if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
+                    }
+                    EditRegion.FILE_PROPERTIES -> {
+                        val range = OrgMutations.fileDrawerRange(doc) ?: s.regionRange
+                        if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
+                    }
+                    EditRegion.HEADING_PROPERTIES, EditRegion.HEADING_LOGBOOK -> {
+                        val marker = if (s.region == EditRegion.HEADING_LOGBOOK) ":LOGBOOK:" else ":PROPERTIES:"
+                        val headline = doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
+                        val range = headline?.let { OrgMutations.headingDrawerRange(doc, it, marker) } ?: s.regionRange
+                        if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
+                    }
+                    EditRegion.BLOCK -> {
+                        val range = s.regionRange?.first?.let { OrgMutations.blockRange(doc, it) } ?: s.regionRange
+                        if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
+                    }
+                    null -> {
+                        val span = ownedSpanIn(doc, s, currentRevision)
+                            ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
+                                ?.let { it.lineIndex until doc.subtreeEndLine(it) }
+                        if (span != null) {
+                            val (text, count) = OrgMutations.replaceSpan(doc, span.first, span.last + 1, savedBuffer)
+                            writtenSpan = span.first until span.first + count
+                            text
+                        } else {
+                            // Own the appended lines so the next save replaces them
+                            // instead of appending another copy.
+                            val start = doc.text.trimEnd('\n').split("\n").size
+                            writtenSpan = start until start + savedBuffer.trimEnd('\n').split("\n").size
+                            appendFallback
+                        }
+                    }
+                    // Unreachable: handled by the outer `if` above, before this
+                    // withContext block (and its vault.open) ever runs.
+                    EditRegion.WHOLE_FILE -> error("WHOLE_FILE is handled before this withContext block")
+                }
+            } ?: return@withWriteLock null
+            vault.save(s.fileName, newText)
+            newText to vault.revision(s.fileName)
+        }
+        val (newText, newRevision) = saved ?: return false
         // Only this one file changed and we hold its new text: reindex it
         // directly instead of a full-vault list+diff (PERFORMANCE_AUDIT #1).
         sync.requestReindex(s.fileName, newText, "note saved")
@@ -1208,6 +1344,7 @@ class EditorViewModel(
                 attachDirMoves = it.attachDirMoves,
                 attachmentLifecycle = it::attachmentLifecycle,
                 orgIds = it.orgIdAllocator::next,
+                clockService = it.clockService,
             )
         }
     }
@@ -1220,6 +1357,32 @@ data class AttachDirNotice(
     /** OK was tapped: files are moving. */
     val busy: Boolean = false,
 )
+
+/**
+ * Where [span] (lines of [before]) sits in [after], when the change between
+ * them, found as the run between their common prefix and suffix, lies wholly
+ * before or after it: shifted by the line count change when before, the same
+ * when after. Null when the change touched [span], so its lines aren't the ones
+ * it had.
+ */
+internal fun rebaseSpanAfterWrite(before: List<String>, after: List<String>, span: IntRange): IntRange? {
+    if (span.isEmpty() || span.last >= before.size) return null
+    val max = minOf(before.size, after.size)
+    var prefix = 0
+    while (prefix < max && before[prefix] == after[prefix]) prefix++
+    var suffix = 0
+    while (suffix < max - prefix && before[before.size - 1 - suffix] == after[after.size - 1 - suffix]) suffix++
+    if (prefix == before.size && prefix == after.size) return span
+    val changedEnd = before.size - suffix // exclusive, in [before]
+    val moved = when {
+        changedEnd <= span.first -> span.first + (after.size - before.size)..span.last + (after.size - before.size)
+        prefix > span.last -> span
+        else -> return null
+    }
+    // The run found may not be the edit itself when lines repeat; only trust it
+    // when the span's lines really are where it says.
+    return moved.takeIf { it.last < after.size && after.subList(it.first, it.last + 1) == before.subList(span.first, span.last + 1) }
+}
 
 /** [patchBufferForEdit]'s result: the new buffer and the file lines it now occupies. */
 internal data class BufferPatch(val buffer: String, val start: Int, val count: Int)

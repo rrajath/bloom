@@ -10,6 +10,15 @@ import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.ShareIntake
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.FileWrite
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import com.rrajath.grove.ui.components.clock.LiveClock
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
@@ -20,6 +29,7 @@ import com.rrajath.grove.reminders.ExactAlarmPrompt
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.search.SearchRepository
 import com.rrajath.grove.settings.AgendaSwipeAction
+import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.WeekStart
@@ -77,6 +87,7 @@ class AppViewModel(
     // Kept for the handful of Android Context APIs with no JVM stub: Toast,
     // asset streams, contentResolver, and getString.
     private val app: GroveApplication,
+    private val clockService: ClockService,
     private val templatesRepository: com.rrajath.grove.capture.TemplatesRepository = app.templatesRepository,
     // The vault's store, for the attachment folder move offer; injectable for tests.
     private val attachStore: () -> com.rrajath.grove.vault.FileStore? = { app.fileStore.value },
@@ -96,6 +107,111 @@ class AppViewModel(
     private val flushAutoBackup: suspend (Boolean) -> Unit = { app.autoBackupManager.flush(it) },
     private val repairAutoBackup: suspend () -> Unit = { app.autoBackupManager.repairIfMissing() },
 ) : ViewModel() {
+
+    /** Open clocks, newest first: the sidebar card and the Notebooks banner show the first. */
+    val runningClocks: StateFlow<List<RunningClock>> get() = clockService.running
+
+    /**
+     * The running clock with its heading's closed mode-line total, read from its
+     * file each time the running clock changes, so the sidebar card and the
+     * Notebooks banner can show `0:25:13 · 1:40`.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val liveClock: StateFlow<LiveClock?> = combine(
+        clockService.running.map { it.firstOrNull() }.distinctUntilChanged(),
+        vaultFlow,
+    ) { clock, vault -> clock to vault }
+        .distinctUntilChanged()
+        .mapLatest { (clock, vault) ->
+            clock?.let {
+                val doc = withContext(dispatchers.io) {
+                    runCatching { vault?.open(it.fileName) }.getOrNull()
+                }
+                LiveClock(it, ClockActions.runningClosedMinutes(doc, it.start))
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private var clockSnackId = 0L
+    private val _clockSnack = MutableStateFlow<OutlineSnack?>(null)
+
+    /** The sidebar card's and Notebooks banner's Clock out / Cancel message, with Undo. */
+    val clockSnack: StateFlow<OutlineSnack?> = _clockSnack
+
+    // What the shown clockSnack's Undo puts back.
+    private var clockUndo: List<FileWrite> = emptyList()
+
+    /** Clock out [clock] (sidebar card, Notebooks banner), then offer Undo. */
+    fun clockOut(clock: RunningClock) = viewModelScope.launch {
+        val result = clockService.clockOut(clock)
+        val minutes = (result as? ClockResult.Done)?.writes
+            ?.firstOrNull { it.fileName == clock.fileName }
+            ?.let { ClockActions.loggedMinutes(it.doc, clock.start) }
+        clockDone(ClockAction.OUT, result, minutes)
+    }
+
+    /** Cancel [clock] without logging it (sidebar card, Notebooks banner), then offer Undo. */
+    fun cancelClock(clock: RunningClock) = viewModelScope.launch {
+        clockDone(ClockAction.CANCEL, clockService.cancel(clock), null)
+    }
+
+    private fun clockDone(action: ClockAction, result: ClockResult, minutes: Int?) {
+        clockUndo = (result as? ClockResult.Done)?.writes.orEmpty()
+        ClockActions.message(action, result, minutes)?.let(::showClockSnack)
+    }
+
+    /**
+     * Put back the files the last clock out or cancel wrote, unless one changed
+     * since (a sync, another edit): then nothing is written and the snack says so.
+     */
+    fun undoClock() {
+        val writes = clockUndo
+        clockUndo = emptyList()
+        _clockSnack.value = null
+        if (writes.isEmpty()) return
+        viewModelScope.launch {
+            val vault = vaultFlow.value ?: return@launch
+            val restored = vault.withWriteLock {
+                if (writes.any { vault.revision(it.fileName) != it.revisionAfter }) return@withWriteLock false
+                writes.forEach {
+                    vault.save(it.fileName, it.before)
+                    sync.requestReindex(it.fileName, it.before, "clock undo")
+                }
+                true
+            }
+            if (!restored) ClockActions.message(ClockAction.OUT, ClockResult.NotFound)?.let(::showClockSnack)
+        }
+    }
+
+    private fun showClockSnack(message: UiText) {
+        val snack = OutlineSnack(message, ++clockSnackId)
+        _clockSnack.value = snack
+        viewModelScope.launch {
+            delay(4200)
+            if (_clockSnack.value?.id == snack.id) {
+                _clockSnack.value = null
+                clockUndo = emptyList()
+            }
+        }
+    }
+
+    fun setClockOutWhenDone(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setClockOutWhenDone(enabled) }
+
+    fun setDiscardZeroClocks(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setDiscardZeroClocks(enabled) }
+
+    fun setClockNotification(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setClockNotification(enabled) }
+
+    fun setClockInState(keyword: String?) =
+        viewModelScope.launch { settingsRepository.setClockInState(keyword) }
+
+    fun setClockOutState(keyword: String?) =
+        viewModelScope.launch { settingsRepository.setClockOutState(keyword) }
+
+    fun setClockCardPlacement(placement: ClockCardPlacement) =
+        viewModelScope.launch { settingsRepository.setClockCardPlacement(placement) }
 
     /** Null until the DataStore emits, so the UI can gate on first load. */
     val settings: StateFlow<GroveSettings?> = settingsRepository.settings
@@ -172,6 +288,23 @@ class AppViewModel(
 
     fun dismissCaptureSavedSnack() {
         _captureSavedSnack.value = null
+    }
+
+    private val _clockNotificationsOff = MutableStateFlow(false)
+
+    /** The one-time "Clock notifications are off" snackbar (see `ClockPermissionPrompt`) is up. */
+    val clockNotificationsOff: StateFlow<Boolean> = _clockNotificationsOff
+
+    fun showClockNotificationsOff() {
+        _clockNotificationsOff.value = true
+        viewModelScope.launch {
+            delay(6000)
+            _clockNotificationsOff.value = false
+        }
+    }
+
+    fun dismissClockNotificationsOff() {
+        _clockNotificationsOff.value = false
     }
 
     /**
@@ -985,6 +1118,7 @@ class AppViewModel(
                     app.pendingShare,
                     app.dispatchers,
                     app,
+                    app.clockService,
                 ) as T
             }
         }

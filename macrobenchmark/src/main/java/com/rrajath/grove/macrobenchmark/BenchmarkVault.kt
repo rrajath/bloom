@@ -20,6 +20,8 @@ import androidx.test.uiautomator.Until
  *  - `grove_test_seed`         — (re)seed it from the bundled `.org` fixtures
  *  - `grove_test_vault_size`   — instead of the fixtures, generate N synthetic
  *                                notebooks plus one large outline, for scroll tests
+ *  - `grove_test_clock`        — with a vault size: add scheduled, clocked TODOs
+ *                                and one running clock (the clock perf gate)
  */
 object BenchmarkVault {
 
@@ -33,6 +35,7 @@ object BenchmarkVault {
     const val EXTRA_DIRECT_VAULT = "grove_test_direct_vault"
     const val EXTRA_SEED = "grove_test_seed"
     const val EXTRA_VAULT_SIZE = "grove_test_vault_size"
+    const val EXTRA_CLOCK = "grove_test_clock"
 
     /** testTag → resource-id (MainActivity sets testTagsAsResourceId = true). */
     const val NOTEBOOKS_LIST = "notebooks_list"
@@ -59,11 +62,13 @@ object BenchmarkVault {
     /**
      * Adds the extras that make MainActivity seed and open a directory vault.
      * Pass [vaultSize] > 0 for the large synthetic vault (scroll benchmarks);
-     * 0 uses the small canonical fixture set (startup benchmark).
+     * 0 uses the small canonical fixture set (startup benchmark). [clock] adds
+     * clock data and one running clock to the large vault.
      */
-    fun Intent.withSeededVault(vaultSize: Int = 0): Intent = apply {
+    fun Intent.withSeededVault(vaultSize: Int = 0, clock: Boolean = false): Intent = apply {
         putExtra(EXTRA_DIRECT_VAULT, true)
         if (vaultSize > 0) putExtra(EXTRA_VAULT_SIZE, vaultSize) else putExtra(EXTRA_SEED, true)
+        if (clock) putExtra(EXTRA_CLOCK, true)
     }
 
     /** Block until the Notebooks list is on screen; fail loudly if it never is. */

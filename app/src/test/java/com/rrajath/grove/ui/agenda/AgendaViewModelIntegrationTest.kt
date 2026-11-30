@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.org.runningClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.GroveDatabase
@@ -10,6 +11,7 @@ import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
@@ -18,9 +20,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -114,6 +119,9 @@ class AgendaViewModelIntegrationTest {
             vaultFlow = vaultFlow,
             sync = sync,
             dispatchers = mainDispatcherRule.appDispatchers,
+            clockService = TestClockService.create(
+                vaultFlow, db, store, settingsRepository, CoroutineScope(mainDispatcherRule.dispatcher),
+            ),
         )
     }
 
@@ -449,5 +457,96 @@ class AgendaViewModelIntegrationTest {
         assertEquals(1, previews.size)
         assertEquals(PlanningKind.SCHEDULED, previews.single().previewKind)
         assertTrue(vm.state.value.groups.none { it.key == AgendaViewModel.DUE_SOON_KEY })
+    }
+
+    @Test
+    fun `clocking in on a row while another clock runs asks to switch, and confirming does`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val renew = headlineLine("agenda.org", "Renew the domain")
+        val garage = headlineLine("agenda.org", "Clean out the garage")
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        advanceUntilIdle()
+        assertNull("nothing else ran, so no dialog", vm.clockActions.dialog.value)
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Clean out the garage"), "Clean out the garage")
+        advanceUntilIdle()
+        val ask = vm.clockActions.dialog.value as com.rrajath.grove.ui.clock.ClockDialog.Switch
+        assertEquals("Renew the domain", ask.current.title)
+        assertEquals("Clean out the garage", ask.targetTitle)
+
+        vm.clockActions.confirmSwitch()
+        advanceUntilIdle()
+        val doc = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org"))
+        assertNull(doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
+        assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Clean out the garage" }))
+        assertTrue(garage >= 0)
+    }
+
+    @Test
+    fun `toggling a row with nothing running clocks in, and toggling it again clocks out`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val renew = headlineLine("agenda.org", "Renew the domain")
+        suspend fun renewClock() = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org")).let { doc ->
+            doc.runningClock(doc.headlines.first { it.title == "Renew the domain" })
+        }
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        // Not advanceUntilIdle: that would also run the snack's auto-dismiss delay.
+        advanceTimeBy(1000)
+        assertNotNull("clocked in on disk", renewClock())
+        assertEquals(
+            com.rrajath.grove.ui.util.UiText.res(com.rrajath.grove.R.string.clock_snack_clocked_in),
+            vm.snack.value?.message,
+        )
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        advanceUntilIdle()
+        assertNull("the running row's toggle clocks out", renewClock())
+        assertNull("clocking out never asks to switch", vm.clockActions.dialog.value)
+    }
+
+    @Test
+    fun `keeping the current clock in the switch dialog changes nothing`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Renew the domain"), "Renew the domain")
+        advanceUntilIdle()
+        val before = store.read("agenda.org")
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Clean out the garage"), "Clean out the garage")
+        advanceUntilIdle()
+        assertNotNull(vm.clockActions.dialog.value)
+        vm.clockActions.dismiss()
+        advanceUntilIdle()
+
+        assertNull(vm.clockActions.dialog.value)
+        assertEquals("the file is untouched", before, store.read("agenda.org"))
+    }
+
+    @Test
+    fun `toggling a row whose heading is gone shows the changed-on-disk snack and writes nothing`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val before = store.read("agenda.org")
+
+        vm.toggleClock("agenda.org", 999, "Vanished heading")
+        advanceTimeBy(1000)
+
+        assertEquals(before, store.read("agenda.org"))
+        assertEquals(
+            com.rrajath.grove.ui.util.UiText.res(com.rrajath.grove.R.string.clock_toast_changed_on_disk),
+            vm.snack.value?.message,
+        )
     }
 }

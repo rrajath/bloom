@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.components.clock.ClockControl
+import androidx.compose.ui.graphics.compositeOver
+import com.rrajath.grove.ui.components.clock.LiveClockPill
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import androidx.compose.ui.text.AnnotatedString
 import com.rrajath.grove.attach.AttachmentInventory
 import com.rrajath.grove.ui.attach.HeadingDeleteAttachmentsSheet
@@ -82,6 +86,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -112,6 +117,7 @@ import com.rrajath.grove.org.INTRO_LINE_INDEX
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.OutlineToggle
 import com.rrajath.grove.ui.components.playRevealHighlight
@@ -959,6 +965,8 @@ fun OutlineScreen(
                     )
                 }
 
+                ClockDialogsHost(viewModel.clockActions)
+
                 noteDialogFor?.let { line ->
                     val headline = doc.headlineAtLine(line)
                     if (headline != null) {
@@ -1003,6 +1011,12 @@ fun OutlineScreen(
                                 metadataOpen = false
                                 requestDeleteSelected()
                             },
+                            clock = ClockControl.of(
+                                doc, single,
+                                onIn = { viewModel.clockIn(single) },
+                                onOut = { viewModel.clockOut(single) },
+                                onCancel = { viewModel.cancelClock(single) },
+                            ),
                             onDismiss = { metadataOpen = false },
                         )
                     } else {
@@ -1375,6 +1389,10 @@ private fun OutlineNode(
     // An RTL title mirrors the row, like Read mode's headings: caret, stars and
     // keyword on the right, indent from the right. Swipe actions stay physical.
     val titleRtl = remember(headline.title) { orgInlineStartsRtl(headline.title) }
+    // The heading's own running clock: the row takes a resting greenSoft wash
+    // (the prototype's `.outline-row.clocked`, 45%) and a ticking badge.
+    val clockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
+    val isClocking = clockStart != null
 
     // Selected rows get an accentSoft fill, the same "active row" wash the
     // dropdown pickers and the command bar above use. It's drawn inset 2dp top
@@ -1391,7 +1409,8 @@ private fun OutlineNode(
             )
         }
     } else {
-        Modifier.clip(RoundedCornerShape(10.dp)).background(lerp(c.bg, c.accentSoft, highlight))
+        val rest = if (isClocking) c.greenSoft.copy(alpha = c.greenSoft.alpha * 0.45f).compositeOver(c.bg) else c.bg
+        Modifier.clip(RoundedCornerShape(10.dp)).background(lerp(rest, c.accentSoft, highlight))
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (titleRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -1486,15 +1505,26 @@ private fun OutlineNode(
                     )
                     Spacer(Modifier.width(6.dp))
                 }
-                // The title takes the full width; `… N`, tags and star ride its last
-                // line at the row's end, or drop below it when they don't fit (#91).
+                val clockedIn = stringResource(R.string.clock_clocked_in)
+                // The title takes the full width; `… N`, tags, clock and star ride its
+                // last line at the row's end, or drop below it when they don't fit (#91).
                 TitleWithTrailingTags(
                     tags = if (flags.tags) headline.tags else emptyList(),
                     tagStyle = TextStyle(fontFamily = PlexMono, fontSize = 11.sp, color = c.synTag),
                     leading = if (isCollapsed && childCount > 0) {
                         { Text("… $childCount", fontFamily = PlexMono, fontSize = 11.sp, color = c.ink3) }
                     } else null,
-                    trailing = if (isFavorite) { { FavoriteStar() } } else null,
+                    trailing = if (isClocking || isFavorite) {
+                        {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (clockStart != null) {
+                                    LiveClockPill(clockStart, description = clockedIn, testTag = "outline_clock_badge")
+                                }
+                                if (isClocking && isFavorite) Spacer(Modifier.width(6.dp))
+                                if (isFavorite) FavoriteStar()
+                            }
+                        }
+                    } else null,
                     modifier = Modifier.alignByBaseline().weight(1f, fill = true),
                 ) { onTextLayout ->
                     Text(

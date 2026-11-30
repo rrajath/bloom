@@ -25,10 +25,11 @@ When a heading's planning date arrives, Bloom fires a system notification. Wheth
 
 ### Task reminders
 
-A heading with a TODO keyword is a task: the notification reads "Your task is due now" and always carries both actions:
+A heading with a TODO keyword is a task: the notification reads "Your task is due now" and carries these actions:
 
 - **Complete**: marks the heading DONE directly from the notification
 - **Reschedule**: opens [Planning Dates](/features/planning-dates) to set a new date
+- **Clock in**: starts the org clock on the task. With no other clock running it clocks in without opening Bloom, and the clock notification appears. With another clock running, Bloom opens on the task and asks before switching clocks. The button is hidden when this task's clock is already running.
 
 ### Event reminders
 

@@ -68,6 +68,7 @@ fun SettingsScreen(
     onOpenSync: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenAgenda: () -> Unit,
+    onOpenClocking: () -> Unit,
     onOpenWidget: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenRoam: () -> Unit,
@@ -122,6 +123,12 @@ fun SettingsScreen(
             R.string.settings_page_agenda_summary,
             onOpenAgenda,
             badge = { NewDot(NewAnchors.SETTINGS_AGENDA) },
+        ),
+        SettingsPage(
+            R.string.settings_page_clocking_title,
+            R.string.settings_page_clocking_summary,
+            onClick = onOpenClocking,
+            badge = { NewDot(NewAnchors.SETTINGS_CLOCKING) },
         ),
         SettingsPage(
             R.string.settings_page_widget_title,

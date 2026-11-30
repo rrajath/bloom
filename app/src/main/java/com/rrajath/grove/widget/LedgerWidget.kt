@@ -781,64 +781,66 @@ class MarkDoneAction : ActionCallback {
         // reading .value synchronously here would silently no-op on a cold start.
         val vault = withTimeoutOrNull(5_000) { app.vault.filterNotNull().first() }
             ?: return run { Log.w(TAG, "vault still null after 5s; giving up on $fileName:$lineIndex") }
-        val doc = vault.open(fileName)
-            ?: return run { Log.w(TAG, "vault.open returned null for $fileName") }
-        val headline = doc.headlineAtLine(lineIndex)
-            ?: return run {
-                Log.w(
-                    TAG,
-                    "no headline at $fileName:$lineIndex (stale index?); " + // i18n: log
-                        "headline lines are ${doc.headlines.map { it.lineIndex }}", // i18n: log
-                )
-            }
-        val keyword = headline.keyword
-        if (keyword == null) {
-            val kindParam = parameters[PLANNING_KIND_KEY]?.takeIf { it.isNotEmpty() }
-            val activeDateParam = parameters[ACTIVE_DATE_KEY]?.takeIf { it.isNotEmpty() }
-            val newText = when {
-                activeDateParam != null ->
-                    runCatching { LocalDate.parse(activeDateParam) }.getOrNull()
-                        ?.let { OrgMutations.advanceActiveTimestamp(doc, headline, it, LocalDateTime.now()) }
-                kindParam != null ->
-                    runCatching { PlanningKind.valueOf(kindParam) }.getOrNull()
-                        ?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
-                else -> null
-            } ?: return run { Log.w(TAG, "headline at $fileName:$lineIndex has no keyword and nothing to advance") }
-            vault.save(fileName, newText)
-            app.reindexNow(fileName, newText)
-            app.syncManager.requestReindex(fileName, newText, "ledger widget advance repeater")
-            LedgerWidget().updateAll(context)
-            return
-        }
-        if (doc.keywords.isDone(keyword)) {
-            return run { Log.i(TAG, "headline at $fileName:$lineIndex is already done ($keyword)") }
-        }
-        val doneKeyword = doc.keywords.done.firstOrNull()
-            ?: return run { Log.w(TAG, "no done keyword configured; keywords=${doc.keywords}") }
-        val settings = app.settingsRepository.settings.first()
-        when (
-            val result = AutoArchive.apply(vault, settings, doc, fileName, headline, doneKeyword, LocalDateTime.now())
-        ) {
-            is StateChangeResult.Plain -> {
-                vault.save(fileName, result.text)
-                app.reindexNow(fileName, result.text)
-                app.syncManager.requestReindex(fileName, result.text, "ledger widget mark done")
-            }
-            is StateChangeResult.Archived -> {
-                vault.save(fileName, result.sourceText)
-                app.reindexNow(fileName, result.sourceText)
-                app.syncManager.requestReindex(fileName, result.sourceText, "ledger widget mark done")
-                if (result.destFile != fileName) {
-                    vault.save(result.destFile, result.destText)
-                    app.reindexNow(result.destFile, result.destText)
-                    app.syncManager.requestReindex(result.destFile, result.destText, "ledger widget mark done")
-                    app.attachmentFollow.filesRewritten(
-                        listOf(
-                            com.rrajath.grove.attach.FileRewrite(fileName, doc.text, result.sourceText),
-                            com.rrajath.grove.attach.FileRewrite(result.destFile, result.destTextBefore, result.destText),
-                        ),
-                        com.rrajath.grove.attach.FollowAction.Archived,
+        vault.withWriteLock {
+            val doc = vault.open(fileName)
+                ?: return run { Log.w(TAG, "vault.open returned null for $fileName") }
+            val headline = doc.headlineAtLine(lineIndex)
+                ?: return run {
+                    Log.w(
+                        TAG,
+                        "no headline at $fileName:$lineIndex (stale index?); " + // i18n: log
+                            "headline lines are ${doc.headlines.map { it.lineIndex }}", // i18n: log
                     )
+                }
+            val keyword = headline.keyword
+            if (keyword == null) {
+                val kindParam = parameters[PLANNING_KIND_KEY]?.takeIf { it.isNotEmpty() }
+                val activeDateParam = parameters[ACTIVE_DATE_KEY]?.takeIf { it.isNotEmpty() }
+                val newText = when {
+                    activeDateParam != null ->
+                        runCatching { LocalDate.parse(activeDateParam) }.getOrNull()
+                            ?.let { OrgMutations.advanceActiveTimestamp(doc, headline, it, LocalDateTime.now()) }
+                    kindParam != null ->
+                        runCatching { PlanningKind.valueOf(kindParam) }.getOrNull()
+                            ?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
+                    else -> null
+                } ?: return run { Log.w(TAG, "headline at $fileName:$lineIndex has no keyword and nothing to advance") }
+                vault.save(fileName, newText)
+                app.reindexNow(fileName, newText)
+                app.syncManager.requestReindex(fileName, newText, "ledger widget advance repeater")
+                LedgerWidget().updateAll(context)
+                return
+            }
+            if (doc.keywords.isDone(keyword)) {
+                return run { Log.i(TAG, "headline at $fileName:$lineIndex is already done ($keyword)") }
+            }
+            val doneKeyword = doc.keywords.done.firstOrNull()
+                ?: return run { Log.w(TAG, "no done keyword configured; keywords=${doc.keywords}") }
+            val settings = app.settingsRepository.settings.first()
+            when (
+                val result = AutoArchive.apply(vault, settings, doc, fileName, headline, doneKeyword, LocalDateTime.now())
+            ) {
+                is StateChangeResult.Plain -> {
+                    vault.save(fileName, result.text)
+                    app.reindexNow(fileName, result.text)
+                    app.syncManager.requestReindex(fileName, result.text, "ledger widget mark done")
+                }
+                is StateChangeResult.Archived -> {
+                    vault.save(fileName, result.sourceText)
+                    app.reindexNow(fileName, result.sourceText)
+                    app.syncManager.requestReindex(fileName, result.sourceText, "ledger widget mark done")
+                    if (result.destFile != fileName) {
+                        vault.save(result.destFile, result.destText)
+                        app.reindexNow(result.destFile, result.destText)
+                        app.syncManager.requestReindex(result.destFile, result.destText, "ledger widget mark done")
+                        app.attachmentFollow.filesRewritten(
+                            listOf(
+                                com.rrajath.grove.attach.FileRewrite(fileName, doc.text, result.sourceText),
+                                com.rrajath.grove.attach.FileRewrite(result.destFile, result.destTextBefore, result.destText),
+                            ),
+                            com.rrajath.grove.attach.FollowAction.Archived,
+                        )
+                    }
                 }
             }
         }

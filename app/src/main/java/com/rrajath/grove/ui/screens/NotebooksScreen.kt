@@ -14,6 +14,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.components.clock.LiveClock
+import com.rrajath.grove.ui.components.clock.LiveClockPill
+import com.rrajath.grove.ui.components.clock.NotebooksClockBanner
+import java.time.LocalDateTime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -146,6 +151,13 @@ fun NotebooksScreen(
     onOpenCapture: () -> Unit,
     onOpenNotebook: (String) -> Unit,
     onOpenConflict: (String) -> Unit,
+    /** The running clock, if any: a live pill on its notebook, and the banner when [showClockBanner]. */
+    liveClock: LiveClock? = null,
+    /** Settings › Clocking › Show clock on Notebooks. */
+    showClockBanner: Boolean = true,
+    onOpenClock: (RunningClock) -> Unit = {},
+    onClockOut: (RunningClock) -> Unit = {},
+    onClockCancel: (RunningClock) -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -307,6 +319,16 @@ fun NotebooksScreen(
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
+                    if (showClockBanner && liveClock != null) {
+                        val running = liveClock.clock
+                        NotebooksClockBanner(
+                            live = liveClock,
+                            onOpen = { onOpenClock(running) },
+                            onClockOut = { onClockOut(running) },
+                            onCancel = { onClockCancel(running) },
+                            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+                        )
+                    }
 
                     // Read once as primitives instead of inside the row closures below: `s` is
                     // a fresh instance on every sync-pulling tick, and a composable lambda that
@@ -317,6 +339,10 @@ fun NotebooksScreen(
                     val showFileIcons = s.showFileIcons
                     val drillThreshold = s.drillThreshold
                     val livePins = s.livePins
+                    // The running clock's file and start, for the live pill on its row and on
+                    // each collapsed folder above it.
+                    val clockFile = liveClock?.clock?.fileName
+                    val clockStart = liveClock?.clock?.start
 
                     @Composable
                     fun fileRow(
@@ -333,6 +359,7 @@ fun NotebooksScreen(
                             showPathSubtitle = showPath,
                             flat = flat,
                             pinnedByFolder = pinnedByFolder,
+                            clockStart = clockStart?.takeIf { nb.fileName == clockFile },
                             onClick = { onOpenNotebook(nb.fileName) },
                             onOpenConflict = { onOpenConflict(nb.fileName) },
                             onRename = { renameTarget = nb.fileName },
@@ -362,6 +389,9 @@ fun NotebooksScreen(
                             chevron = !flat && node.recursiveOrgCount > drillThreshold,
                             flat = flat,
                             pinnedStrip = pinnedStrip,
+                            clockStart = clockStart?.takeIf {
+                                !expanded && clockFile != null && clockFile.startsWith(node.dir + "/")
+                            },
                             onClick = onClick,
                             onPin = { viewModel.pinFolder(node.dir) },
                             onUnpin = { viewModel.unpinFolder(node.dir) },
@@ -1034,6 +1064,8 @@ private fun FolderRow(
     chevron: Boolean = false,
     flat: Boolean = false,
     pinnedStrip: Boolean = false,
+    /** The running clock's start when it's in a file under this folder, which is collapsed: a live pill. */
+    clockStart: LocalDateTime? = null,
     onClick: () -> Unit,
     onPin: () -> Unit = {},
     onUnpin: () -> Unit = {},
@@ -1070,11 +1102,14 @@ private fun FolderRow(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    node.name,
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp, color = c.ink,
-                )
+                NameWithClockPill(clockStart) {
+                    Text(
+                        node.name,
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.5.sp, color = c.ink,
+                        modifier = it,
+                    )
+                }
                 Text(
                     buildString {
                         append(countLabel(R.plurals.count_files, node.recursiveOrgCount))
@@ -1184,6 +1219,22 @@ private fun PinMoveItems(pinIndex: Int, pinCount: Int, onMovePin: (delta: Int) -
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * A row's name, then the live clock pill 6dp after it when [clockStart] is set.
+ * The name gets the passed modifier, so it gives way to the pill on a narrow row.
+ */
+@Composable
+private fun NameWithClockPill(clockStart: LocalDateTime?, name: @Composable (Modifier) -> Unit) {
+    if (clockStart == null) {
+        name(Modifier)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        name(Modifier.weight(1f, fill = false))
+        LiveClockPill(clockStart)
+    }
+}
+
 @Composable
 private fun FileRow(
     notebook: NotebookItem,
@@ -1193,6 +1244,8 @@ private fun FileRow(
     flat: Boolean = false,
     /** Force the pin indicator on: the file itself isn't pinned, but a pinned ancestor folder is. */
     pinnedByFolder: Boolean = false,
+    /** The running clock's start when it runs in this file: a live pill after the name. */
+    clockStart: LocalDateTime? = null,
     onClick: () -> Unit,
     onOpenConflict: () -> Unit,
     onRename: () -> Unit,
@@ -1232,11 +1285,14 @@ private fun FileRow(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    notebook.displayName,
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp, color = c.ink,
-                )
+                NameWithClockPill(clockStart) {
+                    Text(
+                        notebook.displayName,
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp, color = c.ink,
+                        modifier = it,
+                    )
+                }
                 if (showPathSubtitle && notebook.dir.isNotEmpty()) {
                     Text(
                         "${notebook.dir}/",

@@ -1,0 +1,5 @@
+# options: adapt-indentation
+# ops: in Task 2026-10-30T09:15 | cancel
+* TODO Task
+  SCHEDULED: <2026-10-30 Fri>
+  Body text.

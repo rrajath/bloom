@@ -1,0 +1,4 @@
+# Documents a deviation (Org leaves a trailing newline); not in OrgClockGoldenTest.CASES.
+# ops: in Task 2026-10-30T09:15 | cancel
+* TODO Other
+* TODO Task

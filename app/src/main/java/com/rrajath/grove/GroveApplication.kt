@@ -15,6 +15,10 @@ import com.rrajath.grove.attach.onConfigChange
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.ShortcutSyncer
 import com.rrajath.grove.capture.TemplatesRepository
+import com.rrajath.grove.clock.ClockSurfaces
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.ClockStartSeconds
+import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
@@ -43,6 +47,7 @@ import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.SafFileStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.widget.LedgerWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +57,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -112,9 +118,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         val night = newConfig.isNightMode()
         if (systemNightMode.value == night) return
         systemNightMode.value = night
-        // The widget resolves its colors and icon from systemNightMode: a live
+        // The widgets resolve their colors and icons from systemNightMode: a live
         // session recomposes on its own, this starts one if none is running.
-        appScope.launch { LedgerWidget().updateAll(this@GroveApplication) }
+        appScope.launch {
+            LedgerWidget().updateAll(this@GroveApplication)
+            ClockWidget().updateAll(this@GroveApplication)
+        }
     }
 
     /** Real dispatchers, injected into ViewModels so tests can swap in a test one. */
@@ -222,7 +231,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         SyncManager(
             this, appScope, database,
             keywords = { keywords.value },
-            onNotebookIndexed = ::reconcileFileReminders,
+            onNotebookIndexed = ::onFileIndexed,
             onSyncCompleted = { result ->
                 // Only prune on a real directory-diffed pass that actually saw a
                 // removal: a null result means the sync failed (or was a targeted
@@ -454,6 +463,41 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         com.rrajath.grove.dailies.DailyNoteLookup(vault, settingsRepository, appScope, dispatchers.io)
     }
 
+    private val fileIndexedEvents =
+        MutableSharedFlow<String>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /**
+     * The name of every file just (re)indexed: by a full sync pass, a
+     * single-file reindex, or [reindexNow]. A screen holding a parsed document
+     * reloads it from here, so a write it didn't make (the clock notification,
+     * the widget, Syncthing) can't be overwritten by its next edit.
+     */
+    val fileIndexed: SharedFlow<String> get() = fileIndexedEvents
+
+    private suspend fun onFileIndexed(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
+        reconcileFileReminders(fileName, doc)
+        fileIndexedEvents.tryEmit(fileName)
+    }
+
+    /** The one running clock (see `clock` package); every clock edit goes through it. */
+    val clockService: ClockService by lazy {
+        ClockService(
+            vault = vault,
+            runningRows = database.indexDao().runningClocks(),
+            settings = settingsRepository,
+            reindex = { fileName, text ->
+                // Straight into Room, so the notification and widget follow even
+                // before the sync engine attaches. One parse per write: a queued
+                // syncManager.requestReindex would index the same text again, so
+                // only its agenda-widget nudge is kept.
+                reindexNow(fileName, text)
+                widgetRefreshRequests.tryEmit(Unit)
+            },
+            scope = appScope,
+            startSeconds = ClockStartSeconds(ClockStartSeconds.PrefsStore(this)),
+        )
+    }
+
     private suspend fun reconcileFileReminders(fileName: String, doc: com.rrajath.grove.org.OrgDocument) {
         val settings = settingsRepository.settings.first()
         reminderReconciler.reconcileFile(
@@ -491,12 +535,25 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: stat null for $fileName") }
         // stat's name is the real spelling on a case-insensitive store.
         val conflictFileName = database.indexDao().conflictFileNameFor(stat.name)
-        RoomNoteIndex(database, keywords = { keywords.value }, onIndexed = ::reconcileFileReminders).indexNotebook(
+        RoomNoteIndex(database, keywords = { keywords.value }, onIndexed = ::onFileIndexed).indexNotebook(
             fileName = stat.name,
             revision = "${stat.lastModified}:${stat.size}",
             text = text,
             lastModified = stat.lastModified,
             conflictFileName = conflictFileName,
+        )
+    }
+
+    /** The clock notification and widget, following the index's open clocks (see `clock` package). */
+    val clockSurfaces: ClockSurfaces by lazy {
+        ClockSurfaces(
+            running = database.indexDao().runningClocks().map { rows -> rows.toRunningClocks() },
+            notificationEnabled = settingsRepository.settings.map { it.clockNotification },
+            openDoc = { fileName ->
+                val v = vault.value ?: withTimeoutOrNull(5_000) { vault.filterNotNull().first() }
+                v?.open(fileName)
+            },
+            renderer = ClockSurfaces.androidRenderer(this),
         )
     }
 
@@ -624,6 +681,20 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 .collect { (mode, minutes) -> syncManager.schedulePeriodic(mode, minutes) }
         }
 
+        // Re-posts the clock notification on every app start the index shows an open clock.
+        appScope.launch { clockSurfaces.follow() }
+        // Reminders still showing get the Clock in that matches the clocks now open.
+        appScope.launch {
+            com.rrajath.grove.reminders.ReminderClockInRefresh(
+                running = clockService.running,
+                shownIds = { com.rrajath.grove.reminders.ReminderClockInRefresh.shownIds(this@GroveApplication) },
+                reminders = { database.reminderDao().all() },
+                repost = { reminder, clocks ->
+                    com.rrajath.grove.reminders.ReminderNotification.show(this@GroveApplication, reminder, clocks, quiet = true)
+                },
+            ).follow()
+        }
+
         appScope.launch {
             settingsRepository.settings
                 .map { it.captureNotification }
@@ -729,6 +800,9 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 // Back from system Settings (or anywhere) with exact-alarm access
                 // changed: re-arm so existing alarms switch exact/inexact.
                 appScope.launch { exactAlarmAccessWatcher.check() }
+                // The clock notification may have been swiped away (Android 14+
+                // allows it even while ongoing) with nothing since to put it back.
+                appScope.launch { clockSurfaces.refresh() }
                 // Attachments may have changed while we were away; re-check them.
                 if (attachmentStatusCacheLazy.isInitialized()) {
                     fileStore.value?.dropRawSnapshots()
