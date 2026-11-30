@@ -33,7 +33,11 @@ enum class ThemePreference(val storageKey: String, val isDark: Boolean) {
     MOSS("moss", true),
     WISTERIA("wisteria", true),
     BLOOMLIGHT("bloomlight", false),
-    BLOOMDARK("bloomdark", true);
+    BLOOMDARK("bloomdark", true),
+    MODUSOPERANDI("modusoperandi", false),
+    MODUSOPERANDITINTED("modusoperanditinted", false),
+    MODUSVIVENDI("modusvivendi", true),
+    MODUSVIVENDITINTED("modusvivenditinted", true);
 
     companion object {
         fun fromStorage(value: String?): ThemePreference =

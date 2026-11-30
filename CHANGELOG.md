@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Agenda rows show logged clock time, and Search and Favorites mark the running task.
 - Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
 - Resolving a clock left open overnight lets you pick the day it stopped; blocked clock notifications are flagged once.
+- Four Modus themes (Operandi, Vivendi, and their Tinted variants), each with matching themed app icons.
 
 ### Changed
 - Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.

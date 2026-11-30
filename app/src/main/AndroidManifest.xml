@@ -425,6 +425,62 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".IconModusOperandi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusoperandi"
+            android:roundIcon="@mipmap/ic_launcher_modusoperandi_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusOperandiTinted"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusoperanditinted"
+            android:roundIcon="@mipmap/ic_launcher_modusoperanditinted_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusVivendi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusvivendi"
+            android:roundIcon="@mipmap/ic_launcher_modusvivendi_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusVivendiTinted"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusvivenditinted"
+            android:roundIcon="@mipmap/ic_launcher_modusvivenditinted_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".widget.CaptureWidgetReceiver"
             android:exported="true"
