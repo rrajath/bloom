@@ -1,5 +1,6 @@
 package com.rrajath.grove.clock
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -70,27 +71,49 @@ internal fun clockNotificationContent(
  * for Emacs' mode line. Tapping opens the heading; Clock out and Cancel run
  * headlessly through [ClockActionReceiver]. Not a foreground service: the
  * clock lives in the file, so nothing has to keep running for it to count.
+ *
+ * Prominent but quiet: the channel is default importance with no sound or
+ * vibration, so the clock sits with the alerting notifications instead of in
+ * the collapsed Silent section. On Android 16+ it also asks to be a promoted
+ * ongoing notification (a Live Update): a ticking status-bar chip, pinned
+ * at the top of the shade and expanded. Promotion only holds while the
+ * notification keeps a standard layout and isn't colorized.
  */
 object ClockNotification {
 
-    private const val CHANNEL_ID = "clock"
+    internal const val CHANNEL_ID = "clock_prominent"
+
+    /** The first, low-importance channel. A channel's importance is fixed once created, so it is replaced. */
+    internal const val LEGACY_CHANNEL_ID = "clock"
     private const val NOTIFICATION_ID = 300
     private const val REPOST_REQUEST_CODE = 3
 
     fun show(context: Context, clock: RunningClock, priorMinutes: Int, others: Int) {
         if (!AlarmScheduler.hasNotificationPermission(context)) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, context.getString(R.string.clock_notification_channel), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
-            )
-        }
+        ensureChannel(context, nm)
         val exact = (context.applicationContext as? GroveApplication)?.clockService?.startSeconds
             ?.displayStart(clock.start, clock.fileName) ?: clock.start
         val content = clockNotificationContent(
             context, clock, priorMinutes, others, LocalDateTime.now().toLocalDate(), DateFormat.is24HourFormat(context),
             liveStart = exact,
         )
+        nm.notify(NOTIFICATION_ID, build(context, clock, content))
+    }
+
+    internal fun ensureChannel(context: Context, nm: NotificationManager) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        nm.deleteNotificationChannel(LEGACY_CHANNEL_ID)
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.clock_notification_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            }
+        )
+    }
+
+    internal fun build(context: Context, clock: RunningClock, content: ClockNotificationContent): Notification {
         val noteId = Routes.encode(NoteRef(clock.fileName, clock.lineIndex).encode())
         val open = PendingIntent.getActivity(
             context, NOTIFICATION_ID,
@@ -98,7 +121,7 @@ object ClockNotification {
                 .setClass(context, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(NotificationAppearance.markColor(context))
             .setContentTitle(content.title)
@@ -110,7 +133,7 @@ object ClockNotification {
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
             // Android 14+ lets an ongoing notification be swiped away; put it back
             // while the clock still runs (ClockActionReceiver.ACTION_REPOST).
@@ -124,7 +147,13 @@ object ClockNotification {
             .addAction(0, context.getString(R.string.clock_notification_clock_out), action(context, ClockActionReceiver.ACTION_CLOCK_OUT, clock, 1))
             .addAction(0, context.getString(R.string.action_cancel), action(context, ClockActionReceiver.ACTION_CANCEL, clock, 2))
             .build()
-        nm.notify(NOTIFICATION_ID, notification)
+            .also {
+                // Android 16+: a Live Update, its chip showing the chronometer. Set on the
+                // built notification: NotificationCompat 1.18 puts the request in the extras
+                // before the platform builder runs, and the API 36 builder writes its own
+                // (false) value over it.
+                it.extras.putBoolean(NotificationCompat.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+            }
     }
 
     fun hide(context: Context) {
