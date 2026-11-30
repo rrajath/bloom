@@ -18,6 +18,17 @@ const val INTRO_LINE_INDEX = -1
  */
 internal val PURE_ACTIVE_TS_LINE = Regex("""^\s*(?:<[^<>\n]+>(?:--<[^<>\n]+>)?\s*)+$""")
 
+/**
+ * Parse a line that holds only active `<…>` timestamps (and whitespace).
+ * Returns the parsed active timestamps, or an empty list when the line
+ * contains anything else or no valid active timestamps.
+ */
+internal fun parsePureActiveTimestampLine(line: String): List<OrgTimestamp> {
+    if (!PURE_ACTIVE_TS_LINE.matches(line)) return emptyList()
+    val stamps = OrgTimestamp.parseAll(line.trim())
+    return if (stamps.isNotEmpty() && stamps.all { it.active }) stamps else emptyList()
+}
+
 /** SCHEDULED / DEADLINE / CLOSED metadata from a headline's planning line. */
 data class Planning(
     val scheduled: OrgTimestamp? = null,
@@ -54,17 +65,23 @@ data class OrgHeadline(
      */
     val activeTimestamps: List<OrgTimestamp> = emptyList(),
     /**
-     * The active timestamps on the headline's dedicated timestamp line — a
-     * line that is nothing but `<…>` stamps (and whitespace), living right
-     * after the planning line and before any drawers. This is the subset the
-     * tabbed Dates editor manages; [activeTimestamps] additionally includes any
-     * stamp the note carries inline in its prose, which the editor leaves alone.
-     * Also recognized in the pre-flip position (below the drawers, as the
-     * body's own first line) for files written before that line moved above
-     * the drawers — see [OrgMutations.setActiveTimestamps]. Empty when neither
-     * position holds one.
+     * The active timestamps on the headline's dedicated timestamp line(s) — one
+     * or more consecutive lines that are nothing but `<…>` stamps (and
+     * whitespace), living right after the planning line and before any drawers,
+     * or directly below the drawers at the start of the body (where Bloom puts
+     * them when the heading has a `:PROPERTIES:` drawer, see
+     * [OrgMutations.setActiveTimestamps]). This is the subset the tabbed Dates
+     * editor manages; [activeTimestamps] additionally includes any stamp the
+     * note carries inline in its prose, which the editor leaves alone. Empty
+     * when neither position holds one.
      */
     val dedicatedActiveTimestamps: List<OrgTimestamp> = emptyList(),
+    /**
+     * Number of consecutive leading pure active-timestamp lines at [bodyStart]
+     * that were folded into [dedicatedActiveTimestamps] (0 when the dedicated
+     * lines sit above the drawers or there are none).
+     */
+    val bodyDedicatedLineCount: Int = 0,
     /**
      * First line of body content: after the planning line, the dedicated
      * active-timestamp line (only when it's in its canonical position above
@@ -315,27 +332,21 @@ class OrgDocument(
     }
 
     /**
-     * [bodyOf] without the leading bare active-timestamp line, when [h] still
-     * carries one in the pre-flip position (below its drawers, as the body's
-     * own first line — see [OrgMutations.setActiveTimestamps]). The current,
-     * canonical position (right after the planning line, before any drawers)
-     * already sits outside [bodyOf], so there is nothing to strip there. Read
-     * mode and the Outline preview show [OrgHeadline.dedicatedActiveTimestamps]
-     * as a chip, so that line would otherwise appear twice: once as the chip, once
+     * [bodyOf] without any leading bare active-timestamp lines when [h] carries
+     * them below its drawers (at the start of its body — see
+     * [OrgMutations.setActiveTimestamps]). Dedicated timestamp lines above the
+     * drawers already sit outside [bodyOf], so there is nothing to strip there.
+     * Read mode and the Outline preview show [OrgHeadline.dedicatedActiveTimestamps]
+     * as chips, so those lines would otherwise appear twice: once as chips, once
      * as plain body text. Inline `<…>` stamps inside prose are left alone.
      */
-    fun bodyWithoutDedicatedTimestamp(h: OrgHeadline): List<String> {
-        val body = bodyOf(h)
-        val firstLineIsDedicated = body.firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        return if (firstLineIsDedicated) body.drop(1) else body
-    }
+    fun bodyWithoutDedicatedTimestamp(h: OrgHeadline): List<String> =
+        bodyOf(h).drop(h.bodyDedicatedLineCount)
 
-    /** [OrgHeadline.bodyStart] shifted past the line [bodyWithoutDedicatedTimestamp] drops, so
+    /** [OrgHeadline.bodyStart] shifted past the lines [bodyWithoutDedicatedTimestamp] drops, so
      *  body-relative block line numbers still resolve to absolute document lines. */
-    fun bodyStartWithoutDedicatedTimestamp(h: OrgHeadline): Int {
-        val firstLineIsDedicated = bodyOf(h).firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        return if (firstLineIsDedicated) h.bodyStart + 1 else h.bodyStart
-    }
+    fun bodyStartWithoutDedicatedTimestamp(h: OrgHeadline): Int =
+        h.bodyStart + h.bodyDedicatedLineCount
 
     /** Exclusive end line of [h]'s entire subtree (own content + descendants). */
     fun subtreeEndLine(h: OrgHeadline): Int =
@@ -442,19 +453,19 @@ object OrgParser {
             cursor++
         }
 
-        // Dedicated active-timestamp line right after the planning line, before
-        // any drawers: where Bloom writes it when the heading has no
-        // :PROPERTIES: drawer. With one, Bloom writes it below the drawer run
+        // Dedicated active-timestamp line(s) right after the planning line, before
+        // any drawers: where Bloom writes them when the heading has no
+        // :PROPERTIES: drawer. With one, Bloom writes them below the drawer run
         // instead (Org hides a property drawer that doesn't directly follow
         // the planning line); that layout is picked up further down, once the
-        // drawer run has been scanned. Both positions are read.
-        var dedicatedActiveTimestamps = emptyList<OrgTimestamp>()
-        if (cursor < contentEnd && PURE_ACTIVE_TS_LINE.matches(lines[cursor])) {
-            val stamps = OrgTimestamp.parseAll(lines[cursor].trim()).filter { it.active }
-            if (stamps.isNotEmpty()) {
-                dedicatedActiveTimestamps = stamps
-                cursor++
-            }
+        // drawer run has been scanned. Both positions are read, including
+        // multiple consecutive bare timestamp lines stacked one per line.
+        val aboveDrawerTimestamps = mutableListOf<OrgTimestamp>()
+        while (cursor < contentEnd) {
+            val stamps = parsePureActiveTimestampLine(lines[cursor])
+            if (stamps.isEmpty()) break
+            aboveDrawerTimestamps.addAll(stamps)
+            cursor++
         }
 
         // Drawers (:PROPERTIES: and/or :LOGBOOK:), immediately after the planning
@@ -518,15 +529,24 @@ object OrgParser {
         val body = if (cursor < contentEnd) lines.subList(cursor, contentEnd) else emptyList()
         val bodyActiveTimestamps = OrgTimestamp.parseAll(body.joinToString("\n"))
             .filter { it.active }
-        // Pre-flip layout: the dedicated line sits below the drawers, as the
-        // body's own first line, so it's still part of [body] above.
-        val dedicatedLineInBody = body.firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        if (dedicatedActiveTimestamps.isEmpty() && dedicatedLineInBody) {
-            dedicatedActiveTimestamps = OrgTimestamp.parseAll(body.first().trim()).filter { it.active }
+        // Below-drawer layout: one or more consecutive pure active-timestamp
+        // lines right after the drawers, at the start of [body].
+        var bodyDedicatedLineCount = 0
+        val bodyDedicated = mutableListOf<OrgTimestamp>()
+        if (aboveDrawerTimestamps.isEmpty()) {
+            for (line in body) {
+                val stamps = parsePureActiveTimestampLine(line)
+                if (stamps.isEmpty()) break
+                bodyDedicated.addAll(stamps)
+                bodyDedicatedLineCount++
+            }
         }
-        // Avoid double-counting: a pre-flip dedicated line is already folded
-        // into bodyActiveTimestamps via the body text itself.
-        val activeTimestamps = if (dedicatedLineInBody) bodyActiveTimestamps else bodyActiveTimestamps + dedicatedActiveTimestamps
+        val dedicatedActiveTimestamps =
+            if (aboveDrawerTimestamps.isNotEmpty()) aboveDrawerTimestamps else bodyDedicated
+        // Above-drawer stamps sit before [body], so include them alongside
+        // [bodyActiveTimestamps]; below-drawer dedicated lines are already
+        // inside [body] (and thus in [bodyActiveTimestamps]).
+        val activeTimestamps = aboveDrawerTimestamps + bodyActiveTimestamps
 
         return OrgHeadline(
             index = index,
@@ -541,6 +561,7 @@ object OrgParser {
             logbook = logbook,
             activeTimestamps = activeTimestamps,
             dedicatedActiveTimestamps = dedicatedActiveTimestamps,
+            bodyDedicatedLineCount = bodyDedicatedLineCount,
             bodyStart = cursor,
             contentEnd = contentEnd,
         )

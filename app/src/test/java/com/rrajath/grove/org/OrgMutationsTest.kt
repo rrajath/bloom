@@ -1514,6 +1514,87 @@ class OrgMutationsTest {
         assertTrue(cleared.contains("the body"))
     }
 
+    @Test
+    fun `setActiveTimestamps replaces all consecutive dedicated lines below PROPERTIES`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val h = doc.findByTitle("Entry with 2 dates")!!
+        val updated = OrgMutations.setActiveTimestamps(
+            doc, h, listOf(OrgTimestamp.parse("<2026-12-01 Tue>")!!)
+        )
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            the body
+            """.trimIndent() + "\n",
+            updated,
+        )
+        val cleared = OrgMutations.setActiveTimestamps(doc, h, emptyList())
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            the body
+            """.trimIndent() + "\n",
+            cleared,
+        )
+    }
+
+    @Test
+    fun `setActiveTimestamps replaces all consecutive dedicated lines when there is no drawer`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val h = doc.findByTitle("Entry with 2 dates")!!
+        val cleared = OrgMutations.setActiveTimestamps(doc, h, emptyList())
+        assertEquals("* Entry with 2 dates\nthe body\n", cleared)
+    }
+
+    @Test
+    fun `upsertProperty moves all consecutive dedicated lines below PROPERTIES`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val result = OrgMutations.upsertProperty(doc, doc.findByTitle("Entry with 2 dates")!!, "ID", "e1")
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :ID: e1
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n",
+            result,
+        )
+    }
+
     // --- OrgHeadline.dedicatedActiveTimestamps / setPlanningAndActiveTimestamps ---
 
     @Test

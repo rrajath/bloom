@@ -79,17 +79,24 @@ object OrgMutations {
      */
     fun setActiveTimestamps(doc: OrgDocument, h: OrgHeadline, stamps: List<OrgTimestamp>): String {
         val lines = doc.lines.toMutableList()
+        val limit = minOf(h.contentEnd, lines.size)
         val newSlot = planningAdjacentStart(doc, h)
-        val hasNewSlotLine = newSlot < h.contentEnd && newSlot < lines.size &&
-                isPureActiveTimestampLine(lines[newSlot])
-        // Pre-flip position: the body's own first line, below the drawers —
-        // only possible when the canonical slot doesn't already have one.
+        var newSlotCount = 0
+        while (newSlot + newSlotCount < limit && isPureActiveTimestampLine(lines[newSlot + newSlotCount])) {
+            newSlotCount++
+        }
+        // Below-drawer position: one or more consecutive pure timestamp lines at
+        // the start of the body — only when the canonical slot doesn't have any.
         val oldSlot = h.bodyStart
-        val hasOldSlotLine = !hasNewSlotLine && oldSlot < h.contentEnd && oldSlot < lines.size &&
-                isPureActiveTimestampLine(lines[oldSlot])
+        var oldSlotCount = 0
+        if (newSlotCount == 0) {
+            while (oldSlot + oldSlotCount < limit && isPureActiveTimestampLine(lines[oldSlot + oldSlotCount])) {
+                oldSlotCount++
+            }
+        }
         val indent = when {
-            hasNewSlotLine -> leadingWhitespace(lines[newSlot])
-            hasOldSlotLine -> leadingWhitespace(lines[oldSlot])
+            newSlotCount > 0 -> leadingWhitespace(lines[newSlot])
+            oldSlotCount > 0 -> leadingWhitespace(lines[oldSlot])
             else -> metadataIndent(doc, h)
         }
         val newLine = stamps
@@ -97,12 +104,9 @@ object OrgMutations {
             .takeIf { it.isNotEmpty() }
             ?.joinToString(" ", prefix = indent) { it.format() }
         // oldSlot sits after newSlot, so removing it first doesn't shift newSlot's index.
-        if (hasOldSlotLine) lines.removeAt(oldSlot)
-        when {
-            hasNewSlotLine && newLine != null -> lines[newSlot] = newLine
-            hasNewSlotLine -> lines.removeAt(newSlot)
-            newLine != null -> lines.add(newSlot, newLine)
-        }
+        if (oldSlotCount > 0) lines.subList(oldSlot, oldSlot + oldSlotCount).clear()
+        if (newSlotCount > 0) lines.subList(newSlot, newSlot + newSlotCount).clear()
+        if (newLine != null) lines.add(newSlot, newLine)
         keepPropertiesVisible(lines, h.lineIndex, h.contentEnd + lines.size - doc.lines.size)
         return lines.joinToString("\n")
     }
@@ -111,16 +115,18 @@ object OrgMutations {
      * Org only sees a heading's `:PROPERTIES:` drawer when it directly follows
      * the headline or its planning line (`org-get-property-block`), so a
      * dedicated active-timestamp line above it hides every property, `:ID:`
-     * included, from Emacs. When the drawer run right after that line holds a
-     * `:PROPERTIES:` drawer, move the line below the whole run. A
-     * `:LOGBOOK:`-only run keeps the line above it: Org finds the logbook by
+     * included, from Emacs. When the drawer run right after those lines holds a
+     * `:PROPERTIES:` drawer, move the lines below the whole run. A
+     * `:LOGBOOK:`-only run keeps them above it: Org finds the logbook by
      * searching the entry. [end] is the heading's content end in [lines].
      */
     private fun keepPropertiesVisible(lines: MutableList<String>, headingLine: Int, end: Int) {
         var slot = headingLine + 1
         if (slot < end && isPlanningLine(lines[slot])) slot++
-        if (slot >= end || !isPureActiveTimestampLine(lines[slot])) return
-        var cursor = slot + 1
+        var runEnd = slot
+        while (runEnd < end && isPureActiveTimestampLine(lines[runEnd])) runEnd++
+        if (runEnd == slot) return
+        var cursor = runEnd
         var hasProperties = false
         while (cursor < end) {
             val marker = lines[cursor].trim().uppercase()
@@ -132,8 +138,10 @@ object OrgMutations {
             cursor = close + 1
         }
         if (!hasProperties) return
-        // Removing the line shifts the run up by one, so the run's end is now cursor - 1.
-        lines.add(cursor - 1, lines.removeAt(slot))
+        // Removing the run shifts the drawer run up by runLen, so its end is now cursor - runLen.
+        val moved = lines.subList(slot, runEnd).toList()
+        lines.subList(slot, runEnd).clear()
+        lines.addAll(cursor - moved.size, moved)
     }
 
     /**
@@ -157,11 +165,8 @@ object OrgMutations {
     }
 
     /** True when [line] holds only active `<…>` timestamps (and whitespace). */
-    private fun isPureActiveTimestampLine(line: String): Boolean {
-        if (!PURE_ACTIVE_TS_LINE.matches(line)) return false
-        val stamps = OrgTimestamp.parseAll(line.trim())
-        return stamps.isNotEmpty() && stamps.all { it.active }
-    }
+    private fun isPureActiveTimestampLine(line: String): Boolean =
+        parsePureActiveTimestampLine(line).isNotEmpty()
 
     /**
      * Complete on a repeating bare active timestamp: the stamp dated [date] gets
@@ -1288,14 +1293,16 @@ object OrgMutations {
     }
 
     /**
-     * First line right after any planning line AND a dedicated active-timestamp
-     * line in its canonical slot there: where the drawer run (if any) starts.
+     * First line right after any planning line AND any dedicated active-timestamp
+     * line(s) in the canonical slot there: where the drawer run (if any) starts.
      */
     private fun drawerScanStart(doc: OrgDocument, h: OrgHeadline): Int {
-        val start = planningAdjacentStart(doc, h)
-        val hasDedicatedLine = start < doc.subtreeEndLine(h) &&
-                start < doc.lines.size && isPureActiveTimestampLine(doc.lines[start])
-        return if (hasDedicatedLine) start + 1 else start
+        val limit = minOf(doc.subtreeEndLine(h), doc.lines.size)
+        var cursor = planningAdjacentStart(doc, h)
+        while (cursor < limit && isPureActiveTimestampLine(doc.lines[cursor])) {
+            cursor++
+        }
+        return cursor
     }
 
     /**

@@ -76,6 +76,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Fixed
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 - Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
+- Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
 
 ## [1.17.0] - 2026-11-27
 

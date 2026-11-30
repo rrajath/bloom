@@ -455,6 +455,90 @@ class OrgParserTest {
     }
 
     @Test
+    fun `consecutive bare active timestamp lines below properties are all dedicated and stripped from body`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            Body text.
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry with 2 dates")!!
+        val expected = listOf(
+            java.time.LocalDate.of(2026, 12, 1),
+            java.time.LocalDate.of(2026, 12, 2),
+        )
+        assertEquals(expected, entry.dedicatedActiveTimestamps.map { it.date })
+        assertEquals(expected, entry.activeTimestamps.map { it.date })
+        assertEquals(listOf("Body text.", ""), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart + 2, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
+    fun `consecutive bare active timestamp lines without drawers are all dedicated and kept in activeTimestamps`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            Body text with <2026-12-05 Sat> inline.
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry with 2 dates")!!
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+            ),
+            entry.dedicatedActiveTimestamps.map { it.date },
+        )
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+                java.time.LocalDate.of(2026, 12, 5),
+            ),
+            entry.activeTimestamps.map { it.date },
+        )
+        assertEquals(listOf("Body text with <2026-12-05 Sat> inline.", ""), doc.bodyOf(entry))
+        assertEquals(doc.bodyOf(entry), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
+    fun `a blank line stops the consecutive dedicated timestamp run`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+
+            <2026-12-02 Wed>
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry")!!
+        assertEquals(
+            listOf(java.time.LocalDate.of(2026, 12, 1)),
+            entry.dedicatedActiveTimestamps.map { it.date },
+        )
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+            ),
+            entry.activeTimestamps.map { it.date },
+        )
+        assertEquals(listOf("", "<2026-12-02 Wed>", ""), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart + 1, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
     fun `active timestamps exclude descendants, planning and inactive stamps`() {
         val doc = OrgParser.parse(
             "* Parent\nSCHEDULED: <2026-09-01 Tue>\n:PROPERTIES:\n:CREATED: [2026-08-01 Sat]\n:END:\n" +
