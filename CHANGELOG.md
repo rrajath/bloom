@@ -77,6 +77,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 - Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
 - Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
+- Launcher icon on Android 6–7 now uses proper 48dp padding and shape instead of an oversized uncropped square.
 
 ## [1.17.0] - 2026-11-27
 
