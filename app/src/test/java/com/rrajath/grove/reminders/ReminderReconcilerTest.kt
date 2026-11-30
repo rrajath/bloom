@@ -328,4 +328,24 @@ class ReminderReconcilerTest {
         assertNull(dao.rows["weekly"]!!.firedAt)
         assertEquals(listOf("weekly"), rec.scheduled)
     }
+
+    @Test
+    fun `rollForward honors single-dash SCHEDULED delay but ignores DEADLINE prewarning`() = runTest {
+        val dao = FakeReminderDao()
+        val sched = repeating("sched", at(6, 12), "<2026-10-28 Wed 12:00 +1w -2d>")
+            .copy(planningType = PlanningType.SCHEDULED.storageKey, firedAt = at(6, 12))
+        val deadline = repeating("dl", at(4, 12), "<2026-10-28 Wed 12:00 +1w -2d>")
+            .copy(planningType = PlanningType.DEADLINE.storageKey, firedAt = at(4, 12))
+        dao.rows["sched"] = sched
+        dao.rows["dl"] = deadline
+
+        val rec = Recorder()
+        reconcilerAt(at(6, 12), dao, rec).rollForward(sched)
+        reconcilerAt(at(4, 12), dao, rec).rollForward(deadline)
+
+        // SCHEDULED Nov 11 + 2d delay -> Nov 13 12:00.
+        assertEquals(at(13, 12), dao.rows["sched"]!!.triggerAtMillis)
+        // DEADLINE Nov 11 stays Nov 11 12:00 (-2d is a prewarning, not a delay).
+        assertEquals(at(11, 12), dao.rows["dl"]!!.triggerAtMillis)
+    }
 }

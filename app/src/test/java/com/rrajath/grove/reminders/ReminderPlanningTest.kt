@@ -258,4 +258,40 @@ class ReminderPlanningTest {
             result.single().key,
         )
     }
+
+    @Test
+    fun `SCHEDULED delay cookie shifts trigger date forward for both untimed and timed stamps`() {
+        val doc = OrgParser.parse(
+            "* TODO Untimed delayed\nSCHEDULED: <2026-11-03 Tue -2d>\n" +
+                "* TODO Timed delayed\nSCHEDULED: <2026-11-03 Tue 14:30 -2d>\n" +
+                "* TODO Double dash delayed\nSCHEDULED: <2026-11-03 Tue 10:00 --1w>\n"
+        )
+        val result = ReminderPlanning.desiredReminders(
+            "a.org", doc, nineAm, remindersEnabled = true, leadTime = ReminderLeadTime.MIN_15, zone = zone,
+        ).associateBy { it.headingTitle }
+
+        assertEquals(
+            LocalDateTime.of(2026, 11, 5, 9, 0).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Untimed delayed").triggerAtMillis,
+        )
+        // Delay shifts Nov 3 -> Nov 5, then 15m lead time pulls 14:30 -> 14:15.
+        assertEquals(
+            LocalDateTime.of(2026, 11, 5, 14, 15).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Timed delayed").triggerAtMillis,
+        )
+        assertEquals(
+            LocalDateTime.of(2026, 11, 10, 9, 45).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Double dash delayed").triggerAtMillis,
+        )
+    }
+
+    @Test
+    fun `DEADLINE prewarning cookie is not treated as a delay`() {
+        val doc = OrgParser.parse("* TODO Report\nDEADLINE: <2026-11-10 Tue 17:00 -3d>\n")
+        val row = ReminderPlanning.desiredReminders("a.org", doc, nineAm, remindersEnabled = true, zone = zone).single()
+        assertEquals(
+            LocalDateTime.of(2026, 11, 10, 17, 0).atZone(zone).toInstant().toEpochMilli(),
+            row.triggerAtMillis,
+        )
+    }
 }

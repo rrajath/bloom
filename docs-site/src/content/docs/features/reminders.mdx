@@ -39,6 +39,10 @@ A heading with no TODO keyword is an event: the notification reads "Your event i
 
 A timestamp with a repeater (`+1w`, `++1d`, `.+1m`, `+2h`) reminds you on every occurrence, not only on the date written in the file. A weekly meeting written as `<2026-10-28 Wed 12:00 +1w>` reminds you every Wednesday at noon, and after each reminder fires the next one is set up automatically. This applies to SCHEDULED, DEADLINE and bare active timestamps alike, so a recurring task you haven't marked done keeps reminding you on each repeat. Marking it done (or tapping **Complete**) moves the date in the file forward as usual. The daily digest still counts an unfinished recurring task whose date has passed, the same way the Agenda keeps it on Today.
 
+### SCHEDULED delays
+
+A delay cookie on a SCHEDULED timestamp (`SCHEDULED: <2026-11-03 Tue 09:00 -2d>`) holds back both the reminder notification and the daily digest count until that many days after the date (Nov 5 in that example), matching Emacs and the Agenda. On a repeating SCHEDULED timestamp, a single dash (`-2d`) delays every occurrence, while a double dash (`--2d`) delays only the date written in the file. A `-Nd` cookie on a DEADLINE is an Agenda prewarning window rather than a delay, so DEADLINE notifications still fire on the deadline date itself.
+
 Tapping the notification body itself deep-links into the note in Read mode.
 
 ## Reschedule without opening the app

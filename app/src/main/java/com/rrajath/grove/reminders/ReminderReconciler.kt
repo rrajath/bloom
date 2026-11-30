@@ -164,6 +164,7 @@ class ReminderReconciler(
         val after = maxOf(clock(), entity.triggerAtMillis)
         val next = ReminderPlanning.nextTriggerMillis(
             stamp, timeOfDay, after, z, ReminderLeadTime.fromStorage(entity.leadTime),
+            applyDelay = entity.planningType == PlanningType.SCHEDULED.storageKey,
         )
         if (next <= after) return
         arm(entity.copy(triggerAtMillis = next, firedAt = null))
