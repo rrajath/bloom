@@ -52,7 +52,7 @@ While a clock runs, Bloom shows it everywhere it's useful:
 
 ### Clock notification
 
-An ongoing notification shows the task, a timer for this session, and the time logged before it, with **Clock out** and **Cancel**. Tap it to open the task. It sits with your regular notifications rather than the collapsed Silent section, and never makes a sound. On Android 16 and later it's a Live Update: the timer ticks in a chip on the status bar, and the notification stays pinned and expanded at the top of the shade. You can turn this off in Android's notification settings for Bloom. If you swipe it away while the clock runs, it comes back. It's posted again after a reboot. The first time you clock in, Bloom asks for permission to post notifications. If notifications are blocked after that, Bloom says so once, with a shortcut to the app's notification settings.
+An ongoing notification shows the task, a timer for this session, and the time logged before it, with **Clock out** and **Cancel**. Tap it to open the task. It sits with your regular notifications rather than the collapsed Silent section, and never makes a sound. On Android 16 and later it's a Live Update: the timer ticks in a chip on the status bar, and the notification stays pinned and expanded at the top of the shade. You can turn this off in Android's notification settings for Bloom. If Live Updates are off the first time you clock in, Bloom offers once to turn them on. If you swipe it away while the clock runs, it comes back. It's posted again after a reboot. The first time you clock in, Bloom asks for permission to post notifications. If notifications are blocked after that, Bloom says so once, with a shortcut to the app's notification settings.
 
 ### Clock in/out widget
 
@@ -71,6 +71,7 @@ Settings › Clocking holds every clocking option:
 | Clock out when marked done | Marking a heading done stops its clock (on by default) | `org-clock-out-when-done` |
 | Discard 0:00 clocks | A clock stopped in the same minute it started is deleted instead of logged (on by default) | `org-clock-out-remove-zero-time-clocks` |
 | Clock notification | Shows the running clock in the notification shade (on by default) | |
+| Live Updates | Android 16 and later: shows whether the status-bar timer is on, and opens Android's switch for it. Not exported, since it's an Android setting | |
 | Show running clock | Where the running clock's card shows: None, Notebooks, Sidebar, or Both (the default) | |
 
 These settings are included in [settings export and import](/features/backup-export-import).

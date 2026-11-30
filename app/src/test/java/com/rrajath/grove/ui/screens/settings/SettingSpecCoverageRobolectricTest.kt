@@ -40,7 +40,7 @@ class SettingSpecCoverageRobolectricTest {
         composeRule.setContent { GroveTheme { content() } }
         composeRule.waitForIdle()
         val missing = SettingSpecs.all
-            .filter { it.page == page && it.kind != SettingKind.PAGE }
+            .filter { it.page == page && it.kind != SettingKind.PAGE && android.os.Build.VERSION.SDK_INT >= it.minSdk }
             .filter { composeRule.onAllNodesWithTag(it.testTag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
             .map { it.id }
         assertTrue("$page is missing rows for specs: $missing", missing.isEmpty())
@@ -78,6 +78,13 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun clocking() = assertPageTagsItsSpecs(SettingsPageId.CLOCKING) {
+        SettingsClockingScreen(settings, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    // The Live Updates row only exists on Android 16+.
+    @Test
+    @Config(sdk = [36])
+    fun clockingOnAndroid16() = assertPageTagsItsSpecs(SettingsPageId.CLOCKING) {
         SettingsClockingScreen(settings, {}, {}, {}, {}, {}, {}, {})
     }
 

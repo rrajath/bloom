@@ -1,6 +1,15 @@
 package com.rrajath.grove.ui.screens.settings
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.rrajath.grove.ui.clock.liveUpdatesAllowed
+import com.rrajath.grove.ui.reminders.ReminderAccessIntents
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -82,8 +91,54 @@ fun SettingsClockingScreen(
                 onToggle = onSetClockNotification,
             )
             RowDivider()
+            if (Build.VERSION.SDK_INT >= SettingSpecs.ClockingLiveUpdates.minSdk) {
+                ClockLiveUpdatesSection(clockNotification = settings.clockNotification)
+                RowDivider()
+            }
             ClockCardPlacementPicker(settings.clockCardPlacement, onSetClockCardPlacement)
         }
+    }
+}
+
+/**
+ * Android 16+: whether Live Updates are on for the app, re-read on every ON_RESUME so
+ * the row updates on return from the system page it opens. Only called on 16+.
+ */
+@Composable
+private fun ClockLiveUpdatesSection(clockNotification: Boolean) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(liveUpdatesAllowed(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { allowed = liveUpdatesAllowed(context) }
+    ClockLiveUpdatesRow(
+        allowed = allowed,
+        enabled = clockNotification,
+        onClick = { ReminderAccessIntents.openLiveUpdatesSettings(context) },
+    )
+}
+
+/**
+ * Stateless Live Updates row: "On" in `ink3` or an accent "Turn on", like Reminders'
+ * access rows. Dimmed while the Clock notification setting is off, since there is
+ * no notification to promote then.
+ */
+@Composable
+internal fun ClockLiveUpdatesRow(allowed: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.grove
+    SettingsRow(
+        spec = SettingSpecs.ClockingLiveUpdates,
+        description = stringResource(
+            if (allowed) R.string.settings_clock_live_updates_desc else R.string.settings_clock_live_updates_off
+        ),
+        onClick = onClick,
+        enabled = enabled,
+    ) {
+        Text(
+            stringResource(if (allowed) R.string.settings_clock_live_updates_on else R.string.settings_clock_live_updates_turn_on),
+            fontFamily = PlexSans,
+            fontWeight = if (allowed) FontWeight.Normal else FontWeight.SemiBold,
+            fontSize = 12.5.sp,
+            color = if (allowed || !enabled) c.ink3 else c.accent,
+        )
     }
 }
 

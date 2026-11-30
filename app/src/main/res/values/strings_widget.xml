@@ -98,4 +98,8 @@
     </plurals>
     <!-- Notification buttons. -->
     <string name="clock_notification_clock_out">Clock out</string>
+    <!-- One-time dialog on Android 16+ when Live Updates (the status-bar timer chip) are off for the app. "Live Updates" is Android's name for the feature. %1$s is the app name. -->
+    <string name="clock_live_updates_prompt_title">Show the clock in the status bar?</string>
+    <string name="clock_live_updates_prompt_body">With Live Updates on, a running clock ticks in the status bar. Tap it for Clock out and Cancel. On the next screen, turn on Live Updates for %1$s.</string>
+    <string name="clock_live_updates_prompt_turn_on">Turn on</string>
 </resources>

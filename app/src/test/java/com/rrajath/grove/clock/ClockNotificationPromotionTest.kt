@@ -53,4 +53,25 @@ class ClockNotificationPromotionTest {
         ClockNotification.ensureChannel(context, nm)
         assertNull(nm.getNotificationChannel(ClockNotification.LEGACY_CHANNEL_ID))
     }
+
+    // Old Android: no channels below 26, no Live Updates below 36. Posting must just work.
+    @Test
+    @Config(sdk = [23])
+    fun `posts on Android 6 without channels or Live Updates`() = assertPostsWithoutLiveUpdates()
+
+    @Test
+    @Config(sdk = [26])
+    fun `posts on Android 8 with the quiet channel`() {
+        assertPostsWithoutLiveUpdates()
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, nm.getNotificationChannel(ClockNotification.CHANNEL_ID).importance)
+    }
+
+    private fun assertPostsWithoutLiveUpdates() {
+        ClockNotification.show(context, clock, priorMinutes = 75, others = 1)
+        assertEquals(1, nm.activeNotifications.size)
+        assertFalse(com.rrajath.grove.ui.clock.liveUpdatesAllowed(context))
+        // A no-op below Android 16: must not throw or start anything.
+        com.rrajath.grove.ui.reminders.ReminderAccessIntents.openLiveUpdatesSettings(context)
+        assertNull(org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity)
+    }
 }

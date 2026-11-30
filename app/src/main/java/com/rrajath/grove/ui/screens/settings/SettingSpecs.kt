@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.screens.settings
 
 import android.content.res.Resources
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -68,6 +69,8 @@ class SettingSpec(
     val inline: Boolean = false,
     val descriptionArgs: List<Any> = emptyList(),
     val revealFallback: String? = null,
+    /** The lowest API level whose page shows this row; search hides it below that. */
+    val minSdk: Int = 0,
 ) {
     val testTag: String get() = "setting:$id"
 }
@@ -121,7 +124,8 @@ object SettingSpecs {
         inline: Boolean = false,
         args: List<Any> = emptyList(),
         fallback: String? = null,
-    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback)
+        minSdk: Int = 0,
+    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback, minSdk)
 
     private val TOGGLE = SettingKind.TOGGLE
     private val CHOICE = SettingKind.CHOICE
@@ -250,6 +254,11 @@ object SettingSpecs {
     val ClockingNotification = s(
         "clocking.notification", SettingsPageId.CLOCKING,
         R.string.settings_clock_notification, R.string.settings_clock_notification_desc, TOGGLE, inline = true,
+    )
+    // Android 16+: Live Updates are an Android 16 feature, so the row (and its search result) only exists there.
+    val ClockingLiveUpdates = s(
+        "clocking.liveUpdates", SettingsPageId.CLOCKING,
+        R.string.settings_clock_live_updates, R.string.settings_clock_live_updates_desc, minSdk = Build.VERSION_CODES.BAKLAVA,
     )
     val ClockingCardPlacement = s(
         "clocking.cardPlacement", SettingsPageId.CLOCKING,
@@ -394,7 +403,7 @@ object SettingSpecs {
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
         AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,
         ClockingInState, ClockingOutState, ClockingOutWhenDone, ClockingDiscardZero, ClockingNotification,
-        ClockingCardPlacement,
+        ClockingLiveUpdates, ClockingCardPlacement,
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
@@ -405,8 +414,8 @@ object SettingSpecs {
         BugReportPage, TipsPage, WhatsNewPage, DeveloperPage,
     )
 
-    /** What search offers in this build (debug-only pages stay hidden, as on the hub). */
-    val searchable: List<SettingSpec> get() = all.filter { it.page.visible }
+    /** What search offers in this build (debug-only pages stay hidden, as on the hub, and rows this Android version doesn't show). */
+    val searchable: List<SettingSpec> get() = all.filter { it.page.visible && Build.VERSION.SDK_INT >= it.minSdk }
 
     fun byId(id: String): SettingSpec? = all.firstOrNull { it.id == id }
 }

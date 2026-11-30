@@ -503,6 +503,13 @@
     <!-- Settings › Clocking dropdown: where the running clock's card shows. -->
     <string name="settings_clock_card_placement">Show running clock</string>
     <string name="settings_clock_card_placement_desc">A card with the running clock, on Notebooks, in the sidebar, or both</string>
+    <!-- Settings › Clocking row, Android 16+ only. "Live Updates" is Android's name for promoted notifications (status-bar chip). -->
+    <string name="settings_clock_live_updates">Live Updates</string>
+    <string name="settings_clock_live_updates_desc">Shows the running clock as a timer in the status bar</string>
+    <string name="settings_clock_live_updates_off">Off. Turn on to show the running clock as a timer in the status bar</string>
+    <!-- Trailing status on the Live Updates row while they're on; tapping still opens the system page. -->
+    <string name="settings_clock_live_updates_on">On</string>
+    <string name="settings_clock_live_updates_turn_on">Turn on</string>
     <!-- Choice of settings_clock_card_placement: the card shows nowhere. -->
     <string name="settings_clock_card_placement_none">None</string>
     <!-- Choice of settings_clock_card_placement: a banner at the top of Notebooks only. -->

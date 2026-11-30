@@ -119,6 +119,11 @@ data class GroveSettings(
      */
     val clockNotificationsOffHintShown: Boolean = false,
     /**
+     * The one-time "Turn on Live Updates" dialog was shown (Android 16+, a clock ran with
+     * notifications on but Live Updates off for the app). Device-specific: not exported.
+     */
+    val clockLiveUpdatesPromptShown: Boolean = false,
+    /**
      * The vault URI whose "this folder isn't on your device" warning was answered with
      * Use anyway. A different non-local folder warns again. Device-specific: not exported.
      */
@@ -435,6 +440,7 @@ class SettingsRepository(
         val exactAlarmPromptHandled = booleanPreferencesKey("exact_alarm_prompt_handled")
         val clockNotificationPermissionAsked = booleanPreferencesKey("clock_notification_permission_asked")
         val clockNotificationsOffHintShown = booleanPreferencesKey("clock_notifications_off_hint_shown")
+        val clockLiveUpdatesPromptShown = booleanPreferencesKey("clock_live_updates_prompt_shown")
         val providerWarningAckedUri = stringPreferencesKey("provider_warning_acked_uri")
         val providerBannerDismissedUri = stringPreferencesKey("provider_banner_dismissed_uri")
         val vaultTreeUri = stringPreferencesKey("vault_tree_uri")
@@ -591,6 +597,7 @@ class SettingsRepository(
             exactAlarmPromptHandled = prefs[Keys.exactAlarmPromptHandled] ?: false,
             clockNotificationPermissionAsked = prefs[Keys.clockNotificationPermissionAsked] ?: false,
             clockNotificationsOffHintShown = prefs[Keys.clockNotificationsOffHintShown] ?: false,
+            clockLiveUpdatesPromptShown = prefs[Keys.clockLiveUpdatesPromptShown] ?: false,
             providerWarningAckedUri = prefs[Keys.providerWarningAckedUri],
             providerBannerDismissedUri = prefs[Keys.providerBannerDismissedUri],
             vaultTreeUri = prefs[Keys.vaultTreeUri],
@@ -952,6 +959,10 @@ class SettingsRepository(
 
     suspend fun markClockNotificationsOffHintShown() {
         editSettings { it[Keys.clockNotificationsOffHintShown] = true }
+    }
+
+    suspend fun markClockLiveUpdatesPromptShown() {
+        editSettings { it[Keys.clockLiveUpdatesPromptShown] = true }
     }
 
     /**

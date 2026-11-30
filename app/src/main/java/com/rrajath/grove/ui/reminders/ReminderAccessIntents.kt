@@ -34,6 +34,22 @@ internal object ReminderAccessIntents {
         launchOrAppDetails(context, intent)
     }
 
+    /**
+     * The app's Live Updates switch (API 36+; a no-op below, where there are none).
+     * Falls back to the app's notification page, then app info.
+     */
+    fun openLiveUpdatesSettings(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            )
+        } catch (e: ActivityNotFoundException) {
+            openNotificationSettings(context)
+        }
+    }
+
     private fun appDetailsIntent(context: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
 

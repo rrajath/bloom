@@ -61,4 +61,37 @@ class ClockPermissionPromptTest {
         assertFalse(hint(settings = spent.copy(clockNotification = false)))
         assertFalse(hint(running = false))
     }
+
+    private fun live(
+        running: Boolean = true,
+        settings: GroveSettings = fresh,
+        sdk: Int = 36,
+        notificationsEnabled: Boolean = true,
+        allowed: Boolean = false,
+    ) = shouldAskClockLiveUpdates(running, settings, sdk, notificationsEnabled) { allowed }
+
+    @Test
+    fun `offers Live Updates on Android 16+ when they are off`() = assertTrue(live())
+
+    @Test
+    fun `never offers Live Updates twice`() = assertFalse(live(settings = fresh.copy(clockLiveUpdatesPromptShown = true)))
+
+    @Test
+    fun `does not offer Live Updates when they are already on`() = assertFalse(live(allowed = true))
+
+    @Test
+    fun `does not offer Live Updates while notifications are blocked`() = assertFalse(live(notificationsEnabled = false))
+
+    @Test
+    fun `does not offer Live Updates without a running clock or with the notification off`() {
+        assertFalse(live(running = false))
+        assertFalse(live(settings = fresh.copy(clockNotification = false)))
+    }
+
+    @Test
+    fun `below Android 16 never offers, and never reads the API 36-only check`() {
+        for (sdk in 23..35) {
+            assertFalse(shouldAskClockLiveUpdates(true, fresh, sdk, true) { error("API 36 check called on $sdk") })
+        }
+    }
 }

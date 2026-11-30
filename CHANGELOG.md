@@ -70,6 +70,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
 - Resolving a clock left open overnight lets you pick the day it stopped; blocked clock notifications are flagged once.
 - The clock notification sits above silent notifications; on Android 16 it's a Live Update with a status-bar timer.
+- On Android 16, the first clock-in offers to turn on Live Updates; Settings › Clocking shows their status.
 - Four Modus themes (Operandi, Vivendi, and their Tinted variants), each with matching themed app icons.
 
 ### Changed
