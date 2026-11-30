@@ -456,6 +456,19 @@ val OrgTimestamp.cookieDays: Int?
     }
 
 /**
+ * When the warning/delay cookie uses hours (`-2h`, `--3h`), returns the whole
+ * hour count; null for day/week/month/year cookies or when no cookie is present.
+ * Unlike [cookieDays] (which rounds sub-day hour cookies down to 0 days for
+ * day-granularity Agenda buckets), reminders use this for exact hour delays.
+ */
+val OrgTimestamp.cookieHours: Int?
+    get() {
+        val m = COOKIE.matchEntire(warning?.trim() ?: return null) ?: return null
+        if (m.groupValues[3][0] != 'h') return null
+        return m.groupValues[2].toIntOrNull()
+    }
+
+/**
  * A double-dash cookie (`--2d`): on a repeating SCHEDULED, the delay holds back
  * only the stored occurrence, not the later repeats (a single dash delays every
  * repeat).

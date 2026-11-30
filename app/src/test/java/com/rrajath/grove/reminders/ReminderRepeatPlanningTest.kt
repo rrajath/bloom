@@ -184,4 +184,34 @@ class ReminderRepeatPlanningTest {
         )
         assertEquals(1, ReminderDigest.count(listOf(deadline), LocalDate.of(2026, 11, 3), zone))
     }
+
+    @Test
+    fun `single-dash hour delay shifts every repeat occurrence including across midnight`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 23:00 +1w -3h>")!!
+        // Nov 8 23:00 + 3h -> Nov 9 02:00, still ahead at Nov 9 00:30.
+        assertEquals(
+            millis(2026, 11, 9, 2),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 9, 0, 30), zone, applyDelay = true),
+        )
+        // After Nov 9 02:00 fires, next is Nov 15 23:00 + 3h -> Nov 16 02:00.
+        assertEquals(
+            millis(2026, 11, 16, 2),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 9, 2), zone, applyDelay = true),
+        )
+    }
+
+    @Test
+    fun `double-dash hour delay shifts only the stored occurrence, not later repeats`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 09:00 +1w --3h>")!!
+        // Stored occurrence (Nov 1 09:00) delayed by 3h -> Nov 1 12:00.
+        assertEquals(
+            millis(2026, 11, 1, 12),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 1, 10), zone, applyDelay = true),
+        )
+        // Once Nov 1 12:00 fires, the Nov 8 repeat is NOT delayed -> Nov 8 09:00.
+        assertEquals(
+            millis(2026, 11, 8, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 1, 12), zone, applyDelay = true),
+        )
+    }
 }

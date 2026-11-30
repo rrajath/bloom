@@ -41,7 +41,7 @@ A timestamp with a repeater (`+1w`, `++1d`, `.+1m`, `+2h`) reminds you on every 
 
 ### SCHEDULED delays
 
-A delay cookie on a SCHEDULED timestamp (`SCHEDULED: <2026-11-03 Tue 09:00 -2d>`) holds back both the reminder notification and the daily digest count until that many days after the date (Nov 5 in that example), matching Emacs and the Agenda. On a repeating SCHEDULED timestamp, a single dash (`-2d`) delays every occurrence, while a double dash (`--2d`) delays only the date written in the file. A `-Nd` cookie on a DEADLINE is an Agenda prewarning window rather than a delay, so DEADLINE notifications still fire on the deadline date itself.
+A delay cookie on a SCHEDULED timestamp (`-2d`, `-1w`, `-2h`, or double-dash `--2d`, `--2h`) holds back the reminder notification until the delay has passed (e.g. `SCHEDULED: <2026-11-03 Tue 09:00 -2d>` fires on Nov 5 at 9:00, and `-2h` fires on Nov 3 at 11:00). Day-or-longer delays also hold the task out of the daily digest until the delay passes, matching Emacs and the Agenda. On a repeating SCHEDULED timestamp, a single dash (`-2d`, `-2h`) delays every occurrence, while a double dash (`--2d`, `--2h`) delays only the date written in the file. A `-Nd` or `-Nh` cookie on a DEADLINE is an Agenda prewarning window rather than a delay, so DEADLINE notifications still fire on the deadline date itself.
 
 Tapping the notification body itself deep-links into the note in Read mode.
 

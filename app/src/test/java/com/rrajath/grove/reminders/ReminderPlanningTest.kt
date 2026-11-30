@@ -287,11 +287,48 @@ class ReminderPlanningTest {
 
     @Test
     fun `DEADLINE prewarning cookie is not treated as a delay`() {
-        val doc = OrgParser.parse("* TODO Report\nDEADLINE: <2026-11-10 Tue 17:00 -3d>\n")
-        val row = ReminderPlanning.desiredReminders("a.org", doc, nineAm, remindersEnabled = true, zone = zone).single()
+        val doc = OrgParser.parse(
+            "* TODO Report\nDEADLINE: <2026-11-10 Tue 17:00 -3d>\n" +
+                "* TODO Hourly warn\nDEADLINE: <2026-11-10 Tue 17:00 -2h>\n"
+        )
+        val result = ReminderPlanning.desiredReminders("a.org", doc, nineAm, remindersEnabled = true, zone = zone)
+            .associateBy { it.headingTitle }
+        val expected = LocalDateTime.of(2026, 11, 10, 17, 0).atZone(zone).toInstant().toEpochMilli()
+        assertEquals(expected, result.getValue("Report").triggerAtMillis)
+        assertEquals(expected, result.getValue("Hourly warn").triggerAtMillis)
+    }
+
+    @Test
+    fun `SCHEDULED hour delay cookies shift trigger by exact hours, including across midnight`() {
+        val doc = OrgParser.parse(
+            "* TODO Same day\nSCHEDULED: <2026-11-03 Tue 09:00 -2h>\n" +
+                "* TODO Cross midnight\nSCHEDULED: <2026-11-03 Tue 23:00 -3h>\n" +
+                "* TODO Double dash hour\nSCHEDULED: <2026-11-03 Tue 10:00 --4h>\n" +
+                "* TODO Untimed hour delay\nSCHEDULED: <2026-11-03 Tue -2h>\n"
+        )
+        val result = ReminderPlanning.desiredReminders(
+            "a.org", doc, nineAm, remindersEnabled = true, leadTime = ReminderLeadTime.MIN_15, zone = zone,
+        ).associateBy { it.headingTitle }
+
+        // 09:00 + 2h = 11:00, minus 15m lead = 10:45.
         assertEquals(
-            LocalDateTime.of(2026, 11, 10, 17, 0).atZone(zone).toInstant().toEpochMilli(),
-            row.triggerAtMillis,
+            LocalDateTime.of(2026, 11, 3, 10, 45).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Same day").triggerAtMillis,
+        )
+        // 23:00 + 3h = next day 02:00, minus 15m lead = 01:45.
+        assertEquals(
+            LocalDateTime.of(2026, 11, 4, 1, 45).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Cross midnight").triggerAtMillis,
+        )
+        // 10:00 + 4h = 14:00, minus 15m lead = 13:45.
+        assertEquals(
+            LocalDateTime.of(2026, 11, 3, 13, 45).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Double dash hour").triggerAtMillis,
+        )
+        // Date-only: default 09:00 + 2h = 11:00 (no lead-time shift for untimed).
+        assertEquals(
+            LocalDateTime.of(2026, 11, 3, 11, 0).atZone(zone).toInstant().toEpochMilli(),
+            result.getValue("Untimed hour delay").triggerAtMillis,
         )
     }
 }

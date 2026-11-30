@@ -5,6 +5,7 @@ import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.cookieDays
 import com.rrajath.grove.org.cookieFirstOnly
+import com.rrajath.grove.org.cookieHours
 import com.rrajath.grove.org.firstOccurrenceOnOrAfter
 import com.rrajath.grove.org.repeats
 import com.rrajath.grove.settings.ReminderLeadTime
@@ -19,20 +20,36 @@ import java.time.ZoneId
  */
 object ReminderPlanning {
 
-    private fun delayDays(ts: OrgTimestamp, applyDelay: Boolean): Long =
-        if (applyDelay) (ts.cookieDays ?: 0).coerceAtLeast(0).toLong() else 0L
+    private fun applyDelay(base: LocalDateTime, ts: OrgTimestamp, applyDelay: Boolean, zone: ZoneId): Instant {
+        if (!applyDelay) return base.atZone(zone).toInstant()
+        val hours = ts.cookieHours
+        if (hours != null) {
+            return base.atZone(zone).plusHours(hours.coerceAtLeast(0).toLong()).toInstant()
+        }
+        val days = (ts.cookieDays ?: 0).coerceAtLeast(0).toLong()
+        return base.plusDays(days).atZone(zone).toInstant()
+    }
+
+    /** Upper bound in whole days on how far a delay cookie can push an occurrence forward. */
+    private fun delayLookbackDays(ts: OrgTimestamp, applyDelay: Boolean): Long {
+        if (!applyDelay) return 0L
+        val hours = ts.cookieHours
+        if (hours != null) return ((hours.coerceAtLeast(0) + 23) / 24).toLong()
+        return (ts.cookieDays ?: 0).coerceAtLeast(0).toLong()
+    }
 
     /**
      * The trigger instant for [ts]: its own time-of-day if it has one, else
      * [defaultReminderTime] on its date (Settings › Reminders › "Send reminder
      * at", for date-only stamps). When [applyDelay] is true (only for SCHEDULED
      * timestamps — on a DEADLINE the `-Nd` cookie is an agenda prewarning, not
-     * a delay), a positive delay cookie shifts the trigger date forward by that
-     * many days before [leadTime] is applied. [leadTime] pulls that instant
-     * earlier (Settings › Reminders › "Notify me"), but only when [ts] carries
-     * its own time-of-day: a date-only stamp fires at [defaultReminderTime]
-     * exactly (or just feeds the digest), so shifting its trigger would only
-     * misplace which day it lands on for no benefit.
+     * a delay), a positive delay cookie shifts the trigger forward by that many
+     * hours (`-Nh`/`--Nh`) or days (`-Nd`/`-Nw`/`-Nm`/`-Ny`) before [leadTime]
+     * is applied. [leadTime] pulls that instant earlier (Settings › Reminders ›
+     * "Notify me"), but only when [ts] carries its own time-of-day: a date-only
+     * stamp fires at [defaultReminderTime] exactly (or just feeds the digest),
+     * so shifting its trigger would only misplace which day it lands on for no
+     * benefit.
      */
     fun triggerAtMillis(
         ts: OrgTimestamp,
@@ -41,9 +58,8 @@ object ReminderPlanning {
         leadTime: ReminderLeadTime = ReminderLeadTime.AT_TIME,
         applyDelay: Boolean = false,
     ): Long {
-        val date = ts.date.plusDays(delayDays(ts, applyDelay))
         val time = ts.time ?: defaultReminderTime
-        val base = LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli()
+        val base = applyDelay(LocalDateTime.of(ts.date, time), ts, applyDelay, zone).toEpochMilli()
         val offsetMillis = if (ts.time != null) leadTime.offsetMinutes * 60_000L else 0L
         return base - offsetMillis
     }
@@ -56,9 +72,9 @@ object ReminderPlanning {
      * on the date written in the file. A non-repeating stamp, or one whose own
      * trigger is still ahead, keeps its stored trigger.
      *
-     * When [applyDelay] is true (SCHEDULED), a single-dash delay (`-2d`) delays
-     * every repeat while a double-dash (`--2d`) delays only the stored occurrence,
-     * matching Emacs and the Agenda.
+     * When [applyDelay] is true (SCHEDULED), a single-dash delay (`-2d`, `-2h`)
+     * delays every repeat while a double-dash (`--2d`, `--2h`) delays only the
+     * stored occurrence, matching Emacs and the Agenda.
      */
     fun nextTriggerMillis(
         ts: OrgTimestamp,
@@ -71,7 +87,7 @@ object ReminderPlanning {
         val base = triggerAtMillis(ts, defaultReminderTime, zone, leadTime, applyDelay)
         if (!ts.repeats || base > afterMillis) return base
         val rep = ts.repeater!!
-        val repeatDelay = if (applyDelay && !ts.cookieFirstOnly) delayDays(ts, applyDelay = true) else 0L
+        val repeatDelay = if (applyDelay && !ts.cookieFirstOnly) delayLookbackDays(ts, applyDelay = true) else 0L
         if (rep.unit == 'h') {
             // Hourly repeats step the full date-time; a stamp with no time has no hour to step.
             if (ts.time == null) return base
