@@ -89,4 +89,24 @@ class LineEndingFileStoreTest {
         s.write("a.org", s.read("a.org") + "* Two\n")
         assertFalse('\r' in onDisk("a.org"))
     }
+
+    @Test
+    fun `a byte-order mark is hidden from readers and kept on write`() = runTest {
+        tmp.newFile("b.org").writeText("\uFEFF* First heading\r\nbody\r\n")
+        val store = store()
+        val text = store.read("b.org")
+        assertEquals("* First heading\nbody\n", text)
+        assertEquals("First heading", OrgParser.parse(text).headlines.single().title)
+        store.write("b.org", text.replace("body", "edited"))
+        assertEquals("\uFEFF* First heading\r\nedited\r\n", onDisk("b.org"))
+    }
+
+    @Test
+    fun `a file without a byte-order mark never gains one`() = runTest {
+        tmp.newFile("c.org").writeText("* Plain\n")
+        val store = store()
+        store.read("c.org")
+        store.write("c.org", "\uFEFF* Plain\n")
+        assertEquals("* Plain\n", onDisk("c.org"))
+    }
 }

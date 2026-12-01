@@ -91,6 +91,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Bloom no longer crashes when saving a notebook that a sync renamed or deleted while it was open.
 - A notebook deleted here but changed on another device now shows a conflict banner to restore or discard it.
 - Deleting, moving, archiving, or refiling a file's last note no longer strips the file's final newline.
+- Notebooks saved with a byte-order mark (Windows Notepad) now show their first heading and keep the mark.
 
 ## [1.17.0] - 2026-11-27
 
