@@ -1958,4 +1958,28 @@ class OrgMutationsTest {
         assertEquals("FILE", reparsed.fileId)
         assertEquals("My Title", reparsed.fileTitle)
     }
+
+    @Test
+    fun `deleting the last subtree keeps the file's final newline`() {
+        val d = OrgParser.parse("#+TITLE: T\n\n* A\nbody a\n* B\nbody b\n")
+        assertEquals("#+TITLE: T\n\n* A\nbody a\n", OrgMutations.deleteSubtree(d, d.headlines.last()))
+        // No final newline: the line above keeps its own, as org-cut-subtree leaves it.
+        val bare = OrgParser.parse("* A\nbody a\n\n* B\nbody b")
+        assertEquals("* A\nbody a\n\n", OrgMutations.deleteSubtree(bare, bare.headlines.last()))
+    }
+
+    @Test
+    fun `moving the last subtree keeps the final newline at the end`() {
+        val d = OrgParser.parse("* A\nbody a\n* B\nbody b\n")
+        assertEquals("* B\nbody b\n* A\nbody a\n", OrgMutations.moveSubtree(d, d.headlines.last(), -1)!!.first)
+        assertEquals("* B\nbody b\n* A\nbody a\n", OrgMutations.moveSubtree(d, d.headlines.first(), 1)!!.first)
+    }
+
+    @Test
+    fun `lifting the last subtree keeps the final newline`() {
+        val d = OrgParser.parse("* A\nbody a\n* B\nbody b\n")
+        val lifted = OrgMutations.liftSubtrees(d, setOf(d.headlines.last().lineIndex))
+        assertEquals("* A\nbody a\n", lifted.doc.text)
+        assertEquals(listOf("* B\nbody b"), lifted.subtrees.map { it.trimEnd('\n') })
+    }
 }

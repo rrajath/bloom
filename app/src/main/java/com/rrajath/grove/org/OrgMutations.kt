@@ -695,8 +695,24 @@ object OrgMutations {
 
     fun deleteSubtree(doc: OrgDocument, h: OrgHeadline): String {
         val lines = doc.lines.toMutableList()
-        repeat(doc.subtreeEndLine(h) - h.lineIndex) { lines.removeAt(h.lineIndex) }
+        val end = ownedEnd(doc, h)
+        repeat(end - h.lineIndex) { lines.removeAt(h.lineIndex) }
+        if (end == doc.lines.size && h.lineIndex > 0) lines.add("")
         return lines.joinToString("\n")
+    }
+
+    /**
+     * [OrgDocument.subtreeEndLine], minus the file's final newline. For the last
+     * subtree of a file that ends in a newline, the parse's last "line" is the
+     * empty string after it: the file's terminator, which no heading owns. A
+     * delete or move that took it along would leave the file without a final
+     * newline, or move the newline into the middle of the file. In a file
+     * without one, the last subtree runs to the end, and removing it must leave
+     * the line above it terminated, as `org-cut-subtree` does.
+     */
+    private fun ownedEnd(doc: OrgDocument, h: OrgHeadline): Int {
+        val end = doc.subtreeEndLine(h)
+        return if (end == doc.lines.size && end - 1 > h.lineIndex && doc.lines.last().isEmpty()) end - 1 else end
     }
 
     /**
@@ -739,8 +755,8 @@ object OrgMutations {
 
         val (first, second) = if (other.lineIndex < h.lineIndex) other to h else h to other
         val lines = doc.lines
-        val firstEnd = doc.subtreeEndLine(first)
-        val secondEnd = doc.subtreeEndLine(second)
+        val firstEnd = ownedEnd(doc, first)
+        val secondEnd = ownedEnd(doc, second)
         val rebuilt = lines.subList(0, first.lineIndex) +
                 lines.subList(second.lineIndex, secondEnd) +
                 lines.subList(firstEnd, second.lineIndex) +
@@ -828,7 +844,7 @@ object OrgMutations {
                 }
                 StructureOp.DELETE -> {
                     val start = h.lineIndex
-                    val end = cur.subtreeEndLine(h)
+                    val end = ownedEnd(cur, h)
                     deleteSubtree(cur, h) to { l: Int ->
                         when {
                             l < start -> l
@@ -919,8 +935,11 @@ object OrgMutations {
 
     fun liftSubtrees(doc: OrgDocument, lines: Set<Int>): LiftedSubtrees {
         val roots = selectedRoots(doc, lines)
-        val ranges = roots.map { it.lineIndex until doc.subtreeEndLine(it) }
-        val kept = doc.lines.filterIndexed { i, _ -> ranges.none { i in it } }
+        val ranges = roots.map { it.lineIndex until ownedEnd(doc, it) }
+        val kept = doc.lines.filterIndexed { i, _ -> ranges.none { i in it } }.let { kept ->
+            // As in deleteSubtree: the line above a lifted unterminated last subtree keeps its terminator.
+            if (ranges.any { it.last == doc.lines.size - 1 && it.first > 0 }) kept + "" else kept
+        }
         return LiftedSubtrees(
             doc = OrgParser.parse(kept.joinToString("\n"), doc.keywords),
             subtrees = roots.map { subtreeText(doc, it) },
@@ -1052,9 +1071,9 @@ object OrgMutations {
         val first = if (other.lineIndex < h.lineIndex) other else h
         val second = if (other.lineIndex < h.lineIndex) h else other
         val f = first.lineIndex
-        val fe = doc.subtreeEndLine(first)
+        val fe = ownedEnd(doc, first)
         val s = second.lineIndex
-        val se = doc.subtreeEndLine(second)
+        val se = ownedEnd(doc, second)
         val (text, _) = moveSubtree(doc, h, delta) ?: return null
         // The swap rebuilds [f, se) as second ++ gap ++ first.
         return text to { l: Int ->
