@@ -24,6 +24,8 @@ import com.rrajath.grove.ui.capture.CaptureViewModel
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -101,6 +103,9 @@ class CaptureProcessDeathTest {
 
     @After
     fun tearDown() {
+        // Real dispatchers: stop the view model's work before its database closes,
+        // or a write still in flight throws into the next test's runTest.
+        viewModel.viewModelScope.cancel()
         database.close()
     }
 

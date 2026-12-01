@@ -2,6 +2,7 @@ package com.rrajath.grove
 
 import android.content.res.Configuration
 import android.view.View
+import androidx.core.os.ConfigurationCompat
 import com.rrajath.grove.ui.theme.isNightMode
 
 /**
@@ -14,7 +15,7 @@ internal data class SurfaceConfig(val night: Boolean, val locales: String, val r
     companion object {
         fun of(config: Configuration) = SurfaceConfig(
             night = config.isNightMode(),
-            locales = config.locales.toLanguageTags(),
+            locales = ConfigurationCompat.getLocales(config).toLanguageTags(),
             rtl = config.layoutDirection == View.LAYOUT_DIRECTION_RTL,
         )
     }

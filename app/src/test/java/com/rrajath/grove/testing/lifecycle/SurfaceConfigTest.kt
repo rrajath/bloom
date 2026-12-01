@@ -18,7 +18,7 @@ import java.util.Locale
  * [SurfaceConfig] is what decides they need a redraw.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = android.app.Application::class, sdk = [34])
 class SurfaceConfigTest {
 
     private fun config(

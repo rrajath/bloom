@@ -72,8 +72,8 @@ fi
 if [ -z "${JAVA_HOME:-}" ] && [ -d "/Applications/Android Studio.app/Contents/jbr/Contents/Home" ]; then
   export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 fi
-echo "Running unit tests (./gradlew test)..."
-./gradlew test || die "unit tests failed; fix them before releasing"
+echo "Running unit tests, slow ones included (./gradlew test -Pgrove.slowTests=true)..."
+./gradlew test -Pgrove.slowTests=true || die "unit tests failed; fix them before releasing"
 
 # The baseline profile is a checked-in source file (so F-Droid's rebuild matches);
 # it only stays useful if it's regenerated as the code changes, so every release

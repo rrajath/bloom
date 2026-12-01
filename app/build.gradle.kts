@@ -260,6 +260,9 @@ android {
             all {
                 it.systemProperty("user.language", "en")
                 it.systemProperty("user.country", "US")
+                // Slow, opt-in tests (e.g. the 2k-file cold re-index): -Pgrove.slowTests=true.
+                // release.sh turns them on.
+                it.systemProperty("grove.slowTests", providers.gradleProperty("grove.slowTests").getOrElse("false"))
                 // CI logs are the only record of a CI-only failure: print the
                 // message, cause chain and stack, not just "AssertionError at :67".
                 it.testLogging {
