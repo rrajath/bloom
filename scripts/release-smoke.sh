@@ -71,7 +71,24 @@ else
   fi
   SERIAL="$(running_emulators | head -n1)"
 fi
-echo "Smoke gate device: $SERIAL (Android $("$ADB" -s "$SERIAL" shell getprop ro.build.version.release | tr -d '\r'), API $("$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r'))"
+
+# `adb devices` can list a frozen emulator as "device" while every `adb shell`
+# hangs forever; fail fast instead of stalling the release.
+adb_responds() {
+  "$ADB" -s "$1" shell echo ok >"$OUT/ping" 2>/dev/null &
+  local pid=$! waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 1; waited=$((waited + 1))
+    if [ "$waited" -ge 15 ]; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; return 1; fi
+  done
+  wait "$pid" && grep -q ok "$OUT/ping"
+}
+adb_responds "$SERIAL" || die "$SERIAL is listed by adb but its shell does not respond within 15s; restart the emulator (cold boot)"
+
+API="$("$ADB" -s "$SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')"
+# Maestro's on-device driver needs API 24+.
+[ "$API" -ge 24 ] 2>/dev/null || die "$SERIAL runs API '$API'; Maestro needs API 24 or newer"
+echo "Smoke gate device: $SERIAL (API $API)"
 
 START=$(date +%s)
 
