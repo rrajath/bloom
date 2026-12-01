@@ -1264,6 +1264,20 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
+    fun `setState after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("projects.org")
+        val target = headline(vm, "Backlog")
+        store.delete("projects.org")
+
+        vm.setState(target, "DONE")
+        advanceTimeBy(1000)
+
+        assertFalse(store.exists("projects.org"))
+        assertEquals(UiText.res(R.string.outline_edit_file_gone), vm.toast.value?.message)
+    }
+
+    @Test
     fun `undo of a refile refuses when the destination file changed since`() = runTest {
         TestVaultSeeder.index(db, store)
         val vm = loaded("projects.org")

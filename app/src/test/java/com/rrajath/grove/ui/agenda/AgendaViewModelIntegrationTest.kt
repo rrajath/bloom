@@ -553,6 +553,21 @@ class AgendaViewModelIntegrationTest {
     }
 
     @Test
+    fun `markDone after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        store.delete(row.fileName)
+
+        vm.markDone(row.fileName, row.lineIndex)
+        advanceTimeBy(1000)
+
+        assertFalse(store.exists(row.fileName))
+    }
+
+    @Test
     fun `undo refuses when the file changed since markDone`() = runTest {
         TestVaultSeeder.index(db, store)
         advanceUntilIdle()

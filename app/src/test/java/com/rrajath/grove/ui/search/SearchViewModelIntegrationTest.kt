@@ -425,6 +425,20 @@ class SearchViewModelIntegrationTest {
     // --- vault write lock ---
 
     @Test
+    fun `markDone after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+        store.delete("projects.org")
+
+        vm.markDone("projects.org", line)
+        advanceUntilIdle()
+
+        assertFalse(store.exists("projects.org"))
+    }
+
+    @Test
     fun `markDone waits for the vault write lock`() = runTest {
         TestVaultSeeder.index(db, store)
         advanceUntilIdle()

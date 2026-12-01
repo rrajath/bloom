@@ -1377,7 +1377,10 @@ class DocumentViewModel(
                         runMutation(asked, followLines, block)
                     } else {
                         vault.withWriteLock {
-                            if (diskMovedOn(vault, asked.fileName)) {
+                            if (vault.revision(asked.fileName) == null && pending?.fileName != asked.fileName) {
+                                // Deleted or renamed elsewhere (a sync): saving would bring the old file back.
+                                showToast(UiText.res(R.string.outline_edit_file_gone))
+                            } else if (diskMovedOn(vault, asked.fileName)) {
                                 showToast(UiText.res(R.string.outline_edit_stale))
                             } else {
                                 val before = undoSnapshot

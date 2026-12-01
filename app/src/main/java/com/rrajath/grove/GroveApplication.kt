@@ -443,21 +443,10 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    private suspend fun applyAttachToFile(done: com.rrajath.grove.attach.AttachDone): UiText? {
-        val request = done.request
-        val result = done.result as? com.rrajath.grove.attach.ImportResult.Success ?: return null
-        // 6.7: a copy finished after its editor closed and the owner heading was gone.
-        val keptNotFound = UiText.res(R.string.attach_kept_heading_missing)
-        val v = vault.value ?: return keptNotFound
-        val edit = v.withWriteLock {
-            val doc = v.open(request.orgFile) ?: return keptNotFound
-            com.rrajath.grove.attach.appendAttachmentLinksToFile(
-                doc.text, request.owner, request.newId, result.names, request.autoTag,
-            )?.also { v.save(request.orgFile, it.text) }
-        } ?: return keptNotFound
-        syncManager.requestReindex(request.orgFile, edit.text, "attach")
-        return com.rrajath.grove.attach.successMessage(request, result)
-    }
+    private suspend fun applyAttachToFile(done: com.rrajath.grove.attach.AttachDone): UiText? =
+        com.rrajath.grove.attach.applyAttachDoneToFile(vault.value, done) { file, text ->
+            syncManager.requestReindex(file, text, "attach")
+        }
 
     /** Today's daily note, warmed when the drawer opens so Dailies renders at once. */
     val dailyNoteLookup: com.rrajath.grove.dailies.DailyNoteLookup by lazy {

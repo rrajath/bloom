@@ -86,6 +86,8 @@ re-uploads the APKs to the existing release instead of failing.
 - Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.
 - Capture, sharing, Search actions, and notebook changes no longer drop an edit made to the same file at that moment.
 - Undo no longer overwrites a file that changed since the action; it says the file changed instead.
+- Deleting a note after its file synced no longer deletes a different heading; it refuses if the note changed.
+- Editing in Outline or Read no longer brings back a notebook that a sync deleted or renamed.
 
 ## [1.17.0] - 2026-11-27
 

@@ -98,7 +98,7 @@ Every path that writes a vault `.org` file:
 - Agenda and Search actions, including auto-archive
 - Clock in, out, cancel and undo (`clock/ClockService.kt`, `ui/AppViewModel.kt`)
 - Reminder Done and Reschedule, Ledger widget actions, widget quick add
-- Background attachment linking (`GroveApplication.applyAttachToFile`)
+- Background attachment linking (`attach/AttachmentCopyManager.kt` `applyAttachDoneToFile`)
 - Sync conflict resolution (`sync/SyncManager.kt`, which receives the lock as `withVaultWriteLock` because it writes through `FileStore` directly)
 
 ## What the lock does not cover
@@ -121,6 +121,8 @@ The guard: `CaptureInserter.Insertion.entryLines` records the exact lines the dr
 
 The general rule: anything remembered from an earlier write (a line number, a span, a revision) must be verified against the text read under the lock before it is used to change the file.
 
+The editor follows the same rule for Delete. It records the file lines it owns (`EditorUiState.ownedLines`) at load and after every save. If the file changed since (a sync added a heading above the note), Delete removes those lines wherever they still match (`findLines` in `org/LineMatch.kt`, shared with capture) instead of whatever heading now sits on the old line number. If the note's own lines changed too, Delete refuses with "This note changed in the file, so it wasn't deleted".
+
 ### Writers outside Bloom: guarded undo
 
 The lock lives in Bloom's process. Syncthing writing a pulled file, or any other app writing the vault folder, does not know about it.
@@ -141,9 +143,12 @@ This is the same idea the clock undo already used with `Vault.revision(fileName)
 
 ### Structural operations and late saves
 
-Creating, renaming, moving and deleting notebooks take the lock, so they never interleave with a save halfway through. They do not stop a save that was aimed at the old path and runs after the rename: `Vault.save` creates a missing file, so the late save recreates the old notebook next to the renamed one.
+Creating, renaming, moving and deleting notebooks take the lock, so they never interleave with a save halfway through. The lock does not stop a save aimed at the old path that runs after the rename or delete, and `Vault.save` creates a missing file. So every path decides on its own what a vanished file means:
 
-This is a known open issue (follow-up 2 in `internal/testing-overhaul/write-paths.md`). Until it is fixed, a screen that holds a file name across suspensions should be prepared for that file to have moved.
+- **Edit paths refuse.** The Editor, Outline and Read, the Agenda, Search, reminder actions and the widgets re-read the file under the lock and stop when it is gone. The Editor flags the file as stale and asks; Outline and Read drop the edit with "This notebook was deleted or moved elsewhere". Without this, an edit made on a screen opened before a sync deleted or renamed the notebook would bring the old file back with everything the screen still showed.
+- **Create paths create.** Capture, widget quick add and the share sheet create their configured target file when it is missing. A capture template that still points at `inbox.org` after the user renamed it makes a new `inbox.org`; that is the template's setting, not a late save.
+
+Example: the user has `projects.org` open in Outline on the phone and renames it to `work.org` on the laptop. Syncthing applies the rename. The user then marks a task done on the phone. The edit is dropped with the message, and the vault keeps only `work.org`.
 
 ## Rules for write paths
 
@@ -210,6 +215,7 @@ Draft removal is covered in `CaptureInserterTest` and `CaptureViewModelIntegrati
 | The lock | `app/src/main/java/com/rrajath/grove/vault/Vault.kt` (`withWriteLock`) |
 | Guarded undo | `app/src/main/java/com/rrajath/grove/vault/UndoRestore.kt` (`UndoFile`, `restoreUnchanged`, `undoFilesNow`) |
 | Draft verification | `app/src/main/java/com/rrajath/grove/capture/CaptureInserter.kt` (`Insertion.entryLines`, `removeInsertion`) |
+| Finding remembered lines | `app/src/main/java/com/rrajath/grove/org/LineMatch.kt` (`findLines`), used by capture drafts and editor Delete |
 | Lock injected into sync | `app/src/main/java/com/rrajath/grove/sync/SyncManager.kt` (`withVaultWriteLock`) |
 | Lock test helper | `app/src/test/java/com/rrajath/grove/testing/support/VaultLockAssertions.kt` |
 | Write path audit | `internal/testing-overhaul/write-paths.md` (local only) |

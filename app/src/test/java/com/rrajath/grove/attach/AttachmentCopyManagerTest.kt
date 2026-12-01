@@ -1,6 +1,10 @@
 package com.rrajath.grove.attach
 
 import com.rrajath.grove.testing.support.english
+import kotlinx.coroutines.launch
+import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
+import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.vault.JvmFileStore
 import java.io.ByteArrayInputStream
@@ -160,6 +164,35 @@ class AttachmentCopyManagerTest {
         val owner = AttachOwner.Heading(9, listOf("renamed"), "X1", null)
         val edit = appendAttachmentLinksToFile(text, owner, "IGNORED", listOf("a.jpg"), "ATTACH")!!
         assertEquals("* A  :ATTACH:\n:PROPERTIES:\n:ID: X1\n:END:\nbody\n[[attachment:a.jpg]]\n* B\n", edit.text)
+    }
+
+    @Test
+    fun `file fallback writes the links on disk under the vault write lock and reindexes`() = runTest {
+        val store = FakeFileStore(mapOf("travel.org" to "* Kyoto\n** Lunch\nTiny soba place.\n"))
+        val vault = Vault(store, parseDispatcher = StandardTestDispatcher(testScheduler))
+        val owner = AttachOwner.Heading(1, listOf("Kyoto", "Lunch"), null, null)
+        val done = AttachDone(request("a.pdf").copy(owner = owner), ImportResult.Success(listOf("a.pdf"), emptySet()))
+        val reindexed = mutableListOf<String>()
+        var toast: UiText? = null
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) {
+            launch { toast = applyAttachDoneToFile(vault, done) { file, _ -> reindexed += file } }
+        }
+
+        assertTrue(store.read("travel.org").contains("[[attachment:a.pdf]]"))
+        assertEquals(listOf("travel.org"), reindexed)
+        assertEquals("Attached to Lunch", toast?.english())
+    }
+
+    @Test
+    fun `file fallback keeps the files but writes nothing when the org file is gone`() = runTest {
+        val store = FakeFileStore(emptyMap())
+        val done = AttachDone(request("a.pdf"), ImportResult.Success(listOf("a.pdf"), emptySet()))
+
+        val toast = applyAttachDoneToFile(Vault(store), done) { _, _ -> error("nothing to reindex") }
+
+        assertEquals(UiText.res(com.rrajath.grove.R.string.attach_kept_heading_missing), toast)
+        assertTrue(store.snapshot().isEmpty())
     }
 
     @Test
