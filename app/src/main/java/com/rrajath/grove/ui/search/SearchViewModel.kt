@@ -288,8 +288,8 @@ class SearchViewModel(
     private var eventId = 0L
     private var undoSnapshot: List<UndoFile>? = null
 
-    private fun showSnack(message: UiText) {
-        val s = OutlineSnack(message, ++eventId)
+    private fun showSnack(message: UiText, undoable: Boolean = true) {
+        val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
         viewModelScope.launch {
             delay(4200)
@@ -308,7 +308,7 @@ class SearchViewModel(
             val rewrites = vault.withWriteLock {
                 val rewrites = vault.rewritesFor(snap.map { it.fileName to it.before })
                 rewrites.takeIf { vault.restoreUnchanged(snap) }
-            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed))
+            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed), undoable = false)
             snap.forEach { sync.requestReindex(it.fileName, it.before, "search undo") }
             attachFollow.filesRewritten(rewrites, FollowAction.Undone)
         }
@@ -482,7 +482,7 @@ class SearchViewModel(
     private fun resultHeadline(fileName: String, doc: OrgDocument, lineIndex: Int, title: String): OrgHeadline? =
         doc.relocateHeadline(lineIndex, title) ?: run {
             sync.requestReindex(fileName, doc.text, "search result out of date")
-            showSnack(UiText.res(R.string.row_changed_not_applied))
+            showSnack(UiText.res(R.string.row_changed_not_applied), undoable = false)
             null
         }
 

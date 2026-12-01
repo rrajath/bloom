@@ -609,6 +609,7 @@ class AgendaViewModelIntegrationTest {
         val doc = OrgParser.parse(store.read("agenda.org"))
         assertEquals("TODO", doc.headlines.single { it.title == "Synced from the laptop" }.keyword)
         assertEquals("DONE", doc.headlines.single { it.title == "Renew the domain" }.keyword)
+        assertTrue(vm.snack.value!!.undoable)
     }
 
     @Test
@@ -627,6 +628,7 @@ class AgendaViewModelIntegrationTest {
 
         assertEquals(synced, store.read("agenda.org"))
         assertEquals(UiText.res(R.string.row_changed_not_applied), vm.snack.value?.message)
+        assertFalse("nothing to undo, so no UNDO", vm.snack.value!!.undoable)
         assertTrue(sync.reindexCalls.any { it.fileName == "agenda.org" && it.text == synced })
     }
 }

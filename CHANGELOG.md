@@ -95,6 +95,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first.
 - Discarding a capture aimed at a date tree also removes the empty date headings it created.
 - Agenda, Search and Ledger widget actions no longer change the wrong note after a sync shifts the file.
+- Notices in Agenda, Search and the editor no longer offer an Undo that would revert an earlier action.
 
 ## [1.17.0] - 2026-11-27
 

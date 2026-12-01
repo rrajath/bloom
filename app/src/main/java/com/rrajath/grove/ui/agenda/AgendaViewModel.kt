@@ -595,7 +595,7 @@ class AgendaViewModel(
     private fun rowHeadline(fileName: String, doc: OrgDocument, lineIndex: Int, title: String): OrgHeadline? =
         doc.relocateHeadline(lineIndex, title) ?: run {
             sync.requestReindex(fileName, doc.text, "agenda row out of date")
-            showSnack(UiText.res(R.string.row_changed_not_applied))
+            showSnack(UiText.res(R.string.row_changed_not_applied), undoable = false)
             null
         }
 
@@ -751,7 +751,8 @@ class AgendaViewModel(
                 null
             }
             // A NotFound row went stale; the next index pass redraws the agenda.
-            ClockActions.message(if (open != null) ClockAction.OUT else ClockAction.IN, result, minutes)?.let(::showSnack)
+            ClockActions.message(if (open != null) ClockAction.OUT else ClockAction.IN, result, minutes)
+                ?.let { showSnack(it, undoable = result is ClockResult.Done) }
         }
     }
 
@@ -774,7 +775,7 @@ class AgendaViewModel(
                 }
                 vault.save(fileName, newText)
                 sync.requestReindex(fileName, newText, "agenda note added")
-                showSnack(UiText.res(R.string.agenda_snack_note_added))
+                showSnack(UiText.res(R.string.agenda_snack_note_added), undoable = false)
             }
         }
     }
@@ -789,15 +790,15 @@ class AgendaViewModel(
             vault.withWriteLock {
                 val rewrites = vault.rewritesFor(snaps.map { it.fileName to it.before })
                 // Refused when a file changed since the action: restoring would drop that change.
-                if (!vault.restoreUnchanged(snaps)) return@launch showSnack(UiText.res(R.string.undo_file_changed))
+                if (!vault.restoreUnchanged(snaps)) return@launch showSnack(UiText.res(R.string.undo_file_changed), undoable = false)
                 snaps.forEach { sync.requestReindex(it.fileName, it.before, "agenda undo") }
                 attachFollow.filesRewritten(rewrites, FollowAction.Undone)
             }
         }
     }
 
-    private fun showSnack(message: UiText) {
-        val s = OutlineSnack(message, ++eventId)
+    private fun showSnack(message: UiText, undoable: Boolean = true) {
+        val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
         viewModelScope.launch {
             delay(4200)

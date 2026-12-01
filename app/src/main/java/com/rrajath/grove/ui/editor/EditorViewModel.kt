@@ -284,8 +284,8 @@ class EditorViewModel(
         }
     }
 
-    private fun showSnack(message: UiText) {
-        val s = OutlineSnack(message, ++eventId)
+    private fun showSnack(message: UiText, undoable: Boolean = true) {
+        val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
         viewModelScope.launch {
             delay(4200)
@@ -304,7 +304,7 @@ class EditorViewModel(
             val (rewrites, revision) = vault.withWriteLock {
                 val rewrites = vault.rewritesFor(snap.files.map { it.fileName to it.before })
                 if (!vault.restoreUnchanged(snap.files)) null else rewrites to vault.revision(snap.fileName)
-            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed))
+            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed), undoable = false)
             snap.files.forEach { sync.requestReindex(it.fileName, it.before, "note undo") }
             attachFollow.filesRewritten(rewrites, FollowAction.Undone)
             _state.update {
@@ -1194,7 +1194,7 @@ class EditorViewModel(
                 doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n").also { vault.save(s.fileName, it) }
             }
             if (refused) {
-                showSnack(UiText.res(R.string.editor_delete_note_changed))
+                showSnack(UiText.res(R.string.editor_delete_note_changed), undoable = false)
                 onRefused()
                 return@launch
             }
@@ -1320,7 +1320,7 @@ class EditorViewModel(
     fun linkPickerPickNotebook(fileName: String) {
         viewModelScope.launch {
             val doc = vaultFlow.value?.open(fileName) ?: run {
-                showSnack(UiText.res(R.string.location_open_failed, fileName.removeSuffix(".org")))
+                showSnack(UiText.res(R.string.location_open_failed, fileName.removeSuffix(".org")), undoable = false)
                 return@launch
             }
             _linkPicker.update {
@@ -1358,7 +1358,7 @@ class EditorViewModel(
         val cur = _linkPicker.value
         val doc = cur?.takeIf { it.pickedFile == item.fileName }?.pickedDoc ?: vault.open(item.fileName)
         if (doc == null) {
-            showSnack(UiText.res(R.string.location_open_failed, item.fileName.removeSuffix(".org")))
+            showSnack(UiText.res(R.string.location_open_failed, item.fileName.removeSuffix(".org")), undoable = false)
             return LinkPickerSearchOutcome.Failed
         }
         return when (item) {
@@ -1370,7 +1370,7 @@ class EditorViewModel(
             }
             is LinkHeadingHit -> {
                 val heading = doc.headlineAtLine(item.lineIndex) ?: run {
-                    showSnack(UiText.res(R.string.editor_link_heading_gone))
+                    showSnack(UiText.res(R.string.editor_link_heading_gone), undoable = false)
                     return LinkPickerSearchOutcome.Failed
                 }
                 if (doc.hasDescendants(heading)) {

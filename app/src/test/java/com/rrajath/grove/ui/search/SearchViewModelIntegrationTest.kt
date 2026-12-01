@@ -515,5 +515,6 @@ class SearchViewModelIntegrationTest {
 
         assertEquals(synced, store.read("projects.org"))
         assertEquals(UiText.res(R.string.row_changed_not_applied), vm.snack.value?.message)
+        assertFalse("nothing to undo, so no UNDO", vm.snack.value!!.undoable)
     }
 }

@@ -157,7 +157,7 @@ class AppViewModel(
 
     private fun clockDone(action: ClockAction, result: ClockResult, minutes: Int?) {
         clockUndo = (result as? ClockResult.Done)?.writes.orEmpty()
-        ClockActions.message(action, result, minutes)?.let(::showClockSnack)
+        ClockActions.message(action, result, minutes)?.let { showClockSnack(it, undoable = result is ClockResult.Done) }
     }
 
     /**
@@ -179,12 +179,12 @@ class AppViewModel(
                 }
                 true
             }
-            if (!restored) ClockActions.message(ClockAction.OUT, ClockResult.NotFound)?.let(::showClockSnack)
+            if (!restored) ClockActions.message(ClockAction.OUT, ClockResult.NotFound)?.let { showClockSnack(it, undoable = false) }
         }
     }
 
-    private fun showClockSnack(message: UiText) {
-        val snack = OutlineSnack(message, ++clockSnackId)
+    private fun showClockSnack(message: UiText, undoable: Boolean = true) {
+        val snack = OutlineSnack(message, ++clockSnackId, undoable)
         _clockSnack.value = snack
         viewModelScope.launch {
             delay(4200)

@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -169,6 +171,9 @@ fun GroveToast(
 /**
  * Bottom undo snackbar for structural ops (design spec: ink bg, 12dp radius,
  * 14dp side margins, UNDO in bold accent, ~4.2s; ViewModel owns the timer).
+ * A snack that isn't [OutlineSnack.undoable] (a refusal or a plain notice
+ * on a screen whose feedback all comes through here) shows no UNDO, and a tap
+ * on it does nothing: Undo there would revert some earlier action instead.
  */
 @Composable
 fun GroveUndoSnackbar(
@@ -178,7 +183,11 @@ fun GroveUndoSnackbar(
 ) {
     val c = MaterialTheme.grove
     var lastMessage by remember { mutableStateOf<UiText>(UiText.raw("")) }
-    snack?.let { lastMessage = it.message }
+    var lastUndoable by remember { mutableStateOf(true) }
+    snack?.let {
+        lastMessage = it.message
+        lastUndoable = it.undoable
+    }
     AnimatedVisibility(
         visible = snack != null,
         enter = fadeIn() + slideInVertically { it / 2 },
@@ -193,8 +202,12 @@ fun GroveUndoSnackbar(
                 .background(c.ink)
                 // The whole bar intercepts taps (and triggers undo), not just the
                 // "UNDO" glyph; otherwise a tap that misses the small text falls
-                // through to the list item rendered underneath this overlay.
-                .clickable(onClick = onUndo)
+                // through to the list item rendered underneath this overlay. A
+                // snack with nothing to undo still swallows the tap, for the same reason.
+                .then(
+                    if (lastUndoable) Modifier.clickable(onClick = onUndo)
+                    else Modifier.pointerInput(Unit) { detectTapGestures { } },
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -203,12 +216,14 @@ fun GroveUndoSnackbar(
                 fontFamily = PlexSans, fontSize = 13.5.sp, color = c.bg,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                stringResource(R.string.action_undo).uppercaseForUi(),
-                fontFamily = PlexSans, fontWeight = FontWeight.Bold,
-                fontSize = 13.sp, color = c.accent,
-            )
+            if (lastUndoable) {
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.action_undo).uppercaseForUi(),
+                    fontFamily = PlexSans, fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp, color = c.accent,
+                )
+            }
         }
     }
 }
