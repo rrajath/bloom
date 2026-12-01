@@ -226,7 +226,7 @@ fun AgendaScreen(
                     state = state,
                     onOpenNote = onOpenNote,
                     onToggleDone = { row ->
-                        if (row.keyword != null) viewModel.toggleDone(row.fileName, row.lineIndex)
+                        if (row.keyword != null) viewModel.toggleDone(row.fileName, row.lineIndex, row.title)
                         else viewModel.advanceRepeater(row)
                     },
                     onToggleOverdue = viewModel::toggleOverdue,
@@ -266,7 +266,7 @@ fun AgendaScreen(
             focus = req.target,
             onDismiss = { datePickerRequest = null },
             onConfirm = { sched, dead, active ->
-                viewModel.setPlanningDates(req.fileName, req.lineIndex, sched, dead, active)
+                viewModel.setPlanningDates(req.fileName, req.lineIndex, req.title, sched, dead, active)
                 datePickerRequest = null
             },
         )
@@ -277,7 +277,7 @@ fun AgendaScreen(
             title = row.title,
             onDismiss = { noteDialogFor = null },
             onConfirm = { note ->
-                viewModel.addNote(row.fileName, row.lineIndex, note)
+                viewModel.addNote(row.fileName, row.lineIndex, row.title, note)
                 noteDialogFor = null
             },
         )

@@ -46,7 +46,7 @@ import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.vault.factory
-import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.ui.vault.relocateHeadline
 import com.rrajath.grove.vault.restoreUnchanged
 import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
@@ -437,8 +437,8 @@ class SearchViewModel(
      * files, so (unlike the Outline's single open document) the target file is
      * opened and saved on demand, the way Agenda's row swipes do.
      */
-    fun setState(fileName: String, lineIndex: Int, keyword: String?) {
-        viewModelScope.launch { applyState(fileName, lineIndex) { _, _ -> keyword } }
+    fun setState(fileName: String, lineIndex: Int, title: String, keyword: String?) {
+        viewModelScope.launch { applyState(fileName, lineIndex, title) { _, _ -> keyword } }
     }
 
     /**
@@ -448,9 +448,9 @@ class SearchViewModel(
      * keyword-less heading (an event has nothing to complete) or one that's
      * already done.
      */
-    fun markDone(fileName: String, lineIndex: Int) {
+    fun markDone(fileName: String, lineIndex: Int, title: String) {
         viewModelScope.launch {
-            applyState(fileName, lineIndex, announceDone = true) { doc, headline ->
+            applyState(fileName, lineIndex, title, announceDone = true) { doc, headline ->
                 val keyword = headline.keyword ?: return@applyState null
                 if (keyword in doc.keywords.done) null else doc.keywords.done.firstOrNull()
             }
@@ -463,23 +463,39 @@ class SearchViewModel(
     private suspend fun applyState(
         fileName: String,
         lineIndex: Int,
+        title: String,
         announceDone: Boolean = false,
         target: (OrgDocument, OrgHeadline) -> String?,
     ) {
         val vault = vaultFlow.value ?: return
         // Read to save under the vault lock: auto-archive may write two files.
-        vault.withWriteLock { applyStateLocked(vault, fileName, lineIndex, announceDone, target) }
+        vault.withWriteLock { applyStateLocked(vault, fileName, lineIndex, title, announceDone, target) }
     }
+
+    /**
+     * The heading the result at [lineIndex] titled [title] stands for in [doc],
+     * read under the write lock. Results come from the index, which can lag the
+     * file (a sync since the last index pass): when the heading can't be found
+     * for sure, nothing is written, a snackbar says so, and the file is
+     * reindexed so the results catch up.
+     */
+    private fun resultHeadline(fileName: String, doc: OrgDocument, lineIndex: Int, title: String): OrgHeadline? =
+        doc.relocateHeadline(lineIndex, title) ?: run {
+            sync.requestReindex(fileName, doc.text, "search result out of date")
+            showSnack(UiText.res(R.string.row_changed_not_applied))
+            null
+        }
 
     private suspend fun applyStateLocked(
         vault: Vault,
         fileName: String,
         lineIndex: Int,
+        title: String,
         announceDone: Boolean,
         target: (OrgDocument, OrgHeadline) -> String?,
     ) {
         val doc = vault.open(fileName) ?: return
-        val headline = doc.headlineAtLine(lineIndex) ?: return
+        val headline = resultHeadline(fileName, doc, lineIndex, title) ?: return
         val keyword = target(doc, headline)
         if (headline.keyword == keyword || (announceDone && keyword == null)) return
         val currentSettings = settings.settings.first()
@@ -490,7 +506,7 @@ class SearchViewModel(
                 vault.save(fileName, result.text)
                 sync.requestReindex(fileName, result.text, "search state set")
                 // A recurring task keeps its keyword and just moves its date, so say where it went.
-                val next = result.doc.headlines.firstOrNull { it.lineIndex == lineIndex }
+                val next = result.doc.headlines.firstOrNull { it.lineIndex == headline.lineIndex }
                     ?.let { nextRepeatOccurrence(headline, it) }
                 if (next != null || announceDone) {
                     undoSnapshot = listOf(UndoFile(fileName, doc.text, result.text))
@@ -528,6 +544,7 @@ class SearchViewModel(
     fun setPlanningDates(
         fileName: String,
         lineIndex: Int,
+        title: String,
         scheduled: OrgTimestamp?,
         deadline: OrgTimestamp?,
         active: List<OrgTimestamp>,
@@ -536,7 +553,7 @@ class SearchViewModel(
             val vault = vaultFlow.value ?: return@launch
             val newText = vault.withWriteLock {
                 val doc = vault.open(fileName) ?: return@launch
-                val headline = doc.headlineAtLine(lineIndex) ?: return@launch
+                val headline = resultHeadline(fileName, doc, lineIndex, title) ?: return@launch
                 withContext(dispatchers.default) {
                     OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
                 }.also { vault.save(fileName, it) }

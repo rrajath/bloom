@@ -65,7 +65,6 @@ import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
 import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.icon.AppIconManager
-import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.agenda.AgendaMeta
@@ -82,15 +81,11 @@ import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.groveColorsFor
 import com.rrajath.grove.ui.theme.systemDarkThemeSupported
 import com.rrajath.grove.ui.vault.NoteRef
-import com.rrajath.grove.ui.vault.headlineAtLine
-import com.rrajath.grove.vault.AutoArchive
-import com.rrajath.grove.vault.StateChangeResult
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 /**
  * Home-screen "Agenda · ledger" widget: `design/Grove.dc.html`'s Widget A variant,
@@ -635,6 +630,7 @@ private fun LedgerRow(context: Context, colors: GroveColors, row: AgendaRow, fon
                                 actionParametersOf(
                                     FILE_NAME_KEY to row.fileName,
                                     LINE_INDEX_KEY to row.lineIndex,
+                                    TITLE_KEY to row.title,
                                     // Only meaningful for a keyword-less row; empty string
                                     // sentinels "not set" (ActionParameters has no nullable put).
                                     PLANNING_KIND_KEY to (row.repeaterKind?.name ?: ""),
@@ -756,6 +752,8 @@ private fun noteUri(row: AgendaRow) = run {
 
 private val FILE_NAME_KEY = ActionParameters.Key<String>("fileName")
 private val LINE_INDEX_KEY = ActionParameters.Key<Int>("lineIndex")
+/** The row's heading title, so a tap after the file changed finds that heading, not whatever is now on [LINE_INDEX_KEY]. */
+private val TITLE_KEY = ActionParameters.Key<String>("title")
 /** [PlanningKind] name, set only for a keyword-less row with a SCHEDULED/DEADLINE repeater. */
 private val PLANNING_KIND_KEY = ActionParameters.Key<String>("planningKind")
 /** ISO date, set only for a keyword-less row placed by a repeating bare active timestamp. */
@@ -781,69 +779,20 @@ class MarkDoneAction : ActionCallback {
         // reading .value synchronously here would silently no-op on a cold start.
         val vault = withTimeoutOrNull(5_000) { app.vault.filterNotNull().first() }
             ?: return run { Log.w(TAG, "vault still null after 5s; giving up on $fileName:$lineIndex") }
-        vault.withWriteLock {
-            val doc = vault.open(fileName)
-                ?: return run { Log.w(TAG, "vault.open returned null for $fileName") }
-            val headline = doc.headlineAtLine(lineIndex)
-                ?: return run {
-                    Log.w(
-                        TAG,
-                        "no headline at $fileName:$lineIndex (stale index?); " + // i18n: log
-                            "headline lines are ${doc.headlines.map { it.lineIndex }}", // i18n: log
-                    )
-                }
-            val keyword = headline.keyword
-            if (keyword == null) {
-                val kindParam = parameters[PLANNING_KIND_KEY]?.takeIf { it.isNotEmpty() }
-                val activeDateParam = parameters[ACTIVE_DATE_KEY]?.takeIf { it.isNotEmpty() }
-                val newText = when {
-                    activeDateParam != null ->
-                        runCatching { LocalDate.parse(activeDateParam) }.getOrNull()
-                            ?.let { OrgMutations.advanceActiveTimestamp(doc, headline, it, LocalDateTime.now()) }
-                    kindParam != null ->
-                        runCatching { PlanningKind.valueOf(kindParam) }.getOrNull()
-                            ?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
-                    else -> null
-                } ?: return run { Log.w(TAG, "headline at $fileName:$lineIndex has no keyword and nothing to advance") }
-                vault.save(fileName, newText)
-                app.reindexNow(fileName, newText)
-                app.syncManager.requestReindex(fileName, newText, "ledger widget advance repeater")
-                LedgerWidget().updateAll(context)
-                return
-            }
-            if (doc.keywords.isDone(keyword)) {
-                return run { Log.i(TAG, "headline at $fileName:$lineIndex is already done ($keyword)") }
-            }
-            val doneKeyword = doc.keywords.done.firstOrNull()
-                ?: return run { Log.w(TAG, "no done keyword configured; keywords=${doc.keywords}") }
-            val settings = app.settingsRepository.settings.first()
-            when (
-                val result = AutoArchive.apply(vault, settings, doc, fileName, headline, doneKeyword, LocalDateTime.now())
-            ) {
-                is StateChangeResult.Plain -> {
-                    vault.save(fileName, result.text)
-                    app.reindexNow(fileName, result.text)
-                    app.syncManager.requestReindex(fileName, result.text, "ledger widget mark done")
-                }
-                is StateChangeResult.Archived -> {
-                    vault.save(fileName, result.sourceText)
-                    app.reindexNow(fileName, result.sourceText)
-                    app.syncManager.requestReindex(fileName, result.sourceText, "ledger widget mark done")
-                    if (result.destFile != fileName) {
-                        vault.save(result.destFile, result.destText)
-                        app.reindexNow(result.destFile, result.destText)
-                        app.syncManager.requestReindex(result.destFile, result.destText, "ledger widget mark done")
-                        app.attachmentFollow.filesRewritten(
-                            listOf(
-                                com.rrajath.grove.attach.FileRewrite(fileName, doc.text, result.sourceText),
-                                com.rrajath.grove.attach.FileRewrite(result.destFile, result.destTextBefore, result.destText),
-                            ),
-                            com.rrajath.grove.attach.FollowAction.Archived,
-                        )
-                    }
-                }
-            }
+        val written = markLedgerRowDone(
+            vault,
+            fileName,
+            lineIndex,
+            title = parameters[TITLE_KEY],
+            planningKind = parameters[PLANNING_KIND_KEY]?.takeIf { it.isNotEmpty() },
+            activeDate = parameters[ACTIVE_DATE_KEY]?.takeIf { it.isNotEmpty() },
+            settings = app.settingsRepository,
+        ) ?: return
+        for ((file, text) in written.reindex) {
+            app.reindexNow(file, text)
+            app.syncManager.requestReindex(file, text, written.reason)
         }
+        written.archived?.let { app.attachmentFollow.filesRewritten(it, com.rrajath.grove.attach.FollowAction.Archived) }
         LedgerWidget().updateAll(context)
     }
 }

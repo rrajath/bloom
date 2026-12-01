@@ -39,7 +39,7 @@ import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.vault.factory
-import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.ui.vault.relocateHeadline
 import com.rrajath.grove.vault.restoreUnchanged
 import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
@@ -567,29 +567,44 @@ class AgendaViewModel(
 
     // --- swipe-to-act mutations ---
 
-    fun setScheduled(fileName: String, lineIndex: Int, ts: OrgTimestamp?) =
-        mutatePlanning(fileName, lineIndex) { doc, h -> OrgMutations.setScheduled(doc, h, ts) }
+    fun setScheduled(fileName: String, lineIndex: Int, title: String, ts: OrgTimestamp?) =
+        mutatePlanning(fileName, lineIndex, title) { doc, h -> OrgMutations.setScheduled(doc, h, ts) }
 
-    fun setDeadline(fileName: String, lineIndex: Int, ts: OrgTimestamp?) =
-        mutatePlanning(fileName, lineIndex) { doc, h -> OrgMutations.setDeadline(doc, h, ts) }
+    fun setDeadline(fileName: String, lineIndex: Int, title: String, ts: OrgTimestamp?) =
+        mutatePlanning(fileName, lineIndex, title) { doc, h -> OrgMutations.setDeadline(doc, h, ts) }
 
     /** Planning dates + the dedicated active line in one edit: what the Dates screen commits. */
     fun setPlanningDates(
         fileName: String,
         lineIndex: Int,
+        title: String,
         scheduled: OrgTimestamp?,
         deadline: OrgTimestamp?,
         active: List<OrgTimestamp>,
-    ) = mutatePlanning(fileName, lineIndex) { doc, h ->
+    ) = mutatePlanning(fileName, lineIndex, title) { doc, h ->
         OrgMutations.setPlanningAndActiveTimestamps(doc, h, scheduled, deadline, active)
     }
 
-    private fun mutatePlanning(fileName: String, lineIndex: Int, block: (OrgDocument, OrgHeadline) -> String) {
+    /**
+     * The heading the row at [lineIndex] titled [title] stands for in [doc], read
+     * under the write lock. Rows come from the index, which can lag the file
+     * (a sync since the last index pass): when the row's heading can't be
+     * found for sure, nothing is written, a snackbar says so, and the file is
+     * reindexed so the list catches up.
+     */
+    private fun rowHeadline(fileName: String, doc: OrgDocument, lineIndex: Int, title: String): OrgHeadline? =
+        doc.relocateHeadline(lineIndex, title) ?: run {
+            sync.requestReindex(fileName, doc.text, "agenda row out of date")
+            showSnack(UiText.res(R.string.row_changed_not_applied))
+            null
+        }
+
+    private fun mutatePlanning(fileName: String, lineIndex: Int, title: String, block: (OrgDocument, OrgHeadline) -> String) {
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
             vault.withWriteLock {
                 val doc = vault.open(fileName) ?: return@launch
-                val headline = doc.headlineAtLine(lineIndex) ?: return@launch
+                val headline = rowHeadline(fileName, doc, lineIndex, title) ?: return@launch
                 val newText = withContext(dispatchers.default) { block(doc, headline) }
                 vault.save(fileName, newText)
                 sync.requestReindex(fileName, newText, "agenda planning edit")
@@ -603,18 +618,18 @@ class AgendaViewModel(
      * via org "mark done" semantics (`OrgMutations.markDone`: repeater advance
      * if the planning date repeats, else a CLOSED stamp).
      */
-    fun markDone(fileName: String, lineIndex: Int) = toggleDone(fileName, lineIndex)
+    fun markDone(fileName: String, lineIndex: Int, title: String) = toggleDone(fileName, lineIndex, title)
 
     /**
      * The row checkbox. Marks an open heading done, and reopens a done one,
      * reachable whenever the "Everything" filter is showing completed rows.
      */
-    fun toggleDone(fileName: String, lineIndex: Int) {
+    fun toggleDone(fileName: String, lineIndex: Int, title: String) {
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
             vault.withWriteLock {
                 val doc = vault.open(fileName) ?: return@launch
-                val headline = doc.headlineAtLine(lineIndex) ?: return@launch
+                val headline = rowHeadline(fileName, doc, lineIndex, title) ?: return@launch
                 // A keyword-less heading is a bare-timestamp event: nothing to complete,
                 // and marking it done would fabricate a DONE keyword it never had.
                 if (headline.keyword == null) return@launch
@@ -637,7 +652,7 @@ class AgendaViewModel(
                         undoSnapshot = listOf(UndoFile(fileName, doc.text, result.text))
                         vault.save(fileName, result.text)
                         sync.requestReindex(fileName, result.text, "agenda toggle done")
-                        val next = result.doc.headlines.firstOrNull { it.lineIndex == lineIndex }
+                        val next = result.doc.headlines.firstOrNull { it.lineIndex == headline.lineIndex }
                             ?.let { nextRepeatOccurrence(headline, it) }
                         showSnack(markedDoneMessage(next, LocalDate.now()))
                     }
@@ -682,7 +697,7 @@ class AgendaViewModel(
             val vault = vaultFlow.value ?: return@launch
             vault.withWriteLock {
                 val doc = vault.open(row.fileName) ?: return@launch
-                val headline = doc.headlineAtLine(row.lineIndex) ?: return@launch
+                val headline = rowHeadline(row.fileName, doc, row.lineIndex, row.title) ?: return@launch
                 val kind = row.repeaterKind
                 val newText = withContext(dispatchers.default) {
                     when (kind) {
@@ -697,7 +712,7 @@ class AgendaViewModel(
                 vault.save(row.fileName, newText)
                 sync.requestReindex(row.fileName, newText, "agenda advance repeater")
                 val next = OrgParser.parse(newText, doc.keywords).headlines
-                    .firstOrNull { it.lineIndex == row.lineIndex }
+                    .firstOrNull { it.lineIndex == headline.lineIndex }
                     ?.let { nextRepeatOccurrence(headline, it) }
                 showSnack(markedDoneMessage(next, LocalDate.now()))
             }
@@ -741,13 +756,13 @@ class AgendaViewModel(
     }
 
     /** Swipe panel's "Note" action: org's C-c C-z, logged into the LOGBOOK drawer. */
-    fun addNote(fileName: String, lineIndex: Int, note: String) {
+    fun addNote(fileName: String, lineIndex: Int, title: String, note: String) {
         if (note.isBlank()) return
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
             vault.withWriteLock {
                 val doc = vault.open(fileName) ?: return@launch
-                val headline = doc.headlineAtLine(lineIndex) ?: return@launch
+                val headline = rowHeadline(fileName, doc, lineIndex, title) ?: return@launch
                 val newText = withContext(dispatchers.default) {
                     val now = LocalDateTime.now()
                     val stamp = OrgTimestamp(

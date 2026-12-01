@@ -94,6 +94,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Notebooks saved with a byte-order mark (Windows Notepad) now show their first heading and keep the mark.
 - Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first.
 - Discarding a capture aimed at a date tree also removes the empty date headings it created.
+- Agenda, Search and Ledger widget actions no longer change the wrong note after a sync shifts the file.
 
 ## [1.17.0] - 2026-11-27
 

@@ -314,7 +314,7 @@ fun SearchScreen(
                 onShowInNotebook = onShowInNotebook,
                 onOpenStatePicker = { statePickerFor = it },
                 onOpenSchedulePicker = { schedulePickerFor = it },
-                onMarkDone = { viewModel.markDone(it.fileName, it.lineIndex) },
+                onMarkDone = { viewModel.markDone(it.fileName, it.lineIndex, it.title) },
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
@@ -392,7 +392,7 @@ fun SearchScreen(
             keywords = keywords,
             current = result.keyword,
             onPick = { keyword ->
-                viewModel.setState(result.fileName, result.lineIndex, keyword)
+                viewModel.setState(result.fileName, result.lineIndex, result.title, keyword)
                 statePickerFor = null
             },
             onDismiss = { statePickerFor = null },
@@ -408,7 +408,7 @@ fun SearchScreen(
             focus = PlanningKind.SCHEDULED,
             onDismiss = { schedulePickerFor = null },
             onConfirm = { sched, dead, active ->
-                viewModel.setPlanningDates(result.fileName, result.lineIndex, sched, dead, active)
+                viewModel.setPlanningDates(result.fileName, result.lineIndex, result.title, sched, dead, active)
                 schedulePickerFor = null
             },
         )

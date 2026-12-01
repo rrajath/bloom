@@ -2851,6 +2851,18 @@ fun OrgDocument.headlineAtLine(lineIndex: Int): OrgHeadline? =
     headlines.firstOrNull { it.lineIndex == lineIndex }
 
 /**
+ * The heading a row read from the index at [lineIndex] with [title] means, in
+ * this freshly read document. The index can lag the file (a sync or another
+ * device changed it since), so the line alone may now hold another heading:
+ * use it only when its title still matches, else the one heading in the file
+ * with that title, else null (gone, renamed or ambiguous), and the caller
+ * must not write.
+ */
+fun OrgDocument.relocateHeadline(lineIndex: Int, title: String): OrgHeadline? =
+    headlineAtLine(lineIndex)?.takeIf { it.title == title }
+        ?: headlines.filter { it.title == title }.singleOrNull()
+
+/**
  * Resolves a [NoteRef] to its headline. Tries [NoteRef.customId] first (via `:CUSTOM_ID:` then
  * `:ID:`), which stays correct even when [NoteRef.lineIndex] has drifted from an external edit;
  * falls back to a raw line lookup when there's no id (older favorites, refs created directly

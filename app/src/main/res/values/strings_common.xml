@@ -97,4 +97,6 @@
     <string name="tag_error_colons">Tags can\'t contain colons.</string>
     <!-- Keep the symbols _ @ # % - as they are: they are the characters org-mode allows. -->
     <string name="tag_error_charset">Use letters, numbers, _ @ # % or -.</string>
+    <!-- Snackbar when a list row (Agenda, Search) is out of date: the file changed since the list was built and the row's heading can't be found for sure. -->
+    <string name="row_changed_not_applied">That note changed in its file, so nothing was applied. Try again</string>
 </resources>

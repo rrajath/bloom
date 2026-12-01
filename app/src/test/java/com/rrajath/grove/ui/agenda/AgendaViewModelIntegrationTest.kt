@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.agenda
 
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
+import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.runningClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -87,6 +88,10 @@ class AgendaViewModelIntegrationTest {
         SCHEDULED: ${orgDate(inTwentyDays)}
     """.trimIndent() + "\n"
 
+    /** The title of the heading at [line] of [file] on disk, as an index row would carry it. */
+    private suspend fun titleAt(file: String, line: Int): String =
+        OrgParser.parse(store.read(file)).headlines.first { it.lineIndex == line }.title
+
     /** Line index of the first headline whose title starts with [prefix], in [store]'s [file]. */
     private suspend fun headlineLine(file: String, prefix: String): Int {
         val doc = com.rrajath.grove.org.OrgParser.parse(store.read(file))
@@ -163,7 +168,7 @@ class AgendaViewModelIntegrationTest {
         advanceUntilIdle()
 
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceUntilIdle()
 
         val updated = store.read("agenda.org")
@@ -188,7 +193,7 @@ class AgendaViewModelIntegrationTest {
 
         val before = store.read("events.org")
         val line = headlineLine("events.org", "Team offsite")
-        vm.markDone("events.org", line)
+        vm.markDone("events.org", line, titleAt("events.org", line))
         advanceUntilIdle()
 
         assertEquals("an event has nothing to complete", before, store.read("events.org"))
@@ -211,7 +216,7 @@ class AgendaViewModelIntegrationTest {
 
         val before = store.read("events.org")
         val line = headlineLine("events.org", "Dentist appointment")
-        vm.markDone("events.org", line)
+        vm.markDone("events.org", line, titleAt("events.org", line))
         advanceUntilIdle()
 
         assertEquals("no keyword means nothing to complete", before, store.read("events.org"))
@@ -386,7 +391,7 @@ class AgendaViewModelIntegrationTest {
         advanceUntilIdle()
 
         val line = headlineLine("agenda.org", "Renew the domain")
-        vm.setPlanningDates("agenda.org", line, OrgTimestamp(inThreeDays), null, emptyList())
+        vm.setPlanningDates("agenda.org", line, titleAt("agenda.org", line), OrgTimestamp(inThreeDays), null, emptyList())
         advanceUntilIdle()
 
         assertTrue(store.read("agenda.org").contains("SCHEDULED: <$inThreeDays"))
@@ -402,7 +407,7 @@ class AgendaViewModelIntegrationTest {
         val before = store.read("agenda.org")
 
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceUntilIdle()
         assertFalse(store.read("agenda.org") == before)
 
@@ -561,7 +566,7 @@ class AgendaViewModelIntegrationTest {
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
         store.delete(row.fileName)
 
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceTimeBy(1000)
 
         assertFalse(store.exists(row.fileName))
@@ -574,7 +579,7 @@ class AgendaViewModelIntegrationTest {
         val vm = agenda()
         advanceUntilIdle()
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceTimeBy(1000)
 
         val changed = store.read("agenda.org") + "* Added by sync\n"
@@ -584,5 +589,44 @@ class AgendaViewModelIntegrationTest {
 
         assertEquals(changed, store.read("agenda.org"))
         assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
+    }
+
+    // ---- rows drawn from an index that lags the file (M3) ----
+
+    @Test
+    fun `a row drawn before a sync moved its heading marks that heading, not the one now on its line`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        // A sync adds a heading above it; the index (and so the row) isn't refreshed yet.
+        store.write("agenda.org", store.read("agenda.org").replace("* TODO Renew", "* TODO Synced from the laptop\n* TODO Renew"))
+
+        vm.markDone(row.fileName, row.lineIndex, row.title)
+        advanceTimeBy(1000)
+
+        val doc = OrgParser.parse(store.read("agenda.org"))
+        assertEquals("TODO", doc.headlines.single { it.title == "Synced from the laptop" }.keyword)
+        assertEquals("DONE", doc.headlines.single { it.title == "Renew the domain" }.keyword)
+    }
+
+    @Test
+    fun `a row whose heading was renamed by a sync writes nothing and refreshes the index`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        val synced = store.read("agenda.org")
+            .replace("* TODO Renew the domain", "* TODO Synced from the laptop\n* TODO Renew the domain and DNS")
+        store.write("agenda.org", synced)
+
+        vm.addNote(row.fileName, row.lineIndex, row.title, "Called the registrar")
+        advanceTimeBy(1000)
+
+        assertEquals(synced, store.read("agenda.org"))
+        assertEquals(UiText.res(R.string.row_changed_not_applied), vm.snack.value?.message)
+        assertTrue(sync.reindexCalls.any { it.fileName == "agenda.org" && it.text == synced })
     }
 }
