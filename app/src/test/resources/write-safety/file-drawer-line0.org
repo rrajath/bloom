@@ -1,0 +1,12 @@
+:PROPERTIES:
+:ID: file-level-id
+:CATEGORY: hostile
+:END:
+#+TITLE: File drawer on line 0
+#+FILETAGS: :hostile:
+
+Intro text.
+* First heading
+:PROPERTIES:
+:ID: h1
+:END:

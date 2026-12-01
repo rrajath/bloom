@@ -1,0 +1,11 @@
+# -*- mode: org -*-
+# A comment line
+#+TITLE: Comments first
+#+STARTUP: overview
+
+# another comment
+
+* TODO Heading after comments
+SCHEDULED: <2026-12-01 Tue +1w>
+* DONE Closed
+CLOSED: [2026-11-30 Mon 09:00]
