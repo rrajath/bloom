@@ -32,6 +32,11 @@ object CaptureInserter {
         val entryLines: List<String> = newText.split("\n").let {
             it.subList(insertedAtLine.coerceIn(0, it.size), (insertedAtLine + entryLineCount).coerceIn(0, it.size))
         },
+        /**
+         * Date-tree headline lines this insertion created (outermost first), so
+         * [removeInsertion] can take them out again when they're still empty.
+         */
+        val createdHeadings: List<String> = emptyList(),
     )
 
     private val STARS = Regex("""^(\*+)\s+(.*)$""")
@@ -209,7 +214,26 @@ object CaptureInserter {
         val lines = text.split("\n").toMutableList()
         val start = findLines(lines, entry, insertion.insertedAtLine) ?: return text
         repeat(entry.size) { lines.removeAt(start) }
+        removeEmptyCreatedHeadings(lines, insertion.createdHeadings)
         return lines.joinToString("\n")
+    }
+
+    /**
+     * Take out the date-tree headings an insertion created, innermost first,
+     * each only while it is the one line with its text and has nothing under
+     * it: a heading another capture has since filled stays, as do its parents.
+     */
+    private fun removeEmptyCreatedHeadings(lines: MutableList<String>, created: List<String>) {
+        for (heading in created.asReversed()) {
+            val at = lines.indices.singleOrNull { lines[it] == heading } ?: return
+            val level = HEADING_STARS.find(heading)?.value?.length ?: return
+            val next = lines.getOrNull(at + 1)
+            val empty = next == null ||
+                (next.isEmpty() && at + 1 == lines.lastIndex) ||
+                (HEADING_STARS.find(next)?.value?.length ?: Int.MAX_VALUE) <= level
+            if (!empty) return
+            lines.removeAt(at)
+        }
     }
 
     /**
@@ -334,6 +358,7 @@ object CaptureInserter {
         // Nodes are only ever spliced in below [parent], so its line index holds.
         var parentLine = parent?.lineIndex
         var level = parent?.level ?: 0
+        val created = mutableListOf<String>()
         for (title in datetreeTitles(today, type)) {
             level++
             // A node's numeric prefix is its title up to the first space ("2026-10").
@@ -341,11 +366,13 @@ object CaptureInserter {
             if (node.first !== text) {
                 text = node.first
                 doc = OrgParser.parse(text, keywords)
+                created += doc.lines[node.second]
             }
             parentLine = node.second
         }
         val leaf = doc.headlines.first { it.lineIndex == parentLine }
         return spliceEntry(text, subtreeEnd(doc, leaf), normalizeEntry(entry, level + 1))
+            .copy(createdHeadings = created)
     }
 
     /**

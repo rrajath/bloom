@@ -93,6 +93,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Deleting, moving, archiving, or refiling a file's last note no longer strips the file's final newline.
 - Notebooks saved with a byte-order mark (Windows Notepad) now show their first heading and keep the mark.
 - Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first.
+- Discarding a capture aimed at a date tree also removes the empty date headings it created.
 
 ## [1.17.0] - 2026-11-27
 

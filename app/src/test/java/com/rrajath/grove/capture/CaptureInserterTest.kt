@@ -248,6 +248,28 @@ class CaptureInserterTest {
     // --- datetree ---
 
     @Test
+    fun `removing a datetree draft also removes the date headings it created`() {
+        val doc = "#+TITLE: Journal\n\n* 2024\n** 2024-01 January\n"
+        val result = insert(doc, TargetLocation.Datetree(), "Draft")
+        assertEquals(doc, CaptureInserter.removeInsertion(result.newText, result))
+    }
+
+    @Test
+    fun `removing a datetree draft keeps date headings that existed or have filled up`() {
+        val existing = "* 2025\n** 2025-06 June\n*** 2025-06-11 Wednesday\n**** Earlier\n"
+        val reused = insert(existing, TargetLocation.Datetree(), "Draft")
+        assertEquals(existing, CaptureInserter.removeInsertion(reused.newText, reused))
+
+        val created = insert("", TargetLocation.Datetree(), "Draft")
+        // Another capture saved under the day while this draft was open.
+        val filled = created.newText.replace("**** Draft\n", "**** Draft\n**** Saved meanwhile\n")
+        assertEquals(
+            "* 2025\n** 2025-06 June\n*** 2025-06-11 Wednesday\n**** Saved meanwhile\n",
+            CaptureInserter.removeInsertion(filled, created),
+        )
+    }
+
+    @Test
     fun `datetree creates full hierarchy in empty file`() {
         val result = insert("", TargetLocation.Datetree(), "<2025-06-11 Wed 14:32>\nFerry back")
         val expected = """
