@@ -10,6 +10,9 @@ import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.AppDispatchers
@@ -195,6 +198,12 @@ class EditorViewModel(
     private val orgIds: suspend () -> String = { newOrgId() },
     /** Clocking in the buffer; null leaves the editor without clock actions. */
     private val clockService: ClockService? = null,
+    /**
+     * The app's process lifecycle ([androidx.lifecycle.ProcessLifecycleOwner] in
+     * the app): its ON_STOP writes a dirty buffer, see [saveOnBackground]. Null
+     * leaves only the idle auto-save.
+     */
+    private val appLifecycle: Lifecycle? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -273,6 +282,21 @@ class EditorViewModel(
                     if (settings.settings.first().autoSaveNotes) save(explicit = false)
                 }
         }
+    }
+
+    // Watched at the process level, not per screen: the buffer outlives Edit mode
+    // (the NOTE and FILE routes and Dailies hoist this view model so Read can
+    // render it), so no one screen is on top whenever it is dirty.
+    private val backgroundObserver = LifecycleEventObserver { _, event ->
+        if (event == Lifecycle.Event.ON_STOP) saveOnBackground()
+    }
+
+    init {
+        appLifecycle?.addObserver(backgroundObserver)
+    }
+
+    override fun onCleared() {
+        appLifecycle?.removeObserver(backgroundObserver)
     }
 
     // A clock write elsewhere in this file (another heading's clock closed from
@@ -848,6 +872,14 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * The screen went to the background (ON_STOP): write a dirty buffer now, as
+     * an auto-save, so a process kill before the idle timer fires can't lose it.
+     * Runs even with Auto-save notes off: a background process can be killed at
+     * any time, and Discard still reverts what this wrote (see [discardChanges]).
+     */
+    fun saveOnBackground() = save(explicit = false)
+
     /** A fresh session: [buffer] is what's on disk, nothing auto-saved yet. */
     private fun startExplicitBaseline(buffer: String?) {
         lastExplicitBuffer = buffer
@@ -1399,6 +1431,7 @@ class EditorViewModel(
                 attachmentLifecycle = it::attachmentLifecycle,
                 orgIds = it.orgIdAllocator::next,
                 clockService = it.clockService,
+                appLifecycle = ProcessLifecycleOwner.get().lifecycle,
             )
         }
     }

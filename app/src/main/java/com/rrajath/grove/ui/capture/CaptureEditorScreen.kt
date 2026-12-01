@@ -53,6 +53,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.activity.compose.LocalActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -248,6 +252,8 @@ fun CaptureEditorScreen(
 
     // An explicit save finished; the attach-dir check below runs before onSaved.
     var savedEvent by remember { mutableStateOf<CaptureSavedEvent?>(null) }
+    // Set once the draft is thrown away, so a background flush can't write it back.
+    var discarded by remember { mutableStateOf(false) }
     LaunchedEffect(saveState) {
         val saved = saveState as? SaveState.Saved
         if (saved != null) {
@@ -769,6 +775,7 @@ fun CaptureEditorScreen(
      * view model's draft lock is first come, first served).
      */
     fun discard(deleteAttachments: Boolean) {
+        discarded = true
         if (template.kind == TemplateKind.ROAM_NODE) {
             resolvedRoamPath()?.let { viewModel.discardRoamDraft(it) }
         } else {
@@ -789,8 +796,20 @@ fun CaptureEditorScreen(
     // a heading-less entry the user hasn't confirmed.
     LaunchedEffect(draftText) {
         delay(5_000)
-        // Not once Save went through (the attach-folder notice can keep the screen up).
-        if (dirty && savedEvent == null) saveNow()
+        // Not once Save went through (the attach-folder notice can keep the screen up),
+        // nor after a discard (the screen stays composed while it animates out).
+        if (dirty && savedEvent == null && !discarded) saveNow()
+    }
+
+    // The app going to the background: write what the idle timer hasn't yet, so
+    // a process kill can't drop it. The activity's lifecycle, not this back-stack
+    // entry's: closing the capture stops the entry too, right after a discard.
+    // Same skips as the idle timer, read live (not `dirty`, which can lag a frame).
+    val activity = LocalActivity.current as? LifecycleOwner
+    if (activity != null) {
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP, lifecycleOwner = activity) {
+            if (!discarded && savedEvent == null && draftText != lastAutoSavedText) saveNow()
+        }
     }
 
     fun trySave() = awaitIds {

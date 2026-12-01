@@ -79,6 +79,8 @@ re-uploads the APKs to the existing release instead of failing.
 - Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
 
 ### Fixed
+- Unsaved note edits and capture drafts are written when the app goes to the background, so a killed app keeps them.
+- A capture discarded just after typing could be written back by auto-save while closing.
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 - Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
 - Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
