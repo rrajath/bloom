@@ -5,7 +5,7 @@
 # Grove never sees a failure. Either is correct handoff behavior, so accept
 # both and end back on the hub. Params: LINK (visible link label), TOAST
 # (regex expected in Grove's toast when there is no handler).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:

@@ -9,7 +9,7 @@
 #
 # UNVERIFIED ON-DEVICE: written from SettingsNotebooksScreen.kt +
 # GroveApplication.kt source, not yet run against a real emulator.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - runFlow: launch-direct-vault.yaml
 - runFlow: open-settings-notebooks.yaml

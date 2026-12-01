@@ -1,7 +1,7 @@
 # Attachment flows: remove everything a flow seeded or changed. Runs from each
 # flow's onFlowComplete (also when the flow failed). The cleanup launch wipes
 # the test vault; clearState then drops settings and the index.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - launchApp:
     clearState: true

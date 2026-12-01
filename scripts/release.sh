@@ -2,9 +2,13 @@
 # Cuts a release locally so the tagged commit is exactly what CI builds.
 #
 #   scripts/release.sh 1.8.2
+#   scripts/release.sh 1.8.2 --skip-device-smoke
 #
-# Runs the unit tests and requires a baseline profile regenerated since the
-# previous tag; it exits without changing anything if either check fails. Then
+# Runs the unit tests, requires a baseline profile regenerated since the
+# previous tag, and runs the release smoke gate (scripts/release-smoke.sh: the
+# Maestro `smoke` flows on a minified build, on an emulator). It exits without
+# changing anything if any check fails. --skip-device-smoke skips only the
+# smoke gate, with a warning; use it when no emulator is available. Then
 # bumps `versionName` and `versionCode` in gradle.properties, archives `## [Unreleased]` in
 # CHANGELOG.md as `## [1.8.2] - <UTC date>`, commits both as "Release v1.8.2",
 # tags that commit v1.8.2, and moves `main` to it. Nothing is pushed: the
@@ -18,8 +22,17 @@ set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
 
-[ $# -eq 1 ] || die "usage: scripts/release.sh <MAJOR.MINOR.PATCH>"
-VERSION="$1"
+USAGE="usage: scripts/release.sh <MAJOR.MINOR.PATCH> [--skip-device-smoke]"
+VERSION=""
+SKIP_SMOKE=false
+for arg in "$@"; do
+  case "$arg" in
+    --skip-device-smoke) SKIP_SMOKE=true ;;
+    -*) die "unknown option '$arg'; $USAGE" ;;
+    *) [ -z "$VERSION" ] || die "$USAGE"; VERSION="$arg" ;;
+  esac
+done
+[ -n "$VERSION" ] || die "$USAGE"
 TAG="v$VERSION"
 
 cd "$(git rev-parse --show-toplevel)"
@@ -71,6 +84,22 @@ REGEN_HINT="run ./gradlew :app:generateBaselineProfile and commit the result"
 PREV_TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
 if [ -n "$PREV_TAG" ] && [ -z "$(git log --oneline "$PREV_TAG"..HEAD -- "$PROFILE_DIR")" ]; then
   die "baseline profile unchanged since $PREV_TAG; $REGEN_HINT"
+fi
+
+# Release smoke gate: Maestro flows on the minified build catch what the unit
+# tests can't (R8 stripping, device-only behavior).
+if $SKIP_SMOKE; then
+  cat >&2 <<'WARN'
+
+################################################################################
+#  WARNING: --skip-device-smoke: the release smoke gate DID NOT RUN.           #
+#  Nothing has exercised the minified build. R8/ProGuard breakage will ship.   #
+#  Run scripts/release-smoke.sh against an emulator before pushing the tag.    #
+################################################################################
+
+WARN
+else
+  scripts/release-smoke.sh || die "release smoke gate failed; fix it, or rerun with --skip-device-smoke to bypass (not recommended)"
 fi
 
 sed -i.bak -e "s/^versionName=.*/versionName=$VERSION/" -e "s/^versionCode=.*/versionCode=$NEW_CODE/" gradle.properties

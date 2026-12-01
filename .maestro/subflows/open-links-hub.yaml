@@ -1,7 +1,7 @@
 # Open the "Link Hub" note (links-hub.org) in Read mode via Search. Its body
 # holds every org link form the follow-links flow exercises. Assumes the app is
 # on a screen reachable from the Notebooks dock (launch-seeded lands there).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - runFlow: open-search.yaml
 - tapOn:

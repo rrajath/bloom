@@ -10,7 +10,7 @@
 #
 # UNVERIFIED ON-DEVICE: written against the test tags and string resources.
 # The Settings › Agenda picker step is the likeliest to need adjusting.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
 ---

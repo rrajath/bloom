@@ -1,7 +1,7 @@
 # Tap a link in the Link Hub body, assert it lands in Read mode showing a body
 # marker, then return to the hub. Params: LINK (visible link label), MARKER
 # (regex expected in the destination note's body).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:

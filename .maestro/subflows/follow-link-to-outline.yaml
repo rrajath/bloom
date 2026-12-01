@@ -1,7 +1,7 @@
 # Tap a link in the Link Hub body, assert it lands on a file's Outline, then
 # return to the hub. Params: LINK (visible link label), FILE_LABEL (the outline
 # top-bar file label, e.g. "links-far.org").
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:

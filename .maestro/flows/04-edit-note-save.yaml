@@ -6,9 +6,10 @@
 # No relaunch between edit and re-open: clearState would re-seed the vault and
 # wipe the edit. Persistence here means "written to the file, survives leaving
 # and re-entering the note".
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
+  - smoke
 ---
 - runFlow: ../subflows/launch-seeded.yaml
 - runFlow: ../subflows/open-search.yaml

@@ -9,7 +9,7 @@
 # subtree, projects.org no longer does.
 #
 # Device-verified 2026-09-15 (Pixel emulator).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
 ---

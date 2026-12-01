@@ -2,7 +2,7 @@
 # synchronous SyncEngine.sync() pass (PullToRefreshBox.onRefresh ->
 # viewModel.requestSync(), see NotebooksScreen.kt). Used by the sync-conflict
 # notification scenarios (flow 06) between vault-directory mutations.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - swipe:
     start: "50%, 25%"

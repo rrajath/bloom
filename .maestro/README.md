@@ -181,6 +181,31 @@ The flows call `hideKeyboard` after each `inputText` that is followed by a tap
 or a `back`, so a stray IME can't hide the next target or absorb the first
 `back`. Keep that pattern when adding flows.
 
+## Release smoke gate
+
+`scripts/release-smoke.sh` runs the flows tagged `smoke` (02 capture, 03
+search-open, 04 edit-save, 05 follow-links) against the minified
+**Performance** build (`benchmarkRelease`, `com.rrajath.grove.perf`): same R8
+rules as release, but it keeps the test-vault hooks, so no SAF picker is
+needed. `scripts/release.sh` calls it before versioning anything and aborts the
+release if it fails; `--skip-device-smoke` bypasses it with a loud warning.
+
+```bash
+scripts/release-smoke.sh                       # first running emulator
+SMOKE_SERIAL=emulator-5554 scripts/release-smoke.sh
+SMOKE_AVD=Api35 scripts/release-smoke.sh       # boots the AVD headless if none is running
+```
+
+It only ever targets `emulator-*` serials; a physical device is refused even if
+it is the only one connected. Reports and screenshots go to
+`build/release-smoke/`.
+
+Every flow's `appId` is `${APP_ID || 'com.rrajath.grove.debug'}`, so the same
+YAML runs on the debug build by default and on the perf build with
+`-e APP_ID=com.rrajath.grove.perf`. Flows that `adb push` into the debug
+package's directories (attachments, ignore list, sync conflicts) only work on
+the debug build; keep them out of the `smoke` tag.
+
 ## CI
 
 `e2e-maestro` job in `.github/workflows/build.yml` — manual "Run workflow" only

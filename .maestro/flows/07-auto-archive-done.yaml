@@ -14,7 +14,7 @@
 # "Tag the release" (nested under "Ship v2 release") needs that parent
 # expanded first; and notebook rows on the Notebooks screen now show the
 # full filename (reading-list.org), not the bare name RefileSheet uses.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
 ---

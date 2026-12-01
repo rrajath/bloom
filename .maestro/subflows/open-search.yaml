@@ -1,5 +1,5 @@
 # From Notebooks, open the Search screen via the reachability dock.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - tapOn:
     id: "dock_search"

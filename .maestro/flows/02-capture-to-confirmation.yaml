@@ -3,9 +3,10 @@
 # Seeded vault -> dock "+ Capture" -> pick the "Quick Note" template (appends
 # "* <text>" to the bottom of inbox.org) -> type a heading -> Save -> the editor
 # closes -> the new heading is findable in Search.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
+  - smoke
 ---
 - runFlow: ../subflows/launch-seeded.yaml
 

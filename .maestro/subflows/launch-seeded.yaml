@@ -1,6 +1,6 @@
 # Fresh launch with the debug test vault seeded from the .org fixtures, skipping
 # onboarding. Lands on the Notebooks screen.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - launchApp:
     clearState: true

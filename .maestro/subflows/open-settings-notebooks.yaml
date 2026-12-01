@@ -1,6 +1,6 @@
 # From the Notebooks screen: drawer -> Settings -> Notebooks. Lands with the
 # "Ignore list" row (and its status message + text field) visible.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - tapOn:
     text: "☰"

@@ -1,6 +1,6 @@
 # From Read mode: switch to Edit mode and open the attach sheet from the
 # toolbar paperclip.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - tapOn:
     text: "Edit"

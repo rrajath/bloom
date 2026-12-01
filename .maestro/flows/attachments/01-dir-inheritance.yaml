@@ -2,7 +2,7 @@
 # parent's :DIR: folder shows inline; its attach sheet names the parent as the
 # folder's source; changing the parent's :DIR: moves the child's file too, so
 # the image still shows afterwards.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
   - attachments

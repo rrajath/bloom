@@ -15,7 +15,7 @@
 #
 # UNVERIFIED ON-DEVICE -- confirm the D-pad presses move the editor cursor on
 # the first run.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - tapOn:
     id: "edit_note_field"

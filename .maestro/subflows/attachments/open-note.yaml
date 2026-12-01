@@ -1,7 +1,7 @@
 # From the Notebooks screen, open ${NOTEBOOK} and then ${HEADING} in Read mode.
 # Top-level headings only; expand a parent first for a child (see
 # flows/attachments/01-dir-inheritance.yaml).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - extendedWaitUntil:
     visible:
