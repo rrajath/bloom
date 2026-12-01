@@ -106,25 +106,26 @@ object ShareIntake {
         val note = composeNote(payload, resolvedTitle)
         val target = settings.shareTargetFile.trim().ifBlank { GroveSettings.DEFAULT_SHARE_TARGET }
         val fileName = if (target.endsWith(".org")) target else "$target.org"
-        if (vault.open(fileName) == null) vault.createNotebook(fileName)
-        val doc = vault.open(fileName)
-        if (doc == null) {
-            deps.notify(context.getString(R.string.location_open_failed, fileName))
-            return
-        }
         val headingPath = settings.shareTargetHeadingPath.split('/').filter { it.isNotEmpty() }
-        val placed = place(
-            doc,
-            headingPath,
-            settings.shareInsertPlacement,
-            note,
-            OrgMutations.NewNoteOptions(
-                id = if (settings.addIdToNewNotes) deps.newOrgId() else null,
-                createdAt = if (settings.addCreatedToNewNotes) deps.now() else null,
-                body = note.body,
-            ),
-        )
-        vault.save(fileName, placed.text)
+        val placed = vault.withWriteLock {
+            if (vault.open(fileName) == null) vault.createNotebook(fileName)
+            val doc = vault.open(fileName)
+            if (doc == null) {
+                deps.notify(context.getString(R.string.location_open_failed, fileName))
+                return
+            }
+            place(
+                doc,
+                headingPath,
+                settings.shareInsertPlacement,
+                note,
+                OrgMutations.NewNoteOptions(
+                    id = if (settings.addIdToNewNotes) deps.newOrgId() else null,
+                    createdAt = if (settings.addCreatedToNewNotes) deps.now() else null,
+                    body = note.body,
+                ),
+            ).also { vault.save(fileName, it.text) }
+        }
         deps.sync.requestReindex(fileName, placed.text, "shared note")
         val fileLabel = fileName.removeSuffix(".org")
         deps.notify(

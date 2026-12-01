@@ -56,6 +56,12 @@ class SyncManager(
      * removals to reconcile against).
      */
     private val onSyncCompleted: suspend (result: SyncResult?) -> Unit = {},
+    /**
+     * Runs a vault write under [Vault.withWriteLock], so resolving a conflict
+     * can't interleave with an in-app writer on the same file. SyncManager only
+     * holds the [FileStore], so the app passes the lock in.
+     */
+    private val withVaultWriteLock: suspend (block: suspend () -> Unit) -> Unit = { it() },
 ) : SyncTrigger {
     private val mutex = Mutex()
     private var engine: SyncEngine? = null
@@ -210,21 +216,23 @@ class SyncManager(
     override suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean {
         val store = store ?: return false
         val copyName = database.indexDao().conflictFileNameFor(baseName) ?: return false
-        when (resolution) {
-            ConflictResolution.KEEP_CURRENT -> Unit
-            ConflictResolution.KEEP_CONFLICT_COPY ->
-                store.write(baseName, store.read(copyName))
+        withVaultWriteLock {
+            when (resolution) {
+                ConflictResolution.KEEP_CURRENT -> Unit
+                ConflictResolution.KEEP_CONFLICT_COPY ->
+                    store.write(baseName, store.read(copyName))
 
-            ConflictResolution.KEEP_BOTH ->
-                store.write(
-                    baseName,
-                    ConflictResolver.keepBoth(
-                        mainText = store.read(baseName),
-                        conflictText = store.read(copyName),
-                    ),
-                )
+                ConflictResolution.KEEP_BOTH ->
+                    store.write(
+                        baseName,
+                        ConflictResolver.keepBoth(
+                            mainText = store.read(baseName),
+                            conflictText = store.read(copyName),
+                        ),
+                    )
+            }
+            store.delete(copyName)
         }
-        store.delete(copyName)
         log("conflict on $baseName resolved: ${resolution.name.lowercase()}")
         requestSync("conflict resolved")
         return true

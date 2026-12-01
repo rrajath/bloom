@@ -761,7 +761,7 @@ class AppViewModel(
         val trimmed = name.trim()
         val fileName = if (trimmed.endsWith(".org")) trimmed else "$trimmed.org"
         viewModelScope.launch {
-            if (!vault.createNotebook(fileName)) {
+            if (!vault.withWriteLock { vault.createNotebook(fileName) }) {
                 toast(R.string.location_notebook_exists)
                 return@launch
             }

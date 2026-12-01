@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.R
@@ -383,5 +384,29 @@ class CaptureViewModelIntegrationTest {
 
         assertFalse(store.read("inbox.org").contains("Abandoned draft"))
         assertTrue(sync.reindexCalls.any { it.reason == "capture discarded" })
+    }
+
+    // --- vault write lock (another writer can't land between read and save) ---
+
+    @Test
+    fun `save waits for the vault write lock`() = runTest {
+        val vm = capture()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.save(quickNote, "* Locked entry", context)
+        }
+
+        assertTrue(store.read("inbox.org").contains("* Locked entry"))
+    }
+
+    @Test
+    fun `autosave waits for the vault write lock`() = runTest {
+        val vm = capture()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.autosave(quickNote, "* Locked draft", context)
+        }
+
+        assertTrue(store.read("inbox.org").contains("* Locked draft"))
     }
 }

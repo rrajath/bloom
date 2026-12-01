@@ -513,7 +513,7 @@ class NotebooksViewModel(
     fun createNotebook(name: String, dir: String = "") {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            if (vault.createNotebook(name.trim(), dir.trim('/'))) {
+            if (vault.withWriteLock { vault.createNotebook(name.trim(), dir.trim('/')) }) {
                 _editEvents.emit(NotebookEditEvent.Succeeded)
                 sync.requestSync("notebook created")
             } else {
@@ -538,7 +538,7 @@ class NotebooksViewModel(
     ) {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            val newPath = vault.moveNotebook(path, newDir.trim('/'))
+            val newPath = vault.withWriteLock { vault.moveNotebook(path, newDir.trim('/')) }
             if (newPath != null) {
                 database.indexDao().removeNotebook(path)
                 val lifecycle = attachments()
@@ -595,7 +595,7 @@ class NotebooksViewModel(
             return
         }
         viewModelScope.launch {
-            if (vault.renameNotebook(oldName, newName)) {
+            if (vault.withWriteLock { vault.renameNotebook(oldName, newName) }) {
                 database.indexDao().removeNotebook(oldName)
                 settingsRepository.moveNotebookStyle(oldName, target)
                 favoritesRepository?.rebaseFile(oldName, target)
@@ -616,7 +616,7 @@ class NotebooksViewModel(
     ) {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            if (vault.deleteNotebook(name)) {
+            if (vault.withWriteLock { vault.deleteNotebook(name) }) {
                 database.indexDao().removeNotebook(name)
                 val lifecycle = attachments()
                 if (lifecycle != null && !inventory.isEmpty) {
@@ -692,7 +692,7 @@ class NotebooksViewModel(
         }
         viewModelScope.launch {
             val affected = affectedPaths(dir)
-            val renamedTo = vault.renameFolder(dir, newName)
+            val renamedTo = vault.withWriteLock { vault.renameFolder(dir, newName) }
             if (renamedTo != null) {
                 attachments()?.let { lifecycle ->
                     val result = withContext(dispatchers.io) {
@@ -727,7 +727,7 @@ class NotebooksViewModel(
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
             val affected = affectedPaths(dir)
-            if (vault.deleteFolder(dir) > 0) {
+            if (vault.withWriteLock { vault.deleteFolder(dir) } > 0) {
                 attachments()?.let { lifecycle ->
                     withContext(dispatchers.io) { runCatching { lifecycle.deleteFolderAttachments(dir) } }
                 }

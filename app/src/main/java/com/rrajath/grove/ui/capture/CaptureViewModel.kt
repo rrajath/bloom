@@ -317,10 +317,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
-                    ?: return@withLock
-                val newText = CaptureInserter.removeInsertion(text, prev)
-                vault.save(template.targetFile, newText)
+                val newText = vault.withWriteLock {
+                    val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
+                        ?: return@withLock
+                    CaptureInserter.removeInsertion(text, prev).also { vault.save(template.targetFile, it) }
+                }
                 sync.requestReindex(template.targetFile, newText, "capture discarded")
             }
         }
@@ -335,9 +336,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val newText = withContext(dispatchers.default) {
-                    val text = vault.open(path)?.text ?: return@withContext null
-                    withoutFileId(text, id)?.also { vault.save(path, it) }
+                val newText = vault.withWriteLock {
+                    withContext(dispatchers.default) {
+                        val text = vault.open(path)?.text ?: return@withContext null
+                        withoutFileId(text, id)?.also { vault.save(path, it) }
+                    }
                 } ?: return@withLock
                 sync.requestReindex(path, newText, "capture discarded")
             }
@@ -353,13 +356,15 @@ class CaptureViewModel(
      */
     suspend fun addFileId(path: String, id: String): Boolean = writeMutex.withLock {
         val vault = vaultFlow.value ?: return@withLock false
-        val saved = withContext(dispatchers.default) {
-            val text = vault.open(path)?.text ?: return@withContext null
-            val doc = OrgParser.parse(text)
-            if (doc.fileOwner().id != null) return@withContext text to text
-            val newText = OrgMutations.upsertFileProperty(doc, "ID", id)
-            vault.save(path, newText)
-            text to newText
+        val saved = vault.withWriteLock {
+            withContext(dispatchers.default) {
+                val text = vault.open(path)?.text ?: return@withContext null
+                val doc = OrgParser.parse(text)
+                if (doc.fileOwner().id != null) return@withContext text to text
+                val newText = OrgMutations.upsertFileProperty(doc, "ID", id)
+                vault.save(path, newText)
+                text to newText
+            }
         } ?: return@withLock false
         val (old, new) = saved
         if (old != new) {
@@ -407,17 +412,19 @@ class CaptureViewModel(
     suspend fun markAttachHeading(path: String, owner: AttachOwner.Heading, id: String?, tag: String): DiskHeadingMarks? =
         writeMutex.withLock {
             val vault = vaultFlow.value ?: return@withLock null
-            val saved = withContext(dispatchers.default) {
-                val text = vault.open(path)?.text ?: return@withContext null
-                val doc = OrgParser.parse(text)
-                val found = relocateOwner(doc, owner) as? AttachOwner.Heading ?: return@withContext null
-                val h = doc.headlines.first { it.lineIndex == found.lineIndex }
-                val addId = id.takeIf { found.id == null }
-                val withId = addId?.let { OrgMutations.upsertProperty(doc, h, "ID", it) } ?: text
-                val withTag = withAttachTag(withId, found.lineIndex, tag)
-                val newText = withTag ?: withId
-                if (newText != text) vault.save(path, newText)
-                Triple(text, newText, DiskHeadingMarks(addId, tag.trim().takeIf { withTag != null }))
+            val saved = vault.withWriteLock {
+                withContext(dispatchers.default) {
+                    val text = vault.open(path)?.text ?: return@withContext null
+                    val doc = OrgParser.parse(text)
+                    val found = relocateOwner(doc, owner) as? AttachOwner.Heading ?: return@withContext null
+                    val h = doc.headlines.first { it.lineIndex == found.lineIndex }
+                    val addId = id.takeIf { found.id == null }
+                    val withId = addId?.let { OrgMutations.upsertProperty(doc, h, "ID", it) } ?: text
+                    val withTag = withAttachTag(withId, found.lineIndex, tag)
+                    val newText = withTag ?: withId
+                    if (newText != text) vault.save(path, newText)
+                    Triple(text, newText, DiskHeadingMarks(addId, tag.trim().takeIf { withTag != null }))
+                }
             } ?: return@withLock null
             val (old, new, marks) = saved
             if (old != new) {
@@ -432,9 +439,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val newText = withContext(dispatchers.default) {
-                    val text = vault.open(path)?.text ?: return@withContext null
-                    withoutHeadingMarks(text, added)?.also { vault.save(path, it) }
+                val newText = vault.withWriteLock {
+                    withContext(dispatchers.default) {
+                        val text = vault.open(path)?.text ?: return@withContext null
+                        withoutHeadingMarks(text, added)?.also { vault.save(path, it) }
+                    }
                 } ?: return@withLock
                 sync.requestReindex(path, newText, "capture discarded")
             }
@@ -447,10 +456,13 @@ class CaptureViewModel(
      */
     suspend fun renameLinksAfterMove(path: String, outcome: AttachMoveOutcome) = writeMutex.withLock {
         val vault = vaultFlow.value ?: return@withLock
-        val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock
-        val newText = applyMoveOutcomeText(doc, outcome).text
-        if (newText == doc.text) return@withLock
-        vault.save(path, newText)
+        val newText = vault.withWriteLock {
+            val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock
+            val newText = applyMoveOutcomeText(doc, outcome).text
+            if (newText == doc.text) return@withLock
+            vault.save(path, newText)
+            newText
+        }
         sync.requestReindex(path, newText, "attachment renamed")
     }
 
@@ -480,7 +492,9 @@ class CaptureViewModel(
         // over the whole document. The idle autosave fires while the user is
         // still typing, so this stays off the main thread: a parse stall there
         // desynchronizes the IME from the text field and swallows keystrokes.
-        val result = withContext(dispatchers.default) {
+        // The vault lock spans read to save, so a reminder, widget, clock or
+        // Agenda write to the same file can't land in between and be dropped.
+        val result = vault.withWriteLock { withContext(dispatchers.default) {
             if (vault.open(template.targetFile) == null) {
                 vault.createNotebook(template.targetFile)
             }
@@ -495,9 +509,8 @@ class CaptureViewModel(
                 entry = entryText,
                 today = LocalDate.from(context.now),
                 bodyOnly = bodyOnly,
-            )
-        }
-        vault.save(template.targetFile, result.newText)
+            ).also { vault.save(template.targetFile, it.newText) }
+        } }
         draftInsertion = result
         return template.targetFile to result.newText
     }
@@ -574,16 +587,17 @@ class CaptureViewModel(
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
                 if (prev.ownedNewFile) {
-                    if (withContext(dispatchers.default) { vault.deleteNotebook(resolvedPath) }) {
+                    if (vault.withWriteLock { withContext(dispatchers.default) { vault.deleteNotebook(resolvedPath) } }) {
                         database.indexDao().removeNotebook(resolvedPath)
                     }
                     sync.requestSync("capture discarded")
                 } else {
                     val insertion = prev.insertion ?: return@withLock
-                    val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
-                        ?: return@withLock
-                    val newText = CaptureInserter.removeInsertion(text, insertion)
-                    vault.save(resolvedPath, newText)
+                    val newText = vault.withWriteLock {
+                        val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
+                            ?: return@withLock
+                        CaptureInserter.removeInsertion(text, insertion).also { vault.save(resolvedPath, it) }
+                    }
                     sync.requestReindex(resolvedPath, newText, "capture discarded")
                 }
             }
@@ -601,7 +615,7 @@ class CaptureViewModel(
         }
         val vault = vaultFlow.filterNotNull().first()
         val prev = roamDraft
-        val result = withContext(dispatchers.default) {
+        val result = vault.withWriteLock { withContext(dispatchers.default) {
             if (prev != null && prev.path == resolvedPath && prev.ownedNewFile) {
                 // Still the same file this session created; it's ours alone,
                 // so the freshest draft simply replaces its whole content.
@@ -628,7 +642,7 @@ class CaptureViewModel(
                 vault.save(resolvedPath, insertion.newText)
                 RoamDraft(resolvedPath, insertion, ownedNewFile = false)
             }
-        }
+        } }
         roamDraft = result
         val savedText = result.insertion?.newText ?: RoamFileId.withFileId(fullDraftText, context.id)
         return resolvedPath to savedText

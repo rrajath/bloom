@@ -1,5 +1,8 @@
 package com.rrajath.grove.capture
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.launch
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.ui.editor.AutoLinkFileSuggestion
@@ -146,5 +149,17 @@ class RoamNodeSuggestTest {
         assertTrue("prior content survives", text.contains("Prior heading"))
         assertTrue("the fresh node's own body was appended", text.contains("Fresh node body"))
         assertFalse("the typed title never appears: it belongs to the dropped head", text.contains("New Title"))
+    }
+
+    @Test
+    fun `createOrLink waits for the vault write lock`() = runTest {
+        val store = FakeFileStore()
+        val vault = Vault(store, parseDispatcher = StandardTestDispatcher(testScheduler))
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) {
+            launch { RoamNodeCreator.createOrLink(vault, FakeSyncTrigger(), roamTemplate(), "Locked node", emptyList(), now) }
+        }
+
+        assertTrue(store.snapshot().keys.any { it.startsWith("roam/") })
     }
 }

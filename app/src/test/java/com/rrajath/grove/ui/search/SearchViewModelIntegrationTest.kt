@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.search
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -419,5 +420,34 @@ class SearchViewModelIntegrationTest {
 
         val titles = vm.state.value.groups.flatMap { g -> g.headings.map { it.title } }
         assertEquals(listOf("Write the store listing"), titles)
+    }
+
+    // --- vault write lock ---
+
+    @Test
+    fun `markDone waits for the vault write lock`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) { vm.markDone("projects.org", line) }
+
+        assertTrue(store.read("projects.org").contains("DONE Tag the release"))
+    }
+
+    @Test
+    fun `setPlanningDates waits for the vault write lock`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+        val deadline = com.rrajath.grove.org.OrgTimestamp.parse("<2031-03-04 Tue>")
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.setPlanningDates("projects.org", line, scheduled = null, deadline = deadline, active = emptyList())
+        }
+
+        assertTrue(store.read("projects.org").contains("DEADLINE: <2031-03-04 Tue>"))
     }
 }

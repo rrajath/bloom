@@ -464,6 +464,17 @@ class SearchViewModel(
         target: (OrgDocument, OrgHeadline) -> String?,
     ) {
         val vault = vaultFlow.value ?: return
+        // Read to save under the vault lock: auto-archive may write two files.
+        vault.withWriteLock { applyStateLocked(vault, fileName, lineIndex, announceDone, target) }
+    }
+
+    private suspend fun applyStateLocked(
+        vault: Vault,
+        fileName: String,
+        lineIndex: Int,
+        announceDone: Boolean,
+        target: (OrgDocument, OrgHeadline) -> String?,
+    ) {
         val doc = vault.open(fileName) ?: return
         val headline = doc.headlineAtLine(lineIndex) ?: return
         val keyword = target(doc, headline)
@@ -517,12 +528,13 @@ class SearchViewModel(
     ) {
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
-            val doc = vault.open(fileName) ?: return@launch
-            val headline = doc.headlineAtLine(lineIndex) ?: return@launch
-            val newText = withContext(dispatchers.default) {
-                OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+            val newText = vault.withWriteLock {
+                val doc = vault.open(fileName) ?: return@launch
+                val headline = doc.headlineAtLine(lineIndex) ?: return@launch
+                withContext(dispatchers.default) {
+                    OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+                }.also { vault.save(fileName, it) }
             }
-            vault.save(fileName, newText)
             sync.requestReindex(fileName, newText, "search planning edit")
         }
     }

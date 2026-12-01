@@ -920,14 +920,19 @@ class EditorViewModel(
     private suspend fun applyMoveText(outcome: AttachMoveOutcome) = saveMutex.withLock {
         val s = _state.value
         val vault = vaultFlow.value ?: return@withLock
-        val before = vault.revision(s.fileName)
-        val doc = vault.open(s.fileName) ?: return@withLock
-        val edit = applyMoveOutcomeText(doc, outcome)
-        if (edit.text == doc.text) return@withLock
-        vault.save(s.fileName, edit.text)
+        var before: String? = null
+        var after: String? = null
+        val (doc, edit) = vault.withWriteLock {
+            before = vault.revision(s.fileName)
+            val doc = vault.open(s.fileName) ?: return@withLock
+            val edit = applyMoveOutcomeText(doc, outcome)
+            if (edit.text == doc.text) return@withLock
+            vault.save(s.fileName, edit.text)
+            after = vault.revision(s.fileName)
+            doc to edit
+        }
         sync.requestReindex(s.fileName, edit.text, "attachment moved")
         setAttachBaseline(s.fileName, OrgParser.parse(edit.text, doc.keywords))
-        val after = vault.revision(s.fileName)
         val hint = s.ownedSpan?.first ?: s.regionRange?.first
         val patch = patchBufferForEdit(s.buffer, doc.lines, edit.text.split("\n"), edit.insertions, hint)
         _state.update { cur ->
@@ -1069,14 +1074,19 @@ class EditorViewModel(
      */
     suspend fun addFileId(path: String, id: String): Boolean = saveMutex.withLock {
         val vault = vaultFlow.value ?: return@withLock false
-        val before = vault.revision(path)
-        val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock false
-        val owner = doc.fileOwner()
-        if (owner.id != null || owner.dirProperty != null) return@withLock true
-        val newText = withContext(dispatchers.default) { OrgMutations.upsertFileProperty(doc, "ID", id) }
-        vault.save(path, newText)
+        var before: String? = null
+        var after: String? = null
+        val newText = vault.withWriteLock {
+            before = vault.revision(path)
+            val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock false
+            val owner = doc.fileOwner()
+            if (owner.id != null || owner.dirProperty != null) return@withLock true
+            val newText = withContext(dispatchers.default) { OrgMutations.upsertFileProperty(doc, "ID", id) }
+            vault.save(path, newText)
+            after = vault.revision(path)
+            newText
+        }
         sync.requestReindex(path, newText, "attach file id")
-        val after = vault.revision(path)
         _state.update { s ->
             if (s.fileName == path && s.loadedRevision == before) s.copy(loadedRevision = after) else s
         }
@@ -1138,13 +1148,16 @@ class EditorViewModel(
         val s = _state.value
         viewModelScope.launch {
             val vault = vaultFlow.value ?: run { onDeleted(); return@launch }
-            val doc = vault.open(s.fileName) ?: run { onDeleted(); return@launch }
-            val span = ownedSpanIn(doc, s, vault.revision(s.fileName))
-                ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                    ?.let { it.lineIndex until doc.subtreeEndLine(it) }
-            if (span != null) {
-                val newText = doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n")
-                vault.save(s.fileName, newText)
+            val newText = vault.withWriteLock {
+                val doc = vault.open(s.fileName) ?: return@withWriteLock null
+                val span = ownedSpanIn(doc, s, vault.revision(s.fileName))
+                    ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
+                        ?.let { it.lineIndex until doc.subtreeEndLine(it) }
+                span?.let { sp ->
+                    doc.lines.filterIndexed { i, _ -> i !in sp }.joinToString("\n").also { vault.save(s.fileName, it) }
+                }
+            }
+            if (newText != null) {
                 sync.requestReindex(s.fileName, newText, "note deleted")
                 val lifecycle = attachmentLifecycle()
                 if (lifecycle != null && attachments != null && !attachments.isEmpty) {

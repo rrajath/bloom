@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.attach.AttachDirChange
@@ -679,5 +680,16 @@ class EditorViewModelIntegrationTest {
             // The templates DataStore is process-wide; put the defaults back for later tests.
             templatesRepository.save(DefaultTemplates.all)
         }
+    }
+
+    @Test
+    fun `deleteSubtree waits for the vault write lock`() = runTest {
+        val vm = editor()
+        vm.load(NoteRef("projects.org", headlineLine("projects.org", "Backlog")))
+        advanceUntilIdle()
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) { vm.deleteSubtree() }
+
+        assertFalse(store.read("projects.org").contains("Backlog"))
     }
 }

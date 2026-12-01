@@ -252,6 +252,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 }
                 widgetRefreshRequests.tryEmit(Unit)
             },
+            withVaultWriteLock = { block -> vault.value?.withWriteLock { block() } ?: block() },
         )
     }
 
@@ -448,12 +449,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         // 6.7: a copy finished after its editor closed and the owner heading was gone.
         val keptNotFound = UiText.res(R.string.attach_kept_heading_missing)
         val v = vault.value ?: return keptNotFound
-        val doc = v.open(request.orgFile) ?: return keptNotFound
-        val edit = com.rrajath.grove.attach.appendAttachmentLinksToFile(
-            doc.text, request.owner, request.newId, result.names, request.autoTag,
-        )
-            ?: return keptNotFound
-        v.save(request.orgFile, edit.text)
+        val edit = v.withWriteLock {
+            val doc = v.open(request.orgFile) ?: return keptNotFound
+            com.rrajath.grove.attach.appendAttachmentLinksToFile(
+                doc.text, request.owner, request.newId, result.names, request.autoTag,
+            )?.also { v.save(request.orgFile, it.text) }
+        } ?: return keptNotFound
         syncManager.requestReindex(request.orgFile, edit.text, "attach")
         return com.rrajath.grove.attach.successMessage(request, result)
     }

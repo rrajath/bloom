@@ -1,5 +1,8 @@
 package com.rrajath.grove.sync
 
+import kotlinx.coroutines.launch
+import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.GroveDatabase
@@ -125,5 +128,28 @@ class SyncManagerRoundTripTest {
         // Every file is parsed again under the new keyword config.
         assertEquals(OrgFixtures.all.keys, indexed.toSet())
         assertEquals(OrgFixtures.all.keys, db.indexDao().notebooks().map { it.fileName }.toSet())
+    }
+
+    @Test
+    fun `resolving a conflict waits for the vault write lock`() = runTest {
+        val copyName = "reading-list.sync-conflict-20261130-120000-DEVICE.org"
+        store.write(copyName, "* From the other device\n")
+        val vault = Vault(store, parseDispatcher = mainDispatcherRule.dispatcher)
+        val mgr = SyncManager(
+            context = app,
+            scope = syncScope,
+            database = db,
+            keywords = { keywords },
+            withVaultWriteLock = { block -> vault.withWriteLock { block() } },
+        )
+        mgr.attach(store)
+        advanceUntilIdle()
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) {
+            launch { mgr.resolveConflict("reading-list.org", ConflictResolution.KEEP_CONFLICT_COPY) }
+        }
+
+        assertEquals("* From the other device\n", store.read("reading-list.org"))
+        assertFalse(store.exists(copyName))
     }
 }
