@@ -18,15 +18,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +55,7 @@ import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
@@ -71,6 +77,7 @@ fun ConflictScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(notebookId) { viewModel.load(notebookId) }
     LaunchedEffect(state) { if (state is ConflictUiState.Resolved) onBack() }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = c.bg,
@@ -105,28 +112,7 @@ fun ConflictScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
-                // Warning banner
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(c.amberSoft)
-                        .border(1.dp, c.amber, RoundedCornerShape(13.dp))
-                        .padding(13.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Box(
-                        Modifier.size(20.dp).clip(CircleShape).background(c.amber),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        stringResource(R.string.conflict_explanation),
-                        fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
-                    )
-                }
+                ConflictWarningBanner(stringResource(R.string.conflict_explanation))
                 Spacer(Modifier.height(16.dp))
 
                 UnifiedDiffCard(
@@ -159,8 +145,164 @@ fun ConflictScreen(
                 )
                 Spacer(Modifier.height(24.dp))
             }
+
+            is ConflictUiState.Orphaned -> Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            ) {
+                ConflictWarningBanner(stringResource(R.string.conflict_orphaned_explanation))
+                Spacer(Modifier.height(16.dp))
+
+                CopyTextCard(dateLabel = s.copyLabel, text = s.copyText)
+                Spacer(Modifier.height(18.dp))
+
+                PrimaryButton(stringResource(R.string.conflict_restore)) {
+                    viewModel.resolveOrphan(s.fileName, OrphanResolution.RESTORE)
+                }
+                Spacer(Modifier.height(10.dp))
+                SecondaryButton(
+                    stringResource(R.string.conflict_discard),
+                    Modifier.fillMaxWidth(),
+                    labelColor = c.red,
+                ) { confirmDiscard = true }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    stringResource(R.string.conflict_copy_removed),
+                    fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(24.dp))
+
+                if (confirmDiscard) {
+                    DiscardConfirmDialog(
+                        fileName = s.fileName,
+                        onConfirm = {
+                            confirmDiscard = false
+                            viewModel.resolveOrphan(s.fileName, OrphanResolution.DISCARD)
+                        },
+                        onDismiss = { confirmDiscard = false },
+                    )
+                }
+            }
         }
     }
+}
+
+/** Amber "!" banner explaining the conflict, at the top of either resolve layout. */
+@Composable
+private fun ConflictWarningBanner(text: String) {
+    val c = MaterialTheme.grove
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(13.dp))
+            .background(c.amberSoft)
+            .border(1.dp, c.amber, RoundedCornerShape(13.dp))
+            .padding(13.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).background(c.amber),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text,
+            fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
+        )
+    }
+}
+
+/**
+ * The orphaned conflict copy's text, read-only, in the diff card's frame and
+ * line style (no +/- marks: there is no current version to compare against).
+ */
+@Composable
+private fun CopyTextCard(dateLabel: String, text: String) {
+    val c = MaterialTheme.grove
+    val lines = remember(text) { text.lines() }
+    val header = stringResource(R.string.conflict_other_device_version).uppercaseForUi()
+    Column {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = c.green)) { append(header) }
+                append(" · $dateLabel")
+            },
+            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp, letterSpacing = 0.8.sp, color = c.ink3,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        // Org source text: laid out left to right like the diff card (see UnifiedDiffCard).
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(c.surface)
+                    .border(1.dp, c.line, RoundedCornerShape(13.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+            ) {
+                lines.forEach { line ->
+                    Text(
+                        line.ifEmpty { " " },
+                        fontFamily = PlexMono, fontSize = 12.5.sp, lineHeight = 1.5.em,
+                        color = c.ink,
+                        style = TextStyle(textDirection = TextDirection.Content),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Confirms discarding the other device's version: SAF has no trash, so it is gone for good. */
+@Composable
+private fun DiscardConfirmDialog(fileName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.grove
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        title = {
+            Text(
+                stringResource(R.string.conflict_discard_confirm_title),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, color = c.ink,
+            )
+        },
+        text = {
+            val body = stringResource(R.string.conflict_discard_confirm_text, fileName)
+            val warning = stringResource(R.string.conflict_discard_confirm_warning)
+            Text(
+                buildAnnotatedString {
+                    append(body)
+                    append(' ')
+                    withStyle(SpanStyle(color = c.red, fontWeight = FontWeight.Bold)) { append(warning) }
+                },
+                fontFamily = PlexSans, fontSize = 13.sp, color = c.ink2,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    stringResource(R.string.conflict_discard),
+                    fontFamily = PlexSans, color = c.red, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), fontFamily = PlexSans, color = c.ink2)
+            }
+        },
+    )
 }
 
 /** One row of a rendered unified diff: a hunk boundary label, or a single line. */
@@ -314,7 +456,12 @@ private fun PrimaryButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SecondaryButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    labelColor: Color = MaterialTheme.grove.ink,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.grove
     Box(
         modifier
@@ -328,7 +475,7 @@ private fun SecondaryButton(label: String, modifier: Modifier = Modifier, onClic
         Text(
             label,
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp, color = c.ink,
+            fontSize = 14.sp, color = labelColor,
         )
     }
 }

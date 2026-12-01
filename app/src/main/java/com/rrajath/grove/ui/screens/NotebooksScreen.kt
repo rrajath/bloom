@@ -120,6 +120,7 @@ import com.rrajath.grove.ui.components.notebookIcon
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.ReminderPermissionBanner
 import com.rrajath.grove.ui.components.ScrollJumpButtons
+import com.rrajath.grove.ui.components.StorageNoticeBanner
 import com.rrajath.grove.ui.components.monogramLetter
 import com.rrajath.grove.ui.components.monogramPalette
 import com.rrajath.grove.ui.components.nameHashPaletteKey
@@ -343,6 +344,15 @@ fun NotebooksScreen(
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
+                    // A notebook deleted here that another device changed: no row to
+                    // carry the Conflict pill, so it gets a banner of its own.
+                    s.orphanedConflicts.forEach { name ->
+                        StorageNoticeBanner(
+                            message = stringResource(R.string.notebooks_orphaned_conflict_banner, name),
+                            actionLabel = stringResource(R.string.notebooks_orphaned_conflict_review),
+                            onAction = { onOpenConflict(name) },
+                        )
+                    }
                     if (showClockBanner && liveClock != null) {
                         val running = liveClock.clock
                         NotebooksClockBanner(
@@ -921,7 +931,8 @@ fun NotebooksScreen(
 /**
  * Sync status indicator in the top app bar. Shows a green check when the last sync
  * completed successfully with no conflicts, a warning glyph when there is an active
- * sync error or any notebook has an unresolved conflict, or a spinner mid-sync.
+ * sync error or any notebook has an unresolved conflict (including one deleted here
+ * whose conflict copy remains), or a spinner mid-sync.
  * Tapping any of them shows a toast with the sync status detail.
  */
 @Composable
@@ -929,7 +940,9 @@ private fun SyncStatusIcon(state: NotebooksUiState.Loaded, context: android.cont
     val c = MaterialTheme.grove
     // Only re-scan for conflicts when the notebooks list itself changes, not on every
     // sync-state tick (this icon is in the always-visible top bar).
-    val conflictCount = remember(state.notebooks) { state.notebooks.count { it.hasConflict } }
+    val conflictCount = remember(state.notebooks, state.orphanedConflicts) {
+        state.notebooks.count { it.hasConflict } + state.orphanedConflicts.size
+    }
     val resources = LocalResources.current
     when (val sync = state.syncState) {
         is SyncState.Error -> {

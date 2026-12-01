@@ -152,4 +152,87 @@ class SyncManagerRoundTripTest {
         assertEquals("* From the other device\n", store.read("reading-list.org"))
         assertFalse(store.exists(copyName))
     }
+
+    // --- orphaned conflict copies (notebook deleted here, changed elsewhere) ---
+
+    private val orphanCopy = "reading-list.sync-conflict-20261201-014416-DEVICE.org"
+
+    /** Deletes reading-list.org but leaves a conflict copy of it, then syncs. */
+    private suspend fun kotlinx.coroutines.test.TestScope.orphanedManager(
+        vault: Vault? = null,
+    ): SyncManager {
+        store.write(orphanCopy, "* Edited on the laptop\n")
+        store.delete("reading-list.org")
+        val mgr = SyncManager(
+            context = app,
+            scope = syncScope,
+            database = db,
+            keywords = { keywords },
+            withVaultWriteLock = { block -> vault?.withWriteLock { block() } ?: block() },
+        )
+        mgr.attach(store)
+        advanceUntilIdle()
+        return mgr
+    }
+
+    @Test
+    fun `a conflict copy without its notebook is reported as orphaned`() = runTest {
+        val mgr = orphanedManager()
+
+        val result = mgr.lastResult.value!!
+        assertEquals(mapOf("reading-list.org" to orphanCopy), result.orphanedConflicts)
+        assertTrue(result.conflicts.isEmpty())
+        assertEquals(OrphanedConflictCopy(orphanCopy, "* Edited on the laptop\n"), mgr.orphanedConflict("reading-list.org"))
+    }
+
+    @Test
+    fun `restoring an orphaned copy recreates the notebook and removes the copy`() = runTest {
+        val mgr = orphanedManager()
+
+        assertTrue(mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.RESTORE))
+        advanceUntilIdle()
+
+        assertEquals("* Edited on the laptop\n", store.read("reading-list.org"))
+        assertFalse(store.exists(orphanCopy))
+        assertTrue(mgr.lastResult.value!!.orphanedConflicts.isEmpty())
+        assertTrue(db.indexDao().notebooks().map { it.fileName }.contains("reading-list.org"))
+    }
+
+    @Test
+    fun `discarding an orphaned copy deletes only the copy`() = runTest {
+        val mgr = orphanedManager()
+
+        assertTrue(mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.DISCARD))
+        advanceUntilIdle()
+
+        assertFalse(store.exists(orphanCopy))
+        assertFalse(store.exists("reading-list.org"))
+        assertTrue(mgr.lastResult.value!!.orphanedConflicts.isEmpty())
+    }
+
+    @Test
+    fun `restore refuses to overwrite a notebook that came back meanwhile`() = runTest {
+        val mgr = orphanedManager()
+        // Syncthing brings the notebook back before the user taps Restore.
+        store.write("reading-list.org", "* Resurrected\n")
+
+        assertFalse(mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.RESTORE))
+
+        assertEquals("* Resurrected\n", store.read("reading-list.org"))
+        assertTrue(store.exists(orphanCopy))
+        assertEquals(null, mgr.orphanedConflict("reading-list.org"))
+    }
+
+    @Test
+    fun `resolving an orphaned copy waits for the vault write lock`() = runTest {
+        val vault = Vault(store, parseDispatcher = mainDispatcherRule.dispatcher)
+        val mgr = orphanedManager(vault)
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) {
+            launch { mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.RESTORE) }
+        }
+
+        assertEquals("* Edited on the laptop\n", store.read("reading-list.org"))
+        assertFalse(store.exists(orphanCopy))
+    }
 }

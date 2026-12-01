@@ -216,6 +216,12 @@ sealed class NotebooksUiState {
          * lower it from Settings › Developer tools (see [folderDrillThresholdOverride]).
          */
         val drillThreshold: Int = FOLDER_DRILL_THRESHOLD,
+        /**
+         * Notebooks deleted here whose conflict copy (changed on another device)
+         * is still on disk, sorted. They have no row, so the screen shows a banner
+         * per name and counts them in the top-bar sync icon.
+         */
+        val orphanedConflicts: ImmutableList<String> = persistentListOf(),
     ) : NotebooksUiState()
 }
 
@@ -330,6 +336,8 @@ class NotebooksViewModel(
         loaded?.copy(
             syncState = syncState,
             lastSyncAt = lastResult?.completedAt,
+            orphanedConflicts = lastResult?.orphanedConflicts?.keys?.sorted()?.toImmutableList()
+                ?: persistentListOf(),
             remindersPendingPermission = remindersPending,
             drillThreshold = drillThreshold,
         ) ?: NotebooksUiState.NoVault

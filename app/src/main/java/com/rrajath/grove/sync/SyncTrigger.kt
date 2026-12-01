@@ -32,4 +32,14 @@ interface SyncTrigger {
 
     /** Apply [resolution] to [baseName]'s conflict copy; false if nothing was written. */
     suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean
+
+    /**
+     * The conflict copy left behind for [baseName] after the notebook itself was
+     * deleted, or null when there is no such orphaned copy (or the notebook
+     * exists again, making it a regular conflict).
+     */
+    suspend fun orphanedConflict(baseName: String): OrphanedConflictCopy?
+
+    /** Apply [resolution] to [baseName]'s orphaned conflict copy; false if nothing was written. */
+    suspend fun resolveOrphanedConflict(baseName: String, resolution: OrphanResolution): Boolean
 }

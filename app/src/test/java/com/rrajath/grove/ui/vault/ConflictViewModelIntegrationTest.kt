@@ -3,6 +3,8 @@ package com.rrajath.grove.ui.vault
 import android.app.Application
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.OrphanResolution
+import com.rrajath.grove.sync.OrphanedConflictCopy
 import com.rrajath.grove.sync.SyncConflicts
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
@@ -143,5 +145,71 @@ class ConflictViewModelIntegrationTest {
 
         assertEquals(ConflictUiState.NoConflict, vm.state.value)
         assertTrue(vm.state.value !is ConflictUiState.Resolved)
+    }
+
+    // --- orphaned copy: the notebook was deleted here, changed elsewhere ---
+
+    private val orphanName = "gone.org"
+    private val orphanCopy = OrphanedConflictCopy(
+        copyName = "gone.sync-conflict-20261201-014416-DEVICE.org",
+        text = "* Edited on the laptop",
+    )
+
+    @Test
+    fun `load shows an orphaned copy when the notebook itself is gone`() = runTest {
+        TestVaultSeeder.index(db, store) // gone.org has no notebook row
+        val vm = conflictVm(FakeSyncTrigger(onOrphanedConflict = { if (it == orphanName) orphanCopy else null }))
+
+        vm.load(orphanName)
+        advanceUntilIdle()
+
+        assertEquals(
+            ConflictUiState.Orphaned(
+                fileName = orphanName,
+                copyText = "* Edited on the laptop",
+                copyLabel = "2026-12-01 01:44",
+            ),
+            vm.state.value,
+        )
+    }
+
+    @Test
+    fun `resolving an orphaned copy reports Resolved when it was applied`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val resolutions = mutableListOf<OrphanResolution>()
+        val vm = conflictVm(
+            FakeSyncTrigger(
+                onOrphanedConflict = { orphanCopy },
+                onResolveOrphanedConflict = { _, r -> resolutions += r; true },
+            ),
+        )
+        vm.load(orphanName)
+        advanceUntilIdle()
+
+        vm.resolveOrphan(orphanName, OrphanResolution.RESTORE)
+        advanceUntilIdle()
+
+        assertEquals(ConflictUiState.Resolved, vm.state.value)
+        assertEquals(listOf(OrphanResolution.RESTORE), resolutions)
+    }
+
+    @Test
+    fun `resolving an orphaned copy that changed underneath reloads`() = runTest {
+        TestVaultSeeder.index(db, store)
+        var copy: OrphanedConflictCopy? = orphanCopy
+        val vm = conflictVm(
+            FakeSyncTrigger(
+                onOrphanedConflict = { copy },
+                onResolveOrphanedConflict = { _, _ -> false },
+            ),
+        )
+        vm.load(orphanName)
+        advanceUntilIdle()
+
+        copy = null // Syncthing removed the copy while the screen was open
+        vm.resolveOrphan(orphanName, OrphanResolution.DISCARD)
+        advanceUntilIdle()
+
+        assertEquals(ConflictUiState.NoConflict, vm.state.value)
     }
 }

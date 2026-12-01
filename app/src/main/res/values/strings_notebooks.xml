@@ -141,6 +141,22 @@
     <!-- Separator above a block of changed lines. %1$d is the line number in the current file. -->
     <string name="conflict_hunk_line">Line %1$d</string>
     <string name="conflict_no_differences">No textual differences between the two copies.</string>
+    <!-- Notebooks banner for a notebook deleted on this device whose conflict copy (changed on
+         another device) is still in the vault. %1$s is the notebook's vault path ("projects/acme.org"). -->
+    <string name="notebooks_orphaned_conflict_banner">%1$s was deleted here but changed on another device.</string>
+    <!-- Action at the end of that banner; opens the resolve screen. -->
+    <string name="notebooks_orphaned_conflict_review">Review</string>
+    <!-- Resolve screen for that case (ui/screens/ConflictScreen.kt). -->
+    <string name="conflict_orphaned_explanation">This notebook was deleted on this device, but another device changed it. Syncthing saved that version as a conflict copy. Restore it, or discard it to keep the notebook deleted.</string>
+    <!-- Header above the conflict copy's text, shown in capitals: "OTHER DEVICE'S VERSION · <date>". -->
+    <string name="conflict_other_device_version">Other device\'s version</string>
+    <string name="conflict_restore">Restore notebook</string>
+    <string name="conflict_discard">Discard</string>
+    <string name="conflict_discard_confirm_title">Discard the other device\'s version?</string>
+    <!-- %1$s is the notebook's vault path ("projects/acme.org"). -->
+    <string name="conflict_discard_confirm_text">%1$s stays deleted and the changes made on the other device are lost.</string>
+    <!-- Follows conflict_discard_confirm_text after a space, shown in the warning (red) colour. -->
+    <string name="conflict_discard_confirm_warning">This can\'t be undone.</string>
     <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›
          Show running clock). %1$s is the file name ("tasks.org"), %2$s the time of day the
          clock started ("12:08" or "12:08 PM"). -->

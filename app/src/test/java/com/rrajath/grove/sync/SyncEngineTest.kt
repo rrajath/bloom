@@ -161,6 +161,34 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `conflict copy whose notebook was deleted is reported as orphaned, not as a conflict`() = runTest {
+        tmp.newFile("b.org").writeText("* B")
+        tmp.newFile("a.sync-conflict-20250611-143200-DEVICE.org").writeText("* other")
+
+        val result = engine().sync()!!
+        assertEquals(emptyMap<String, String>(), result.conflicts)
+        assertEquals(
+            mapOf("a.org" to "a.sync-conflict-20250611-143200-DEVICE.org"),
+            result.orphanedConflicts,
+        )
+        // Still never indexed as a notebook of its own.
+        assertEquals(listOf("b.org"), result.pulled)
+    }
+
+    @Test
+    fun `orphaned conflict becomes a regular conflict once its notebook reappears`() = runTest {
+        tmp.newFile("a.sync-conflict-20250611-143200-DEVICE.org").writeText("* other")
+        val e = engine()
+        assertEquals(1, e.sync()!!.orphanedConflicts.size)
+
+        tmp.newFile("a.org").writeText("* restored by Syncthing")
+        val result = e.sync()!!
+        assertEquals(emptyMap<String, String>(), result.orphanedConflicts)
+        assertEquals(mapOf("a.org" to "a.sync-conflict-20250611-143200-DEVICE.org"), result.conflicts)
+        assertEquals("a.sync-conflict-20250611-143200-DEVICE.org", index.conflicts["a.org"])
+    }
+
+    @Test
     fun `conflict marker clears once the copy disappears`() = runTest {
         tmp.newFile("a.org").writeText("* current")
         val copy = tmp.newFile("a.sync-conflict-20250611-143200-DEVICE.org").apply { writeText("* other") }
