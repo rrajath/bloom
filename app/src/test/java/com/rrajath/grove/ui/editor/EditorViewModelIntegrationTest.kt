@@ -1,5 +1,8 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.R
+import kotlinx.coroutines.test.advanceTimeBy
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -691,5 +694,24 @@ class EditorViewModelIntegrationTest {
         assertWaitsForVaultLock(vault, { store.snapshot() }) { vm.deleteSubtree() }
 
         assertFalse(store.read("projects.org").contains("Backlog"))
+    }
+
+    @Test
+    fun `undo after an auto-archive refuses when the file changed since`() = runTest {
+        settings.update { it.copy(autoArchiveDoneItems = true, autoArchiveFile = "archive.org") }
+        val vm = editor()
+        vm.load(NoteRef("projects.org", headlineLine("projects.org", "Ship v2")))
+        advanceUntilIdle()
+        vm.changeKeyword("DONE")
+        advanceTimeBy(1000)
+        assertTrue("the archive offers undo", vm.snack.value != null)
+
+        val changed = store.read("projects.org") + "* Added by sync\n"
+        store.write("projects.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("projects.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
     }
 }

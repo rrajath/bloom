@@ -450,4 +450,21 @@ class SearchViewModelIntegrationTest {
 
         assertTrue(store.read("projects.org").contains("DEADLINE: <2031-03-04 Tue>"))
     }
+
+    @Test
+    fun `undo refuses when the file changed since markDone`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        vm.markDone("projects.org", headlineLine("projects.org", "Tag the release"))
+        advanceTimeBy(1000)
+
+        val changed = store.read("projects.org") + "* Added by sync\n"
+        store.write("projects.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("projects.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
+    }
 }

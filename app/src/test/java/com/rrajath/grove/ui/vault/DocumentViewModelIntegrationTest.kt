@@ -1262,4 +1262,26 @@ class DocumentViewModelIntegrationTest {
         advanceUntilIdle()
         assertTrue(loadedDoc(vm).headlines.any { it.title == "Someday" })
     }
+
+    @Test
+    fun `undo of a refile refuses when the destination file changed since`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("projects.org")
+        vm.startRefileEach(setOf(headline(vm, "Backlog").lineIndex))
+        advanceUntilIdle()
+        vm.refilePickNotebook("reading-list.org")
+        advanceUntilIdle()
+        vm.refileConfirm()
+        advanceUntilIdle()
+
+        // The open file is untouched, so only the guard can catch this.
+        val source = store.read("projects.org")
+        val changedDest = store.read("reading-list.org") + "* Added by sync\n"
+        store.write("reading-list.org", changedDest)
+        vm.undo()
+        advanceUntilIdle()
+
+        assertEquals(source, store.read("projects.org"))
+        assertEquals(changedDest, store.read("reading-list.org"))
+    }
 }

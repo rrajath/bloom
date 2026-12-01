@@ -40,6 +40,8 @@ import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.vault.restoreUnchanged
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
@@ -280,10 +282,8 @@ class AgendaViewModel(
 
     private var eventId = 0L
 
-    /** Pre-mutation text of every file one action touched: "Move to today" spans several. */
-    private data class FileSnapshot(val fileName: String, val text: String)
-
-    private var undoSnapshot: List<FileSnapshot> = emptyList()
+    /** Every file one action touched, before and after: "Move to today" spans several. */
+    private var undoSnapshot: List<UndoFile> = emptyList()
 
     init {
         // Combined into one collector so a settings write, a keywords change,
@@ -622,7 +622,7 @@ class AgendaViewModel(
                     val newText = withContext(dispatchers.default) {
                         OrgMutations.reopen(doc, headline, doc.keywords.active.firstOrNull())
                     }
-                    undoSnapshot = listOf(FileSnapshot(fileName, doc.text))
+                    undoSnapshot = listOf(UndoFile(fileName, doc.text, newText))
                     vault.save(fileName, newText)
                     sync.requestReindex(fileName, newText, "agenda toggle done")
                     showSnack(UiText.res(R.string.agenda_snack_reopened))
@@ -634,7 +634,7 @@ class AgendaViewModel(
                     val result = AutoArchive.apply(vault, settings, doc, fileName, headline, doneKeyword, LocalDateTime.now())
                 ) {
                     is StateChangeResult.Plain -> {
-                        undoSnapshot = listOf(FileSnapshot(fileName, doc.text))
+                        undoSnapshot = listOf(UndoFile(fileName, doc.text, result.text))
                         vault.save(fileName, result.text)
                         sync.requestReindex(fileName, result.text, "agenda toggle done")
                         val next = result.doc.headlines.firstOrNull { it.lineIndex == lineIndex }
@@ -643,9 +643,12 @@ class AgendaViewModel(
                     }
                     is StateChangeResult.Archived -> {
                         undoSnapshot = if (result.sourceFile == result.destFile) {
-                            listOf(FileSnapshot(result.sourceFile, doc.text))
+                            listOf(UndoFile(result.sourceFile, doc.text, result.sourceText))
                         } else {
-                            listOf(FileSnapshot(fileName, doc.text), FileSnapshot(result.destFile, result.destTextBefore))
+                            listOf(
+                                UndoFile(fileName, doc.text, result.sourceText),
+                                UndoFile(result.destFile, result.destTextBefore, result.destText),
+                            )
                         }
                         vault.save(fileName, result.sourceText)
                         sync.requestReindex(fileName, result.sourceText, "agenda toggle done")
@@ -690,7 +693,7 @@ class AgendaViewModel(
                         null -> null
                     }
                 } ?: return@launch
-                undoSnapshot = listOf(FileSnapshot(row.fileName, doc.text))
+                undoSnapshot = listOf(UndoFile(row.fileName, doc.text, newText))
                 vault.save(row.fileName, newText)
                 sync.requestReindex(row.fileName, newText, "agenda advance repeater")
                 val next = OrgParser.parse(newText, doc.keywords).headlines
@@ -723,7 +726,7 @@ class AgendaViewModel(
             }
             if (clockActions.offer(result, title) { f, confirmed -> toggleClock(fileName, lineIndex, title, f, confirmed) }) return@launch
             if (result is ClockResult.Done) {
-                undoSnapshot = ClockActions.undoFiles(result).map { (name, before) -> FileSnapshot(name, before) }
+                undoSnapshot = ClockActions.undoFiles(result)
             }
             val minutes = if (open != null) {
                 (result as? ClockResult.Done)?.writes
@@ -769,11 +772,10 @@ class AgendaViewModel(
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
             vault.withWriteLock {
-                val rewrites = vault.rewritesFor(snaps.map { it.fileName to it.text })
-                snaps.forEach {
-                    vault.save(it.fileName, it.text)
-                    sync.requestReindex(it.fileName, it.text, "agenda undo")
-                }
+                val rewrites = vault.rewritesFor(snaps.map { it.fileName to it.before })
+                // Refused when a file changed since the action: restoring would drop that change.
+                if (!vault.restoreUnchanged(snaps)) return@launch showSnack(UiText.res(R.string.undo_file_changed))
+                snaps.forEach { sync.requestReindex(it.fileName, it.before, "agenda undo") }
                 attachFollow.filesRewritten(rewrites, FollowAction.Undone)
             }
         }

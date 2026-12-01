@@ -47,6 +47,8 @@ import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.vault.restoreUnchanged
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
@@ -284,7 +286,7 @@ class SearchViewModel(
     private val _snack = MutableStateFlow<OutlineSnack?>(null)
     val snack: StateFlow<OutlineSnack?> = _snack
     private var eventId = 0L
-    private var undoSnapshot: List<Pair<String, String>>? = null
+    private var undoSnapshot: List<UndoFile>? = null
 
     private fun showSnack(message: UiText) {
         val s = OutlineSnack(message, ++eventId)
@@ -302,11 +304,12 @@ class SearchViewModel(
         _snack.value = null
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
-            val rewrites = vault.rewritesFor(snap)
-            snap.forEach { (name, text) ->
-                vault.save(name, text)
-                sync.requestReindex(name, text, "search undo")
-            }
+            // Refused when a file changed since the action: restoring would drop that change.
+            val rewrites = vault.withWriteLock {
+                val rewrites = vault.rewritesFor(snap.map { it.fileName to it.before })
+                rewrites.takeIf { vault.restoreUnchanged(snap) }
+            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed))
+            snap.forEach { sync.requestReindex(it.fileName, it.before, "search undo") }
             attachFollow.filesRewritten(rewrites, FollowAction.Undone)
         }
     }
@@ -490,15 +493,18 @@ class SearchViewModel(
                 val next = result.doc.headlines.firstOrNull { it.lineIndex == lineIndex }
                     ?.let { nextRepeatOccurrence(headline, it) }
                 if (next != null || announceDone) {
-                    undoSnapshot = listOf(fileName to doc.text)
+                    undoSnapshot = listOf(UndoFile(fileName, doc.text, result.text))
                     showSnack(markedDoneMessage(next, LocalDate.now()))
                 }
             }
             is StateChangeResult.Archived -> {
                 undoSnapshot = if (result.sourceFile == result.destFile) {
-                    listOf(result.sourceFile to doc.text)
+                    listOf(UndoFile(result.sourceFile, doc.text, result.sourceText))
                 } else {
-                    listOf(fileName to doc.text, result.destFile to result.destTextBefore)
+                    listOf(
+                        UndoFile(fileName, doc.text, result.sourceText),
+                        UndoFile(result.destFile, result.destTextBefore, result.destText),
+                    )
                 }
                 vault.save(fileName, result.sourceText)
                 sync.requestReindex(fileName, result.sourceText, "search state set")

@@ -57,6 +57,8 @@ import com.rrajath.grove.ui.vault.RefileNotebook
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.headlineAtLine
 import com.rrajath.grove.ui.vault.headlineFor
+import com.rrajath.grove.vault.restoreUnchanged
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
@@ -237,7 +239,7 @@ class EditorViewModel(
 
     /** Everything needed to put the buffer back where [changeKeyword]'s auto-archive found it. */
     private data class ArchiveUndo(
-        val files: List<Pair<String, String>>,
+        val files: List<UndoFile>,
         val fileName: String,
         val lineIndex: Int,
         val buffer: String,
@@ -290,13 +292,13 @@ class EditorViewModel(
         _snack.value = null
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
-            val rewrites = vault.rewritesFor(snap.files)
-            snap.files.forEach { (name, text) ->
-                vault.save(name, text)
-                sync.requestReindex(name, text, "note undo")
-            }
+            // Refused when a file changed since the archive: restoring would drop that change.
+            val (rewrites, revision) = vault.withWriteLock {
+                val rewrites = vault.rewritesFor(snap.files.map { it.fileName to it.before })
+                if (!vault.restoreUnchanged(snap.files)) null else rewrites to vault.revision(snap.fileName)
+            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed))
+            snap.files.forEach { sync.requestReindex(it.fileName, it.before, "note undo") }
             attachFollow.filesRewritten(rewrites, FollowAction.Undone)
-            val revision = vault.revision(snap.fileName)
             _state.update {
                 it.copy(
                     fileName = snap.fileName,
@@ -617,7 +619,7 @@ class EditorViewModel(
                     val next = newHeadline?.let { nextRepeatOccurrence(headline, it) }
                     if (next != null) {
                         archiveUndo = ArchiveUndo(
-                            files = listOf(s.fileName to doc.text),
+                            files = listOf(UndoFile(s.fileName, doc.text, result.text)),
                             fileName = s.fileName,
                             lineIndex = s.lineIndex,
                             buffer = s.buffer,
@@ -629,9 +631,12 @@ class EditorViewModel(
                 is StateChangeResult.Archived -> {
                     archiveUndo = ArchiveUndo(
                         files = if (result.sourceFile == result.destFile) {
-                            listOf(result.sourceFile to doc.text)
+                            listOf(UndoFile(result.sourceFile, doc.text, result.sourceText))
                         } else {
-                            listOf(s.fileName to doc.text, result.destFile to result.destTextBefore)
+                            listOf(
+                                UndoFile(s.fileName, doc.text, result.sourceText),
+                                UndoFile(result.destFile, result.destTextBefore, result.destText),
+                            )
                         },
                         fileName = s.fileName,
                         lineIndex = s.lineIndex,

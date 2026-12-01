@@ -97,7 +97,8 @@ class ClockActions {
         }
 
         /** Each file [result] wrote, with the text an undo puts back. */
-        fun undoFiles(result: ClockResult.Done): List<Pair<String, String>> = result.writes.map { it.fileName to it.before }
+        fun undoFiles(result: ClockResult.Done): List<com.rrajath.grove.vault.UndoFile> =
+            result.writes.map { com.rrajath.grove.vault.UndoFile(it.fileName, it.before, it.after) }
 
         /**
          * The mode-line total, without the session, of the heading whose clock

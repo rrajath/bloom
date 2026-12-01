@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.R
 import com.rrajath.grove.org.runningClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -548,5 +550,24 @@ class AgendaViewModelIntegrationTest {
             com.rrajath.grove.ui.util.UiText.res(com.rrajath.grove.R.string.clock_toast_changed_on_disk),
             vm.snack.value?.message,
         )
+    }
+
+    @Test
+    fun `undo refuses when the file changed since markDone`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        vm.markDone(row.fileName, row.lineIndex)
+        advanceTimeBy(1000)
+
+        val changed = store.read("agenda.org") + "* Added by sync\n"
+        store.write("agenda.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("agenda.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
     }
 }

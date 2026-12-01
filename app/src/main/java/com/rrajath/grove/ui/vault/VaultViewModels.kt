@@ -70,6 +70,8 @@ import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.editor.LinkSearchItem
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
+import com.rrajath.grove.vault.undoFilesNow
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.Notebook
 import com.rrajath.grove.vault.StateChangeResult
@@ -1378,7 +1380,14 @@ class DocumentViewModel(
                             if (diskMovedOn(vault, asked.fileName)) {
                                 showToast(UiText.res(R.string.outline_edit_stale))
                             } else {
+                                val before = undoSnapshot
                                 runMutation(asked, followLines, block)
+                                // Still under the lock: what the files hold now is
+                                // exactly what this mutation left for UNDO to find.
+                                val snap = undoSnapshot
+                                if (snap != null && snap !== before && snap.guard == null) {
+                                    undoSnapshot = snap.copy(guard = vault.undoFilesNow(snap.files))
+                                }
                             }
                         }
                     }
@@ -1456,9 +1465,17 @@ class DocumentViewModel(
     /**
      * Single-step undo: the pre-mutation text of every file the mutation touched.
      * [cancelOnUndo] is work the mutation deferred until its UNDO window ran out
-     * (a heading delete's attachment deletion); UNDO cancels it.
+     * (a heading delete's attachment deletion); UNDO cancels it. [guard] adds
+     * what each file held right after the mutation, so UNDO can refuse when a
+     * sync or another edit changed it since; [mutate] stamps it under the lock.
      */
-    private data class UndoSnapshot(val files: List<Pair<String, String>>, val cancelOnUndo: Job? = null)
+    private data class UndoSnapshot(
+        val files: List<Pair<String, String>>,
+        val cancelOnUndo: Job? = null,
+        val guard: List<UndoFile>? = null,
+    ) {
+        constructor(undo: List<UndoFile>) : this(undo.map { it.fileName to it.before }, guard = undo)
+    }
 
     private var undoSnapshot: UndoSnapshot? = null
 
@@ -1477,6 +1494,12 @@ class DocumentViewModel(
             val snap = undoSnapshot ?: return@mutate
             undoSnapshot = null
             _snack.value = null
+            // A sync or another edit changed a file since: restoring would drop it.
+            // Checked before anything below lets go of the editor's buffer.
+            if (snap.guard?.any { vault.open(it.fileName)?.text != it.after } == true) {
+                showToast(UiText.res(R.string.undo_file_changed))
+                return@mutate
+            }
             // The focused line indexes the pre-undo document; don't let the
             // command bar act on whatever headline lands there after restore.
             _selectedLines.value = emptySet()

@@ -85,6 +85,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Launcher icon on Android 6–7 now uses proper 48dp padding and shape instead of an oversized uncropped square.
 - Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.
 - Capture, sharing, Search actions, and notebook changes no longer drop an edit made to the same file at that moment.
+- Undo no longer overwrites a file that changed since the action; it says the file changed instead.
 
 ## [1.17.0] - 2026-11-27
 
