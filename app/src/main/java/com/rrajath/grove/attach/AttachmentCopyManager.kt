@@ -300,7 +300,10 @@ private fun locateOwner(doc: OrgDocument, owner: AttachOwner): AttachOwner? = wh
     is AttachOwner.File -> doc.fileOwner()
     is AttachOwner.Heading -> {
         val byId = owner.id?.let { id -> doc.headlines.firstOrNull { doc.ownerOf(it).id == id } }
-        val match = byId ?: doc.headlines.firstOrNull { doc.titlePath(it).takeLast(owner.titlePath.size) == owner.titlePath }
+        // Titles repeat (two "Meeting" headings, empty headings): among the
+        // headings with the owner's title path, the one still at its line wins.
+        val byPath = doc.headlines.filter { doc.titlePath(it).takeLast(owner.titlePath.size) == owner.titlePath }
+        val match = byId ?: byPath.firstOrNull { it.lineIndex == owner.lineIndex } ?: byPath.firstOrNull()
         match?.let { doc.ownerOf(it) }
     }
 }

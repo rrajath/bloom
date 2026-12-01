@@ -92,6 +92,7 @@ re-uploads the APKs to the existing release instead of failing.
 - A notebook deleted here but changed on another device now shows a conflict banner to restore or discard it.
 - Deleting, moving, archiving, or refiling a file's last note no longer strips the file's final newline.
 - Notebooks saved with a byte-order mark (Windows Notepad) now show their first heading and keep the mark.
+- Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first.
 
 ## [1.17.0] - 2026-11-27
 

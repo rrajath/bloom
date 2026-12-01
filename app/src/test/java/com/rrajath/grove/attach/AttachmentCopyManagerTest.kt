@@ -196,6 +196,21 @@ class AttachmentCopyManagerTest {
     }
 
     @Test
+    fun `file fallback picks the owner at its own line among repeated titles`() {
+        val text = "* Meeting\nfirst\n* Meeting\nsecond\n"
+        val owner = AttachOwner.Heading(2, listOf("Meeting"), null, null)
+        val edit = appendAttachmentLinksToFile(text, owner, null, listOf("a.jpg"), "")!!
+        assertEquals("* Meeting\nfirst\n* Meeting\nsecond\n[[attachment:a.jpg]]\n", edit.text)
+    }
+
+    @Test
+    fun `file fallback at the end of the file keeps its final newline`() {
+        val owner = AttachOwner.Heading(0, listOf("Last"), null, null)
+        assertEquals("* Last\n[[attachment:a.jpg]]\n", appendAttachmentLinksToFile("* Last\n", owner, null, listOf("a.jpg"), "")!!.text)
+        assertEquals("* Last\n[[attachment:a.jpg]]", appendAttachmentLinksToFile("* Last", owner, null, listOf("a.jpg"), "")!!.text)
+    }
+
+    @Test
     fun `file fallback returns null when the heading is gone`() {
         val owner = AttachOwner.Heading(0, listOf("Gone"), null, null)
         assertNull(appendAttachmentLinksToFile("* Other\n", owner, "N", listOf("a.jpg"), "ATTACH"))
