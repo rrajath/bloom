@@ -53,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -71,11 +72,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -85,6 +91,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -141,6 +149,9 @@ import com.rrajath.grove.ui.vault.NotebooksUiState
 import com.rrajath.grove.ui.vault.NotebooksViewModel
 import com.rrajath.grove.ui.vault.PinnedRow
 import com.rrajath.grove.vault.vaultPath
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Notebook list home screen (design spec §2), driven by the sync index. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -195,6 +206,19 @@ fun NotebooksScreen(
     }
 
     BackHandler(enabled = drillDir != null) { drillUp() }
+
+    // The pull-to-refresh spinner shows only for a user pull; background syncs
+    // show just the thin IndexingProgressBar under the top bar.
+    var pullRefreshing by remember { mutableStateOf(false) }
+    val syncBusy = rememberUpdatedState((state as? NotebooksUiState.Loaded)?.syncState.isBusy())
+    LaunchedEffect(pullRefreshing) {
+        if (!pullRefreshing) return@LaunchedEffect
+        // requestSync is debounced and may coalesce into a pass already running:
+        // wait for a pass to start (or give up), then for it to finish.
+        withTimeoutOrNull(PULL_SYNC_START_TIMEOUT_MS) { snapshotFlow { syncBusy.value }.first { it } }
+        snapshotFlow { syncBusy.value }.first { !it }
+        pullRefreshing = false
+    }
 
     // Create/rename outcomes: close the open name dialog on success, or toast the
     // collision and leave the dialog mounted so the user can correct the name.
@@ -413,10 +437,12 @@ fun NotebooksScreen(
                     if (s.flat) {
                         // Settings § Look and Feel → "Flatten folders": one path-subtitled
                         // file list, no tree / drill-down / expand-collapse.
-                        val isRefreshing = s.syncState is SyncState.Checking || s.syncState is SyncState.Pulling
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = { viewModel.requestSync() },
+                            isRefreshing = pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                viewModel.requestSync()
+                            },
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             if (s.notebooks.isEmpty()) {
@@ -495,10 +521,12 @@ fun NotebooksScreen(
                             }
                         }
                     } else {
-                        val isRefreshing = s.syncState is SyncState.Checking || s.syncState is SyncState.Pulling
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = { viewModel.requestSync() },
+                            isRefreshing = pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                viewModel.requestSync()
+                            },
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             if (s.notebooks.isEmpty()) {
@@ -635,6 +663,13 @@ fun NotebooksScreen(
                 }
             }
         }
+        // Overlaid (not in the topBar slot) so showing/hiding it never shifts the list.
+        IndexingProgressBar(
+            syncState = (state as? NotebooksUiState.Loaded)?.syncState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = padding.calculateTopPadding()),
+        )
         // Reachability dock: Search / Capture / New notebook all sit in the
         // thumb zone. Shown on the tree view and while drilling a folder;
         // "New notebook" targets the folder currently in view.
@@ -1765,4 +1800,71 @@ private fun emphasized(text: String, phrase: String, style: SpanStyle): Annotate
     append(text)
     val start = if (phrase.isEmpty()) -1 else text.indexOf(phrase)
     if (start >= 0) addStyle(style, start, start + phrase.length)
+}
+
+/** Longest a pull waits for its debounced sync pass to start before dropping the spinner. */
+private const val PULL_SYNC_START_TIMEOUT_MS = 2_000L
+
+/** Show the bar only once a pass has run this long, so a no-op sync doesn't flash it. */
+private const val INDEXING_BAR_SHOW_DELAY_MS = 250L
+
+private fun SyncState?.isBusy(): Boolean = this is SyncState.Checking || this is SyncState.Pulling
+
+/**
+ * Thin 2dp bar pinned under the Notebooks top bar while a sync pass runs:
+ * indeterminate while scanning for changes ([SyncState.Checking]), then filling
+ * with files indexed so far ([SyncState.Pulling] index / total).
+ */
+@Composable
+private fun IndexingProgressBar(syncState: SyncState?, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.grove
+    val busy = syncState.isBusy()
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) {
+        if (busy) {
+            delay(INDEXING_BAR_SHOW_DELAY_MS)
+            visible = true
+        } else {
+            visible = false
+        }
+    }
+    // Keep the last fraction through the fade-out instead of snapping back to indeterminate.
+    var fraction by remember { mutableStateOf<Float?>(null) }
+    when (syncState) {
+        is SyncState.Pulling -> fraction = syncState.index.toFloat() / syncState.total.coerceAtLeast(1)
+        is SyncState.Checking -> fraction = null
+        else -> Unit
+    }
+    val animated by animateFloatAsState(fraction ?: 0f, tween(200), label = "indexingProgress")
+    val description = stringResource(R.string.notebooks_indexing)
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("notebooks_indexing_bar")
+            .semantics { contentDescription = description },
+    ) {
+        val barModifier = Modifier.fillMaxWidth().height(2.dp)
+        if (fraction != null) {
+            LinearProgressIndicator(
+                progress = { animated.coerceIn(0f, 1f) },
+                modifier = barModifier,
+                color = c.accent,
+                trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = barModifier,
+                color = c.accent,
+                trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+            )
+        }
+    }
 }

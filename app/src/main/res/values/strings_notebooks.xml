@@ -72,6 +72,8 @@
     <string name="notebooks_sync_checking">Checking sync</string>
     <string name="notebooks_sync_checking_detail">Checking for changes…</string>
     <string name="notebooks_sync_pulling">Syncing</string>
+    <!-- Accessibility label for the thin progress bar under the Notebooks top bar during a sync pass. -->
+    <string name="notebooks_indexing">Indexing notebooks</string>
     <!-- %1$s = file being read. -->
     <string name="notebooks_sync_pulling_detail">Syncing %1$s…</string>
     <string name="notebooks_sync_conflicts">Sync conflicts</string>
