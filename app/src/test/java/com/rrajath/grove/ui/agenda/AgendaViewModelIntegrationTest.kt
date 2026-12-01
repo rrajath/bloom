@@ -20,6 +20,7 @@ import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -491,6 +492,44 @@ class AgendaViewModelIntegrationTest {
         assertNull(doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
         assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Clean out the garage" }))
         assertTrue(garage >= 0)
+    }
+
+    /**
+     * M5 cold start: right after a process start, [com.rrajath.grove.clock.ClockService.running]
+     * still holds its `emptyList()` seed until Room first emits. The toggle used to
+     * decide in-vs-out from that seed, so swiping the running task clocked it in
+     * again (a no-op) instead of out.
+     */
+    @Test
+    fun `cold start toggling the running row clocks out before the running flow emits`() = runTest {
+        store.write("agenda.org", vaultText.replace(
+            "* TODO Renew the domain\n",
+            "* TODO Renew the domain\n:LOGBOOK:\nCLOCK: [2026-11-30 Mon 08:30]\n:END:\n",
+        ))
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        settingsRepository.settings.first()
+        // A scope nothing advances: its `running` stays on the cold-start seed.
+        val coldScope = CoroutineScope(kotlinx.coroutines.test.StandardTestDispatcher())
+        val cold = TestClockService.create(vaultFlow, db, store, settingsRepository, coldScope)
+        assertTrue("precondition: running still seeded empty", cold.running.value.isEmpty())
+        val vm = AgendaViewModel(
+            settingsRepository = settingsRepository,
+            keywordsFlow = keywords,
+            database = db,
+            vaultFlow = vaultFlow,
+            sync = sync,
+            dispatchers = mainDispatcherRule.appDispatchers,
+            clockService = cold,
+        )
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Renew the domain"), "Renew the domain")
+        advanceTimeBy(1000)
+
+        val doc = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org"))
+        assertNull("clocked out on disk", doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
+        assertTrue(store.read("agenda.org").contains("CLOCK: [2026-11-30 Mon 08:30]--"))
+        coldScope.cancel()
     }
 
     @Test

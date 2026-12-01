@@ -138,6 +138,12 @@ class ClockService(
         .map { rows -> rows.toRunningClocks() }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /**
+     * Open clocks read from the index now. For a decision made right after a
+     * cold start, when [running] may still hold its `emptyList()` seed.
+     */
+    suspend fun openClocks(): List<RunningClock> = runningRows.first().toRunningClocks()
+
     init {
         scope.launch {
             runningRows.collect { rows -> startSeconds.prune(rows.toRunningClocks().map { it.id }, now()) }

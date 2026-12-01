@@ -79,6 +79,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
 
 ### Fixed
+- Swiping the running task in Agenda right after the app starts clocks it out instead of doing nothing.
 - Unsaved note edits and capture drafts are written when the app goes to the background, so a killed app keeps them.
 - A capture discarded just after typing could be written back by auto-save while closing.
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.

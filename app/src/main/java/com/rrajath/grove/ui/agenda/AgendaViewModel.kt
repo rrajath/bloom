@@ -733,7 +733,8 @@ class AgendaViewModel(
         switchConfirmed: Boolean = false,
     ) {
         viewModelScope.launch {
-            val open = clockService.running.value.firstOrNull { it.fileName == fileName && it.lineIndex == lineIndex }
+            // Not running.value: on a cold start that is still the empty seed.
+            val open = clockService.openClocks().firstOrNull { it.fileName == fileName && it.lineIndex == lineIndex }
             val result = if (open != null) {
                 clockService.clockOut(open)
             } else {
