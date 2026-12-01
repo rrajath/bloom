@@ -699,11 +699,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         // process was dead, and pick up reminders that were only waiting on a
         // permission grant. DB-only: doesn't need the vault to be ready.
         appScope.launch {
-            reminderReconciler.pruneRemovedFiles(
-                database.indexDao().notebooks().mapTo(HashSet()) { it.fileName },
-            )
-            reminderReconciler.catchUpOverdue()
-            reminderReconciler.reconcilePending()
+            reminderReconciler.onAppStart(database.indexDao().notebooks().mapTo(HashSet()) { it.fileName })
             exactAlarmAccessWatcher.check()
         }
 

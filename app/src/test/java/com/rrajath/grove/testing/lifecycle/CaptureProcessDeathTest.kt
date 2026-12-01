@@ -79,6 +79,8 @@ class CaptureProcessDeathTest {
         }
     }
 
+    private var closed = false
+
     /** Quick Note, typed into, with less than the idle auto-save's 5 s elapsed. */
     private fun typeIntoQuickNote() {
         composeRule.mainClock.autoAdvance = false
@@ -86,7 +88,7 @@ class CaptureProcessDeathTest {
             GroveTheme {
                 CaptureEditorScreen(
                     templateId = "builtin-quick-note",
-                    onClose = {},
+                    onClose = { closed = true },
                     onSaved = {},
                     viewModel = viewModel,
                 )
@@ -110,6 +112,18 @@ class CaptureProcessDeathTest {
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
 
         waitFor { inbox().contains(typed) }
+    }
+
+    /**
+     * Cold start from a widget or shortcut: the screen composes while the
+     * templates are still loading (the view model's flow starts empty), and
+     * must wait for them instead of closing as "template not found".
+     */
+    @Test
+    fun `a cold deep link waits for the templates instead of closing`() {
+        typeIntoQuickNote()
+        assertFalse(closed)
+        assertFalse(inbox().contains(typed))
     }
 
     @Test

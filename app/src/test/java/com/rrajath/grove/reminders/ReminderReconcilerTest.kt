@@ -348,4 +348,39 @@ class ReminderReconcilerTest {
         // DEADLINE Nov 11 stays Nov 11 12:00 (-2d is a prewarning, not a delay).
         assertEquals(at(11, 12), dao.rows["dl"]!!.triggerAtMillis)
     }
+
+    // --- M5: process death. The DAO outlives the process (it's Room on disk);
+    // each reconciler built over it is a new process running the app-start pass.
+
+    @Test
+    fun `a new process fires a reminder missed while it was dead, once, and keeps the rest`() = runTest {
+        val dao = FakeReminderDao()
+        dao.rows["missed"] = entity("missed", triggerAtMillis = now - 1_000L)
+        dao.rows["future"] = entity("future", triggerAtMillis = now + 60_000L)
+        dao.rows["fired"] = entity("fired", triggerAtMillis = now - 5_000L, firedAt = now - 4_000L)
+
+        val first = Recorder()
+        reconciler(dao, first).onAppStart(setOf("a.org"))
+        val second = Recorder()
+        reconciler(dao, second).onAppStart(setOf("a.org"))
+
+        assertEquals(listOf("missed"), first.notified)
+        assertTrue("a second restart fires nothing again", second.notified.isEmpty())
+        assertEquals(setOf("missed", "future", "fired"), dao.rows.keys)
+        assertTrue("the armed future alarm is left alone", "future" !in first.cancelled + second.cancelled)
+    }
+
+    @Test
+    fun `a new process drops reminders of files deleted while it was dead`() = runTest {
+        val dao = FakeReminderDao()
+        dao.rows["gone"] = entity("gone", triggerAtMillis = now + 60_000L).copy(fileName = "deleted.org")
+        dao.rows["kept"] = entity("kept", triggerAtMillis = now + 60_000L)
+        val rec = Recorder()
+
+        reconciler(dao, rec).onAppStart(setOf("a.org"))
+
+        assertEquals(setOf("kept"), dao.rows.keys)
+        assertEquals(listOf("gone"), rec.cancelled)
+        assertTrue(rec.notified.isEmpty())
+    }
 }

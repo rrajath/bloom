@@ -127,6 +127,18 @@ class ReminderReconciler(
         dao.overdueUnfired(clock()).forEach { arm(it) }
     }
 
+    /**
+     * A new process: drop reminders of files no longer in the index
+     * ([liveFileNames]), fire what was missed while the process was dead, and
+     * settle the ones waiting on a permission. Alarms armed before the process
+     * died stay armed (AlarmManager keeps them until a reboot).
+     */
+    suspend fun onAppStart(liveFileNames: Set<String>) {
+        pruneRemovedFiles(liveFileNames)
+        catchUpOverdue()
+        reconcilePending()
+    }
+
     /** `BOOT_COMPLETED`: AlarmManager alarms don't survive a reboot; re-arm everything stored. */
     suspend fun rearmAll() {
         dao.all().forEach { arm(it) }
