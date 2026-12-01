@@ -654,6 +654,55 @@ class CaptureInserterTest {
     }
 
     @Test
+    fun `removeInsertion finds the draft after another writer added a line above it`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft\nmore text")
+        // A reminder action / widget / sync added a line above the draft.
+        val shifted = first.newText.replace("* First\n", "* First\n:LOGBOOK:\n")
+
+        val stripped = CaptureInserter.removeInsertion(shifted, first)
+
+        assertEquals("* First\n:LOGBOOK:\nbody\n", stripped)
+    }
+
+    @Test
+    fun `removeInsertion finds the draft after another writer removed a line above it`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft\nmore text")
+        val shifted = first.newText.replace("body\n", "")
+
+        val stripped = CaptureInserter.removeInsertion(shifted, first)
+
+        assertEquals("* First\n", stripped)
+    }
+
+    @Test
+    fun `removeInsertion leaves the file alone when the draft is gone`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        val userEdited = "* First\nbody\n* Something else\n"
+
+        assertEquals(userEdited, CaptureInserter.removeInsertion(userEdited, first))
+    }
+
+    @Test
+    fun `removeInsertion leaves the file alone when the moved draft is ambiguous`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        // The draft is not at its spot, and its text appears twice elsewhere:
+        // either could be the user's own line, so neither is deleted.
+        val text = "* Draft\n* First\nnew line\nbody\nx\n* Draft\n"
+
+        assertEquals(text, CaptureInserter.removeInsertion(text, first))
+    }
+
+    @Test
+    fun `removeInsertion still verifies an insertion whose offset was shifted`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        val old = first.newText
+        val new = old.replace("* First\n", "* First\n:PROPERTIES:\n:ID: x\n:END:\n")
+        val moved = com.rrajath.grove.ui.capture.shiftForEdit(old, new)(first)
+
+        assertEquals("* First\n:PROPERTIES:\n:ID: x\n:END:\nbody\n", CaptureInserter.removeInsertion(new, moved))
+    }
+
+    @Test
     fun `autosave replace cycle never duplicates the draft`() {
         val doc = "* Inbox\n"
         var current = doc

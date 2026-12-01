@@ -19,7 +19,19 @@ import java.util.Locale
  */
 object CaptureInserter {
 
-    data class Insertion(val newText: String, val insertedAtLine: Int, val entryLineCount: Int = 1)
+    /**
+     * [entryLines] is what was spliced in, captured at creation so [removeInsertion]
+     * can check the lines are still there. It's a constructor property, not a
+     * derived one, so a `copy(insertedAtLine = …)` (see `shiftForEdit`) keeps it.
+     */
+    data class Insertion(
+        val newText: String,
+        val insertedAtLine: Int,
+        val entryLineCount: Int = 1,
+        val entryLines: List<String> = newText.split("\n").let {
+            it.subList(insertedAtLine.coerceIn(0, it.size), (insertedAtLine + entryLineCount).coerceIn(0, it.size))
+        },
+    )
 
     private val STARS = Regex("""^(\*+)\s+(.*)$""")
     private val HEADING_STARS = Regex("""^\*+(?=[ \t])""")
@@ -184,12 +196,24 @@ object CaptureInserter {
     /**
      * Remove a previously spliced-in entry (e.g. an autosaved draft) so it can
      * be replaced by a fresh [insert] rather than duplicated.
+     *
+     * Another writer (a reminder action, a widget, sync) can shift the draft
+     * between autosaves, so the lines are only removed where they still match
+     * [Insertion.entryLines]: at the recorded line, else at the one other place
+     * they occur. When they're gone or ambiguous, [text] comes back unchanged:
+     * a leftover draft is recoverable, a deleted line of the user's isn't.
      */
     fun removeInsertion(text: String, insertion: Insertion): String {
+        val entry = insertion.entryLines
+        if (entry.isEmpty()) return text
         val lines = text.split("\n").toMutableList()
-        val start = insertion.insertedAtLine.coerceIn(0, lines.size)
-        val end = (start + insertion.entryLineCount).coerceAtMost(lines.size)
-        repeat(end - start) { lines.removeAt(start) }
+        fun matchesAt(i: Int) = i >= 0 && i + entry.size <= lines.size && lines.subList(i, i + entry.size) == entry
+        val start = if (matchesAt(insertion.insertedAtLine)) {
+            insertion.insertedAtLine
+        } else {
+            (0..lines.size - entry.size).filter(::matchesAt).singleOrNull() ?: return text
+        }
+        repeat(entry.size) { lines.removeAt(start) }
         return lines.joinToString("\n")
     }
 

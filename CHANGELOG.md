@@ -83,6 +83,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
 - Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
 - Launcher icon on Android 6–7 now uses proper 48dp padding and shape instead of an oversized uncropped square.
+- Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.
 
 ## [1.17.0] - 2026-11-27
 
