@@ -2,7 +2,8 @@
 #
 # Seeded vault -> dock "+ Capture" -> pick the "Quick Note" template (appends
 # "* <text>" to the bottom of inbox.org) -> type a heading -> Save -> the editor
-# closes -> the new heading is findable in Search.
+# closes -> the new heading is findable in Search -> after a relaunch it is
+# in inbox.org's Outline (read from the file).
 appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
@@ -39,7 +40,8 @@ tags:
       id: "capture_body_field"
     timeout: 10000
 
-# The captured heading is now in the index.
+# The captured heading is now in the index. The index is updated from the
+# captured text in memory, so this alone does not prove the file was written.
 - runFlow: ../subflows/open-search.yaml
 - tapOn:
     id: "search_field"
@@ -48,4 +50,22 @@ tags:
 - extendedWaitUntil:
     visible:
       text: ".*Maestro capture.*"
+    timeout: 15000
+
+# Prove it reached the file: kill the process (drops the Vault's in-memory
+# cache), relaunch on the same vault without reseeding, and open inbox.org's
+# Outline, which parses the file from disk. A release build whose R8 rules
+# strip the write fails here even though Search above passed.
+- stopApp
+- runFlow: ../subflows/launch-direct-vault.yaml
+- tapOn:
+    text: "inbox.org"
+- extendedWaitUntil:
+    visible:
+      id: "outline_list"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: ".*Maestro capture note.*"
+    direction: DOWN
     timeout: 15000
