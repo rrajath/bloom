@@ -113,16 +113,26 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** What the widgets and ongoing notifications were last drawn with; set in [onCreate]. */
+    private var surfaceConfig: SurfaceConfig? = null
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val night = newConfig.isNightMode()
-        if (systemNightMode.value == night) return
-        systemNightMode.value = night
-        // The widgets resolve their colors and icons from systemNightMode: a live
-        // session recomposes on its own, this starts one if none is running.
+        systemNightMode.value = newConfig.isNightMode()
+        val config = SurfaceConfig.of(newConfig)
+        if (config == surfaceConfig) return
+        surfaceConfig = config
+        // Widgets resolve colors, strings and direction when drawn, and so do the
+        // clock and quick-capture notifications: a live widget session recomposes
+        // on its own for night mode, but nothing redraws any of them for a new
+        // language or direction (MainActivity handles both changes itself).
         appScope.launch {
             LedgerWidget().updateAll(this@GroveApplication)
             ClockWidget().updateAll(this@GroveApplication)
+            clockSurfaces.refresh()
+            if (settingsRepository.settings.first().captureNotification) {
+                CaptureNotification.show(this@GroveApplication)
+            }
         }
     }
 
@@ -549,6 +559,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        surfaceConfig = SurfaceConfig.of(resources.configuration)
 
         // Warm the notification tint before anything can post a notification.
         notificationMarkColor
