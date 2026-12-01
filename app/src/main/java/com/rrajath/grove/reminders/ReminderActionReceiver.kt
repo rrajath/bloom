@@ -11,14 +11,12 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.org.OrgMutations
-import com.rrajath.grove.org.PlanningKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -110,31 +108,12 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val vault = withTimeoutOrNull(VAULT_WAIT_MILLIS) { app.vault.filterNotNull().first() }
 
         val completed = if (vault != null) {
-            val savedText = vault.withWriteLock {
-                val doc = vault.open(reminder.fileName)
-                val headline = doc?.let { ReminderKeys.findHeadline(it, reminder.headingPath, reminder.headingLevel) }
-                val newText = if (doc == null || headline == null) {
-                    null
-                } else {
-                    val activeDate = reminder.activeTimestampDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                    when {
-                        activeDate != null ->
-                            OrgMutations.advanceActiveTimestamp(doc, headline, activeDate, LocalDateTime.now())
-                        !reminder.isTask && reminder.hasRepeater -> {
-                            val kind = runCatching { PlanningKind.valueOf(reminder.planningType) }.getOrNull()
-                            kind?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, LocalDateTime.now()) }
-                        }
-                        else -> app.keywords.value.done.firstOrNull()?.let { doneKeyword ->
-                            val clock = app.settingsRepository.settings.first().clockOutPolicy
-                            OrgMutations.changeKeyword(doc, headline, doneKeyword, doc.keywords, LocalDateTime.now(), clock)
-                        }
-                    }
-                }
-                if (newText != null) {
-                    vault.save(reminder.fileName, newText)
-                }
-                newText
-            }
+            val savedText = completeReminderInFile(
+                vault,
+                reminder,
+                doneKeyword = app.keywords.value.done.firstOrNull(),
+                settings = app.settingsRepository,
+            )
             if (savedText != null) {
                 app.syncManager.requestReindex(reminder.fileName, savedText, "reminder completed")
                 true
