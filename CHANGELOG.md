@@ -88,6 +88,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Undo no longer overwrites a file that changed since the action; it says the file changed instead.
 - Deleting a note after its file synced no longer deletes a different heading; it refuses if the note changed.
 - Editing in Outline or Read no longer brings back a notebook that a sync deleted or renamed.
+- Bloom no longer crashes when saving a notebook that a sync renamed or deleted while it was open.
 - A notebook deleted here but changed on another device now shows a conflict banner to restore or discard it.
 
 ## [1.17.0] - 2026-11-27

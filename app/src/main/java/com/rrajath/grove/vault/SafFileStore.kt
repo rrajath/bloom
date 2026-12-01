@@ -281,16 +281,25 @@ class SafFileStore(
 
     override suspend fun stat(name: String): FileEntry? = withContext(Dispatchers.IO) {
         val key = resolve(name) ?: return@withContext null
-        resolver.query(
-            uriOf(key) ?: return@withContext null,
-            arrayOf(
-                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-                DocumentsContract.Document.COLUMN_SIZE,
-            ),
-            null, null, null,
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) FileEntry(key, cursor.getLong(0), cursor.getLong(1)) else null
-        }
+        val uri = uriOf(key) ?: return@withContext null
+        // A file renamed or deleted outside the app (Syncthing) keeps its cached
+        // document ID, and ExternalStorageProvider then throws ("Missing file for
+        // ...") rather than returning an empty cursor. Either way the file is
+        // gone: forget it, so callers see a missing file instead of a crash.
+        val entry = runCatching {
+            resolver.query(
+                uri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                ),
+                null, null, null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) FileEntry(key, cursor.getLong(0), cursor.getLong(1)) else null
+            }
+        }.getOrNull()
+        if (entry == null) docIds.remove(key)
+        entry
     }
 
     override suspend fun canonicalName(name: String): String = resolve(name) ?: name
