@@ -813,7 +813,8 @@ private fun GroveNavigation(
                         DiscardBlankHeadingDialog(
                             onDiscard = {
                                 confirmDiscardBlankHeadingRead = false
-                                editorViewModel.deleteSubtree(onDeleted = { pendingExit() })
+                                // Refused (the note changed in the file): show it in edit mode, where the snackbar says why.
+                                editorViewModel.deleteSubtree(onRefused = { mode = "edit" }, onDeleted = { pendingExit() })
                             },
                             // Send the user into edit mode to actually fix the heading,
                             // rather than strand them on a read view with nothing to show.

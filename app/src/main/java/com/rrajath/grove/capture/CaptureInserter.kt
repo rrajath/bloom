@@ -5,6 +5,7 @@ import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.findLines
 import com.rrajath.grove.org.orgLocale
 import com.rrajath.grove.ui.util.UiText
 import java.time.LocalDate
@@ -205,14 +206,8 @@ object CaptureInserter {
      */
     fun removeInsertion(text: String, insertion: Insertion): String {
         val entry = insertion.entryLines
-        if (entry.isEmpty()) return text
         val lines = text.split("\n").toMutableList()
-        fun matchesAt(i: Int) = i >= 0 && i + entry.size <= lines.size && lines.subList(i, i + entry.size) == entry
-        val start = if (matchesAt(insertion.insertedAtLine)) {
-            insertion.insertedAtLine
-        } else {
-            (0..lines.size - entry.size).filter(::matchesAt).singleOrNull() ?: return text
-        }
+        val start = findLines(lines, entry, insertion.insertedAtLine) ?: return text
         repeat(entry.size) { lines.removeAt(start) }
         return lines.joinToString("\n")
     }

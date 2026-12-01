@@ -686,6 +686,59 @@ class EditorViewModelIntegrationTest {
     }
 
     @Test
+    fun `deleteSubtree deletes the edited note, not whatever heading moved onto its old line`() = runTest {
+        store.write("test.org", "* A\n* B\n* C\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 1))
+        advanceUntilIdle()
+        // Another writer (a sync, the widget) adds a heading above: `* A` is now on line 1.
+        store.write("test.org", "* New\n* A\n* B\n* C\n")
+
+        var deleted = false
+        vm.deleteSubtree { deleted = true }
+        advanceUntilIdle()
+
+        assertTrue(deleted)
+        assertEquals("* New\n* A\n* C\n", store.read("test.org"))
+    }
+
+    @Test
+    fun `deleteSubtree refuses when the note itself changed in the file since it was opened`() = runTest {
+        store.write("test.org", "* A\n* B\nbody\n* C\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 1))
+        advanceUntilIdle()
+        val changed = "* A\n* B\nedited by sync\n* C\n"
+        store.write("test.org", changed)
+
+        var deleted = false
+        var refused = false
+        vm.deleteSubtree(onRefused = { refused = true }) { deleted = true }
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("test.org"))
+        assertTrue(refused)
+        assertFalse("stays on the note", deleted)
+        assertTrue("says why", vm.snack.value != null)
+    }
+
+    @Test
+    fun `save after the file was deleted elsewhere does not recreate it`() = runTest {
+        store.write("test.org", "* A\nbody\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 0))
+        advanceUntilIdle()
+        store.delete("test.org")
+
+        vm.onBufferChange("* A\nedited")
+        vm.save()
+        advanceUntilIdle()
+
+        assertFalse(store.exists("test.org"))
+        assertTrue("asks instead", vm.state.value.staleFile)
+    }
+
+    @Test
     fun `deleteSubtree waits for the vault write lock`() = runTest {
         val vm = editor()
         vm.load(NoteRef("projects.org", headlineLine("projects.org", "Backlog")))

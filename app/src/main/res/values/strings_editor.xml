@@ -235,4 +235,6 @@
     <!-- Dismiss: the running clock keeps running, nothing changes. -->
     <string name="clock_switch_keep">Keep current</string>
     <string name="clock_switch_confirm">Switch clock</string>
+    <!-- Snackbar: Delete (or discarding a new note) was refused because the note's lines changed in the file since the editor opened it (a sync or another edit). -->
+    <string name="editor_delete_note_changed">This note changed in the file, so it wasn\'t deleted. Reopen it and try again.</string>
 </resources>

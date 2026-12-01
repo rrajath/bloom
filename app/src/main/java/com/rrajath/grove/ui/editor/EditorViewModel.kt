@@ -43,6 +43,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.findLines
 import com.rrajath.grove.org.newOrgId
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.settings.SettingsSource
@@ -117,6 +118,12 @@ data class EditorUiState(
      * subtree at [lineIndex].
      */
     val ownedSpan: IntRange? = null,
+    /**
+     * The file's text at [ownedSpan] as of [loadedRevision]. Delete finds the
+     * subtree by these lines when the file changed since (another writer moved
+     * them), and refuses rather than guess when they're gone or ambiguous.
+     */
+    val ownedLines: List<String>? = null,
     /** The note's subtree text being edited (or the scoped region's raw text, when [region] is set). */
     val buffer: String = "",
     /** Explicit initial cursor offset into [buffer], set only by [EditorViewModel.loadNewWholeFile]'s
@@ -244,6 +251,7 @@ class EditorViewModel(
         val lineIndex: Int,
         val buffer: String,
         val ownedSpan: IntRange?,
+        val ownedLines: List<String>?,
     )
 
     private var archiveUndo: ArchiveUndo? = null
@@ -305,6 +313,7 @@ class EditorViewModel(
                     lineIndex = snap.lineIndex,
                     buffer = snap.buffer,
                     ownedSpan = snap.ownedSpan,
+                    ownedLines = snap.ownedLines,
                     dirty = false,
                     loadedRevision = revision,
                     bufferRevision = it.bufferRevision + 1,
@@ -350,6 +359,7 @@ class EditorViewModel(
                 fileOrgId = doc.fileId,
                 buffer = OrgMutations.subtreeText(doc, headline),
                 ownedSpan = headline.lineIndex until doc.subtreeEndLine(headline),
+                ownedLines = linesIn(doc.lines, headline.lineIndex until doc.subtreeEndLine(headline)),
                 loadedRevision = vault.revision(ref.fileName),
                 keywords = keywords.value,
                 allTags = tags,
@@ -512,7 +522,7 @@ class EditorViewModel(
             val fileName = _state.value.fileName
             val revision = vaultFlow.value?.revision(fileName)
             // The mutation may have moved the buffer's lines; fall back to the subtree.
-            _state.update { it.copy(dirty = false, loadedRevision = revision, ownedSpan = null) }
+            _state.update { it.copy(dirty = false, loadedRevision = revision, ownedSpan = null, ownedLines = null) }
         }
     }
 
@@ -610,6 +620,7 @@ class EditorViewModel(
                         it.copy(
                             buffer = newHeadline?.let { h -> OrgMutations.subtreeText(result.doc, h) } ?: it.buffer,
                             ownedSpan = newHeadline?.let { h -> h.lineIndex until result.doc.subtreeEndLine(h) },
+                            ownedLines = newHeadline?.let { h -> linesIn(result.doc.lines, h.lineIndex until result.doc.subtreeEndLine(h)) },
                             dirty = false,
                             loadedRevision = revision,
                             bufferRevision = it.bufferRevision + 1,
@@ -624,6 +635,7 @@ class EditorViewModel(
                             lineIndex = s.lineIndex,
                             buffer = s.buffer,
                             ownedSpan = s.ownedSpan,
+                            ownedLines = s.ownedLines,
                         )
                         showSnack(markedDoneMessage(next, LocalDate.now()))
                     }
@@ -642,6 +654,7 @@ class EditorViewModel(
                         lineIndex = s.lineIndex,
                         buffer = s.buffer,
                         ownedSpan = s.ownedSpan,
+                        ownedLines = s.ownedLines,
                     )
                     sync.requestReindex(s.fileName, result.sourceText, "note state set")
                     if (result.destFile != s.fileName) {
@@ -662,6 +675,7 @@ class EditorViewModel(
                             lineIndex = result.destLineIndex,
                             buffer = destHeadline?.let { h -> OrgMutations.subtreeText(destDoc, h) } ?: it.buffer,
                             ownedSpan = destHeadline?.let { h -> h.lineIndex until destDoc.subtreeEndLine(h) },
+                            ownedLines = destHeadline?.let { h -> linesIn(destDoc.lines, h.lineIndex until destDoc.subtreeEndLine(h)) },
                             dirty = false,
                             loadedRevision = revision,
                             bufferRevision = it.bufferRevision + 1,
@@ -955,6 +969,7 @@ class EditorViewModel(
                 buffer = buffer,
                 bufferRevision = if (buffer != cur.buffer) cur.bufferRevision + 1 else cur.bufferRevision,
                 ownedSpan = cur.ownedSpan?.let { patch.start until patch.start + patch.count },
+                ownedLines = cur.ownedSpan?.let { linesIn(edit.text.split("\n"), patch.start until patch.start + patch.count) },
                 regionRange = cur.regionRange?.let { patch.start until patch.start + patch.count },
                 lineIndex = if (cur.lineIndex >= 0) shift(cur.lineIndex) else cur.lineIndex,
             )
@@ -1021,7 +1036,7 @@ class EditorViewModel(
                         if (range != null) OrgMutations.replaceLines(doc, range, savedBuffer) else appendFallback
                     }
                     null -> {
-                        val span = ownedSpanIn(doc, s, currentRevision)
+                        val span = ownedSpanNow(doc, s, currentRevision)
                             ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
                                 ?.let { it.lineIndex until doc.subtreeEndLine(it) }
                         if (span != null) {
@@ -1056,6 +1071,7 @@ class EditorViewModel(
                 dirty = current.buffer != savedBuffer,
                 lineIndex = writtenSpan?.first ?: current.lineIndex,
                 ownedSpan = writtenSpan ?: current.ownedSpan,
+                ownedLines = writtenSpan?.let { linesIn(newText.split("\n"), it) } ?: current.ownedLines,
                 staleFile = false,
                 loadedRevision = newRevision,
                 lastSavedAt = LocalDateTime.now(),
@@ -1109,15 +1125,30 @@ class EditorViewModel(
         if (s.region != null || s.error != null || s.fileName.isEmpty()) return null
         val vault = vaultFlow.value ?: return null
         val doc = withContext(dispatchers.default) { vault.open(s.fileName) } ?: return null
-        val span = ownedSpanIn(doc, s, vault.revision(s.fileName))
+        val span = ownedSpanNow(doc, s, vault.revision(s.fileName))
             ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }?.let { it.lineIndex until doc.subtreeEndLine(it) }
             ?: return null
         return AttachFileContext(doc.text, span)
     }
 
-    /** [EditorUiState.ownedSpan], if the file is still the revision it describes and the span fits it. */
-    private fun ownedSpanIn(doc: OrgDocument, s: EditorUiState, revision: String?): IntRange? =
-        s.ownedSpan?.takeIf { revision == s.loadedRevision && it.first >= 0 && it.last < doc.lines.size }
+    /**
+     * The file lines the edited subtree occupies in [doc] (read at [revision]),
+     * or null when they can't be found for sure. Unchanged file:
+     * [EditorUiState.ownedSpan], else the subtree at [EditorUiState.lineIndex].
+     * Changed since load (a sync, the clock, a widget): wherever
+     * [EditorUiState.ownedLines] still match, since a remembered line number may
+     * now point at a different heading. Delete refuses on null; Force Save and the
+     * attach context fall back to the heading at [EditorUiState.lineIndex].
+     */
+    private fun ownedSpanNow(doc: OrgDocument, s: EditorUiState, revision: String?): IntRange? {
+        if (revision == s.loadedRevision) {
+            return s.ownedSpan?.takeIf { it.first >= 0 && it.last < doc.lines.size }
+                ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }?.let { it.lineIndex until doc.subtreeEndLine(it) }
+        }
+        val owned = s.ownedLines ?: return null
+        val start = findLines(doc.lines, owned, s.ownedSpan?.first ?: s.lineIndex) ?: return null
+        return start until start + owned.size
+    }
 
     fun dismissStale() {
         _state.update { it.copy(staleFile = false) }
@@ -1135,9 +1166,7 @@ class EditorViewModel(
         val vault = vaultFlow.value ?: return AttachmentInventory.Empty
         return withContext(dispatchers.io) {
             val doc = vault.open(s.fileName) ?: return@withContext AttachmentInventory.Empty
-            val span = ownedSpanIn(doc, s, vault.revision(s.fileName))
-                ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                    ?.let { it.lineIndex until doc.subtreeEndLine(it) }
+            val span = ownedSpanNow(doc, s, vault.revision(s.fileName))
                 ?: return@withContext AttachmentInventory.Empty
             runCatching { lifecycle.inventoryForSubtrees(s.fileName, doc, setOf(span.first)) }
                 .getOrDefault(AttachmentInventory.Empty)
@@ -1149,18 +1178,25 @@ class EditorViewModel(
      * Used when discarding a freshly created blank note or deleting a heading
      * from the editor's metadata sheet.
      */
-    fun deleteSubtree(attachments: AttachmentInventory? = null, onDeleted: () -> Unit = {}) {
+    fun deleteSubtree(
+        attachments: AttachmentInventory? = null,
+        onRefused: () -> Unit = {},
+        onDeleted: () -> Unit = {},
+    ) {
         val s = _state.value
         viewModelScope.launch {
             val vault = vaultFlow.value ?: run { onDeleted(); return@launch }
+            var refused = false
             val newText = vault.withWriteLock {
                 val doc = vault.open(s.fileName) ?: return@withWriteLock null
-                val span = ownedSpanIn(doc, s, vault.revision(s.fileName))
-                    ?: doc.headlines.firstOrNull { it.lineIndex == s.lineIndex }
-                        ?.let { it.lineIndex until doc.subtreeEndLine(it) }
-                span?.let { sp ->
-                    doc.lines.filterIndexed { i, _ -> i !in sp }.joinToString("\n").also { vault.save(s.fileName, it) }
-                }
+                val span = ownedSpanNow(doc, s, vault.revision(s.fileName))
+                    ?: run { refused = true; return@withWriteLock null }
+                doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n").also { vault.save(s.fileName, it) }
+            }
+            if (refused) {
+                showSnack(UiText.res(R.string.editor_delete_note_changed))
+                onRefused()
+                return@launch
             }
             if (newText != null) {
                 sync.requestReindex(s.fileName, newText, "note deleted")
@@ -1432,3 +1468,7 @@ internal fun patchBufferForEdit(
     val out = newFile.subList(start, start + count).joinToString("\n")
     return BufferPatch(if (trailing) out + "\n" else out, start, count)
 }
+
+/** The [lines] [span] covers; empty for an empty span. */
+private fun linesIn(lines: List<String>, span: IntRange): List<String> =
+    if (span.isEmpty()) emptyList() else lines.subList(span.first, span.last + 1)
