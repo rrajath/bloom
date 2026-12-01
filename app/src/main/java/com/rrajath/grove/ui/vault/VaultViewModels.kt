@@ -158,6 +158,13 @@ sealed interface PinnedRow {
 }
 
 sealed class NotebooksUiState {
+    /**
+     * A folder is set but its vault hasn't opened yet (settings and the file
+     * store load after the first frame of a cold start). Renders nothing: showing
+     * [NoVault] there flashed the choose-folder screen on every cold start.
+     */
+    data object Loading : NotebooksUiState()
+
     data object NoVault : NotebooksUiState()
 
     @Immutable
@@ -264,6 +271,12 @@ class NotebooksViewModel(
     private val expandedFoldersToPersist =
         MutableSharedFlow<Set<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** What the tree is built from: no folder chosen, a folder whose vault is still opening, or [TreeInputs]. */
+    private sealed interface TreeSource {
+        data object NoVault : TreeSource
+        data object Opening : TreeSource
+    }
+
     private data class TreeInputs(
         val items: List<NotebookItem>,
         val showFileIcons: Boolean,
@@ -277,7 +290,7 @@ class NotebooksViewModel(
         val pinnedItems: List<PinnedItem>,
         /** Settings § Notebooks sort order; never reorders pinned notebooks/folders. */
         val sort: NotebookSort,
-    )
+    ) : TreeSource
 
     // Built separately from the sync banner inputs: syncManager.state ticks once
     // per pulled file during a sync, and must not re-map/re-group the whole tree.
@@ -287,7 +300,9 @@ class NotebooksViewModel(
         settingsRepository.settings,
         expandedFoldersFlow.filterNotNull(),
     ) { vault, notebooks, settings, expandedFolders ->
-        if (vault == null) return@combine null
+        if (vault == null) {
+            return@combine if (settings.vaultTreeUri != null) TreeSource.Opening else TreeSource.NoVault
+        }
         val items = notebooks.map {
             NotebookItem(
                 fileName = it.fileName,
@@ -303,7 +318,7 @@ class NotebooksViewModel(
                 isIndexed = it.isIndexed,
             )
         }
-        TreeInputs(
+        val inputs: TreeSource = TreeInputs(
             items,
             settings.showNotebookFileIcons,
             settings.flattenNotebookFolders,
@@ -314,6 +329,7 @@ class NotebooksViewModel(
             settings.pinnedItems,
             NotebookSort(settings.notebookSortKey, settings.notebookSortAscending),
         )
+        inputs
     }.distinctUntilChanged()
 
     // The built tree, rebuilt only when the tree inputs actually change — and on
@@ -321,8 +337,14 @@ class NotebooksViewModel(
     // below matters: syncManager.state ticks once per pulled file, so folding the
     // build into that combine re-grouped and re-sorted the whole vault once per
     // file of every sync (and did it on viewModelScope's Main.immediate).
-    private val builtTree: Flow<NotebooksUiState.Loaded?> = treeInputs
-        .map { inputs -> inputs?.let { buildLoaded(it) } }
+    private val builtTree: Flow<NotebooksUiState> = treeInputs
+        .map { inputs ->
+            when (inputs) {
+                TreeSource.NoVault -> NotebooksUiState.NoVault
+                TreeSource.Opening -> NotebooksUiState.Loading
+                is TreeInputs -> buildLoaded(inputs)
+            }
+        }
         .flowOn(dispatchers.default)
 
     val state: StateFlow<NotebooksUiState> = combine(
@@ -333,21 +355,23 @@ class NotebooksViewModel(
         folderDrillThresholdOverride,
     ) { loaded, syncState, lastResult, remindersPending, drillThreshold ->
         // Per-tick work is one shallow copy: the lists inside are shared, not rebuilt.
-        loaded?.copy(
+        if (loaded !is NotebooksUiState.Loaded) return@combine loaded
+        loaded.copy(
             syncState = syncState,
             lastSyncAt = lastResult?.completedAt,
             orphanedConflicts = lastResult?.orphanedConflicts?.keys?.sorted()?.toImmutableList()
                 ?: persistentListOf(),
             remindersPendingPermission = remindersPending,
             drillThreshold = drillThreshold,
-        ) ?: NotebooksUiState.NoVault
+        )
         // WhileSubscribed, not Eagerly: this is the nav start destination, so its
         // NavBackStackEntry (and this ViewModel) outlives every screen the user
         // opens on top. Eagerly kept the whole tree pipeline — the deep
         // distinctUntilChanged over TreeInputs, buildLoaded — recomputing per
         // pulled file during background syncs the user never sees. The 5s stop
         // timeout still covers rotation and quick navigation.
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotebooksUiState.NoVault)
+        // Seeded Loading, not NoVault: the first frame renders before any of this emits.
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotebooksUiState.Loading)
 
     /**
      * Group, sort and flatten one [TreeInputs] snapshot into the screen's state.

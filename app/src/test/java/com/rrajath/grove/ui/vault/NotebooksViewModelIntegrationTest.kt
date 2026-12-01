@@ -145,6 +145,8 @@ class NotebooksViewModelIntegrationTest {
     fun `no vault yields the NoVault state`() = runTest {
         vaultFlow.value = null
         val vm = notebooksVm()
+        // WhileSubscribed: without a collector this would read the Loading seed.
+        backgroundScope.launch { vm.state.collect {} }
         advanceUntilIdle()
 
         assertEquals(NotebooksUiState.NoVault, vm.state.value)

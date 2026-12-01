@@ -338,6 +338,9 @@ fun NotebooksScreen(
                 .padding(horizontal = 14.dp),
         ) {
             when (val s = state) {
+                // Blank for the few frames a cold start takes to open the vault.
+                NotebooksUiState.Loading -> Unit
+
                 is NotebooksUiState.NoVault ->
                     NoVaultState(onChooseFolder = { folderPicker.launch(null) })
 
