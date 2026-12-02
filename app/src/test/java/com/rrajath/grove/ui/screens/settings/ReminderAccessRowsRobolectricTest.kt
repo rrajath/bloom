@@ -1,28 +1,28 @@
 package com.rrajath.grove.ui.screens.settings
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.setGroveContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/**
- * Settings › Reminders' access rows render only while access is off: access state
- * is injected into the stateless [ReminderAccessRows], so no real permission is touched.
- */
-@RunWith(AndroidJUnit4::class)
-class ReminderAccessRowsTest {
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestGroveApplication::class, qualifiers = "w411dp-h891dp")
+class ReminderAccessRowsRobolectricTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createComposeRule()
 
     private var exactTaps = 0
     private var notificationTaps = 0
@@ -71,7 +71,6 @@ class ReminderAccessRowsTest {
     fun bothOffShowsOnlyNotificationsUntilTheyAreAllowed() {
         content(ReminderAccess(exactAlarmsOff = true, notificationsOff = true))
 
-        // Exact timing is meaningless while notifications are off (nothing is armed).
         composeRule.onAllNodesWithText("Allow").assertCountEquals(1)
         composeRule.onAllNodesWithText("Exact timing").assertCountEquals(0)
         composeRule.onNodeWithText("Notifications").performClick()

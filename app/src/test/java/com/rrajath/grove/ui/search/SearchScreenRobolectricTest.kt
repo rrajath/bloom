@@ -1,15 +1,14 @@
 package com.rrajath.grove.ui.search
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.rrajath.grove.ui.support.ScreenTestEnv
+import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.vault.NoteRef
 import org.junit.After
@@ -18,25 +17,24 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/**
- * Layer-2 UI coverage for [SearchScreen].
- * Fixture:
- * `reading-list.org` has the unique body word "photosynthesis" under the
- * heading "How leaves work".
- */
-@RunWith(AndroidJUnit4::class)
-class SearchScreenTest {
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestGroveApplication::class, qualifiers = "w411dp-h891dp")
+class SearchScreenRobolectricTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createComposeRule()
 
-    private lateinit var env: ScreenTestEnv
+    private lateinit var env: RobolectricScreenTestEnv
     private val vm by lazy { env.searchViewModel() }
 
     @Before
     fun setUp() {
-        env = ScreenTestEnv()
+        env = RobolectricScreenTestEnv()
     }
 
     @After

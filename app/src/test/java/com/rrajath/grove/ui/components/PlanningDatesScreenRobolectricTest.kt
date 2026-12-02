@@ -1,36 +1,31 @@
 package com.rrajath.grove.ui.components
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.setGroveContent
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/**
- * Layer-2 UI coverage for the "Dates B — tabs" [PlanningDatesScreen]: the
- * three-way tab control and the ACTIVE tab's timestamp list + Apply path.
- *
- * The tab control and everything under it live inside the screen's vertical-scroll
- * canvas, below the month calendar, so on CI's short emulator viewport they start
- * off-screen. Every assertion/tap on that content is reached with `performScrollTo()`
- * first; only the pinned footer ("Apply dates") is always visible.
- */
-@RunWith(AndroidJUnit4::class)
-class PlanningDatesScreenTest {
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestGroveApplication::class, qualifiers = "w411dp-h891dp")
+class PlanningDatesScreenRobolectricTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val composeRule = createComposeRule()
 
     private val event = LocalDate.now().plusDays(9)
 
@@ -67,7 +62,6 @@ class PlanningDatesScreenTest {
             )
         }
 
-        // The ACTIVE tab opens focused: its count line and the stamp chip show.
         composeRule.onNodeWithText("1 timestamp", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Apply dates").fetchSemanticsNodes().isNotEmpty()
@@ -92,7 +86,6 @@ class PlanningDatesScreenTest {
             )
         }
 
-        // No date set yet, but the presets are visible once scrolled into view.
         composeRule.onNodeWithText("Today ·", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Today ·", substring = true).performScrollTo().performClick()
 
@@ -113,12 +106,10 @@ class PlanningDatesScreenTest {
                 onConfirm = { _, _, _ -> },
             )
         }
-        // SCHEDULED starts focused: its hint is shown.
         composeRule.onNodeWithText("One day only", substring = true).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("ACTIVE").performScrollTo().performClick()
 
-        // The ACTIVE hint replaces the single-day one.
         composeRule.waitUntil(timeoutMillis = 3_000) {
             composeRule.onAllNodesWithText("Long-press and drag", substring = true)
                 .fetchSemanticsNodes().isNotEmpty()
