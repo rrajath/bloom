@@ -73,6 +73,7 @@ re-uploads the APKs to the existing release instead of failing.
 - On Android 16, the first clock-in offers to turn on Live Updates; Settings › Clocking shows their status.
 - Four Modus themes (Operandi, Vivendi, and their Tinted variants), each with matching themed app icons.
 - A thin progress bar under the Notebooks top bar shows ongoing indexing.
+- Search scope pills under the search field narrow a search to headings, filenames, or both.
 
 ### Changed
 - Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.
