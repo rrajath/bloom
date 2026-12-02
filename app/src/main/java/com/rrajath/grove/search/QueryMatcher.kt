@@ -77,6 +77,8 @@ data class NoteMeta(
 data class MatchOptions(
     val stateOrder: List<String> = emptyList(),
     val defaultPriority: String? = null,
+    /** Search scope "Headings": plain text terms match the heading title only, not body or tags. */
+    val titleOnly: Boolean = false,
 )
 
 object QueryMatcher {
@@ -160,8 +162,12 @@ object QueryMatcher {
         val result = when (val c = term.condition) {
             // Orgzly: title, content or any of the note's own tags (not inherited ones).
             is Condition.Text ->
-                note.searchText.contains(c.term, ignoreCase = true) ||
-                    note.tags.any { it.contains(c.term, ignoreCase = true) }
+                if (options.titleOnly) {
+                    note.title.contains(c.term, ignoreCase = true)
+                } else {
+                    note.searchText.contains(c.term, ignoreCase = true) ||
+                        note.tags.any { it.contains(c.term, ignoreCase = true) }
+                }
 
             is Condition.State ->
                 if (c.state.equals("none", true)) note.keyword == null
