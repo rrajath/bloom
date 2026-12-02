@@ -63,6 +63,9 @@ class LineDiffTest {
     fun `headingRemap falls back to the line diff when headings changed`() {
         val after = OrgParser.parse(before.text.lines().filterNot { it.startsWith("* ") && it.contains(before.headlines.last().title) }.joinToString("\n"))
         val remap = headingRemap(before, after)
-        assertEquals(LineDiff(before, after).heading(line(before.headlines.first().title)), remap(line(before.headlines.first().title)))
+        val expected = LineDiff(before, after)
+        assertEquals(expected.heading(line("A")), remap(line("A")))
+        assertEquals(expected.heading(line("B")), remap(line("B")))
+        assertNull(remap(line("C")))
     }
 }

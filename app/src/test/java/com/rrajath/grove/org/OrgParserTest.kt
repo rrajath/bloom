@@ -558,4 +558,15 @@ class OrgParserTest {
         assertEquals(null, OrgMutations.fileDrawerRange(doc))
         assertEquals(null, doc.fileId)
     }
+
+    @Test
+    fun `OrgKeywords next cycles none to active to done to none`() {
+        val kw = OrgKeywords.parse("TODO NEXT | DONE CANCELLED")
+        assertEquals("TODO", kw.next(null))
+        assertEquals("NEXT", kw.next("TODO"))
+        assertEquals("DONE", kw.next("NEXT"))
+        assertEquals("CANCELLED", kw.next("DONE"))
+        assertNull(kw.next("CANCELLED"))
+        assertNull(kw.next("UNKNOWN"))
+    }
 }

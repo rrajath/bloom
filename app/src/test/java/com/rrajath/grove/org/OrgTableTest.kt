@@ -1,6 +1,7 @@
 package com.rrajath.grove.org
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -84,5 +85,6 @@ class OrgTableTest {
     fun `empty input is empty`() {
         assertTrue(parseOrgTable(emptyList()).isEmpty)
         assertTrue(parseOrgTable(listOf("|---+---|")).isEmpty)
+        assertFalse(parseOrgTable(listOf("| a | b |")).isEmpty)
     }
 }

@@ -364,7 +364,13 @@ androidComponents {
     }
 }
 
+val pitestRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
 dependencies {
+    pitestRuntime(libs.pitest.command.line)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -478,4 +484,61 @@ tasks.register("installPerf") {
     group = "install"
     description = "Installs the Performance build (benchmarkRelease, com.rrajath.grove.perf)."
     dependsOn("installBenchmarkRelease")
+}
+
+// On-demand mutation testing on the pure-JVM org/ package (not a CI gate).
+// Uses PITest's CLI directly against the compiled debug unit-test classpath so
+// it works cleanly with AGP 9 without a third-party Android pitest plugin.
+// Excludes OrgIdTakenIndexTest (Robolectric / Room) which requires Robolectric's
+// sandbox classloader; OrgIdAllocatorTest covers OrgId.kt on the plain JVM.
+tasks.register<JavaExec>("pitestOrg") {
+    group = "verification"
+    description = "Runs PITest mutation testing on com.rrajath.grove.org.* (HTML + XML report in build/reports/pitest-org)."
+    val testTaskProvider = tasks.named<Test>("testDebugUnitTest")
+    val appClassesJarTask = tasks.named("bundleDebugClassesToRuntimeJar")
+    dependsOn(
+        appClassesJarTask,
+        "bundleLibRuntimeToJarDebugTestFixtures",
+        "compileDebugUnitTestKotlin",
+        "compileDebugUnitTestJavaWithJavac",
+        "processDebugUnitTestJavaRes",
+    )
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    classpath = pitestRuntime
+
+    val reportDir = layout.buildDirectory.dir("reports/pitest-org")
+    val classpathFile = layout.buildDirectory.file("tmp/pitest-org/classpath.txt")
+    val srcDir = layout.projectDirectory.dir("src/main/java")
+
+    doFirst {
+        val unitTestClasspath = testTaskProvider.get().classpath
+        val mutablePaths = appClassesJarTask.get().outputs.files.files
+            .filter { it.exists() }
+            .joinToString(",") { it.absolutePath }
+        val cpFile = classpathFile.get().asFile
+        cpFile.parentFile.mkdirs()
+        cpFile.writeText(
+            (pitestRuntime.files + unitTestClasspath.files)
+                .filter { it.exists() }
+                .joinToString("\n") { it.absolutePath }
+        )
+        val outDir = reportDir.get().asFile
+        outDir.mkdirs()
+        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+        args = listOf(
+            "--reportDir=${outDir.absolutePath}",
+            "--targetClasses=com.rrajath.grove.org.*",
+            "--targetTests=com.rrajath.grove.org.*",
+            "--excludedTestClasses=com.rrajath.grove.org.OrgIdTakenIndexTest",
+            "--sourceDirs=${srcDir.asFile.absolutePath}",
+            "--mutableCodePaths=$mutablePaths",
+            "--classPathFile=${cpFile.absolutePath}",
+            "--outputFormats=HTML,XML",
+            "--timestampedReports=false",
+            "--threads=$threads",
+            "--mutators=DEFAULTS",
+            "--avoidCallsTo=kotlin.jvm.internal,kotlin.ResultKt",
+            "--jvmArgs=-Duser.language=en,-Duser.country=US",
+        )
+    }
 }

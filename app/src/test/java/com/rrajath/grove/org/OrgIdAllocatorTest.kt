@@ -36,9 +36,11 @@ class OrgIdAllocatorTest {
 
     @Test
     fun `claim keeps free candidates and replaces only a taken one`() = runTest {
-        val allocator = OrgIdAllocator(taken = { it == "TAKEN" }, generate = scripted("FRESH"))
+        val allocator = OrgIdAllocator(taken = { it == "TAKEN" }, generate = scripted("FRESH", "AFTER"))
         assertEquals(listOf("P1", "FRESH", "P2"), allocator.claim(listOf("P1", "TAKEN", "P2")))
         assertEquals(emptyList<String>(), allocator.claim(emptyList()))
+        // Mutex must be released after claim() so a subsequent call does not deadlock.
+        assertEquals("AFTER", allocator.next())
     }
 
     @Test

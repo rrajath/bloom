@@ -219,4 +219,20 @@ class BlockParserTest {
             blocks.map { it::class },
         )
     }
+
+    @Test
+    fun `paragraph flushes immediately before list, table, or keyword with no blank line`() {
+        val beforeList = BlockParser.parse(listOf("intro", "- bullet"))
+        assertEquals(listOf(OrgBlock.Paragraph::class, OrgBlock.ListBlock::class), beforeList.map { it::class })
+        assertEquals(listOf("intro"), (beforeList[0] as OrgBlock.Paragraph).lines)
+        assertEquals(false, (beforeList[1] as OrgBlock.ListBlock).items.single().ordered)
+
+        val beforeTable = BlockParser.parse(listOf("intro", "| a | b |"))
+        assertEquals(listOf(OrgBlock.Paragraph::class, OrgBlock.Table::class), beforeTable.map { it::class })
+        assertEquals(listOf("intro"), (beforeTable[0] as OrgBlock.Paragraph).lines)
+
+        val beforeKeyword = BlockParser.parse(listOf("intro", "#+CAPTION: title"))
+        assertEquals(listOf(OrgBlock.Paragraph::class, OrgBlock.Block::class), beforeKeyword.map { it::class })
+        assertEquals(listOf("intro"), (beforeKeyword[0] as OrgBlock.Paragraph).lines)
+    }
 }

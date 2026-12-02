@@ -968,6 +968,33 @@ class OrgMutationsTest {
     }
 
     @Test
+    fun `blockRange spans a standalone keyword run reaching EOF`() {
+        val doc = OrgParser.parse("* Notes\n#+CAPTION: foo\n#+NAME: bar")
+        val range = OrgMutations.blockRange(doc, 1)!!
+        assertEquals("#+CAPTION: foo\n#+NAME: bar", OrgMutations.regionText(doc, range))
+    }
+
+    @Test
+    fun `blockRange fallback picks the closest preceding block when tapped past all BEGINs`() {
+        val doc = OrgParser.parse(
+            """
+            * Notes
+            #+BEGIN_SRC sh
+            echo one
+            #+END_SRC
+
+            #+BEGIN_QUOTE
+            second block
+            #+END_QUOTE
+
+            trailing prose
+            """.trimIndent() + "\n"
+        )
+        val range = OrgMutations.blockRange(doc, 9)!!
+        assertEquals("#+BEGIN_QUOTE\nsecond block\n#+END_QUOTE", OrgMutations.regionText(doc, range))
+    }
+
+    @Test
     fun `replaceLines swaps a block and leaves the rest byte-identical`() {
         val range = OrgMutations.blockRange(blockDoc, 11)!!
         val edited = OrgMutations.replaceLines(

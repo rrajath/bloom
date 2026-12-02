@@ -248,4 +248,37 @@ class OrgClockTest {
         val text = OrgMutations.markDone(doc, doc.headlines[0], "DONE", at("2026-10-30T09:00"))
         assertFalse(text.contains("CLOCK:"))
     }
+
+    @Test
+    fun `a zero-minute clock closed by marking done is kept when removeZero is false`() {
+        val doc = OrgParser.parse("* TODO Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n", keywords)
+        val text = OrgMutations.markDone(doc, doc.headlines[0], "DONE", at("2026-10-30T09:00"), ClockOutPolicy(removeZero = false))
+        assertTrue(text.contains("CLOCK: [2026-10-30 Fri 09:00]--[2026-10-30 Fri 09:00] =>  0:00"))
+    }
+
+    @Test
+    fun `unclosed block in one heading does not swallow clocks in the next heading`() {
+        val doc = OrgParser.parse(
+            """
+            * First
+            #+BEGIN_SRC text
+            unclosed block
+            * Second
+            :LOGBOOK:
+            CLOCK: [2026-10-30 Fri 09:00]--[2026-10-30 Fri 10:00] =>  1:00
+            :END:
+            #+END_SRC
+            """.trimIndent() + "\n",
+            keywords,
+        )
+        assertEquals(0, doc.clockedMinutes(doc.headlines[0]))
+        assertEquals(60, doc.clockedMinutes(doc.headlines[1]))
+    }
+
+    @Test
+    fun `clockIn reports stateOnlyChanged false when opening a fresh clock`() {
+        val doc = OrgParser.parse("* TODO Task\n", keywords)
+        val res = OrgMutations.clockIn(doc, doc.headlines[0], at("2026-10-30T09:00"), switchTo = "NEXT")!!
+        assertFalse(res.stateOnlyChanged)
+    }
 }

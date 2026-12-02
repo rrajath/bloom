@@ -152,4 +152,68 @@ class RepeaterOccurrenceTest {
             OrgTimestamp.shiftRepeaters("Bins <2026-10-29 Thu +1w>, [2026-10-29 Thu +1w] and <2026-10-29 Thu>.", now),
         )
     }
+
+    @Test
+    fun `shiftRepeaterOn shifts only the matching date and shifts a repeating range as a pair`() {
+        val now = LocalDateTime.of(2026, 11, 4, 10, 0)
+        val line = "<2026-10-28 Wed +1w> and <2026-10-29 Thu +1w>--<2026-10-30 Fri> tail"
+        assertEquals(
+            "<2026-10-28 Wed +1w> and <2026-11-05 Thu +1w>--<2026-11-06 Fri> tail",
+            OrgTimestamp.shiftRepeaterOn(line, d(2026, 10, 29), now),
+        )
+        assertNull(OrgTimestamp.shiftRepeaterOn(line, d(2026, 12, 1), now))
+    }
+
+    @Test
+    fun `occurrenceCovering handles multi-step intervals and exact-midnight hour multiples`() {
+        assertEquals(d(2026, 11, 5), ts("<2026-11-01 Sun +2d>").occurrenceCovering(d(2026, 11, 5)))
+        assertNull(ts("<2026-11-01 Sun +2d>").occurrenceCovering(d(2026, 11, 4)))
+        assertEquals(d(2026, 11, 15), ts("<2026-11-01 Sun +2w>").occurrenceCovering(d(2026, 11, 15)))
+        assertNull(ts("<2026-11-01 Sun +2w>").occurrenceCovering(d(2026, 11, 8)))
+        assertEquals(d(2026, 3, 15), ts("<2026-01-15 Thu +2m>").occurrenceCovering(d(2026, 3, 15)))
+        assertNull(ts("<2026-01-15 Thu +2m>").occurrenceCovering(d(2026, 2, 15)))
+        assertEquals(d(2028, 1, 15), ts("<2026-01-15 Thu +2y>").occurrenceCovering(d(2028, 1, 15)))
+        assertNull(ts("<2026-01-15 Thu +2y>").occurrenceCovering(d(2027, 1, 15)))
+        // Exact multiple of stepMinutes at midnight (00:00 + 2 * 12h = next day 00:00).
+        assertEquals(d(2026, 11, 5), ts("<2026-11-04 Wed 00:00 +12h>").occurrenceCovering(d(2026, 11, 5)))
+        assertEquals(d(2026, 11, 6), ts("<2026-11-04 Wed 00:00 +48h>").occurrenceCovering(d(2026, 11, 6)))
+        assertNull(ts("<2026-11-04 Wed 00:00 +48h>").occurrenceCovering(d(2026, 11, 5)))
+    }
+
+    @Test
+    fun `firstOccurrenceOnOrAfter projects across all units and returns null past a non-repeating stamp`() {
+        assertEquals(d(2026, 11, 4), ts("<2026-11-04 Wed>").firstOccurrenceOnOrAfter(d(2026, 11, 1)))
+        assertEquals(d(2026, 11, 4), ts("<2026-11-04 Wed>").firstOccurrenceOnOrAfter(d(2026, 11, 4)))
+        assertNull(ts("<2026-11-04 Wed>").firstOccurrenceOnOrAfter(d(2026, 11, 5)))
+        assertNull(ts("<2026-11-04 Wed +0d>").firstOccurrenceOnOrAfter(d(2026, 11, 5)))
+
+        assertEquals(d(2026, 11, 5), ts("<2026-11-01 Sun +2d>").firstOccurrenceOnOrAfter(d(2026, 11, 4)))
+        assertEquals(d(2026, 11, 15), ts("<2026-11-01 Sun +2w>").firstOccurrenceOnOrAfter(d(2026, 11, 8)))
+        assertEquals(d(2026, 10, 1), ts("<2026-08-31 Mon +1m>").firstOccurrenceOnOrAfter(d(2026, 9, 15)))
+        assertEquals(d(2026, 10, 31), ts("<2026-08-31 Mon +1m>").firstOccurrenceOnOrAfter(d(2026, 10, 2)))
+        assertEquals(d(2028, 2, 29), ts("<2024-02-29 Thu +2y>").firstOccurrenceOnOrAfter(d(2027, 1, 1)))
+        assertEquals(d(2026, 11, 6), ts("<2026-11-04 Wed 09:00 +48h>").firstOccurrenceOnOrAfter(d(2026, 11, 5)))
+    }
+
+    @Test
+    fun `warning and delay cookies parse days, hours, and first-only flag`() {
+        assertNull(ts("<2026-11-04 Wed>").cookieDays)
+        assertNull(ts("<2026-11-04 Wed>").cookieHours)
+        assertFalse(ts("<2026-11-04 Wed>").cookieFirstOnly)
+
+        assertEquals(0, ts("<2026-11-04 Wed -2h>").cookieDays)
+        assertEquals(2, ts("<2026-11-04 Wed -2h>").cookieHours)
+        assertFalse(ts("<2026-11-04 Wed -2h>").cookieFirstOnly)
+
+        assertEquals(1, ts("<2026-11-04 Wed -24h>").cookieDays)
+        assertEquals(24, ts("<2026-11-04 Wed -24h>").cookieHours)
+
+        assertEquals(2, ts("<2026-11-04 Wed --2d>").cookieDays)
+        assertNull(ts("<2026-11-04 Wed --2d>").cookieHours)
+        assertTrue(ts("<2026-11-04 Wed --2d>").cookieFirstOnly)
+
+        assertEquals(14, ts("<2026-11-04 Wed -2w>").cookieDays)
+        assertEquals(30, ts("<2026-11-04 Wed -1m>").cookieDays)
+        assertEquals(365, ts("<2026-11-04 Wed -1y>").cookieDays)
+    }
 }
