@@ -59,7 +59,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -68,6 +70,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.collections.immutable.toPersistentSet
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
@@ -265,6 +269,8 @@ data class SearchUiState(
     val activeStates: ImmutableList<String> = persistentListOf(),
     /** Current query's plain-text terms: result rows highlight these after org-rendering. */
     val matchedTerms: ImmutableList<String> = persistentListOf(),
+    /** Selected search scopes; empty = full text search. Reset each visit. */
+    val scopes: ImmutableSet<SearchScope> = persistentSetOf(),
 )
 
 /** Full-text + faceted search, results grouped by file (design spec §9 "Search
@@ -322,6 +328,7 @@ class SearchViewModel(
 
     private val queryFlow = MutableStateFlow("")
     private val filtersFlow = MutableStateFlow(SearchFilters())
+    private val scopesFlow = MutableStateFlow<Set<SearchScope>>(emptySet())
 
     // Whole-vault facet projection: no titles, no bodies. Backs the filter
     // catalog and the blank-state quick counts, and doubles as the
@@ -362,8 +369,8 @@ class SearchViewModel(
             // changes under an active query (e.g. a sync finishing while the
             // search screen is up). collectLatest cancels a search the next
             // trigger has made outdated instead of letting it run to the end.
-            combine(queryFlow.debounce(300), facets.filterNotNull(), filtersFlow) { q, _, f -> q to f }
-                .collectLatest { (q, f) -> runSearch(q, f) }
+            combine(queryFlow.debounce(300), facets.filterNotNull(), filtersFlow, scopesFlow) { q, _, f, s -> Triple(q, f, s) }
+                .collectLatest { (q, f, s) -> runSearch(q, f, s) }
         }
         viewModelScope.launch {
             // Mirrors Filters-panel selections into the editable query field as
@@ -639,6 +646,12 @@ class SearchViewModel(
         filtersFlow.update { it.copy(notebooks = setOf(name), excludedNotebooks = emptySet()) }
     }
 
+    /** Adds or removes [scope] from the selected search scopes. */
+    fun toggleScope(scope: SearchScope) {
+        val next = scopesFlow.updateAndGet { if (scope in it) it - scope else it + scope }
+        _state.update { it.copy(scopes = next.toPersistentSet()) }
+    }
+
     fun clearFilters() {
         filtersFlow.value = SearchFilters()
     }
@@ -690,8 +703,14 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun runSearch(raw: String, filters: SearchFilters) {
+    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
         val textQuery = if (raw.isBlank()) null else QueryParser.parse(raw)
+        // Scopes narrow where text terms match; a query with no text terms
+        // (facets only) has nothing to narrow and runs unscoped.
+        val effectiveScopes = if (textQuery?.textTerms.isNullOrEmpty()) emptySet() else scopes
+        val headingsOnly = SearchScope.HEADINGS in effectiveScopes
+        val contentPass = effectiveScopes.isEmpty() || headingsOnly
+        val namePass = effectiveScopes.isEmpty() || SearchScope.FILENAMES in effectiveScopes
 
         // Nothing typed and nothing filtered: the screen shows the quick-start
         // cards, so there are no results to build. The Filters sheet still wants
@@ -709,13 +728,14 @@ class SearchViewModel(
             return
         }
 
-        val notes = loadCandidates(textQuery, filters)
+        // Filenames alone never needs note rows: skip the index query entirely.
+        val notes = if (contentPass) loadCandidates(textQuery, filters, titleOnly = headingsOnly) else emptyList()
         val facetRows = facets.value.orEmpty()
 
         withContext(dispatchers.default) {
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
-            val options = matchOptions()
+            val options = matchOptions().copy(titleOnly = headingsOnly)
             val textMatched = textQuery?.let { QueryMatcher.filter(notes, it, today, options, now) } ?: notes
             val terms = textQuery?.textTerms ?: emptyList()
             val filtered = textMatched.filter { matchesFilters(it, filters, today) }
@@ -751,13 +771,15 @@ class SearchViewModel(
             filtered.forEach { note ->
                 ensureActive()
                 val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
+                // Headings scope: intro (heading-less) text is not a heading.
+                if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
                 val rows = byFile.getOrPut(note.fileName) { mutableListOf() }
                 if (note.lineIndex == INTRO_LINE_INDEX) {
                     if (groups.any { it.textTerms().isEmpty() }) fileLevel += note.fileName
                 } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
                     rows += SearchRow.Heading(toResult(note, today))
                 }
-                rows += lineSnippets(note, groups, ordinalFrom = rows.size)
+                if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
             }
             byFile.entries.removeAll { (file, rows) -> rows.isEmpty() && file !in fileLevel }
 
@@ -766,6 +788,7 @@ class SearchViewModel(
             // even when nothing inside it matched. Notebook scoping from the
             // Filters sheet still applies.
             val nameHits = textQuery
+                ?.takeIf { namePass }
                 ?.let { FilenameMatcher.match(facetRows.map(NoteFacets::fileName), it) }
                 ?.filter { hit ->
                     (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
@@ -808,8 +831,12 @@ class SearchViewModel(
      * [QueryMatcher] and [matchesFilters] below still decide every result and
      * the visible behaviour is identical to scanning the whole vault.
      */
-    private suspend fun loadCandidates(textQuery: SearchQuery?, filters: SearchFilters): List<NoteMeta> {
-        val rows = loadSearchCandidates(database, textQuery, filters.toNarrowing())
+    private suspend fun loadCandidates(
+        textQuery: SearchQuery?,
+        filters: SearchFilters,
+        titleOnly: Boolean = false,
+    ): List<NoteMeta> {
+        val rows = loadSearchCandidates(database, textQuery, filters.toNarrowing(), titleOnly)
         return withContext(dispatchers.default) { rows.map { it.toNoteMeta() } }
     }
 
