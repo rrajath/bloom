@@ -91,6 +91,7 @@ object WritePathRegistry {
         WriteSite(
             "ui/reminders/RescheduleActivity.kt", calls = 1,
             harness = listOf("planning: set scheduled, deadline and an event"),
+            tests = listOf("ActivityWritersTest"),
         ),
         WriteSite(
             "ui/search/SearchViewModel.kt", calls = 4,
@@ -126,7 +127,7 @@ object WritePathRegistry {
         WriteSite(
             "widget/WidgetQuickAddActivity.kt", calls = 2,
             harness = listOf("quick add: under a heading (widget)"),
-            tests = listOf("ComposeQuickAddTest"),
+            tests = listOf("ComposeQuickAddTest", "ActivityWritersTest"),
         ),
     )
 }
