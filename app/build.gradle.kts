@@ -10,6 +10,7 @@ plugins {
     // and wires the profile produced by :macrobenchmark's BaselineProfileGenerator
     // into the release APK. Harmless while no profile exists yet.
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.roborazzi)
 }
 
 // versionName is the single source of truth for the app's version: a
@@ -311,6 +312,11 @@ composeCompiler {
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("app/compose_stability.conf"))
 }
 
+roborazzi {
+    // Component screenshot goldens live alongside the JVM test sources.
+    outputDir.set(file("src/test/snapshots/images"))
+}
+
 androidComponents {
     // Variants that carry the test-only launch hooks (direct-directory vault +
     // fixture seeding): `debug` for Maestro, and the two release-shaped variants
@@ -426,6 +432,9 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
     testImplementation(testFixtures(project(":app")))
 
     androidTestImplementation(libs.androidx.junit)

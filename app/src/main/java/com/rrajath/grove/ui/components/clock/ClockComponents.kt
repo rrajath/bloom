@@ -17,6 +17,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -84,6 +85,13 @@ sealed interface ClockControl {
  */
 val LocalClockStarts = compositionLocalOf<Map<ClockId, LocalDateTime>> { emptyMap() }
 
+/**
+ * Optional fixed "now" for deterministic previews and screenshot tests. When
+ * non-null, [rememberClockTicker] returns this instant without starting a live
+ * ticker loop; production code leaves it null.
+ */
+val LocalClockNow = compositionLocalOf<LocalDateTime?> { null }
+
 /** Where a live timer for the clock stamped [start] counts from; see [ClockStartSeconds.displayStart]. */
 @Composable
 fun liveStart(start: LocalDateTime): LocalDateTime = ClockStartSeconds.displayStart(LocalClockStarts.current, start, null)
@@ -110,6 +118,8 @@ object ClockTickers {
  */
 @Composable
 fun rememberClockTicker(): State<LocalDateTime> {
+    val fixed = LocalClockNow.current
+    if (fixed != null) return rememberUpdatedState(fixed)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     return produceState(LocalDateTime.now(), lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
