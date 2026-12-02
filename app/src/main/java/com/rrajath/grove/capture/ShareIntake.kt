@@ -9,6 +9,7 @@ import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.sync.SyncTrigger
+import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -92,7 +93,7 @@ object ShareIntake {
     suspend fun consumeShare(deps: Deps, payload: SharedPayload) {
         val context = deps.context
         val settings = deps.settings.settings.first()
-        if (settings.vaultTreeUri == null) {
+        if (settings.vaultTreeUri == null && TestVaultHook.root.value == null) {
             deps.notify(context.getString(R.string.share_no_vault, context.getString(R.string.app_name)))
             return
         }

@@ -21,6 +21,9 @@ flows verified against a Pixel_9a AVD (API 35, AOSP keyboard) on 2026-09-07.
 | `flows/13-clocking.yaml` | Clock in from the metadata sheet, switch clocks from an Agenda swipe (after binding Swipe left to Clock In / Out), clock out from the drawer's clock card. Unverified on-device |
 | `flows/attachments/01-dir-inheritance.yaml` | A child heading's image resolves through its parent's `:DIR:`, the attach sheet names the parent as the folder's source, and changing the parent's `:DIR:` moves the child's file too. Seeded by `grove_test_seed_set: attachments` (`debug/DebugTestAttachments`, which generates the image); `grove_test_cleanup` wipes the vault afterwards |
 | `scripts/ignore-list-settings.sh` | Settings § Notebooks' "Ignore list" row: the `.orgzlyignore` one-shot import (no file / empty file / imported with dedup) plus adding a pattern by hand and confirming it takes effect — see below |
+| `scripts/14-share-intake.sh` | M6: send an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, assert the shared text lands in `inbox.org` and appears in Outline after relaunch |
+| `scripts/15-external-file-change.sh` | M6: open a note in Edit mode, push an external change to `reading-list.org` with `adb push`, save to trigger `stale_file_banner`, tap Reload, assert the external edit is loaded |
+| `scripts/16-reminder-clock-in.sh` | M6: push a timed TODO for the next minute (device clock), sync to arm `AlarmManager`, wait for `ReminderAlarmReceiver`, tap "Clock in" in the notification shade, assert `CLOCK:` on disk and `drawer_clock_card` in Bloom |
 
 Journey 01 (onboarding + the SAF system folder picker) is **deferred** — see the
 design doc. Flows 02–05 skip onboarding entirely via the debug hook.
@@ -210,7 +213,7 @@ the debug build; keep them out of the `smoke` tag.
 
 `e2e-maestro` job in `.github/workflows/build.yml` — manual "Run workflow" only
 (`workflow_dispatch`). Boots API 24 and API 36 emulators (a matrix; Maestro's driver needs API 24+), installs the debug APK, runs
-`maestro test .maestro/flows`. A Maestro Cloud variant is noted in a comment
+`maestro test .maestro/flows`, and then runs `.maestro/scripts/run-targeted-journeys.sh` (the three M6 journeys: `14-share-intake.sh`, `15-external-file-change.sh`, `16-reminder-clock-in.sh`). Run them locally on a single emulator with `MAESTRO_SERIAL=emulator-5554 .maestro/scripts/run-targeted-journeys.sh` (physical devices are refused). A Maestro Cloud variant is noted in a comment
 there.
 
 ## Known fragile points (verify first)

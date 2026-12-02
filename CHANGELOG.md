@@ -79,6 +79,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
 
 ### Fixed
+- Tapping Reload on the editor's file-changed banner now always refreshes the text instead of keeping stale edits.
 - Widgets and the clock and quick-capture notifications follow a system language or text direction change.
 - Opening the app no longer flashes the choose-a-folder screen before your notebooks appear.
 - Swiping the running task in Agenda right after the app starts clocks it out instead of doing nothing.

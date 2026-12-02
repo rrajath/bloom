@@ -1,0 +1,19 @@
+# Re-open Bloom without re-seeding and confirm the shared text landed in inbox.org.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- runFlow: launch-direct-vault.yaml
+- extendedWaitUntil:
+    visible:
+      text: "inbox.org"
+    timeout: 15000
+- tapOn:
+    text: "inbox.org"
+- extendedWaitUntil:
+    visible:
+      id: "outline_list"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      text: ".*Shared from Maestro M6.*"
+    direction: DOWN
+    timeout: 15000

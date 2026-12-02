@@ -1,0 +1,13 @@
+# Part 1 of Journey 15: seed the vault and open "How leaves work" in Edit mode,
+# leaving the editor on screen while the host pushes an external file change.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- runFlow: launch-seeded.yaml
+- runFlow: open-search.yaml
+- runFlow: search-open-photosynthesis.yaml
+- tapOn:
+    id: "read_edit_toggle"
+- extendedWaitUntil:
+    visible:
+      id: "edit_note_field"
+    timeout: 10000

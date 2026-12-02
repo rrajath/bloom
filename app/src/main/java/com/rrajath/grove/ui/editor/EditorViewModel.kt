@@ -139,6 +139,13 @@ data class EditorUiState(
     val error: UiText? = null,
     /** File changed on disk since load; offer overwrite (Force Save). */
     val staleFile: Boolean = false,
+    /**
+     * Incremented on every [EditorViewModel.load] / [EditorViewModel.loadRegion]
+     * completion so the editor re-seeds its text field on Reload even when a fast
+     * disk read finishes within one frame and `StateFlow` conflates the
+     * `loading: false -> true -> false` edge.
+     */
+    val loadRevision: Long = 0,
     val allTags: ImmutableList<String> = persistentListOf(),
     /**
      * Counts buffer rewrites that did *not* come from the text field: today
@@ -385,6 +392,7 @@ class EditorViewModel(
                 ownedSpan = headline.lineIndex until doc.subtreeEndLine(headline),
                 ownedLines = linesIn(doc.lines, headline.lineIndex until doc.subtreeEndLine(headline)),
                 loadedRevision = vault.revision(ref.fileName),
+                loadRevision = _state.value.loadRevision + 1,
                 keywords = keywords.value,
                 allTags = tags,
             )
@@ -472,6 +480,7 @@ class EditorViewModel(
                 regionRange = range,
                 buffer = buffer,
                 loadedRevision = vault.revision(fileName),
+                loadRevision = _state.value.loadRevision + 1,
                 keywords = keywords.value,
             )
         }

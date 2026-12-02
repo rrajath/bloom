@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -362,7 +363,7 @@ fun EditRegionScreen(
             autoLinkTrigger = wordAtCursor(text, selection)?.takeIf { it.text.length >= 3 && !isInPreface(text, selection.start) }
         }
     }
-    LaunchedEffect(state.loading) {
+    LaunchedEffect(state.loading, state.loadRevision) {
         if (!state.loading && state.error == null) {
             setText(state.buffer, TextRange(0))
             fieldLoaded = true
@@ -874,6 +875,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .testTag("stale_file_banner")
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(c.amberSoft)
@@ -891,6 +893,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
             color = c.red,
             modifier = Modifier
+                .testTag("stale_file_overwrite")
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onOverwrite)
                 .padding(6.dp),
@@ -900,6 +903,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
             color = c.accent,
             modifier = Modifier
+                .testTag("stale_file_reload")
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onReload)
                 .padding(6.dp),

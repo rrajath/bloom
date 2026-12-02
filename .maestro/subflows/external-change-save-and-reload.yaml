@@ -1,0 +1,34 @@
+# Part 2 of Journey 15: attach to the open editor (no launchApp) after an
+# external `adb push` modified reading-list.org on disk. Make a local edit,
+# tap Save, assert the stale-file conflict banner appears, tap Reload, and
+# assert the external content is now loaded in the editor.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      id: "edit_note_field"
+    timeout: 10000
+- tapOn:
+    id: "edit_note_field"
+- inputText: " LOCAL-UNSAVED-EDIT"
+- hideKeyboard
+- tapOn:
+    id: "edit_note_save"
+- extendedWaitUntil:
+    visible:
+      id: "stale_file_banner"
+    timeout: 10000
+- assertVisible:
+    id: "stale_file_overwrite"
+- assertVisible:
+    id: "stale_file_reload"
+- tapOn:
+    id: "stale_file_reload"
+- extendedWaitUntil:
+    notVisible:
+      id: "stale_file_banner"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      text: ".*EXTERNAL-SYNCTHING-EDIT.*"
+    timeout: 10000
