@@ -158,6 +158,12 @@ object NewAnchors {
 
     /** A single Tips & Tricks row, keyed by its [TipGroup] id and the tip's own id. */
     fun tipsItem(groupId: String, tipId: String) = "tips.item.$groupId.$tipId"
+
+    /** The Search button in the Notebooks screen's bottom dock. */
+    const val DOCK_SEARCH = "dock.search"
+
+    /** The Search screen's scope row (Headings / Filenames pills). */
+    const val SEARCH_SCOPES = "search.scopes"
 }
 
 /**
@@ -678,5 +684,18 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.SETTINGS_CLOCKING_PAGE,
         ),
         destination = NewAnchors.SETTINGS_CLOCKING_PAGE,
+    ),
+    NewFeature(
+        // Search scopes: Headings / Filenames pills under the search field.
+        // Seeing the scope row retires the dot. `since` is the versionCode of
+        // the release that ships it: bump it to match `gradle.properties`
+        // versionName when cutting the release.
+        id = "search-scopes",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.DOCK_SEARCH,
+            NewAnchors.SEARCH_SCOPES,
+        ),
+        destination = NewAnchors.SEARCH_SCOPES,
     ),
 )

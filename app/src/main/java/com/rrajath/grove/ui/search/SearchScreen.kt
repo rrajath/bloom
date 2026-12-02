@@ -137,6 +137,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.rrajath.grove.ui.components.FlyUpPositionProvider
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.ui.components.clock.RunningClockMark
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
 private val OPERATOR_CHIPS = listOf(
     "t.TAG", "i.STATE", "s.PERIOD", "d.PERIOD", "a.PERIOD", "c.PERIOD", "cr.PERIOD", "b.NOTEBOOK", "p.PRIORITY",
@@ -147,6 +155,7 @@ private val OPERATOR_CHIPS = listOf(
 /** Full-text + faceted search, results grouped by file (design spec §9
  *  "Search B: panel"). Finding a specific note; for upcoming/overdue browsing
  *  see the dedicated Agenda screen. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     initialQuery: String?,
@@ -178,6 +187,25 @@ fun SearchScreen(
     var statePickerFor by remember { mutableStateOf<SearchResult?>(null) }
     var schedulePickerFor by remember { mutableStateOf<SearchResult?>(null) }
     val focusRequester = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Scrolling the results or hiding the keyboard ends "typing mode": the
+    // field gives up focus, which hides the scope row (the meta row still
+    // names any selected scope).
+    val clearFocusOnScroll = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) focusManager.clearFocus()
+                return Offset.Zero
+            }
+        }
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeWasVisible && !imeVisible) focusManager.clearFocus()
+        imeWasVisible = imeVisible
+    }
     val listState = rememberLazyListState()
     val collapsedFiles = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -255,6 +283,7 @@ fun SearchScreen(
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
+                            .onFocusChanged { fieldFocused = it.isFocused }
                             .testTag("search_field"),
                     )
                     if (state.query.isNotEmpty()) {
@@ -281,6 +310,10 @@ fun SearchScreen(
                 }
             }
 
+            if (fieldFocused) {
+                SearchScopeRow(scopes = state.scopes, onToggle = viewModel::toggleScope)
+            }
+
             // Meta row: result count on the left (hidden until there's an active
             // query/filter to count), Advanced toggle on the right.
             Row(
@@ -288,12 +321,15 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!state.isBlank) {
+                    val summary = stringResource(
+                        R.string.search_result_summary,
+                        pluralStringResource(R.plurals.search_result_count, state.resultCount, state.resultCount),
+                        pluralStringResource(R.plurals.search_notebook_count, state.notebookCount, state.notebookCount),
+                    )
+                    val scopeName = scopeSummary(state.scopes)
                     Text(
-                        stringResource(
-                            R.string.search_result_summary,
-                            pluralStringResource(R.plurals.search_result_count, state.resultCount, state.resultCount),
-                            pluralStringResource(R.plurals.search_notebook_count, state.notebookCount, state.notebookCount),
-                        ),
+                        if (scopeName == null) summary
+                        else stringResource(R.string.search_result_summary_with_scope, summary, scopeName),
                         fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
                         modifier = Modifier.weight(1f),
                     )
@@ -316,7 +352,7 @@ fun SearchScreen(
                 onOpenSchedulePicker = { schedulePickerFor = it },
                 onMarkDone = { viewModel.markDone(it.fileName, it.lineIndex, it.title) },
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(clearFocusOnScroll)) {
                 when {
                     state.isBlank -> BlankState(
                         quickCounts = state.quickCounts,
@@ -1644,7 +1680,7 @@ private fun FilterSection(label: String, negatable: Boolean = false, content: @C
 /** [excluded] renders a NOT-styled chip (see [FacetState.EXCLUDED]); date
  *  presets and other non-tri-state chips just pass [included]. */
 @Composable
-private fun PanelChip(label: String, included: Boolean, excluded: Boolean = false, onClick: () -> Unit) {
+internal fun PanelChip(label: String, included: Boolean, excluded: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.grove
     val bg = when {
         included -> c.accent

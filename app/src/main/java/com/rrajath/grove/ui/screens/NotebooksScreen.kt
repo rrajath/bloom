@@ -1720,7 +1720,9 @@ private fun NotebooksDock(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DockIconButton(searchIcon(), stringResource(R.string.nav_search), onSearch)
+            NewDotBadge(NewAnchors.DOCK_SEARCH, ringColor = c.surface2) {
+                DockIconButton(searchIcon(), stringResource(R.string.nav_search), onSearch)
+            }
             // requiredHeight ignores the 48dp content slot so the pill grows to
             // 72dp and, centred, overhangs the capsule by ~6dp top and bottom.
             Row(

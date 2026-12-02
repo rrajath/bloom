@@ -1,6 +1,9 @@
 package com.rrajath.grove.ui.search
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -98,5 +101,51 @@ class SearchScreenRobolectricTest {
 
         composeRule.waitUntil(timeoutMillis = 3_000) { opened != null }
         assertEquals("reading-list.org", opened?.fileName)
+    }
+
+    // --- search scopes ---
+
+    private fun waitForRows() = composeRule.waitUntil(timeoutMillis = 10_000) {
+        composeRule.onAllNodesWithTag("search_result_row", useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+    }
+
+    @Test
+    fun scopeRowShowsOnlyWhileTheFieldIsFocused() {
+        // A saved-search launch does not focus the field: no scope row.
+        content(initialQuery = "photosynthesis")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("search_scope_row").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("search_field").performClick()
+        composeRule.onNodeWithTag("search_scope_row").assertIsDisplayed()
+        composeRule.onNodeWithText("Search scope:").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingAPillKeepsTheFieldFocusedAndSelectsTheScope() {
+        content()
+        composeRule.onNodeWithTag("search_field").assertIsFocused()
+
+        composeRule.onNodeWithText("Headings").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("search_field").assertIsFocused()
+        composeRule.onNodeWithTag("search_scope_row").assertIsDisplayed()
+        assertEquals(setOf(SearchScope.HEADINGS), vm.state.value.scopes)
+    }
+
+    @Test
+    fun scrollingResultsHidesTheScopeRowAndTheMetaRowNamesTheScope() {
+        content()
+        composeRule.onNodeWithText("Headings").performClick()
+        composeRule.onNodeWithTag("search_field").performTextInput("leaves")
+        waitForRows()
+
+        composeRule.onNodeWithTag("search_results_list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("search_scope_row").assertDoesNotExist()
+        composeRule.onNodeWithText("· Headings", substring = true).assertIsDisplayed()
     }
 }
