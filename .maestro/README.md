@@ -135,21 +135,31 @@ Known fragile points, same spirit as flows 07-12's caveats:
   `adb shell input text` doesn't reliably turn an embedded `\n` into a real
   line break.
 
-## The debug test-vault hook
+### Targeted journeys (M6): `scripts/run-targeted-journeys.sh`
 
-Flows launch the **debug** build (`com.rrajath.grove.debug`) with two intent
-extras:
+Three shell-driven Maestro journeys cover device-only seams that no lower layer can exercise (each uses `testTag` selectors rather than English copy so translations don't break them, and shares `scripts/lib-emulator.sh`, which refuses physical devices):
+
+- **`scripts/14-share-intake.sh`**: sends an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, then relaunches and verifies the shared text landed in `inbox.org` and shows in Outline.
+- **`scripts/15-external-file-change.sh`**: opens a note in Edit mode (`read_edit_toggle` / `edit_note_field`), pushes an external edit to `reading-list.org` via `adb push`, taps Save (`edit_note_save`) to trigger `stale_file_banner`, taps Reload (`stale_file_reload`), and asserts the external edit is loaded.
+- **`scripts/16-reminder-clock-in.sh`**: pushes a timed TODO for the next device-clock minute, triggers sync to arm `AlarmManager`, waits for `ReminderAlarmReceiver`, taps "Clock in" in the notification shade, and asserts both `CLOCK:` on disk and `drawer_clock_card` in Bloom.
+
+Run all three on a single emulator:
+
+```bash
+./gradlew :app:installDebug
+MAESTRO_SERIAL=emulator-5554 .maestro/scripts/run-targeted-journeys.sh
+```
+
+## The test-vault hook
+
+Flows launch the debug build (`com.rrajath.grove.debug`) — or `benchmarkRelease` (`com.rrajath.grove.perf`) for the release smoke gate — with two intent extras:
 
 ```
 --ez grove_test_direct_vault true    # vault = <app external files>/testvault, no SAF picker
 --ez grove_test_seed true            # (re)write the .org fixtures into it on launch
 ```
 
-`DebugTestVault` (`app/src/main/java/com/rrajath/grove/debug/`) reads them in
-`MainActivity.onCreate`, points `GroveApplication.fileStore` at a `JvmFileStore`
-via `TestVaultHook`, and marks onboarding skipped. Everything is a no-op unless
-`BuildConfig.DEBUG`; the release APK carries none of it and none of the fixture
-assets.
+`DebugTestVault` (`app/src/main/java/com/rrajath/grove/debug/`) reads them in `MainActivity.onCreate`, points `GroveApplication.fileStore` at a `JvmFileStore` via `TestVaultHook`, and marks onboarding skipped. Everything is gated on `BuildConfig.TEST_HOOKS` (`true` for `debug`, `benchmarkRelease`, and `nonMinifiedRelease`; `false` for `release`, where R8 dead-strips it and none of the fixture assets are packaged).
 
 ### Fixtures — single source of truth
 
