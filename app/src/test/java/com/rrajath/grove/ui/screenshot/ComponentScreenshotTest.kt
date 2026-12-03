@@ -330,6 +330,28 @@ class ComponentScreenshotTest(
     }
 
     @Test
+    fun segmented_control_custom_accent() = capture("segmented_control_custom_accent") {
+        val c = MaterialTheme.grove
+        // The Dates screen's cookie unit control: five options, pill in the tab's accent.
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SegmentedControl(
+                options = listOf("h", "d", "w", "m", "y"),
+                selectedIndex = 1,
+                onSelect = {},
+                modifier = Modifier.width(220.dp),
+                activeColor = c.blue,
+            )
+            SegmentedControl(
+                options = listOf("h", "d", "w", "m", "y"),
+                selectedIndex = 0,
+                onSelect = {},
+                modifier = Modifier.width(220.dp),
+                activeColor = c.red,
+            )
+        }
+    }
+
+    @Test
     fun settings_rows_and_controls() = capture("settings_rows_and_controls") {
         val c = MaterialTheme.grove
         Column {

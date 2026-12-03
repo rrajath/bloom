@@ -34,6 +34,18 @@
     <!-- Between the start and end time fields: "09:00 to 10:00". -->
     <string name="planning_time_to">to</string>
     <string name="planning_repeat">Repeat</string>
+    <!-- SCHEDULED tab: the org delay cookie (-2d) that holds a scheduled task back. -->
+    <string name="planning_delay">Delay</string>
+    <!-- DEADLINE tab: the org pre-warning cookie (-3d) that warns ahead of a deadline. -->
+    <string name="planning_warning">Warn before</string>
+    <!-- Delay card hint. %1$s: the delay, as in "2 days". -->
+    <string name="planning_delay_hint">Held back until %1$s after this date.</string>
+    <!-- Delay card hint for a repeating stamp with a first-only (double-dash) delay. %1$s: "2 days". -->
+    <string name="planning_delay_hint_first_only">Only this date is held back %1$s; later repeats aren\'t.</string>
+    <!-- Warning card hint. %1$s: the warning span, as in "3 days". -->
+    <string name="planning_warning_hint">Warns you %1$s before the deadline.</string>
+    <!-- Delay card switch on a repeating stamp: delay only the date written in the file (a double-dash org cookie). -->
+    <string name="planning_delay_first_only">Only the first occurrence</string>
 
     <!-- Repeat unit chips. -->
     <string name="planning_unit_chip_day">Day</string>

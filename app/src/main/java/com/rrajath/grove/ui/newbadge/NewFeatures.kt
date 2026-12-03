@@ -120,6 +120,9 @@ object NewAnchors {
     /** The ACTIVE tab in the tabbed planning-dates editor (bare active timestamps / events). */
     const val PLANNING_DATES_ACTIVE = "planningDates.active"
 
+    /** The Delay (SCHEDULED) / Warn before (DEADLINE) row in the planning-dates editor. */
+    const val PLANNING_DATES_COOKIE = "planningDates.cookie"
+
     /** The Outline's `⋮` overflow menu glyph. */
     const val OUTLINE_MENU = "outline.menu"
 
@@ -697,5 +700,18 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.SEARCH_SCOPES,
         ),
         destination = NewAnchors.SEARCH_SCOPES,
+    ),
+    NewFeature(
+        // Planning dates: a Delay row on the SCHEDULED tab and a Warn before row
+        // on the DEADLINE tab edit the org cookie (-2d, --2d, -3d). Seeing the row
+        // retires the dot. `since` is the versionCode of the release that ships
+        // it: bump it to match `gradle.properties` versionName when cutting the release.
+        id = "planning-dates-cookies",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.PLANNING_DATES_COOKIE,
+        ),
+        destination = NewAnchors.PLANNING_DATES_COOKIE,
     ),
 )

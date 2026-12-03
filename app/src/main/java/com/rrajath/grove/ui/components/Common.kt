@@ -166,7 +166,14 @@ fun SegmentedControl(
     leadingIcons: List<ImageVector?>? = null,
     /** Track color; pass the parent's background when the control sits on a `surface2` panel. */
     containerColor: Color = MaterialTheme.grove.surface2,
-) = SegmentedControlImpl(options, selectedIndex, onSelect, modifier, optionIcons, onControlClick = null, leadingIcons, containerColor)
+    /** Active pill color; pass a screen's own accent (the Dates screen's per-tab color). */
+    activeColor: Color = MaterialTheme.grove.accent,
+    /** Text/icon color on the active pill. */
+    activeInk: Color = MaterialTheme.grove.accentInk,
+) = SegmentedControlImpl(
+    options, selectedIndex, onSelect, modifier, optionIcons, onControlClick = null, leadingIcons, containerColor,
+    activeColor, activeInk,
+)
 
 /**
  * The Read/Edit mode switch every note, file, Dailies and capture top bar carries:
@@ -212,6 +219,8 @@ private fun SegmentedControlImpl(
     onControlClick: (() -> Unit)?,
     leadingIcons: List<ImageVector?>? = null,
     containerColor: Color = MaterialTheme.grove.surface2,
+    activeColor: Color = MaterialTheme.grove.accent,
+    activeInk: Color = MaterialTheme.grove.accentInk,
 ) {
     val c = MaterialTheme.grove
     Row(
@@ -224,13 +233,13 @@ private fun SegmentedControlImpl(
     ) {
         options.forEachIndexed { i, label ->
             val active = i == selectedIndex
-            val tint = if (active) c.accentInk else c.ink2
+            val tint = if (active) activeInk else c.ink2
             val icon = optionIcons?.getOrNull(i)
             Box(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (active) c.accent else Color.Transparent)
+                    .background(if (active) activeColor else Color.Transparent)
                     .then(if (onControlClick == null) Modifier.clickable { onSelect(i) } else Modifier)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,

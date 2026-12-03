@@ -481,6 +481,27 @@ val OrgTimestamp.cookieFirstOnly: Boolean get() = warning?.trim()?.startsWith("-
 
 private val COOKIE = Regex("(--?)(\\d+)([hdwmy])")
 
+/**
+ * A warning/delay cookie broken into its parts: `-2d` is (2, 'd'), `--3h` is
+ * (3, 'h', firstOnly). The Dates screen edits one of these and writes
+ * [toString] back to [OrgTimestamp.warning].
+ */
+data class WarningCookie(val value: Int, val unit: Char, val firstOnly: Boolean = false) {
+    override fun toString(): String = (if (firstOnly) "--" else "-") + value + unit
+
+    companion object {
+        /** Units in the order the Dates screen offers them. */
+        val UNITS = listOf('h', 'd', 'w', 'm', 'y')
+
+        /** Null for no cookie, or text that isn't one (kept verbatim on the stamp). */
+        fun parse(cookie: String?): WarningCookie? {
+            val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+            val n = m.groupValues[2].toIntOrNull() ?: return null
+            return WarningCookie(n, m.groupValues[3][0], firstOnly = m.groupValues[1] == "--")
+        }
+    }
+}
+
 /** Whether any occurrence of this stamp ([occurrenceCovering]) touches a day in [from]..[to]. */
 fun OrgTimestamp.occursBetween(from: LocalDate, to: LocalDate): Boolean {
     if (!repeats) return !date.isAfter(to) && !(rangeEnd ?: date).isBefore(from)
