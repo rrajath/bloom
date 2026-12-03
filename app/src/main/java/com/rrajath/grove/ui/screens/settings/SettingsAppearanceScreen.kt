@@ -32,10 +32,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
+import com.rrajath.grove.settings.DateLocalePreference
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemeMode
 import com.rrajath.grove.settings.ThemePreference
+import com.rrajath.grove.ui.components.DropdownPicker
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.components.ThemeDropdownPicker
 import com.rrajath.grove.ui.components.ThemePairPicker
@@ -56,6 +58,7 @@ fun SettingsAppearanceScreen(
     onSetDarkTheme: (ThemePreference) -> Unit,
     onSetSyncAppIconWithTheme: (Boolean) -> Unit,
     onSetAppFontSize: (FontSizePreference) -> Unit,
+    onSetUiDateLocale: (DateLocalePreference) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     val selection = settings.themeSelection
@@ -66,6 +69,7 @@ fun SettingsAppearanceScreen(
         // trail (menu glyph, drawer, Settings hub row, the block itself).
         MarkNewFeatureSeen(NewAnchors.SETTINGS_APPEARANCE_TEXT_SIZE)
         MarkNewFeatureSeen(NewAnchors.SETTINGS_APPEARANCE_THEME)
+        MarkNewFeatureSeen(NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE)
         SettingsGroup {
             Column(Modifier.settingAnchor(SettingSpecs.AppearanceTheme).padding(horizontal = 15.dp, vertical = 10.dp)) {
                 Row(
@@ -155,6 +159,31 @@ fun SettingsAppearanceScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
+                )
+            }
+            RowDivider()
+            Column(Modifier.settingAnchor(SettingSpecs.AppearanceDateLanguage).padding(horizontal = 15.dp, vertical = 12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        SettingSpecs.AppearanceDateLanguage.labelText(),
+                        fontFamily = PlexSans, fontWeight = FontWeight.Medium,
+                        fontSize = 14.5.sp, color = c.ink,
+                    )
+                    NewDot(NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE)
+                }
+                Text(
+                    SettingSpecs.AppearanceDateLanguage.descriptionText().orEmpty(),
+                    fontFamily = PlexSans, fontSize = 12.sp, color = c.ink3,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                DropdownPicker(
+                    options = DateLocalePreference.entries.map { stringResource(it.labelRes) },
+                    selectedIndex = DateLocalePreference.entries.indexOf(settings.uiDateLocale).coerceAtLeast(0),
+                    onSelect = { onSetUiDateLocale(DateLocalePreference.entries[it]) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

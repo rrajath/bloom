@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
-import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.WeekStart
@@ -164,7 +164,7 @@ private fun weekStartLabel(weekStart: WeekStart, systemFirstDay: DayOfWeek): Str
     if (weekStart == WeekStart.SYSTEM) {
         stringResource(
             R.string.settings_week_start_system_with_day,
-            systemFirstDay.getDisplayName(TextStyle.FULL, orgLocale()),
+            systemFirstDay.getDisplayName(TextStyle.FULL, uiDateLocale()),
         )
     } else {
         stringResource(weekStart.labelRes)

@@ -24,6 +24,7 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.icon.NotificationAppearance
+import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.reminders.AlarmScheduler
@@ -564,8 +565,14 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         // Warm the notification tint before anything can post a notification.
         notificationMarkColor
 
-        // Reader-facing dates follow the device locale's word order.
+        // Reader-facing dates follow the device locale's word order (or English when chosen).
         LocalDates.bestPattern = { locale, skeleton -> DateFormat.getBestDateTimePattern(locale, skeleton) }
+        appScope.launch {
+            settingsRepository.settings.collect { s ->
+                DateLocales.orgOverride = s.orgDateLocale.toLocaleOverride()
+                DateLocales.uiOverride = s.uiDateLocale.toLocaleOverride()
+            }
+        }
 
         appScope.launch { collectWidgetRefreshRequests() }
 
@@ -746,7 +753,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             // LedgerWidget's provideGlance doc); transparency/days-ahead are purely
             // cosmetic to it, so nudge it here instead of waiting for the next sync.
             settingsRepository.settings
-                .map { it.agendaWidgetTransparency to it.agendaWidgetDaysAhead }
+                .map { Triple(it.agendaWidgetTransparency, it.agendaWidgetDaysAhead, it.uiDateLocale) }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { LedgerWidget().updateAll(this@GroveApplication) }

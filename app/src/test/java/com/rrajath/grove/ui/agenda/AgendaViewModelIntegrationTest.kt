@@ -670,4 +670,34 @@ class AgendaViewModelIntegrationTest {
         assertFalse("nothing to undo, so no UNDO", vm.snack.value!!.undoable)
         assertTrue(sync.reindexCalls.any { it.fileName == "agenda.org" && it.text == synced })
     }
+
+    @Test
+    fun `changing uiDateLocale updates agenda header immediately without touching org file locale`() = runTest {
+        val savedLocale = java.util.Locale.getDefault()
+        val savedOrg = com.rrajath.grove.org.DateLocales.orgOverride
+        val savedUi = com.rrajath.grove.org.DateLocales.uiOverride
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            com.rrajath.grove.org.DateLocales.orgOverride = null
+            com.rrajath.grove.org.DateLocales.uiOverride = null
+            TestVaultSeeder.index(db, store)
+            advanceUntilIdle()
+            val vm = agenda()
+            advanceUntilIdle()
+
+            val germanDay = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
+            val englishDay = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            assertEquals(germanDay, vm.state.value.headerDay)
+
+            settingsRepository.setUiDateLocale(com.rrajath.grove.settings.DateLocalePreference.ENGLISH)
+            advanceUntilIdle()
+            assertEquals(englishDay, vm.state.value.headerDay)
+            // .org file locale stayed on phone's locale (German).
+            assertEquals(java.util.Locale.GERMANY, com.rrajath.grove.org.orgLocale())
+        } finally {
+            com.rrajath.grove.org.DateLocales.orgOverride = savedOrg
+            com.rrajath.grove.org.DateLocales.uiOverride = savedUi
+            java.util.Locale.setDefault(savedLocale)
+        }
+    }
 }

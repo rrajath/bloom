@@ -339,6 +339,28 @@ object AttachAutoTag {
 }
 
 /**
+ * Language used for day and month names in dates: either the device's locale
+ * ([SYSTEM]) or English ([ENGLISH]). Shared by two independent settings:
+ * `.org` file timestamps/datetrees (Settings § Notes) and displayed UI dates
+ * (Settings § Look and Feel).
+ */
+enum class DateLocalePreference(val storageKey: String, @StringRes val labelRes: Int) {
+    SYSTEM("system", R.string.settings_date_locale_system),
+    ENGLISH("english", R.string.settings_date_locale_english);
+
+    /** Concrete locale override for [com.rrajath.grove.org.DateLocales], or null to follow the device. */
+    fun toLocaleOverride(): java.util.Locale? = when (this) {
+        SYSTEM -> null
+        ENGLISH -> java.util.Locale.ENGLISH
+    }
+
+    companion object {
+        fun fromStorage(value: String?): DateLocalePreference =
+            entries.firstOrNull { it.storageKey == value } ?: SYSTEM
+    }
+}
+
+/**
  * First column of every month calendar (Settings § Agenda "Start of week").
  * [SYSTEM] follows the device region, so it can resolve to a day other than
  * Sunday or Monday (e.g. Saturday). Display only: org repeaters, ISO week

@@ -66,6 +66,8 @@ class SettingsSerializationTest {
         agendaStateFilterUpcoming = AgendaStateFilter.All,
         agendaWidgetTransparency = 0.35f,
         weekStart = WeekStart.MONDAY,
+        orgDateLocale = DateLocalePreference.ENGLISH,
+        uiDateLocale = DateLocalePreference.ENGLISH,
         agendaWidgetDaysAhead = 21,
         agendaWidgetShowFileName = true,
         agendaWidgetShowTags = false,
@@ -114,6 +116,8 @@ class SettingsSerializationTest {
         assertEquals(sample.periodicSyncMinutes, restored.periodicSyncMinutes)
         assertEquals(sample.todoKeywords, restored.todoKeywords)
         assertEquals(sample.weekStart, restored.weekStart)
+        assertEquals(sample.orgDateLocale, restored.orgDateLocale)
+        assertEquals(sample.uiDateLocale, restored.uiDateLocale)
         assertEquals(sample.ignoreList, restored.ignoreList)
         assertEquals(sample.defaultPriority, restored.defaultPriority)
         assertEquals(sample.addIdToNewNotes, restored.addIdToNewNotes)
@@ -609,5 +613,19 @@ class SettingsSerializationTest {
         assertThrows(Exception::class.java) {
             SettingsSerialization.parse("""{"favorites": [{"nope": 1}]}""")
         }
+    }
+
+    @Test
+    fun `older exports without date locale fields default to phone locale and unknown values fall back`() {
+        val absent = SettingsSerialization.import("""{"version": 21}""", GroveSettings())
+        assertEquals(DateLocalePreference.SYSTEM, absent.orgDateLocale)
+        assertEquals(DateLocalePreference.SYSTEM, absent.uiDateLocale)
+
+        val unknown = SettingsSerialization.import(
+            """{"version": 22, "orgDateLocale": "klingon", "uiDateLocale": "elvish"}""",
+            GroveSettings(),
+        )
+        assertEquals(DateLocalePreference.SYSTEM, unknown.orgDateLocale)
+        assertEquals(DateLocalePreference.SYSTEM, unknown.uiDateLocale)
     }
 }

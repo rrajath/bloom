@@ -25,7 +25,7 @@ import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.nextRepeatOccurrence
-import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
@@ -207,6 +207,7 @@ private data class AgendaPrefs(
     val swipeLeft: AgendaSwipeAction,
     val swipeRight: AgendaSwipeAction,
     val deadlineWarningDays: Int,
+    val uiDateLocale: com.rrajath.grove.settings.DateLocalePreference,
 ) {
     constructor(s: GroveSettings) : this(
         s.agendaGroupingToday,
@@ -219,6 +220,7 @@ private data class AgendaPrefs(
         s.agendaSwipeLeftAction,
         s.agendaSwipeRightAction,
         s.agendaDeadlineWarningDays,
+        s.uiDateLocale,
     )
 }
 
@@ -432,7 +434,7 @@ class AgendaViewModel(
         }
 
         return AgendaUiState(
-            headerDay = today.dayOfWeek.getDisplayName(TextStyle.FULL, orgLocale()),
+            headerDay = today.dayOfWeek.getDisplayName(TextStyle.FULL, uiDateLocale()),
             headerDate = today.format(HEADER_DATE),
             todayCount = todayItems.size + carriedItems.size + todayEvents.size,
             tab = tab,

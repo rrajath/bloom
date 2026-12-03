@@ -25,6 +25,12 @@ Bloom's default keyword set is `TODO IN-PROGRESS | DONE CANCELLED`, using standa
 
 The priority (none, A, B, or C) a heading without one is treated as, like org-mode's default priority. [Search](/features/search) uses it: `p.B` also finds headings with no priority when the default is B, and `o.p` sorts them at that level. Use `ps.B` to find only headings with B written on them.
 
+## Timestamp date language
+
+**Timestamp date language** (Phone's locale or English; Phone's locale is the default) controls the language of day and month names written into `.org` files, including `SCHEDULED`, `DEADLINE`, bare active timestamps, `CLOSED`, `CLOCK`, `:CREATED:`, datetree headings, and `%month`/`%day` capture placeholders. Pick **English** if your phone uses another language but you want standard English timestamps (such as `<2026-10-26 Mon>`) on disk for Emacs compatibility.
+
+Displayed UI dates are configured separately under [Date language](/features/themes-appearance#date-language) in Settings → Look and Feel.
+
 ## Default note mode
 
 Choose whether tapping a note from Outline View opens it in [Read](/features/read-mode) or [Edit](/features/edit-mode) mode by default.

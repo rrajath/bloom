@@ -142,6 +142,7 @@ private data class WidgetPrefs(
     val agendaWidgetShowTags: Boolean,
     val agendaWidgetShowFileName: Boolean,
     val agendaWidgetShowPriority: Boolean,
+    val uiDateLocale: com.rrajath.grove.settings.DateLocalePreference,
 ) {
     constructor(s: GroveSettings) : this(
         s.themeSelection,
@@ -152,6 +153,7 @@ private data class WidgetPrefs(
         s.agendaWidgetShowTags,
         s.agendaWidgetShowFileName,
         s.agendaWidgetShowPriority,
+        s.uiDateLocale,
     )
 }
 
@@ -183,6 +185,8 @@ class LedgerWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as GroveApplication
         val initialSettings = app.settingsRepository.settings.first()
+        com.rrajath.grove.org.DateLocales.orgOverride = initialSettings.orgDateLocale.toLocaleOverride()
+        com.rrajath.grove.org.DateLocales.uiOverride = initialSettings.uiDateLocale.toLocaleOverride()
         val initialSaved = app.searchRepository.savedSearches.first()
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
         val names = quickStartNames(context)

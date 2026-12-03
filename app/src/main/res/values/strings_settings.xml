@@ -66,7 +66,7 @@
     <string name="settings_share_picker_confirm_file">Share to this file</string>
     <!-- Settings hub: one row per settings page (title + one-line summary). Each title is also that page's top bar title. -->
     <string name="settings_page_appearance_title">Look and Feel</string>
-    <string name="settings_page_appearance_summary">Theme, app icon, text size</string>
+    <string name="settings_page_appearance_summary">Theme, app icon, text size, date language</string>
     <string name="settings_page_notebooks_title">Notebooks</string>
     <string name="settings_page_notebooks_summary">File icons, folder flattening, display names, sort order</string>
     <string name="settings_page_capture_templates_title">Capture Templates</string>
@@ -140,6 +140,11 @@
     <string name="settings_appearance_sync_icon_hint">Matches the theme in use. The icon changes the next time you leave %1$s.</string>
     <string name="settings_appearance_text_size">Text size</string>
     <string name="settings_appearance_text_size_hint">Applies across the whole app. Read and edit mode scale on top of this.</string>
+    <!-- Date language options (DateLocalePreference), shared by Settings > Look and Feel and Settings > Notes. -->
+    <string name="settings_date_locale_system">Phone\'s locale</string>
+    <string name="settings_date_locale_english">English</string>
+    <string name="settings_appearance_date_language">Date language</string>
+    <string name="settings_appearance_date_language_hint">Language for dates shown in the app, such as Agenda headers, calendars, and read mode.</string>
 
     <!-- Settings > Notebooks. -->
     <string name="settings_notebooks_file_icons">Show file icons in notebooks</string>
@@ -188,6 +193,9 @@
     <string name="settings_notes_default_priority_hint">Search\'s p. counts headings with no priority as this one</string>
     <!-- Priority option meaning no priority. Short: shares a segmented control with A, B, C. -->
     <string name="settings_notes_priority_none">None</string>
+    <!-- SCHEDULED and DEADLINE are org-mode keywords; keep them as is. -->
+    <string name="settings_notes_date_language">Timestamp date language</string>
+    <string name="settings_notes_date_language_hint">Language for day and month names written into .org files, such as SCHEDULED, DEADLINE, and active timestamps.</string>
     <string name="settings_notes_default_mode">Default note mode</string>
     <string name="settings_notes_default_mode_read_hint">Notes open in read mode</string>
     <string name="settings_notes_default_mode_edit_hint">Notes open in edit mode</string>

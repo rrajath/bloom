@@ -322,6 +322,35 @@ class OrgTimestampTest {
     }
 
     @Test
+    fun `org file date locale and UI date locale operate independently`() {
+        val saved = Locale.getDefault()
+        val savedOrg = DateLocales.orgOverride
+        val savedUi = DateLocales.uiOverride
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            val ts = OrgTimestamp(LocalDate.of(2025, 10, 26)) // Sunday, Oct 26 (German: So, Okt)
+            val today = LocalDate.of(2025, 10, 1)
+
+            // English .org files on a German phone: written stamp is English, UI date stays German.
+            DateLocales.orgOverride = Locale.ENGLISH
+            DateLocales.uiOverride = null
+            assertEquals("<2025-10-26 Sun>", ts.format())
+            val expectedGermanHuman = java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.GERMANY).format(ts.date)
+            assertEquals(expectedGermanHuman, ts.formatHuman(today))
+
+            // English UI dates on a German phone: written stamp stays German, UI date is English.
+            DateLocales.orgOverride = null
+            DateLocales.uiOverride = Locale.ENGLISH
+            assertEquals("<2025-10-26 So>", ts.format())
+            assertEquals("Oct 26", ts.formatHuman(today))
+        } finally {
+            DateLocales.orgOverride = savedOrg
+            DateLocales.uiOverride = savedUi
+            Locale.setDefault(saved)
+        }
+    }
+
+    @Test
     fun `parses timestamps whose day name is in another language`() {
         assertEquals(LocalDate.of(2025, 6, 11), OrgTimestamp.parse("<2025-06-11 Mi 14:00>")!!.date)
         assertEquals(LocalTime.of(14, 0), OrgTimestamp.parse("<2025-06-11 mer. 14:00>")!!.time)

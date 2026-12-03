@@ -169,6 +169,8 @@ data class SettingsExport(
     val agendaShowTimestamps: Boolean = false,
     val agendaDeadlineWarningDays: Int = GroveSettings.DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
     val weekStart: String = WeekStart.SYSTEM.storageKey,
+    val orgDateLocale: String = DateLocalePreference.SYSTEM.storageKey,
+    val uiDateLocale: String = DateLocalePreference.SYSTEM.storageKey,
     val agendaWidgetTransparency: Float = 0f,
     val agendaWidgetDaysAhead: Int = GroveSettings.DEFAULT_AGENDA_WIDGET_DAYS_AHEAD,
     val agendaWidgetShowFileName: Boolean = false,
@@ -274,6 +276,8 @@ data class SettingsExport(
         agendaShowTimestamps = agendaShowTimestamps,
         agendaDeadlineWarningDays = agendaDeadlineWarningDays.coerceIn(0, GroveSettings.MAX_AGENDA_DEADLINE_WARNING_DAYS),
         weekStart = WeekStart.fromStorage(weekStart),
+        orgDateLocale = DateLocalePreference.fromStorage(orgDateLocale),
+        uiDateLocale = DateLocalePreference.fromStorage(uiDateLocale),
         agendaWidgetTransparency = agendaWidgetTransparency.coerceIn(0f, 1f),
         agendaWidgetDaysAhead = agendaWidgetDaysAhead.coerceAtLeast(2),
         agendaWidgetShowFileName = agendaWidgetShowFileName,
@@ -358,7 +362,9 @@ data class SettingsExport(
         // omit them and import at their defaults.
         // v21: clockCardPlacement (none/notebooks/sidebar/both) replaces showClockOnNotebooks.
         // A v20 export's showClockOnNotebooks imports as both (true) or sidebar (false).
-        const val CURRENT_VERSION = 21
+        // v22: added orgDateLocale (Settings § Notes) and uiDateLocale (Settings § Look and Feel).
+        // Additive: older exports omit them and import as System default (phone's locale).
+        const val CURRENT_VERSION = 22
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -419,6 +425,8 @@ data class SettingsExport(
             agendaShowTimestamps = s.agendaShowTimestamps,
             agendaDeadlineWarningDays = s.agendaDeadlineWarningDays,
             weekStart = s.weekStart.storageKey,
+            orgDateLocale = s.orgDateLocale.storageKey,
+            uiDateLocale = s.uiDateLocale.storageKey,
             agendaWidgetTransparency = s.agendaWidgetTransparency,
             agendaWidgetDaysAhead = s.agendaWidgetDaysAhead,
             agendaWidgetShowFileName = s.agendaWidgetShowFileName,

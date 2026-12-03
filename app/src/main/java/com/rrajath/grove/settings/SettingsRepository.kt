@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rrajath.grove.org.ClockOutPolicy
+import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.NotePlacement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -308,6 +309,10 @@ data class GroveSettings(
     val agendaDeadlineWarningDays: Int = DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
     /** First column of month calendars (planning sheet, insert timestamp, Dailies picker). */
     val weekStart: WeekStart = WeekStart.SYSTEM,
+    /** Language for day/month names written into `.org` files (timestamps, datetrees, `%month`/`%day`). */
+    val orgDateLocale: DateLocalePreference = DateLocalePreference.SYSTEM,
+    /** Language for reader-facing dates displayed in the UI, widgets, and notifications. */
+    val uiDateLocale: DateLocalePreference = DateLocalePreference.SYSTEM,
     /** Agenda ledger home-screen widget background transparency: 0 = opaque, 1 = fully transparent. */
     val agendaWidgetTransparency: Float = 0f,
     /** How many days ahead the Agenda ledger widget shows, beyond Overdue/Today. */
@@ -526,6 +531,8 @@ class SettingsRepository(
         val agendaShowTimestamps = booleanPreferencesKey("agenda_show_timestamps")
         val agendaDeadlineWarningDays = intPreferencesKey("agenda_deadline_warning_days")
         val weekStart = stringPreferencesKey("week_start")
+        val orgDateLocale = stringPreferencesKey("org_date_locale")
+        val uiDateLocale = stringPreferencesKey("ui_date_locale")
         val agendaWidgetTransparency = floatPreferencesKey("agenda_widget_transparency")
         val agendaWidgetDaysAhead = intPreferencesKey("agenda_widget_days_ahead")
         val agendaWidgetShowFileName = booleanPreferencesKey("agenda_widget_show_file_name")
@@ -672,6 +679,8 @@ class SettingsRepository(
             agendaDeadlineWarningDays = prefs[Keys.agendaDeadlineWarningDays]
                 ?: GroveSettings.DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
             weekStart = WeekStart.fromStorage(prefs[Keys.weekStart]),
+            orgDateLocale = DateLocalePreference.fromStorage(prefs[Keys.orgDateLocale]),
+            uiDateLocale = DateLocalePreference.fromStorage(prefs[Keys.uiDateLocale]),
             agendaWidgetTransparency = prefs[Keys.agendaWidgetTransparency] ?: 0f,
             agendaWidgetDaysAhead = prefs[Keys.agendaWidgetDaysAhead] ?: GroveSettings.DEFAULT_AGENDA_WIDGET_DAYS_AHEAD,
             agendaWidgetShowFileName = prefs[Keys.agendaWidgetShowFileName] ?: false,
@@ -817,6 +826,10 @@ class SettingsRepository(
             p[Keys.agendaShowTimestamps] = s.agendaShowTimestamps
             p[Keys.agendaDeadlineWarningDays] = s.agendaDeadlineWarningDays
             p[Keys.weekStart] = s.weekStart.storageKey
+            p[Keys.orgDateLocale] = s.orgDateLocale.storageKey
+            p[Keys.uiDateLocale] = s.uiDateLocale.storageKey
+            DateLocales.orgOverride = s.orgDateLocale.toLocaleOverride()
+            DateLocales.uiOverride = s.uiDateLocale.toLocaleOverride()
             p[Keys.agendaWidgetTransparency] = s.agendaWidgetTransparency
             p[Keys.agendaWidgetDaysAhead] = s.agendaWidgetDaysAhead
             p[Keys.agendaWidgetShowFileName] = s.agendaWidgetShowFileName
@@ -1219,6 +1232,16 @@ class SettingsRepository(
 
     suspend fun setWeekStart(weekStart: WeekStart) {
         editSettings { it[Keys.weekStart] = weekStart.storageKey }
+    }
+
+    suspend fun setOrgDateLocale(locale: DateLocalePreference) {
+        DateLocales.orgOverride = locale.toLocaleOverride()
+        editSettings { it[Keys.orgDateLocale] = locale.storageKey }
+    }
+
+    suspend fun setUiDateLocale(locale: DateLocalePreference) {
+        DateLocales.uiOverride = locale.toLocaleOverride()
+        editSettings { it[Keys.uiDateLocale] = locale.storageKey }
     }
 
     suspend fun setAgendaWidgetTransparency(transparency: Float) {

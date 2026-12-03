@@ -295,6 +295,24 @@ class CaptureInserterTest {
     }
 
     @Test
+    fun `datetree names honor org file English override on non-English device`() = withLocale(Locale.GERMANY) {
+        val savedOrg = com.rrajath.grove.org.DateLocales.orgOverride
+        try {
+            com.rrajath.grove.org.DateLocales.orgOverride = Locale.ENGLISH
+            val result = insert("", TargetLocation.Datetree(), "entry")
+            val expected = """
+                * 2025
+                ** 2025-06 June
+                *** 2025-06-11 Wednesday
+                **** entry
+            """.trimIndent() + "\n"
+            assertEquals(expected, result.newText)
+        } finally {
+            com.rrajath.grove.org.DateLocales.orgOverride = savedOrg
+        }
+    }
+
+    @Test
     fun `datetree reuses nodes named in another language`() {
         // Written by Emacs in German; inserting from an English device must not
         // add a second "2025-06 June" branch above them.

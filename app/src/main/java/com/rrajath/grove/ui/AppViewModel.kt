@@ -32,6 +32,7 @@ import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.DateLocalePreference
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.settings.NoteOpenMode
 import com.rrajath.grove.settings.NotebookDisplayNameMode
@@ -836,6 +837,12 @@ class AppViewModel(
 
     fun setWeekStart(weekStart: WeekStart) =
         viewModelScope.launch { settingsRepository.setWeekStart(weekStart) }
+
+    fun setOrgDateLocale(locale: DateLocalePreference) =
+        viewModelScope.launch { settingsRepository.setOrgDateLocale(locale) }
+
+    fun setUiDateLocale(locale: DateLocalePreference) =
+        viewModelScope.launch { settingsRepository.setUiDateLocale(locale) }
 
     fun setAgendaWidgetDaysAhead(days: Int) =
         viewModelScope.launch { settingsRepository.setAgendaWidgetDaysAhead(days) }

@@ -45,8 +45,14 @@ object NewAnchors {
     /** The app-wide "Text size" block inside Settings § Look and Feel. */
     const val SETTINGS_APPEARANCE_TEXT_SIZE = "settings.appearance.textSize"
 
+    /** The "Date language" dropdown inside Settings § Look and Feel. */
+    const val SETTINGS_APPEARANCE_DATE_LANGUAGE = "settings.appearance.dateLanguage"
+
     /** The Settings hub row leading to the Notes page. */
     const val SETTINGS_NOTES = "settings.notes"
+
+    /** The "Timestamp date language" dropdown inside Settings § Notes. */
+    const val SETTINGS_NOTES_DATE_LANGUAGE = "settings.notes.dateLanguage"
 
     /** The "New note cursor" row inside Settings § Notes. */
     const val SETTINGS_NOTES_NEW_NOTE_CURSOR = "settings.notes.newNoteCursor"
@@ -713,5 +719,35 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.PLANNING_DATES_COOKIE,
         ),
         destination = NewAnchors.PLANNING_DATES_COOKIE,
+    ),
+    NewFeature(
+        // Settings § Look and Feel gained a "Date language" dropdown (Phone's
+        // locale or English) for UI dates. `since` is the versionCode of the
+        // release that ships it: bump it to match `gradle.properties`
+        // versionName when cutting the release.
+        id = "appearance-date-language",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_APPEARANCE,
+            NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE,
+        ),
+        destination = NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE,
+    ),
+    NewFeature(
+        // Settings § Notes gained a "Timestamp date language" dropdown (Phone's
+        // locale or English) for dates written into .org files. `since` is the
+        // versionCode of the release that ships it: bump it to match
+        // `gradle.properties` versionName when cutting the release.
+        id = "notes-date-language",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_NOTES,
+            NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE,
+        ),
+        destination = NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE,
     ),
 )

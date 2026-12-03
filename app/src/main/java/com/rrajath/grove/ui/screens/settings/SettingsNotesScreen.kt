@@ -1,7 +1,9 @@
 package com.rrajath.grove.ui.screens.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -26,10 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
+import com.rrajath.grove.settings.DateLocalePreference
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.NewNoteCursor
 import com.rrajath.grove.settings.NoteOpenMode
+import com.rrajath.grove.ui.components.DropdownPicker
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -59,6 +64,7 @@ fun SettingsNotesScreen(
     onSetShowLineNumbers: (Boolean) -> Unit,
     onSetAutoArchiveDoneItems: (Boolean) -> Unit,
     onOpenArchiveLocationPicker: () -> Unit,
+    onSetOrgDateLocale: (DateLocalePreference) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     var keywordsText by remember(settings.todoKeywords) {
@@ -84,6 +90,7 @@ fun SettingsNotesScreen(
         MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTES_AUTO_SAVE)
         MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTES_HIGHLIGHT_LINE)
         MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTES_LINE_NUMBERS)
+        MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE)
 
         SectionLabel(stringResource(R.string.settings_notes_section_tasks))
         SettingsGroup {
@@ -129,6 +136,31 @@ fun SettingsNotesScreen(
                     onSelect = { onSetDefaultPriority(listOf(null, 'A', 'B', 'C')[it]) },
                     optionIcons = listOf(Icons.Filled.Block, null, null, null),
                     modifier = Modifier.width(200.dp),
+                )
+            }
+            RowDivider()
+            Column(Modifier.settingAnchor(SettingSpecs.NotesDateLanguage).padding(horizontal = 15.dp, vertical = 12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        SettingSpecs.NotesDateLanguage.labelText(),
+                        fontFamily = PlexSans, fontWeight = FontWeight.Medium,
+                        fontSize = 14.5.sp, color = c.ink,
+                    )
+                    NewDot(NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE)
+                }
+                Text(
+                    SettingSpecs.NotesDateLanguage.descriptionText().orEmpty(),
+                    fontFamily = PlexSans, fontSize = 12.sp, color = c.ink3,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                DropdownPicker(
+                    options = DateLocalePreference.entries.map { stringResource(it.labelRes) },
+                    selectedIndex = DateLocalePreference.entries.indexOf(settings.orgDateLocale).coerceAtLeast(0),
+                    onSelect = { onSetOrgDateLocale(DateLocalePreference.entries[it]) },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

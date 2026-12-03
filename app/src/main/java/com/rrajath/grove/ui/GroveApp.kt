@@ -1069,6 +1069,7 @@ private fun GroveNavigation(
                     onSetDarkTheme = viewModel::setDarkTheme,
                     onSetSyncAppIconWithTheme = viewModel::setSyncAppIconWithTheme,
                     onSetAppFontSize = viewModel::setAppFontSize,
+                    onSetUiDateLocale = viewModel::setUiDateLocale,
                 )
             }
             settingsScreen(Routes.SETTINGS_NOTEBOOKS) {
@@ -1123,6 +1124,7 @@ private fun GroveNavigation(
                     onSetShowLineNumbers = viewModel::setShowLineNumbers,
                     onSetAutoArchiveDoneItems = viewModel::setAutoArchiveDoneItems,
                     onOpenArchiveLocationPicker = viewModel::startArchiveLocationPick,
+                    onSetOrgDateLocale = viewModel::setOrgDateLocale,
                 )
                 val locationPicker by viewModel.locationPicker.collectAsStateWithLifecycle()
                 locationPicker?.let { picker ->

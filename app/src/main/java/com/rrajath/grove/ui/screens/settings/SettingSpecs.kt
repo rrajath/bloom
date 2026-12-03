@@ -137,6 +137,10 @@ object SettingSpecs {
         "appearance.textSize", SettingsPageId.APPEARANCE,
         R.string.settings_appearance_text_size, R.string.settings_appearance_text_size_hint, CHOICE, inline = true,
     )
+    val AppearanceDateLanguage = s(
+        "appearance.dateLanguage", SettingsPageId.APPEARANCE,
+        R.string.settings_appearance_date_language, R.string.settings_appearance_date_language_hint, CHOICE,
+    )
 
     // Notebooks
     val NotebooksFileIcons = s(
@@ -179,6 +183,10 @@ object SettingSpecs {
     val NotesDefaultPriority = s(
         "notes.defaultPriority", SettingsPageId.NOTES,
         R.string.settings_notes_default_priority, R.string.settings_notes_default_priority_hint, CHOICE, inline = true,
+    )
+    val NotesDateLanguage = s(
+        "notes.dateLanguage", SettingsPageId.NOTES,
+        R.string.settings_notes_date_language, R.string.settings_notes_date_language_hint, CHOICE,
     )
     val NotesDefaultMode = s("notes.defaultMode", SettingsPageId.NOTES, R.string.settings_notes_default_mode, kind = CHOICE, inline = true)
     val NotesFontSize = s("notes.fontSize", SettingsPageId.NOTES, R.string.settings_notes_font_size, R.string.settings_notes_font_size_hint, CHOICE)
@@ -394,11 +402,11 @@ object SettingSpecs {
     )
 
     val all: List<SettingSpec> = listOf(
-        AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize,
+        AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize, AppearanceDateLanguage,
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
         TemplatesNew, TemplatesNotification,
         SyncFolder, SyncAuto, SyncInterval, SyncLog,
-        NotesTodoKeywords, NotesDefaultPriority, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
+        NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
         AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,

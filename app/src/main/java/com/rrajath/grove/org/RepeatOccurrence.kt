@@ -23,7 +23,7 @@ private fun OrgHeadline.repeatingDates(): List<LocalDate> =
  * year ("Jan 3rd, 2027") only when [date] falls in a different year than [today].
  */
 internal fun formatOccurrence(date: LocalDate, today: LocalDate): String {
-    val locale = orgLocale()
+    val locale = uiDateLocale()
     // Ordinal suffixes are English-only; other languages get their own date form.
     if (locale.language != Locale.ENGLISH.language) {
         return if (date.year == today.year) LocalDates.format(date, "MMMd", "MMM d")
