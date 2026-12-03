@@ -292,6 +292,7 @@ class ReminderPlanningTest {
                 "* TODO Hourly warn\nDEADLINE: <2026-11-10 Tue 17:00 -2h>\n"
         )
         val result = ReminderPlanning.desiredReminders("a.org", doc, nineAm, remindersEnabled = true, zone = zone)
+            .filter { it.planningType == PlanningType.DEADLINE.storageKey }
             .associateBy { it.headingTitle }
         val expected = LocalDateTime.of(2026, 11, 10, 17, 0).atZone(zone).toInstant().toEpochMilli()
         assertEquals(expected, result.getValue("Report").triggerAtMillis)

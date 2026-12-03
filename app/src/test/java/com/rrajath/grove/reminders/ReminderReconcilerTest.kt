@@ -349,6 +349,25 @@ class ReminderReconcilerTest {
         assertEquals(at(11, 12), dao.rows["dl"]!!.triggerAtMillis)
     }
 
+    @Test
+    fun `a date-only repeat with an hour delay fires at the same delayed time after every roll`() = runTest {
+        val dao = FakeReminderDao()
+        val doc = OrgParser.parse("* TODO Water\nSCHEDULED: <2026-11-02 Mon +1d -2h>\n")
+        val armed = ReminderPlanning.desiredReminders(
+            "a.org", doc, LocalTime.of(9, 0), remindersEnabled = true, zone = utc, nowMillis = at(1, 0),
+        ).single()
+        // The "Send reminder at" 09:00, delayed 2h.
+        assertEquals(at(2, 11), armed.triggerAtMillis)
+        dao.rows[armed.key] = armed
+
+        reconcilerAt(at(2, 11), dao, Recorder()).rollForward(armed)
+        val next = dao.rows.getValue(armed.key)
+        reconcilerAt(at(3, 11), dao, Recorder()).rollForward(next)
+
+        // Each roll lands on 11:00 again; it must not stack the delay (13:00, 15:00...).
+        assertEquals(at(4, 11), dao.rows.getValue(armed.key).triggerAtMillis)
+    }
+
     // --- M5: process death. The DAO outlives the process (it's Room on disk);
     // each reconciler built over it is a new process running the app-start pass.
 

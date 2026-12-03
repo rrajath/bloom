@@ -2,7 +2,6 @@ package com.rrajath.grove.reminders
 
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.org.OrgMutations
-import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.flow.first
@@ -36,7 +35,7 @@ internal suspend fun completeReminderInFile(
             activeDate != null ->
                 OrgMutations.advanceActiveTimestamp(doc, headline, activeDate, now)
             !reminder.isTask && reminder.hasRepeater -> {
-                val kind = runCatching { PlanningKind.valueOf(reminder.planningType) }.getOrNull()
+                val kind = PlanningType.fromStorage(reminder.planningType)?.planningKind
                 kind?.let { OrgMutations.advanceRepeatingPlanning(doc, headline, it, now) }
             }
             else -> doneKeyword?.let { done ->

@@ -168,15 +168,21 @@ class ReminderReconciler(
     suspend fun rollForward(entity: ReminderEntity) {
         val stamp = entity.repeatStamp?.let { OrgTimestamp.parse(it) } ?: return
         val z = zone()
-        // A date-only stamp fires at the default reminder time, which the row's
-        // own trigger already carries; a timed stamp ignores this value.
-        val timeOfDay = Instant.ofEpochMilli(entity.triggerAtMillis).atZone(z).toLocalTime()
+        // A date-only stamp fires at the default reminder time the row was armed
+        // with. Not the trigger's own time: an hour delay or pre-warning has moved
+        // that, and reusing it would stack the cookie again on every roll. Rows
+        // armed before defaultTime existed fall back to it. A timed stamp ignores
+        // this value.
+        val timeOfDay = entity.defaultTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+            ?: Instant.ofEpochMilli(entity.triggerAtMillis).atZone(z).toLocalTime()
+        val type = PlanningType.fromStorage(entity.planningType)
         // Never before the trigger that just fired, so an alarm delivered a
         // little early can't re-arm the same occurrence.
         val after = maxOf(clock(), entity.triggerAtMillis)
         val next = ReminderPlanning.nextTriggerMillis(
             stamp, timeOfDay, after, z, ReminderLeadTime.fromStorage(entity.leadTime),
-            applyDelay = entity.planningType == PlanningType.SCHEDULED.storageKey,
+            applyDelay = type == PlanningType.SCHEDULED,
+            prewarn = type == PlanningType.DEADLINE_WARNING,
         )
         if (next <= after) return
         arm(entity.copy(triggerAtMillis = next, firedAt = null))

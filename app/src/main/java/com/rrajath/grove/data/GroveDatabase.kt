@@ -210,7 +210,8 @@ data class ReminderEntity(
     /** Own title only, used as the notification's title. */
     val headingTitle: String,
     val headingLevel: Int,
-    /** "SCHEDULED" or "DEADLINE". */
+    /** A [com.rrajath.grove.reminders.PlanningType.storageKey]: "SCHEDULED", "DEADLINE",
+     *  "DEADLINE_WARNING" (a DEADLINE's pre-warning) or "ACTIVE". */
     val planningType: String,
     val triggerAtMillis: Long,
     /** Stable per-[key] id for both the shown notification and its AlarmManager PendingIntent. */
@@ -255,6 +256,15 @@ data class ReminderEntity(
      *  than only the stored date, and rolls forward to the one after each time it
      *  fires (ReminderReconciler.rollForward) without re-reading the notebook. */
     val repeatStamp: String? = null,
+    /** The DEADLINE's pre-warning cookie (`-3d`, `-2h`), set only on a
+     *  [com.rrajath.grove.reminders.PlanningType.DEADLINE_WARNING] row: the
+     *  notification says how far off the deadline is from it. */
+    val warning: String? = null,
+    /** "Send reminder at" (ISO `HH:mm`) this row was armed with, set only when the
+     *  tracked stamp has no time of its own. Rolling a repeat forward reads it
+     *  back instead of the trigger's time, which an hour delay or pre-warning
+     *  cookie has moved off the reminder time. */
+    val defaultTime: String? = null,
 )
 
 /** Projection of the notebook columns the sync engine diffs against disk. */
@@ -832,7 +842,9 @@ interface ReminderDao {
     // v5: added NotebookEntity.isIndexed (stub vs fully-parsed notebook rows);
     // v4: added NotebookEntity.title (cached #+TITLE: preamble value). Destructive
     // migration drops the index so the next sync rebuilds it from the .org files.
-    version = 24,
+    // v25: added ReminderEntity.warning and ReminderEntity.defaultTime (DEADLINE
+    // pre-warning notifications; date-only repeats keep their reminder time).
+    version = 25,
     exportSchema = false,
 )
 abstract class GroveDatabase : RoomDatabase() {

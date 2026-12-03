@@ -74,6 +74,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Four Modus themes (Operandi, Vivendi, and their Tinted variants), each with matching themed app icons.
 - A thin progress bar under the Notebooks top bar shows ongoing indexing.
 - Search scope pills under the search field narrow a search to headings, filenames, or both.
+- A DEADLINE with a pre-warning cookie (`-3d`, `-2h`) sends a "Deadline in N days" notification that far ahead.
 
 ### Changed
 - Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.
@@ -88,6 +89,7 @@ re-uploads the APKs to the existing release instead of failing.
 - A capture discarded just after typing could be written back by auto-save while closing.
 - Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
 - Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
+- A repeating date-only reminder with an hour delay no longer fires hours later on each repeat.
 - Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
 - Launcher icon on Android 6–7 now uses proper 48dp padding and shape instead of an oversized uncropped square.
 - Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.

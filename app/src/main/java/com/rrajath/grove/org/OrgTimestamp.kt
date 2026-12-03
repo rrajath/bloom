@@ -440,20 +440,22 @@ fun OrgTimestamp.firstOccurrenceOnOrAfter(day: LocalDate): LocalDate? {
  * 365.25, rounded down. Null when the stamp has no cookie or it doesn't parse.
  * On a DEADLINE it is the prewarning window; on a SCHEDULED it is a delay.
  */
-val OrgTimestamp.cookieDays: Int?
-    get() {
-        val m = COOKIE.matchEntire(warning?.trim() ?: return null) ?: return null
-        val n = m.groupValues[2].toIntOrNull() ?: return null
-        val factor = when (m.groupValues[3][0]) {
-            'h' -> 1.0 / 24
-            'd' -> 1.0
-            'w' -> 7.0
-            'm' -> 30.4
-            'y' -> 365.25
-            else -> return null
-        }
-        return kotlin.math.floor(n * factor).toInt()
+val OrgTimestamp.cookieDays: Int? get() = warningCookieDays(warning)
+
+/** [cookieDays] for a cookie held on its own (`-2d`), e.g. on a reminder row. */
+fun warningCookieDays(cookie: String?): Int? {
+    val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+    val n = m.groupValues[2].toIntOrNull() ?: return null
+    val factor = when (m.groupValues[3][0]) {
+        'h' -> 1.0 / 24
+        'd' -> 1.0
+        'w' -> 7.0
+        'm' -> 30.4
+        'y' -> 365.25
+        else -> return null
     }
+    return kotlin.math.floor(n * factor).toInt()
+}
 
 /**
  * When the warning/delay cookie uses hours (`-2h`, `--3h`), returns the whole
@@ -461,12 +463,14 @@ val OrgTimestamp.cookieDays: Int?
  * Unlike [cookieDays] (which rounds sub-day hour cookies down to 0 days for
  * day-granularity Agenda buckets), reminders use this for exact hour delays.
  */
-val OrgTimestamp.cookieHours: Int?
-    get() {
-        val m = COOKIE.matchEntire(warning?.trim() ?: return null) ?: return null
-        if (m.groupValues[3][0] != 'h') return null
-        return m.groupValues[2].toIntOrNull()
-    }
+val OrgTimestamp.cookieHours: Int? get() = warningCookieHours(warning)
+
+/** [cookieHours] for a cookie held on its own (`-2h`), e.g. on a reminder row. */
+fun warningCookieHours(cookie: String?): Int? {
+    val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+    if (m.groupValues[3][0] != 'h') return null
+    return m.groupValues[2].toIntOrNull()
+}
 
 /**
  * A double-dash cookie (`--2d`): on a repeating SCHEDULED, the delay holds back

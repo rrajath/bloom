@@ -20,32 +20,45 @@ import java.time.ZoneId
  */
 object ReminderPlanning {
 
-    private fun applyDelay(base: LocalDateTime, ts: OrgTimestamp, applyDelay: Boolean, zone: ZoneId): Instant {
-        if (!applyDelay) return base.atZone(zone).toInstant()
+    /**
+     * [base] moved by [ts]'s cookie: forward by the delay when [applyDelay]
+     * (SCHEDULED), back by the pre-warning when [prewarn] (a DEADLINE's
+     * pre-warning row). Hour cookies (`-2h`) move it by exact hours; day, week,
+     * month and year cookies by whole days ([cookieDays]), keeping the time of day.
+     */
+    private fun shifted(base: LocalDateTime, ts: OrgTimestamp, applyDelay: Boolean, prewarn: Boolean, zone: ZoneId): Instant {
+        val sign = when {
+            applyDelay -> 1L
+            prewarn -> -1L
+            else -> return base.atZone(zone).toInstant()
+        }
         val hours = ts.cookieHours
         if (hours != null) {
-            return base.atZone(zone).plusHours(hours.coerceAtLeast(0).toLong()).toInstant()
+            return base.atZone(zone).plusHours(sign * hours.coerceAtLeast(0)).toInstant()
         }
         val days = (ts.cookieDays ?: 0).coerceAtLeast(0).toLong()
-        return base.plusDays(days).atZone(zone).toInstant()
+        return base.plusDays(sign * days).atZone(zone).toInstant()
     }
 
-    /** Upper bound in whole days on how far a delay cookie can push an occurrence forward. */
-    private fun delayLookbackDays(ts: OrgTimestamp, applyDelay: Boolean): Long {
-        if (!applyDelay) return 0L
+    /** Upper bound in whole days on how far [ts]'s cookie can move an occurrence's trigger. */
+    private fun cookieSpanDays(ts: OrgTimestamp): Long {
         val hours = ts.cookieHours
         if (hours != null) return ((hours.coerceAtLeast(0) + 23) / 24).toLong()
         return (ts.cookieDays ?: 0).coerceAtLeast(0).toLong()
     }
 
+    /** Whether [ts] is a DEADLINE whose own cookie earns a pre-warning reminder (`-0d` doesn't). */
+    fun hasPrewarning(ts: OrgTimestamp): Boolean = (ts.cookieHours ?: ts.cookieDays ?: 0) > 0
+
     /**
      * The trigger instant for [ts]: its own time-of-day if it has one, else
      * [defaultReminderTime] on its date (Settings › Reminders › "Send reminder
      * at", for date-only stamps). When [applyDelay] is true (only for SCHEDULED
-     * timestamps — on a DEADLINE the `-Nd` cookie is an agenda prewarning, not
-     * a delay), a positive delay cookie shifts the trigger forward by that many
+     * timestamps), a positive delay cookie shifts the trigger forward by that many
      * hours (`-Nh`/`--Nh`) or days (`-Nd`/`-Nw`/`-Nm`/`-Ny`) before [leadTime]
-     * is applied. [leadTime] pulls that instant earlier (Settings › Reminders ›
+     * is applied. When [prewarn] is true (a DEADLINE's pre-warning row), the
+     * cookie shifts it back by the same amount instead. [leadTime] pulls that
+     * instant earlier (Settings › Reminders ›
      * "Notify me"), but only when [ts] carries its own time-of-day: a date-only
      * stamp fires at [defaultReminderTime] exactly (or just feeds the digest),
      * so shifting its trigger would only misplace which day it lands on for no
@@ -57,9 +70,10 @@ object ReminderPlanning {
         zone: ZoneId = ZoneId.systemDefault(),
         leadTime: ReminderLeadTime = ReminderLeadTime.AT_TIME,
         applyDelay: Boolean = false,
+        prewarn: Boolean = false,
     ): Long {
         val time = ts.time ?: defaultReminderTime
-        val base = applyDelay(LocalDateTime.of(ts.date, time), ts, applyDelay, zone).toEpochMilli()
+        val base = shifted(LocalDateTime.of(ts.date, time), ts, applyDelay, prewarn, zone).toEpochMilli()
         val offsetMillis = if (ts.time != null) leadTime.offsetMinutes * 60_000L else 0L
         return base - offsetMillis
     }
@@ -74,7 +88,8 @@ object ReminderPlanning {
      *
      * When [applyDelay] is true (SCHEDULED), a single-dash delay (`-2d`, `-2h`)
      * delays every repeat while a double-dash (`--2d`, `--2h`) delays only the
-     * stored occurrence, matching Emacs and the Agenda.
+     * stored occurrence, matching Emacs and the Agenda. When [prewarn] is true
+     * (a DEADLINE's pre-warning), every occurrence warns ahead by the cookie.
      */
     fun nextTriggerMillis(
         ts: OrgTimestamp,
@@ -83,11 +98,15 @@ object ReminderPlanning {
         zone: ZoneId = ZoneId.systemDefault(),
         leadTime: ReminderLeadTime = ReminderLeadTime.AT_TIME,
         applyDelay: Boolean = false,
+        prewarn: Boolean = false,
     ): Long {
-        val base = triggerAtMillis(ts, defaultReminderTime, zone, leadTime, applyDelay)
+        val base = triggerAtMillis(ts, defaultReminderTime, zone, leadTime, applyDelay, prewarn)
         if (!ts.repeats || base > afterMillis) return base
         val rep = ts.repeater!!
-        val repeatDelay = if (applyDelay && !ts.cookieFirstOnly) delayLookbackDays(ts, applyDelay = true) else 0L
+        val repeatDelay = if (applyDelay && !ts.cookieFirstOnly) cookieSpanDays(ts) else 0L
+        // A pre-warning fires before its occurrence, so an occurrence earlier
+        // than this many days past afterMillis has already warned.
+        val warnAhead = if (prewarn) (cookieSpanDays(ts) - 1).coerceAtLeast(0) else 0L
         if (rep.unit == 'h') {
             // Hourly repeats step the full date-time; a stamp with no time has no hour to step.
             if (ts.time == null) return base
@@ -103,12 +122,13 @@ object ReminderPlanning {
         // and a single-dash delay pushes an earlier occurrence forward by
         // repeatDelay days, so start early enough to catch any occurrence whose
         // delayed trigger still lands after afterMillis.
-        var day = Instant.ofEpochMilli(afterMillis).atZone(zone).toLocalDate().minusDays(1 + repeatDelay)
+        var day = Instant.ofEpochMilli(afterMillis).atZone(zone).toLocalDate()
+            .minusDays(1 + repeatDelay).plusDays(warnAhead)
         repeat(MAX_OCCURRENCE_STEPS) {
             val start = ts.firstOccurrenceOnOrAfter(day) ?: return base
             val delayThis = applyDelay && (!ts.cookieFirstOnly || start == ts.date)
             val trigger = triggerAtMillis(
-                ts.copy(date = start), defaultReminderTime, zone, leadTime, applyDelay = delayThis,
+                ts.copy(date = start), defaultReminderTime, zone, leadTime, applyDelay = delayThis, prewarn = prewarn,
             )
             if (trigger > afterMillis) return trigger
             day = start.plusDays(1)
@@ -118,7 +138,9 @@ object ReminderPlanning {
 
     /**
      * Every reminder [fileName]'s headlines should have: one per non-done
-     * heading's SCHEDULED and/or DEADLINE timestamp, plus one per bare active
+     * heading's SCHEDULED and/or DEADLINE timestamp, a second one for a DEADLINE
+     * whose own cookie asks for a pre-warning ([PlanningType.DEADLINE_WARNING],
+     * fired that far ahead of the deadline's own), plus one per bare active
      * timestamp in the heading's own body. A ranged active stamp
      * (`<a>--<b>`) gets a single reminder on its start date. Returns an empty
      * list when reminders are disabled, so callers can feed this straight into
@@ -165,6 +187,15 @@ object ReminderPlanning {
                         isTask = isTask, hasRepeater = ts.repeater != null,
                     )
                 )
+                if (hasPrewarning(ts)) {
+                    result.add(
+                        entity(
+                            fileName, path, h.title, h.level, PlanningType.DEADLINE_WARNING, ts,
+                            defaultReminderTime, leadTime, notifyUntimed, zone, nowMillis,
+                            isTask = isTask, hasRepeater = ts.repeater != null,
+                        )
+                    )
+                }
             }
             h.activeTimestamps.forEach { ts ->
                 // A real repeater earns the Complete action, wherever the stamp
@@ -215,6 +246,7 @@ object ReminderPlanning {
             triggerAtMillis = nextTriggerMillis(
                 ts, defaultReminderTime, nowMillis, zone, leadTime,
                 applyDelay = type == PlanningType.SCHEDULED,
+                prewarn = type == PlanningType.DEADLINE_WARNING,
             ),
             notificationId = ReminderKeys.notificationId(key),
             firesOwnNotification = hasOwnTime || notifyUntimed,
@@ -223,6 +255,8 @@ object ReminderPlanning {
             hasRepeater = hasRepeater,
             activeTimestampDate = activeTimestampDate,
             repeatStamp = ts.takeIf { it.repeats }?.format(),
+            warning = ts.warning.takeIf { type == PlanningType.DEADLINE_WARNING },
+            defaultTime = if (hasOwnTime) null else defaultReminderTime.toString(),
         )
     }
 

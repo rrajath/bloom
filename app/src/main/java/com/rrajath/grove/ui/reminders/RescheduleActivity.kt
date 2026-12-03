@@ -25,6 +25,7 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.reminders.PlanningType
 import com.rrajath.grove.reminders.ReminderKeys
 import com.rrajath.grove.reminders.ReminderNotification
 import com.rrajath.grove.ui.components.PlanningDatesScreen
@@ -122,7 +123,7 @@ private fun RescheduleFlow(reminderKey: String, onDone: () -> Unit) {
             target = Target(
                 fileName = reminder.fileName,
                 headline = headline,
-                isDeadline = reminder.planningType.equals("DEADLINE", ignoreCase = true),
+                isDeadline = PlanningType.fromStorage(reminder.planningType)?.planningKind == PlanningKind.DEADLINE,
             )
         }
     }

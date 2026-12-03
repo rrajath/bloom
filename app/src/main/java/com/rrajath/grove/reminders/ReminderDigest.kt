@@ -44,7 +44,10 @@ object ReminderDigest {
             return stamp.date.plusDays(delay)
         }
 
-        val (active, planning) = reminders.partition { it.planningType == PlanningType.ACTIVE.storageKey }
+        // A DEADLINE's pre-warning is its own notification only: the digest
+        // counts what's due or overdue, and the DEADLINE row already stands for it.
+        val counted = reminders.filterNot { it.planningType == PlanningType.DEADLINE_WARNING.storageKey }
+        val (active, planning) = counted.partition { it.planningType == PlanningType.ACTIVE.storageKey }
 
         // One SCHEDULED and one DEADLINE row can both belong to the same heading;
         // collapse them to that heading's single anchor so this picks the same

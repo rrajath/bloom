@@ -14,6 +14,8 @@ import com.rrajath.grove.R
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.icon.NotificationAppearance
+import com.rrajath.grove.org.warningCookieDays
+import com.rrajath.grove.org.warningCookieHours
 import com.rrajath.grove.settings.ReminderLeadTime
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.nav.DeepLinks
@@ -100,11 +102,7 @@ object ReminderNotification {
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(NotificationAppearance.markColor(context))
             .setContentTitle(orgInlinePlainText(reminder.headingTitle))
-            .setContentText(
-                ReminderLeadTime.fromStorage(reminder.leadTime).let {
-                    context.getString(if (isTask) it.taskMessageRes else it.eventMessageRes)
-                }
-            )
+            .setContentText(prewarningText(context, reminder) ?: leadTimeText(context, reminder, isTask))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setContentIntent(contentIntent)
@@ -118,6 +116,27 @@ object ReminderNotification {
             builder.addAction(0, context.getString(R.string.reminders_action_clock_in), it)
         }
         nm.notify(reminder.notificationId, builder.build())
+    }
+
+    private fun leadTimeText(context: Context, reminder: ReminderEntity, isTask: Boolean): String =
+        ReminderLeadTime.fromStorage(reminder.leadTime).let {
+            context.getString(if (isTask) it.taskMessageRes else it.eventMessageRes)
+        }
+
+    /**
+     * "Deadline in 3 days" for a [PlanningType.DEADLINE_WARNING] row, read off
+     * its cookie: hours for `-Nh`, else whole days (`-1w` reads as 7 days).
+     * Null for any other row, or a cookie that doesn't parse.
+     */
+    private fun prewarningText(context: Context, reminder: ReminderEntity): String? {
+        if (reminder.planningType != PlanningType.DEADLINE_WARNING.storageKey) return null
+        val res = context.resources
+        warningCookieHours(reminder.warning)?.let {
+            return res.getQuantityString(R.plurals.reminders_deadline_in_hours, it, it)
+        }
+        return warningCookieDays(reminder.warning)?.let {
+            res.getQuantityString(R.plurals.reminders_deadline_in_days, it, it)
+        }
     }
 
     fun cancel(context: Context, notificationId: Int) {

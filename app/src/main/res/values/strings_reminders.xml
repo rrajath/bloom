@@ -28,6 +28,17 @@
     <string name="reminders_event_starts_hour_1">This event starts in 1 hour</string>
     <string name="reminders_event_starts_day_1">This event starts in 1 day</string>
 
+    <!-- Reminder notification text for a DEADLINE's pre-warning (an org `-3d` or `-2h` cookie on
+         the deadline): fired that long before the deadline. %1$d is the cookie's span. -->
+    <plurals name="reminders_deadline_in_days">
+        <item quantity="one">Deadline in %1$d day</item>
+        <item quantity="other">Deadline in %1$d days</item>
+    </plurals>
+    <plurals name="reminders_deadline_in_hours">
+        <item quantity="one">Deadline in %1$d hour</item>
+        <item quantity="other">Deadline in %1$d hours</item>
+    </plurals>
+
     <!-- Reminder notifications (reminders/ReminderNotification.kt). The channel name shows in
          Android's notification settings for the app. -->
     <string name="reminders_channel">Reminders</string>

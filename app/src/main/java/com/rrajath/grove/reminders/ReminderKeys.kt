@@ -2,6 +2,7 @@ package com.rrajath.grove.reminders
 
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
+import com.rrajath.grove.org.PlanningKind
 
 /** Which planning timestamp a reminder tracks. */
 enum class PlanningType(val storageKey: String) {
@@ -9,11 +10,26 @@ enum class PlanningType(val storageKey: String) {
     DEADLINE("DEADLINE"),
 
     /**
+     * A DEADLINE's pre-warning (`DEADLINE: <2026-12-11 Fri -3d>`): a second
+     * notification that fires the cookie's span ahead of the deadline's own.
+     * Only a deadline carrying its own non-zero cookie gets one.
+     */
+    DEADLINE_WARNING("DEADLINE_WARNING"),
+
+    /**
      * A bare active timestamp in the heading's own body (`<2026-09-08 Mon>`),
      * not a planning-line SCHEDULED/DEADLINE. A heading can carry several, so
      * these keys need a per-stamp [ReminderKeys.reminderKey] discriminator.
      */
     ACTIVE("ACTIVE");
+
+    /** The planning line a Complete or Reschedule acts on: a pre-warning acts on its DEADLINE. */
+    val planningKind: PlanningKind
+        get() = when (this) {
+            SCHEDULED -> PlanningKind.SCHEDULED
+            DEADLINE, DEADLINE_WARNING -> PlanningKind.DEADLINE
+            ACTIVE -> PlanningKind.ACTIVE
+        }
 
     companion object {
         fun fromStorage(value: String): PlanningType? = entries.firstOrNull { it.storageKey == value }
