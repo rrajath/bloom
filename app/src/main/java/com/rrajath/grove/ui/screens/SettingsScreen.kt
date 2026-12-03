@@ -128,7 +128,10 @@ fun SettingsScreen(
             R.string.settings_page_clocking_title,
             R.string.settings_page_clocking_summary,
             onClick = onOpenClocking,
-            badge = { NewDot(NewAnchors.SETTINGS_CLOCKING) },
+            badge = {
+                Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
+                NewDot(NewAnchors.SETTINGS_CLOCKING, Modifier.padding(start = 6.dp))
+            },
         ),
         SettingsPage(
             R.string.settings_page_widget_title,
@@ -156,10 +159,7 @@ fun SettingsScreen(
             R.string.settings_page_attachments_title,
             R.string.settings_page_attachments_summary,
             onClick = onOpenAttachments,
-            badge = {
-                Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
-                NewDot(NewAnchors.SETTINGS_ATTACHMENTS, Modifier.padding(start = 6.dp))
-            },
+            badge = { NewDot(NewAnchors.SETTINGS_ATTACHMENTS) },
         ),
         SettingsPage(
             R.string.settings_page_sharing_title,

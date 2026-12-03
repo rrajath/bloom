@@ -81,6 +81,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 - Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.
 - Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
+- Removed the Preview badge from Attachments in Settings and marked Clocking as Preview.
 
 ### Fixed
 - Tapping Reload on the editor's file-changed banner now always refreshes the text instead of keeping stale edits.

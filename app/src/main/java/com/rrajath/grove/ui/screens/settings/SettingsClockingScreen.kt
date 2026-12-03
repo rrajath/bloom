@@ -29,6 +29,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.components.DropdownPicker
+import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.theme.PlexSans
@@ -46,11 +47,22 @@ fun SettingsClockingScreen(
     onSetClockNotification: (Boolean) -> Unit,
     onSetClockCardPlacement: (ClockCardPlacement) -> Unit,
 ) {
+    val c = MaterialTheme.grove
     // Leaving the page retires the Clocking NEW dot from its whole trail
     // (menu glyph, drawer, Settings hub row).
     MarkNewFeatureSeen(NewAnchors.SETTINGS_CLOCKING_PAGE)
     val keywords = remember(settings.todoKeywords) { OrgKeywords.parse(settings.todoKeywords) }
-    SettingsPageScaffold(title = stringResource(R.string.settings_page_clocking_title), onBack = onBack) {
+    SettingsPageScaffold(
+        title = stringResource(R.string.settings_page_clocking_title),
+        onBack = onBack,
+        titleBadge = { Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft) },
+    ) {
+        // Same note style as Settings § Roam Features.
+        Text(
+            stringResource(R.string.settings_preview_note),
+            fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 20.dp),
+        )
         SectionLabel(stringResource(R.string.settings_clocking_section_states))
         SettingsGroup {
             // A clock-in state is a working state, so only todo-type keywords;

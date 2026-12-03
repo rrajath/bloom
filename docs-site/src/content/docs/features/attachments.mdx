@@ -11,10 +11,6 @@ import sheetDark from '../assets/dark/attach-sheet.png';
 import settingsLight from '../assets/light/settings-attachments.png';
 import settingsDark from '../assets/dark/settings-attachments.png';
 
-:::caution[Preview]
-Early preview. Expect changes as this feature develops.
-:::
-
 Attachments let you keep photos, PDFs and other files next to the note they belong to. Bloom stores them the way Emacs [org-attach](https://orgmode.org/manual/Attachments.html) does: each heading gets its own folder inside your vault, named from the heading's `:ID:` and kept under an attachment folder next to the note (`data/` unless you [change it](#settings), or one [folder for the whole vault](#one-folder-for-the-whole-vault)), and the note links to the file with an `[[attachment:...]]` link. Since the files are plain files in your synced folder, Emacs on your laptop sees the same attachments, and attachments you add in Emacs show up in Bloom.
 
 <ThemeShot
