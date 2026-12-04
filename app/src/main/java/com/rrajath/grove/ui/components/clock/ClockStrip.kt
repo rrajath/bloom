@@ -51,7 +51,7 @@ private val ButtonShape = RoundedCornerShape(8.dp)
 /**
  * The metadata sheet's time-tracking strip (prototype `internal/heading-sheet-actions`,
  * Variant 4). Idle: timer mark, "Time tracking", "Not clocked in" and a Clock in
- * button. Running: pulsing dot, the live [ClockFigure], "Clocked in · 12:08", Out and
+ * button. Running: green timer mark, the live [ClockFigure], "Clocked in · 12:08", Out and
  * a cancel button. Draws nothing for [ClockControl.Hidden]. Clock surfaces use `green` /
  * `greenSoft`, as the prototype does.
  */
@@ -79,7 +79,7 @@ fun ClockStrip(control: ClockControl, modifier: Modifier = Modifier) {
             if (running == null) {
                 RunningClockMark(18.dp, c.ink2)
             } else {
-                PulsingClockDot(c.green)
+                RunningClockMark(18.dp, c.green)
             }
             Column {
                 if (running == null) {

@@ -73,7 +73,7 @@ private fun startLabel(start: LocalDateTime): String {
 
 /**
  * The navigation drawer's running-clock card (prototype `internal/org-clock-in-out`,
- * screen 2), under the logo and sync folder: "CLOCKED IN" with a pulsing dot and the
+ * screen 2), under the logo and sync folder: "CLOCKED IN" with a timer mark and the
  * live [ClockFigure], the heading, `file · since 12:08`, then Clock out and Cancel,
  * equal width. A tap anywhere but the buttons opens the heading.
  */
@@ -108,7 +108,7 @@ fun SidebarClockCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
+                RunningClockMark(12.dp, c.green)
                 Text(
                     stringResource(R.string.nav_clocked_in).uppercase(locale),
                     fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 10.5.sp,
@@ -147,7 +147,7 @@ fun SidebarClockCard(
 
 /**
  * The optional banner at the top of Notebooks while a clock runs (Settings ›
- * Clocking › Show clock on Notebooks): pulsing dot, heading, `file · started 12:08`
+ * Clocking › Show clock on Notebooks): timer mark, heading, `file · started 12:08`
  * and the live [ClockFigure] on top (a tap there opens the heading), then Clock out,
  * Cancel and Open.
  */
@@ -176,7 +176,7 @@ fun NotebooksClockBanner(
                 .padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PulsingClockDot(c.green)
+            RunningClockMark(16.dp, c.green)
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -262,7 +262,7 @@ private fun ClockCancelButton(label: String?, testTag: String, onClick: () -> Un
 
 /**
  * The live pill on the notebook row (or collapsed folder) holding the running
- * clock: a 6dp pulsing dot and the session as `mm:ss`, or `h:mm:ss` past an hour.
+ * clock: a 12dp clock icon and the session as `mm:ss`, or `h:mm:ss` past an hour.
  */
 @Composable
 fun LiveClockPill(
@@ -282,7 +282,7 @@ fun LiveClockPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
+        RunningClockMark(12.dp, c.green)
         ShortElapsed(start, c.green)
     }
 }

@@ -1,12 +1,5 @@
 package com.rrajath.grove.ui.components.clock
 
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Timer
@@ -19,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -180,44 +172,4 @@ fun RunningClockMark(
     contentDescription: String? = null,
 ) {
     Icon(Icons.Outlined.Timer, contentDescription = contentDescription, tint = tint, modifier = modifier.size(size))
-}
-
-/** Ease-out curve for the expanding ripple: brisk departure from the dot, gentle fade-out. */
-private val RippleEase = CubicBezierEasing(0f, 0f, 0.2f, 1f)
-
-/**
- * The live dot of a running clock: a steady [size] core circle in [color] with a
- * ripple halo that radiates outwards past the layout bounds (taking no layout
- * space) and fades out over a 1.8 s cycle.
- */
-@Composable
-fun PulsingClockDot(color: Color, modifier: Modifier = Modifier, size: Dp = 8.dp, ring: Dp = 3.dp) {
-    val pulse = rememberInfiniteTransition(label = "clockDot")
-    val t = pulse.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, delayMillis = 300, easing = RippleEase),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "clockDotPulse",
-    )
-    Box(
-        modifier
-            .size(size)
-            .drawBehind {
-                // Draw directly without graphicsLayer so the expanding ripple isn't
-                // clipped to the Box's layout bounds (`size`).
-                val progress = t.value
-                val coreRadius = this.size.minDimension / 2f
-                val rippleAlpha = 0.45f * (1f - progress)
-                if (rippleAlpha > 0f) {
-                    drawCircle(
-                        color = color.copy(alpha = rippleAlpha),
-                        radius = coreRadius + ring.toPx() * 1.5f * progress,
-                    )
-                }
-                drawCircle(color = color, radius = coreRadius)
-            },
-    )
 }

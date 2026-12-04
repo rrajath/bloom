@@ -44,8 +44,8 @@ private val ChipShape = RoundedCornerShape(20.dp)
  * A long-press while running asks [ClockCancelDialog] before [onCancel];
  * idle, a long-press does nothing.
  *
- * - **Running** ([runningStart] set): `greenSoft` with an `green` 42% border, a pulsing
- *   dot and the live session, then `· 1:40 total` at 75% when [closedMinutes] > 0.
+ * - **Running** ([runningStart] set): `greenSoft` with an `green` 42% border, a green
+ *   timer mark and the live session, then `· 1:40 total` at 75% when [closedMinutes] > 0.
  * - **Idle**: `surface2`, a timer mark and `1:20 logged` ([loggedMinutes] > 0) or `Clock in`.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -126,7 +126,7 @@ private fun ChipBody(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (runningStart != null) {
-            PulsingClockDot(c.green, size = 6.dp, ring = 2.dp)
+            RunningClockMark(13.dp, c.green)
             SessionAndTotal(runningStart, closedMinutes, fg)
         } else {
             RunningClockMark(13.dp, fg)
