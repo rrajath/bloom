@@ -204,3 +204,20 @@ UTF-8 无 BOM。
 - `:app:testDebugUnitTest`（AI 包 + i18n / 翻译 ratchet）：**41 tests，0 failures / 0 errors / 0 skipped**；
   `:app:assembleDebug` **BUILD SUCCESSFUL**，APK `bloom-ai-multi-capture-debug-v5.apk`
   （SHA-256 `eb457c0dc2b5dc209155291f9427c1741256d9dc528befeb4a991a82983ba73d`）。
+
+**第六版（桌面 widget 快速输入内建 AI capture，本次）**
+- `WidgetQuickAddActivity` 的快速输入抽屉新增星芒按钮，切到 AI 捕获模式：直接复用 `QuickCaptureBar` +
+  `QuickCaptureViewModel`（粒度选择、可编辑预览、端点报错、连续捕获行为全部沿用），widget 侧只多一行模式标题。
+- 已经输入的手动草稿会带进 AI 输入框，星芒的语义是「把这句话变成一条正式任务」而不是「重新开始」；
+  `✕` 回到单行快速输入。
+- 保存目标沿用 Settings § Widget 的快速添加目标：`InboxAppender.insert` 在目标标题仍存在时插到该标题子树末尾
+  （多棵树由 `CaptureInserter` 统一降一级，保持兄弟关系），标题被改名/删除则退回文件末尾，捕获不丢。
+- 插入成功后不关闭抽屉，保留「已插入 …」状态行，方便连续录入；索引与 Agenda widget 通过 `afterWrite` 刷新。
+- 抽屉里的「AI settings」不能 push 路由（该抽屉不在 NavHost 内），改为 `DeepLinks.aiSettings()`：
+  以 `bloom://settings/ai` 唤起主任务，GroveApp 用 `DeepLinks.settingsRoute(page)` 按页名解析成
+  `Routes.SETTINGS_AI` 再导航（设置页路由带 Settings 搜索的 `?highlight=` 可选参数，故不注册成
+  NavDeepLink，避免链接被迫携带用不到的参数）。
+- AI 抽屉的内容按键盘高度做上限并滚动，避免生成预览后整块内容被顶出屏幕。
+- `:app:testDebugUnitTest`（AI 包 + widget + 导航 + i18n / 翻译 ratchet）：**77 tests，0 failures / 0 errors**；
+  `:app:assembleDebug`、`:app:compileDebugAndroidTestKotlin` 均 **BUILD SUCCESSFUL**，APK
+  `bloom-ai-widget-capture-debug.apk`（SHA-256 `95fce6b40d0ad5e43bdb21b132a8918dfd338f3c14936a663e77714a44f570e6`）。

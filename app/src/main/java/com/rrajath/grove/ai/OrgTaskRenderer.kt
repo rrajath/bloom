@@ -1,6 +1,9 @@
 // i18n: org syntax written to disk, never shown as UI text
 package com.rrajath.grove.ai
 
+import com.rrajath.grove.capture.CaptureInserter
+import com.rrajath.grove.org.OrgKeywords
+
 /** Renders a [DecomposePlan] as a single `* / ** / ***` org subtree. */
 object OrgTaskRenderer {
 
@@ -82,5 +85,29 @@ object InboxAppender {
         if (block.isBlank()) throw AiException("Nothing to insert into $TARGET_FILE")
         val base = existing.replace("\r\n", "\n").trimEnd('\n')
         return if (base.isEmpty()) block + "\n" else base + "\n\n" + block + "\n"
+    }
+
+    /**
+     * [append], but under the last child of [headingPath] when it names a heading
+     * that still exists — the widget's quick-add target can be a heading inside a
+     * file, and a task that silently lands at the bottom of a long file instead is
+     * effectively lost. A heading renamed or deleted since the setting was saved
+     * falls back to the bottom of the file, so the capture is never dropped.
+     *
+     * A multi-tree block is demoted as one unit ([CaptureInserter] shifts every
+     * headline's stars), so several generated TODOs stay siblings under the
+     * heading instead of escaping to the top level.
+     */
+    fun insert(
+        existing: String,
+        entry: String,
+        headingPath: List<String>,
+        keywords: OrgKeywords,
+    ): String {
+        // Blank entries go through append() so they fail the same way from both
+        // paths rather than inserting an empty line under the heading.
+        if (headingPath.isEmpty() || entry.isBlank()) return append(existing, entry)
+        return CaptureInserter.insertUnderPath(existing, headingPath, entry, keywords)?.newText
+            ?: append(existing, entry)
     }
 }

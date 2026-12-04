@@ -229,6 +229,23 @@ Agenda ledger, or the reverse).
   resolves falls back to the bottom of the file and a long toast says so,
   rather than creating headings or dropping the typed task.
 
+  The sparkle in that composer swaps the sheet to **AI capture** instead of
+  opening the app's AI sheet: `AiCaptureSection` hosts the same
+  `QuickCaptureBar`/`QuickCaptureViewModel` the in-app sheet uses (granularity,
+  editable preview, provider errors, "type the next one"), pointed at the
+  widget's target, so the home screen keeps both ways of capturing. Insert goes
+  through `InboxAppender.insert`, which lands under the target heading when the
+  setting names one (demoting every tree of a multi-task block with
+  `CaptureInserter`) and falls back to the end of the file otherwise. The
+  composer is height-capped and scrollable because the sheet is bottom-anchored
+  above the IME. Its "AI settings" link can't push a route — the sheet isn't the
+  NavHost — so it follows `DeepLinks.aiSettings()`, a `bloom://settings/ai`
+  arrival that GroveApp resolves to `Routes.SETTINGS_AI` by page name. Settings
+  pages are not NavDeepLinks (their route ends in `?highlight={highlight}`,
+  Settings search's optional scroll target), so that lookup is `DeepLinks.settingsRoute`
+  rather than a registered deep link, and opening it also brings the main task
+  forward.
+
   **Per-widget views.** The ledger's title opens `WidgetViewPickerActivity`
   (same overlay pattern as quick add), which lists "Agenda" plus the saved
   searches (`WidgetViews`, Quick Start override rows hidden). The pick is

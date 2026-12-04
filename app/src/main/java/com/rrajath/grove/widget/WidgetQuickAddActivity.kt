@@ -2,6 +2,7 @@ package com.rrajath.grove.widget
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -17,16 +18,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import com.rrajath.grove.ui.components.GroveDropdownMenu
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,8 +60,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.glance.appwidget.updateAll
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
+import com.rrajath.grove.ai.CaptureGranularity
 import com.rrajath.grove.capture.CaptureInserter
 import com.rrajath.grove.org.DateShorthandParser
 import com.rrajath.grove.org.OrgDocument
@@ -66,7 +76,11 @@ import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.ShorthandParse
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.ui.components.GroveDropdownMenu
 import com.rrajath.grove.ui.components.PlanningDatesScreen
+import com.rrajath.grove.ui.nav.DeepLinks
+import com.rrajath.grove.ui.screens.ai.QuickCaptureBar
+import com.rrajath.grove.ui.screens.ai.QuickCaptureViewModel
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.resolveForSystem
 import com.rrajath.grove.ui.theme.PlexMono
@@ -166,9 +180,26 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+
+    // AI capture lives in the same sheet rather than in a second activity: the
+    // widget's "+" is a capture surface, and a natural-language sentence is just
+    // another way to describe the same task. The mode is a view of the sheet, so
+    // the manual draft and the AI draft each keep their own text while toggling.
+    var aiMode by remember { mutableStateOf(false) }
+    val ai: QuickCaptureViewModel = viewModel(factory = QuickCaptureViewModel.Factory)
+    val aiUi by ai.ui.collectAsStateWithLifecycle()
+    val aiFocusRequester = remember { FocusRequester() }
+    // Whichever composer is on screen takes the caret and the keyboard: on open
+    // it's the one-line field, entering AI mode seeds that field's text into the
+    // AI composer, and coming back lands in the one-line field again.
+    LaunchedEffect(aiMode) {
+        if (aiMode) aiFocusRequester.requestFocus() else focusRequester.requestFocus()
         keyboardController?.show()
+    }
+    // Clears the composer but keeps the confirmation line, exactly like the
+    // in-app AI sheet: a run of TODOs stays type → generate → insert → type.
+    LaunchedEffect(aiUi.inserted) {
+        if (aiUi.inserted) ai.resetAfterInsert()
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -192,105 +223,165 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .padding(13.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KeywordChip(keyword) { keyword = keywords.next(keyword) }
-                Spacer(Modifier.width(9.dp))
-                BasicTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    textStyle = TextStyle(color = MaterialTheme.grove.ink, fontSize = 15.sp, fontFamily = PlexSans),
-                    cursorBrush = SolidColor(MaterialTheme.grove.accent),
-                    decorationBox = { inner ->
-                        if (text.isEmpty()) {
-                            Text(stringResource(R.string.widget_quick_add_placeholder), color = MaterialTheme.grove.ink3, fontSize = 15.sp, fontFamily = PlexSans)
-                        }
-                        inner()
-                    },
-                )
-            }
-            Spacer(Modifier.height(11.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.grove.line))
-            Spacer(Modifier.height(11.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    ComposerChip(dateChipLabel, active = dateOption != QuickAddDate.NONE || customDate != null) {
-                        dateMenuOpen = true
-                    }
-                    GroveDropdownMenu(
-                        expanded = dateMenuOpen,
-                        onDismissRequest = { dateMenuOpen = false },
-                    ) {
-                        QuickAddDate.entries.forEach { preset ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(preset.labelRes), fontFamily = PlexSans, color = MaterialTheme.grove.ink) },
-                                onClick = { dateOption = preset; customDate = null; dateMenuOpen = false },
+            if (aiMode) {
+                AiCaptureSection(
+                    state = aiUi,
+                    targetFile = target?.fileName.orEmpty(),
+                    focusRequester = aiFocusRequester,
+                    onBack = { aiMode = false },
+                    onTextChange = ai::onTextChange,
+                    onGranularityChange = ai::onGranularityChange,
+                    onGenerate = ai::generate,
+                    onOrgTextChange = ai::onOrgTextChange,
+                    onInsert = {
+                        val file = target?.fileName
+                        if (file != null) {
+                            ai.insert(
+                                targetFile = file,
+                                headingPath = target?.headingPath.orEmpty(),
+                                afterWrite = { newText ->
+                                    // Same follow-up as the manual path: refresh the
+                                    // index now, the Agenda widget once it settles.
+                                    app.appScope.launch {
+                                        app.reindexNow(file, newText)
+                                        LedgerWidget().updateAll(app)
+                                    }
+                                },
                             )
                         }
-                        HorizontalDivider(color = MaterialTheme.grove.line)
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.widget_quick_add_date_custom), fontFamily = PlexSans, color = MaterialTheme.grove.accent) },
-                            onClick = { dateMenuOpen = false; customDateOpen = true },
+                    },
+                    onClear = ai::clear,
+                    onOpenSettings = {
+                        // This overlay has no nav stack to push Settings onto, so
+                        // follow the app's own deep link (which also brings the
+                        // main task forward) and finish once it's on its way.
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DeepLinks.aiSettings()))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        onDismiss()
+                        context.startActivity(intent)
+                    },
+                )
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KeywordChip(keyword) { keyword = keywords.next(keyword) }
+                    Spacer(Modifier.width(9.dp))
+                    BasicTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        textStyle = TextStyle(color = MaterialTheme.grove.ink, fontSize = 15.sp, fontFamily = PlexSans),
+                        cursorBrush = SolidColor(MaterialTheme.grove.accent),
+                        decorationBox = { inner ->
+                            if (text.isEmpty()) {
+                                Text(stringResource(R.string.widget_quick_add_placeholder), color = MaterialTheme.grove.ink3, fontSize = 15.sp, fontFamily = PlexSans)
+                            }
+                            inner()
+                        },
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    // Hand what's already typed to the AI composer: the sparkle reads
+                    // as "turn this into a proper task", not "start over".
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = target != null) {
+                                if (aiUi.text.isBlank() && text.isNotBlank()) ai.onTextChange(text.trim())
+                                aiMode = true
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = stringResource(R.string.ai_quick_open),
+                            tint = if (target != null) MaterialTheme.grove.accent else MaterialTheme.grove.ink3,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
-                Spacer(Modifier.width(7.dp))
-                ComposerChip(priority?.let { "#$it" } ?: stringResource(R.string.widget_quick_add_priority), active = priority != null) {
-                    priority = PRIORITIES.next(priority)
-                }
-                Spacer(Modifier.width(7.dp))
-                // Plain label, not a chip: the target is changed in Settings § Widget.
-                Text(
-                    target?.label.orEmpty(),
-                    color = MaterialTheme.grove.ink3,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = PlexSans,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                )
-                val canSend = text.isNotBlank() && target != null
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (canSend) MaterialTheme.grove.accent else MaterialTheme.grove.surface2)
-                        .clickable(enabled = canSend) {
-                            val savedText = text.trim()
-                            val savedKeyword = keyword
-                            val savedPriority = priority
-                            val savedDate = selectedDate
-                            val savedTarget = target ?: return@clickable
-                            app.appScope.launch {
-                                val headingFound = submitQuickAdd(app, savedTarget, savedKeyword, savedPriority, savedText, savedDate)
-                                // The toast waits for the write so a missing heading can be
-                                // reported; the app context outlives this finished activity.
-                                val message = if (headingFound) {
-                                    app.getString(R.string.widget_quick_add_added, savedTarget.label)
-                                } else {
-                                    app.getString(
-                                        R.string.widget_quick_add_heading_missing,
-                                        savedTarget.headingPath.last(),
-                                        savedTarget.fileName.removeSuffix(".org"),
-                                    )
-                                }
-                                withContext(Dispatchers.Main) {
-                                    Toast.makeText(app, message, if (headingFound) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
-                                }
+                Spacer(Modifier.height(11.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.grove.line))
+                Spacer(Modifier.height(11.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box {
+                        ComposerChip(dateChipLabel, active = dateOption != QuickAddDate.NONE || customDate != null) {
+                            dateMenuOpen = true
+                        }
+                        GroveDropdownMenu(
+                            expanded = dateMenuOpen,
+                            onDismissRequest = { dateMenuOpen = false },
+                        ) {
+                            QuickAddDate.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(preset.labelRes), fontFamily = PlexSans, color = MaterialTheme.grove.ink) },
+                                    onClick = { dateOption = preset; customDate = null; dateMenuOpen = false },
+                                )
                             }
-                            onDismiss()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
+                            HorizontalDivider(color = MaterialTheme.grove.line)
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.widget_quick_add_date_custom), fontFamily = PlexSans, color = MaterialTheme.grove.accent) },
+                                onClick = { dateMenuOpen = false; customDateOpen = true },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    ComposerChip(priority?.let { "#$it" } ?: stringResource(R.string.widget_quick_add_priority), active = priority != null) {
+                        priority = PRIORITIES.next(priority)
+                    }
+                    Spacer(Modifier.width(7.dp))
+                    // Plain label, not a chip: the target is changed in Settings § Widget.
                     Text(
-                        "↑",
-                        color = if (canSend) MaterialTheme.grove.accentInk else MaterialTheme.grove.ink3,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
+                        target?.label.orEmpty(),
+                        color = MaterialTheme.grove.ink3,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
                         fontFamily = PlexSans,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                     )
+                    val canSend = text.isNotBlank() && target != null
+                    Box(
+                        Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (canSend) MaterialTheme.grove.accent else MaterialTheme.grove.surface2)
+                            .clickable(enabled = canSend) {
+                                val savedText = text.trim()
+                                val savedKeyword = keyword
+                                val savedPriority = priority
+                                val savedDate = selectedDate
+                                val savedTarget = target ?: return@clickable
+                                app.appScope.launch {
+                                    val headingFound = submitQuickAdd(app, savedTarget, savedKeyword, savedPriority, savedText, savedDate)
+                                    // The toast waits for the write so a missing heading can be
+                                    // reported; the app context outlives this finished activity.
+                                    val message = if (headingFound) {
+                                        app.getString(R.string.widget_quick_add_added, savedTarget.label)
+                                    } else {
+                                        app.getString(
+                                            R.string.widget_quick_add_heading_missing,
+                                            savedTarget.headingPath.last(),
+                                            savedTarget.fileName.removeSuffix(".org"),
+                                        )
+                                    }
+                                    withContext(Dispatchers.Main) {
+                                        Toast.makeText(app, message, if (headingFound) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                                onDismiss()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "↑",
+                            color = if (canSend) MaterialTheme.grove.accentInk else MaterialTheme.grove.ink3,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = PlexSans,
+                        )
+                    }
                 }
             }
         }
@@ -307,6 +398,98 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
             // Quick-add only picks a scheduled day for a task that does not exist
             // yet; the deadline and active halves of the result are never read.
             onConfirm = { sched, _, _ -> dateOption = null; customDate = sched; customDateOpen = false },
+        )
+    }
+}
+
+/**
+ * The AI half of the sheet: the same composer the app's own AI capture sheet
+ * uses ([QuickCaptureBar]), pointed at the widget's quick-add target. Sharing it
+ * keeps the two surfaces identical — granularity, editable preview, the
+ * provider-error messages and the "type the next one" behaviour all come from
+ * one place — while the sheet only adds the mode row above it.
+ *
+ * The composer is height-capped and scrollable because the sheet sits above the
+ * keyboard: a generated preview plus the mode row can outgrow a small screen
+ * once the IME is up, and a bottom-anchored card can't clip itself.
+ */
+@Composable
+private fun AiCaptureSection(
+    state: QuickCaptureViewModel.UiState,
+    targetFile: String,
+    focusRequester: FocusRequester,
+    onBack: () -> Unit,
+    onTextChange: (String) -> Unit,
+    onGranularityChange: (CaptureGranularity) -> Unit,
+    onGenerate: () -> Unit,
+    onOrgTextChange: (String) -> Unit,
+    onInsert: () -> Unit,
+    onClear: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val c = MaterialTheme.grove
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // A mode label, not a chip: it names where the sheet is, it picks nothing.
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(c.accentSoft)
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+        ) {
+            Text(
+                stringResource(R.string.ai_quick_label),
+                color = c.accent,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlexSans,
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        // File only: AI blocks land under the whole target heading tree, so the
+        // heading path would promise a precision this insert doesn't claim.
+        Text(
+            targetFile.removeSuffix(".org"),
+            color = c.ink3,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = PlexSans,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier
+                .size(28.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Default.Close,
+                contentDescription = stringResource(R.string.widget_quick_add_ai_back),
+                tint = c.ink2,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = 320.dp)
+            .verticalScroll(rememberScrollState()),
+    ) {
+        QuickCaptureBar(
+            state = state,
+            onTextChange = onTextChange,
+            onGranularityChange = onGranularityChange,
+            onGenerate = onGenerate,
+            onOrgTextChange = onOrgTextChange,
+            onInsert = onInsert,
+            onClear = onClear,
+            onOpenSettings = onOpenSettings,
+            embedded = true,
+            focusRequester = focusRequester,
         )
     }
 }

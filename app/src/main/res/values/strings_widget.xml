@@ -70,4 +70,6 @@
     <string name="widget_quick_add_added">Added to %1$s</string>
     <!-- Toast when the target heading is gone. %1$s is the heading title, %2$s the notebook name. -->
     <string name="widget_quick_add_heading_missing">Heading \"%1$s\" not found. Added to the bottom of %2$s</string>
+    <!-- Leaves the sheet's AI capture mode, back to the one-line composer. -->
+    <string name="widget_quick_add_ai_back">Back to quick add</string>
 </resources>

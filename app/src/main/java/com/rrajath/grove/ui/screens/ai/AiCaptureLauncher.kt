@@ -155,7 +155,13 @@ fun AiCaptureSheet(
                 onGranularityChange = controller.viewModel::onGranularityChange,
                 onGenerate = controller.viewModel::generate,
                 onOrgTextChange = controller.viewModel::onOrgTextChange,
-                onInsert = { controller.viewModel.insert(targetFile, beforeWrite, afterWrite) },
+                onInsert = {
+                    controller.viewModel.insert(
+                        targetFile = targetFile,
+                        beforeWrite = beforeWrite,
+                        afterWrite = afterWrite,
+                    )
+                },
                 onClear = controller.viewModel::clear,
                 onOpenSettings = onOpenSettings,
                 embedded = true,

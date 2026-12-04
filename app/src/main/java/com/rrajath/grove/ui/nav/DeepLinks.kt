@@ -40,4 +40,28 @@ object DeepLinks {
     fun reminder(fileName: String, headingPath: String, level: Int): String =
         "$SCHEME://reminder/${Routes.encode(fileName)}" +
             "?headingPath=${Routes.encode(headingPath)}&level=$level"
+
+    /**
+     * Settings § AI, for surfaces outside the app's own navigation that need to
+     * send the user to the endpoint/model/key fields — the widget's AI capture
+     * has no settings link of its own, and an unconfigured provider is exactly
+     * where a first attempt lands.
+     *
+     * Built from the bare route rather than [Routes.settingsPagePattern]: the
+     * page's optional `highlight` argument is for Settings search, and omitting
+     * it keeps this link usable from any surface.
+     */
+    fun aiSettings(): String = "$SCHEME://${Routes.SETTINGS_AI}"
+
+    /**
+     * The route a `bloom://settings/<page>` link opens, or null for a page that
+     * isn't linked from outside the app.
+     *
+     * Settings pages are registered as `settings/<page>?highlight={highlight}`,
+     * where `highlight` is Settings search's optional scroll target, so they are
+     * navigated by [Routes] name rather than declared as NavDeepLinks — the link
+     * must not have to carry an argument it doesn't use.
+     */
+    fun settingsRoute(page: String?): String? =
+        if (page == Routes.SETTINGS_AI.substringAfter('/')) Routes.SETTINGS_AI else null
 }

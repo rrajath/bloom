@@ -15,6 +15,7 @@ import com.rrajath.grove.ai.CaptureGranularity
 import com.rrajath.grove.ai.InboxAppender
 import com.rrajath.grove.ai.OpenAiCompatibleClient
 import com.rrajath.grove.ai.QuickCaptureEngine
+import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.ui.util.UiText
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -86,6 +87,11 @@ class QuickCaptureViewModel(private val app: GroveApplication) : ViewModel() {
      * Append the generated org to [targetFile] (inbox.org from the list screen,
      * the currently open file from a note/file screen).
      *
+     * [headingPath] is the widget's quick-add target heading, when it has one:
+     * the block then lands under the last child of that heading instead of at the
+     * bottom of the file (see [InboxAppender.insert]). Every in-app surface passes
+     * the default and appends to the file.
+     *
      * [beforeWrite] flushes an editor's unsaved buffer under its own save lock;
      * returning false aborts the insert so a stale buffer can never overwrite
      * what we append. [afterWrite] lets the caller fold the new text back into
@@ -93,6 +99,7 @@ class QuickCaptureViewModel(private val app: GroveApplication) : ViewModel() {
      */
     fun insert(
         targetFile: String = InboxAppender.TARGET_FILE,
+        headingPath: List<String> = emptyList(),
         beforeWrite: suspend () -> Boolean = { true },
         afterWrite: (String) -> Unit = {},
     ) {
@@ -110,7 +117,12 @@ class QuickCaptureViewModel(private val app: GroveApplication) : ViewModel() {
             val target = targetFile.ifBlank { InboxAppender.TARGET_FILE }
             if (vault.open(target) == null) vault.createNotebook(target)
             val current = vault.open(target)?.text.orEmpty()
-            val newText = InboxAppender.append(current, _ui.value.orgText)
+            val newText = InboxAppender.insert(
+                existing = current,
+                entry = _ui.value.orgText,
+                headingPath = headingPath.filter { it.isNotBlank() },
+                keywords = OrgKeywords.parse(settings.todoKeywords),
+            )
             vault.save(target, newText)
             app.syncManager.requestReindex(target, newText, "ai quick capture")
             afterWrite(newText)

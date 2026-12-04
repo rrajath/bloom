@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -40,6 +42,10 @@ import com.rrajath.grove.ui.util.asString
  *
  * By default it renders as a self-contained card. Pass [embedded] = true when
  * hosted inside a BottomSheet, whose own surface already provides the frame.
+ *
+ * [focusRequester] lets a host that opens the composer from a keyboard-driven
+ * surface (the widget's quick-add sheet) put the caret in the field right away;
+ * the sheet's own hosts leave it null and let the user tap.
  */
 @Composable
 fun QuickCaptureBar(
@@ -52,6 +58,7 @@ fun QuickCaptureBar(
     onClear: () -> Unit,
     onOpenSettings: () -> Unit,
     embedded: Boolean = false,
+    focusRequester: FocusRequester? = null,
 ) {
     val c = MaterialTheme.grove
     val frame = if (embedded) {
@@ -104,7 +111,9 @@ fun QuickCaptureBar(
                 )
             },
             textStyle = TextStyle(fontFamily = PlexSans, fontSize = 14.sp, color = c.ink),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (focusRequester == null) Modifier else Modifier.focusRequester(focusRequester)),
         )
 
         Spacer(Modifier.height(8.dp))

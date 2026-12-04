@@ -64,6 +64,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Capture templates accept `%id`, and each use inserts its own unique ID, e.g. in a `:PROPERTIES:` drawer.
 - Settings › Attachments › Attachment folder accepts a leading `/` to keep all attachments in one vault-root folder.
 - Switching to a vault-root attachment folder offers to move attachments found next to notes into it.
+- The widget's quick-add sheet has AI capture: tap the sparkle to describe a task in your own words, review the TODO, and insert it into the same target.
 
 ### Changed
 - Every new org ID Bloom generates is checked against your vault so it never duplicates an existing one.

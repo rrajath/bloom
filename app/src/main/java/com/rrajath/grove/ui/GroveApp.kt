@@ -314,6 +314,18 @@ private fun GroveNavigation(
                 if (uri.host == "capture") {
                     uri.pathSegments.firstOrNull()?.let { ShortcutSyncer.reportShortcutUsed(app, it) }
                 }
+                // Settings pages aren't NavDeepLink destinations -- their route is
+                // `settings/<page>?highlight={highlight}`, where `highlight` is
+                // Settings search's optional scroll target -- so a bloom://settings
+                // arrival (today: the widget's AI capture sheet sending an
+                // unconfigured user to the provider fields) is pushed by route
+                // name instead of through handleDeepLink.
+                if (uri.host == "settings") {
+                    DeepLinks.settingsRoute(uri.pathSegments.firstOrNull())?.let { route ->
+                        navController.navigate(route) { launchSingleTop = true }
+                    }
+                    return@LaunchedEffect
+                }
                 navController.handleDeepLink(intent)
                 return@LaunchedEffect
             }
@@ -1123,6 +1135,9 @@ private fun GroveNavigation(
                     onSyncNow = webDavViewModel::syncNow,
                 )
             }
+            // Deep-linked so a surface outside the app's navigation (the widget's
+            // AI capture sheet, which has no settings route to push) can send an
+            // unconfigured user straight to the provider fields.
             settingsScreen(Routes.SETTINGS_AI) {
                 val aiViewModel: AiSettingsViewModel = viewModel(factory = AiSettingsViewModel.Factory)
                 val aiState by aiViewModel.ui.collectAsStateWithLifecycle()

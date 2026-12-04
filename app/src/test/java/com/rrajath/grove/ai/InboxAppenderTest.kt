@@ -1,5 +1,6 @@
 package com.rrajath.grove.ai
 
+import com.rrajath.grove.org.OrgKeywords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -55,5 +56,49 @@ class InboxAppenderTest {
         } catch (error: AiException) {
             assertTrue(error.message!!.isNotBlank())
         }
+    }
+
+    // --- insert(): the widget's quick-add target can be a heading in a file ---
+
+    private val targetFile = "* Inbox\n** TODO 旧任务\n* Archive\n** TODO 旧档案\n"
+
+    @Test
+    fun `inserts under the target heading instead of the end of the file`() {
+        val lines = InboxAppender.insert(targetFile, entry, listOf("Inbox"), OrgKeywords.DEFAULT).lines()
+        val inserted = lines.indexOfFirst { it.startsWith("** TODO 搭建CI流程") }
+        assertTrue("block should be under the heading", inserted > 0)
+        assertTrue("block should stay inside the Inbox subtree", inserted < lines.indexOf("* Archive"))
+        // Demoted one level: nothing may escape to a top-level task.
+        assertTrue(lines.none { it.startsWith("* TODO") })
+        assertEquals("*** TODO 需求澄清与范围", lines[inserted + 1])
+        assertEquals("**** 与干系人确认目标", lines[inserted + 2])
+    }
+
+    @Test
+    fun `several generated trees stay siblings under the heading`() {
+        val twoTasks = "* TODO 一\n\n* TODO 二\n"
+        val lines = InboxAppender.insert(targetFile, twoTasks, listOf("Inbox"), OrgKeywords.DEFAULT).lines()
+        val first = lines.indexOf("** TODO 一")
+        assertTrue(first > 0)
+        assertEquals("", lines[first + 1])
+        assertEquals("** TODO 二", lines[first + 2])
+        assertTrue(lines.none { it.startsWith("* TODO") })
+    }
+
+    @Test
+    fun `a heading that no longer exists falls back to the end of the file`() {
+        // Renamed or not synced yet: the capture must never be dropped.
+        assertEquals(
+            InboxAppender.append(targetFile, entry),
+            InboxAppender.insert(targetFile, entry, listOf("Gone"), OrgKeywords.DEFAULT),
+        )
+    }
+
+    @Test
+    fun `no heading target appends exactly like inbox capture`() {
+        assertEquals(
+            InboxAppender.append(targetFile, entry),
+            InboxAppender.insert(targetFile, entry, emptyList(), OrgKeywords.DEFAULT),
+        )
     }
 }
