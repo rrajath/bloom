@@ -78,6 +78,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Planning dates gains a Delay toggle on SCHEDULED and a Warn before toggle on DEADLINE, with h/d/w/m/y units.
 - Separate Settings dropdowns choose Phone's locale or English for .org file timestamps and displayed UI dates.
 - Tapping a search text match scrolls to and briefly highlights that line in Read mode.
+- Tips & Tricks now includes a tip on selecting lines by tapping or dragging line numbers.
 
 ### Changed
 - Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.

@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Abc
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
@@ -463,6 +464,15 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                     "property-keys", Icons.Default.Abc,
                     s(R.string.tip_property_keys_title), s(R.string.tip_property_keys_body),
                     newAnchor = NewAnchors.tipsItem("writing", "property-keys"),
+                ),
+                Tip(
+                    "line-number-select", Icons.Default.FormatListNumbered,
+                    s(R.string.tip_line_number_select_title), s(R.string.tip_line_number_select_body),
+                    listOf(
+                        s(R.string.tip_line_number_select_step_1),
+                        s(R.string.tip_line_number_select_step_2),
+                    ),
+                    newAnchor = NewAnchors.tipsItem("writing", "line-number-select"),
                 ),
             ),
         ),

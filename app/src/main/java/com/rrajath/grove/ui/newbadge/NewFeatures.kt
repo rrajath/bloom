@@ -750,4 +750,20 @@ val NEW_FEATURES: List<NewFeature> = listOf(
         ),
         destination = NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE,
     ),
+    NewFeature(
+        // Tips & Tricks gained a Writing entry explaining how to tap or drag the
+        // editor's line numbers to select a line or a range of lines. `since` is
+        // the versionCode of the release that ships it: bump it to match
+        // `gradle.properties` versionName when cutting the release.
+        id = "line-number-select-tip",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_TIPS,
+            NewAnchors.tipsGroup("writing"),
+            NewAnchors.tipsItem("writing", "line-number-select"),
+        ),
+        destination = NewAnchors.tipsItem("writing", "line-number-select"),
+    ),
 )

@@ -46,6 +46,11 @@
     <string name="tip_property_keys_title">Pick property keys as you type</string>
     <!-- ":" and ":c" are typed characters; :CUSTOM_ID: and :CREATED: are org property keys. Keep them as-is. -->
     <string name="tip_property_keys_body">Inside a <xliff:g id="markup">:PROPERTIES:</xliff:g> drawer, type : at the start of a line. Chips above the keyboard offer property keys, most-used first; keep typing to narrow them (:c shows <xliff:g id="markup">:CUSTOM_ID:</xliff:g>, <xliff:g id="markup">:CREATED:</xliff:g>, and so on). Tap one to insert the full key, ready for its value. Keys already in the drawer aren\'t offered again.</string>
+    <string name="tip_line_number_select_title">Select lines from the line numbers</string>
+    <!-- "Settings › Notes › Show line numbers" names a real setting: match the translated Settings page and row titles. -->
+    <string name="tip_line_number_select_body">When Settings › Notes › Show line numbers is on, you can use the line numbers in the editor to select whole lines at once:</string>
+    <string name="tip_line_number_select_step_1">Tap a line number to select the entire line, including its line break so Cut removes it cleanly.</string>
+    <string name="tip_line_number_select_step_2">Drag up or down along the line numbers to select a range of lines; drag past the top or bottom edge to scroll as you select.</string>
 
     <!-- Group: Outline. -->
     <string name="tips_group_outline">Outline</string>
