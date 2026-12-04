@@ -179,21 +179,27 @@ class ClockService(
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(others, fixes, switchConfirmed, at)?.let { return@locked it }
 
-        // The new clock first: the others are re-found by their start stamps,
-        // so lines this inserts above them don't matter.
-        val switchTo = settings.clockInState?.takeIf { it in doc.keywords.all }
-        OrgMutations.clockIn(doc, target, at, switchTo)?.let {
-            batch.put(fileName, it.text)
-            // Before the write lands, so the notification it triggers already counts from it.
-            if (!it.stateOnlyChanged) startSeconds.record(ClockId(fileName, at), exact)
-        }
-
+        // Close/cancel other open clocks BEFORE inserting the new clock: if the
+        // new clock starts in the same minute as an open clock lower in the same
+        // file, inserting first shifts that clock's line and occurrence rank,
+        // causing closeInto to close the brand-new clock instead. Closing/canceling
+        // never adds or removes headlines, so target's ordinal stays invariant.
+        val targetOrdinal = doc.headlines.indexOf(target)
         for (other in others.bottomUp()) {
             when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {
                 is ClockFix.OutAt -> closeInto(batch, settings, other.id, fix.at, other.lineIndex)
                 ClockFix.Cancel -> cancelInto(batch, other.id, other.lineIndex)
                 ClockFix.Keep -> Unit
             }
+        }
+
+        val updatedDoc = batch.doc(fileName) ?: return@locked ClockResult.NotFound
+        val updatedTarget = updatedDoc.headlines.getOrNull(targetOrdinal) ?: return@locked ClockResult.NotFound
+        val switchTo = settings.clockInState?.takeIf { it in updatedDoc.keywords.all }
+        OrgMutations.clockIn(updatedDoc, updatedTarget, at, switchTo)?.let {
+            batch.put(fileName, it.text)
+            // Before the write lands, so the notification it triggers already counts from it.
+            if (!it.stateOnlyChanged) startSeconds.record(ClockId(fileName, at), exact)
         }
         commit(batch).takeIf { it.isNotEmpty() }?.let { ClockResult.Done(it) } ?: ClockResult.Continues
     }
@@ -267,12 +273,10 @@ class ClockService(
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(inBuffer + onDisk, fixes, switchConfirmed, at)?.let { return@locked it }
 
-        val switchTo = settings.clockInState?.takeIf { it in buffer.keywords.all }
+        // Close/cancel in-buffer clocks before inserting the new clock so a
+        // same-minute switch above an open clock cannot collide on occurrence rank.
+        val targetOrdinal = buffer.headlines.indexOf(target)
         var doc = buffer
-        OrgMutations.clockIn(doc, target, at, switchTo)?.let {
-            doc = OrgParser.parse(it.text, buffer.keywords)
-            if (!it.stateOnlyChanged) startSeconds.record(ClockId(bufferFile, at), exact)
-        }
         for (other in inBuffer.bottomUp()) {
             val fix = fixes[other.id] ?: ClockFix.OutAt(at)
             // Bottom-up, so the same-stamp clocks above [other] are all still open and its rank holds.
@@ -284,6 +288,12 @@ class ClockService(
                 ClockFix.Keep -> null
             } ?: continue
             doc = OrgParser.parse(text, buffer.keywords)
+        }
+        val updatedTarget = doc.headlines.getOrNull(targetOrdinal) ?: return@locked ClockResult.NotFound
+        val switchTo = settings.clockInState?.takeIf { it in doc.keywords.all }
+        OrgMutations.clockIn(doc, updatedTarget, at, switchTo)?.let {
+            doc = OrgParser.parse(it.text, buffer.keywords)
+            if (!it.stateOnlyChanged) startSeconds.record(ClockId(bufferFile, at), exact)
         }
         for (other in onDisk.bottomUp()) {
             when (val fix = fixes[other.id] ?: ClockFix.OutAt(at)) {

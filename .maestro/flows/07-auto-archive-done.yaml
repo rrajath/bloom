@@ -56,8 +56,13 @@ tags:
     visible:
       text: "Set archive location"
     timeout: 5000
+- hideKeyboard
 - tapOn:
     text: "inbox"
+- extendedWaitUntil:
+    visible:
+      text: "Set as archive location"
+    timeout: 5000
 - tapOn:
     text: "Set as archive location"
 

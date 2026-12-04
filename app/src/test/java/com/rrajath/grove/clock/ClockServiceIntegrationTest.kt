@@ -526,4 +526,35 @@ class ClockServiceIntegrationTest {
         val openFiles = (result as ClockResult.NeedsResolution).clocks.map { it.fileName }.toSet()
         assertTrue("disk clock must still be included", "work.org" in openFiles)
     }
+
+    @Test
+    fun `switching clock in the same minute to a heading above in the same file switches cleanly`() = runTest {
+        indexed()
+        // Clock in on Beta (below Alpha in work.org) at 09:00.
+        clockIn("work.org", "Beta")
+        // Within the same minute (09:00), switch clock to Alpha (above Beta).
+        val result = service.clockIn("work.org", line("work.org", "Alpha"), switchConfirmed = true)
+        assertTrue("expected Done, got $result", result is ClockResult.Done)
+        advanceUntilIdle()
+
+        val doc = bufferOf(store.read("work.org"))
+        val alpha = doc.headlines.first { it.title == "Alpha" }
+        val beta = doc.headlines.first { it.title == "Beta" }
+        assertTrue("Alpha should have a running clock", doc.clocks(alpha).any { it.isRunning })
+        assertTrue("Beta's clock should be closed or removed", doc.clocks(beta).none { it.isRunning })
+    }
+
+    @Test
+    fun `switching clock in buffer in the same minute to a heading above switches cleanly`() = runTest {
+        indexed()
+        val buf = bufferOf("* TODO Alpha\n* TODO Beta\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n")
+        // Within the same minute (09:00), switch clock to Alpha (line 0, above Beta).
+        val result = service.clockInBuffer("work.org", buf, 0, switchConfirmed = true) as ClockResult.Done
+
+        val doc = bufferOf(result.buffer!!)
+        val alpha = doc.headlines.first { it.title == "Alpha" }
+        val beta = doc.headlines.first { it.title == "Beta" }
+        assertTrue("Alpha should have a running clock", doc.clocks(alpha).any { it.isRunning })
+        assertTrue("Beta's clock should be closed or removed", doc.clocks(beta).none { it.isRunning })
+    }
 }

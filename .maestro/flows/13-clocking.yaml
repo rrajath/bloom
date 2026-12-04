@@ -113,6 +113,11 @@ tags:
     timeout: 5000
 
 # Part C: the drawer's clock card names the new task; Clock out clears it.
+- back
+- extendedWaitUntil:
+    visible:
+      text: "☰"
+    timeout: 5000
 - tapOn:
     text: "☰"
 - extendedWaitUntil:
