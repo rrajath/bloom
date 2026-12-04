@@ -58,6 +58,9 @@ re-uploads the APKs to the existing release instead of failing.
 ## [Unreleased]
 
 ### Added
+- Describe a task in your own words: AI capture turns a sentence into an editable TODO tree and appends it to inbox.org.
+- The widget's quick-add sheet has AI capture: tap the sparkle to describe a task in your own words, review the TODO, and insert it into the same target.
+- Optional WebDAV sync keeps a per-collection mirror of the vault on your own server.
 - Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock. (Thanks @bhwdev)
 - A running clock shows in an ongoing notification, the navigation drawer, and a resizable Clock in/out widget with Cancel.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
@@ -122,7 +125,6 @@ re-uploads the APKs to the existing release instead of failing.
 - Capture templates accept `%id`, and each use inserts its own unique ID, e.g. in a `:PROPERTIES:` drawer.
 - Settings › Attachments › Attachment folder accepts a leading `/` to keep all attachments in one vault-root folder.
 - Switching to a vault-root attachment folder offers to move attachments found next to notes into it.
-- The widget's quick-add sheet has AI capture: tap the sparkle to describe a task in your own words, review the TODO, and insert it into the same target.
 
 ### Changed
 - Metadata sheet actions now use a 3-column icon-tile grid with Copy ID and Delete.

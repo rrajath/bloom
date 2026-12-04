@@ -154,10 +154,14 @@ class DecomposeViewModel(private val app: GroveApplication) : ViewModel() {
             // which in turn feeds Room, widgets and the WebDAV push (if enabled).
             val vault = app.vault.filterNotNull().first()
             val target = InboxAppender.TARGET_FILE
-            if (vault.open(target) == null) vault.createNotebook(target)
-            val current = vault.open(target)?.text.orEmpty()
-            val newText = InboxAppender.append(current, _ui.value.orgText)
-            vault.save(target, newText)
+            // Read-modify-write under the vault write lock, like the capture path.
+            val newText = vault.withWriteLock {
+                if (vault.open(target) == null) vault.createNotebook(target)
+                val current = vault.open(target)?.text.orEmpty()
+                val text = InboxAppender.append(current, _ui.value.orgText)
+                vault.save(target, text)
+                text
+            }
             app.syncManager.requestReindex(target, newText, "ai task breakdown")
             _ui.update {
                 it.copy(

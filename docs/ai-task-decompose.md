@@ -221,3 +221,21 @@ UTF-8 无 BOM。
 - `:app:testDebugUnitTest`（AI 包 + widget + 导航 + i18n / 翻译 ratchet）：**77 tests，0 failures / 0 errors**；
   `:app:assembleDebug`、`:app:compileDebugAndroidTestKotlin` 均 **BUILD SUCCESSFUL**，APK
   `bloom-ai-widget-capture-debug.apk`（SHA-256 `95fce6b40d0ad5e43bdb21b132a8918dfd338f3c14936a663e77714a44f570e6`）。
+
+**第七版（合入上游 v1.17.0，本次）**
+- 变基后合并 `origin/main@f66bec6`（v1.17.0：完整 clocking、Modus 主题、搜索范围、写锁强化、M5–M10 测试体系），
+  冲突集中在 WebDAV/AI 与上游同时改动的 13 个文件：`GroveApplication`（`SyncManager` 同时接
+  `withVaultWriteLock` 与 WebDAV 的 `beforeSync`/`afterLocalWrite`）、`ShareIntake`
+  （上游改用 `settings.current()` 并加 `TestVaultHook` 判定，与 `webdavEnabled` 合并）、
+  `SettingsRepository`（AI/WebDAV 字段与上游 clocking 字段并存）、`GroveApp`（设置页同时注册
+  AI、WebDAV、Clocking）、`NotebooksScreen`/`ReadNoteScreen`（AI 入口参数与上游 clocking/搜索参数并存）。
+- 上游新增 `WritePathRegistryTest`：AI 的两处写入（`DecomposeViewModel`、`QuickCaptureViewModel`）补登记，
+  并把两处读-改-写都放进 `Vault.withWriteLock`，与上游写安全不变量一致。
+- 测试：`:app:testDebugUnitTest` 全量在本机剩余 20 例失败，全部与环境有关，与代码无关——
+  `AttachControllerRobolectricTest`(15) 与 `DocumentViewModelAttachmentLinkTest`(2) 是 Windows 路径
+  （`/C:/...`、反斜杠）比较失败；`ClockNotificationPromotionTest`、`SettingSpecCoverageRobolectricTest`
+  要求 Java 21（本机只能 JDK 17，daemon toolchain 25 无法下载）；`NotebooksScreenRobolectricTest`
+  是 Windows 下 DataStore 临时文件重命名冲突。修复前有 134 例失败，其中绝大部分来自本机
+  `core.autocrlf=true` 把 org 样本转成 CRLF，已把仓库内 124 个 `.org`/文本样本还原为 LF。
+- `:app:assembleDebug`、`:app:compileDebugAndroidTestKotlin` 均 **BUILD SUCCESSFUL**，APK
+  `bloom-ai-merged-v1.17-debug.apk`（1.17.0-webdav-debug / 11700，SHA-256 `d51e3aef74161ed0a301bcfb72203e1cdb8abd97b974638eb506f6737f761b7c`）。
