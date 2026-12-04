@@ -1,6 +1,6 @@
 # Search for the unique word seeded only in reading-list.org and open the first
 # result, landing on the note in Read mode. Assumes the Search screen is open.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - tapOn:
     id: "search_field"

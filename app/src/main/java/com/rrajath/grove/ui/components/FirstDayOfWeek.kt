@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.GroveApplication
-import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -108,9 +108,10 @@ fun WeekdayHeaderRow(firstDay: DayOfWeek, modifier: Modifier = Modifier, spacing
     val c = MaterialTheme.grove
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing)) {
         WeekStart.weekdays(firstDay).forEach { dow ->
-            val full = dow.getDisplayName(TextStyle.FULL, orgLocale())
+            val locale = uiDateLocale()
+            val full = dow.getDisplayName(TextStyle.FULL, locale)
             Text(
-                narrowWeekdayName(dow, orgLocale()),
+                narrowWeekdayName(dow, locale),
                 fontFamily = PlexSans, fontSize = 10.sp, color = c.ink3,
                 textAlign = TextAlign.Center,
                 modifier = Modifier

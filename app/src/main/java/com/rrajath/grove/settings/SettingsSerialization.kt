@@ -169,6 +169,8 @@ data class SettingsExport(
     val agendaShowTimestamps: Boolean = false,
     val agendaDeadlineWarningDays: Int = GroveSettings.DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
     val weekStart: String = WeekStart.SYSTEM.storageKey,
+    val orgDateLocale: String = DateLocalePreference.SYSTEM.storageKey,
+    val uiDateLocale: String = DateLocalePreference.SYSTEM.storageKey,
     val agendaWidgetTransparency: Float = 0f,
     val agendaWidgetDaysAhead: Int = GroveSettings.DEFAULT_AGENDA_WIDGET_DAYS_AHEAD,
     val agendaWidgetShowFileName: Boolean = false,
@@ -180,6 +182,15 @@ data class SettingsExport(
     val autoArchiveDoneItems: Boolean = false,
     val autoArchiveFile: String? = null,
     val autoArchiveHeadingPath: String = "",
+    val clockOutWhenDone: Boolean = true,
+    val discardZeroClocks: Boolean = true,
+    val clockNotification: Boolean = true,
+    val clockInState: String? = null,
+    val clockOutState: String? = null,
+    /** v21+: a [ClockCardPlacement] storage key; null in older exports, which use [showClockOnNotebooks]. */
+    val clockCardPlacement: String? = null,
+    /** v20 only: the pre-placement toggle, mapped by [ClockCardPlacement.fromStorage]. Never written now. */
+    val showClockOnNotebooks: Boolean? = null,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
     val roamFeaturesEnabled: Boolean = false,
@@ -265,6 +276,8 @@ data class SettingsExport(
         agendaShowTimestamps = agendaShowTimestamps,
         agendaDeadlineWarningDays = agendaDeadlineWarningDays.coerceIn(0, GroveSettings.MAX_AGENDA_DEADLINE_WARNING_DAYS),
         weekStart = WeekStart.fromStorage(weekStart),
+        orgDateLocale = DateLocalePreference.fromStorage(orgDateLocale),
+        uiDateLocale = DateLocalePreference.fromStorage(uiDateLocale),
         agendaWidgetTransparency = agendaWidgetTransparency.coerceIn(0f, 1f),
         agendaWidgetDaysAhead = agendaWidgetDaysAhead.coerceAtLeast(2),
         agendaWidgetShowFileName = agendaWidgetShowFileName,
@@ -276,6 +289,12 @@ data class SettingsExport(
         autoArchiveDoneItems = autoArchiveDoneItems,
         autoArchiveFile = autoArchiveFile,
         autoArchiveHeadingPath = autoArchiveHeadingPath,
+        clockOutWhenDone = clockOutWhenDone,
+        discardZeroClocks = discardZeroClocks,
+        clockNotification = clockNotification,
+        clockInState = clockInState,
+        clockOutState = clockOutState,
+        clockCardPlacement = ClockCardPlacement.fromStorage(clockCardPlacement, showClockOnNotebooks),
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
         roamFeaturesEnabled = roamFeaturesEnabled,
@@ -338,7 +357,14 @@ data class SettingsExport(
         // it and import as System default; an unknown value also imports as that.
         // v19: added showLineNumbers (Settings § Notes). Additive: older exports omit
         // it and import as off, the default.
-        const val CURRENT_VERSION = 19
+        // v20: added the Clocking fields (clockOutWhenDone/discardZeroClocks/
+        // clockNotification/clockInState/clockOutState/showClockOnNotebooks). Additive: older exports
+        // omit them and import at their defaults.
+        // v21: clockCardPlacement (none/notebooks/sidebar/both) replaces showClockOnNotebooks.
+        // A v20 export's showClockOnNotebooks imports as both (true) or sidebar (false).
+        // v22: added orgDateLocale (Settings § Notes) and uiDateLocale (Settings § Look and Feel).
+        // Additive: older exports omit them and import as System default (phone's locale).
+        const val CURRENT_VERSION = 22
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -399,6 +425,8 @@ data class SettingsExport(
             agendaShowTimestamps = s.agendaShowTimestamps,
             agendaDeadlineWarningDays = s.agendaDeadlineWarningDays,
             weekStart = s.weekStart.storageKey,
+            orgDateLocale = s.orgDateLocale.storageKey,
+            uiDateLocale = s.uiDateLocale.storageKey,
             agendaWidgetTransparency = s.agendaWidgetTransparency,
             agendaWidgetDaysAhead = s.agendaWidgetDaysAhead,
             agendaWidgetShowFileName = s.agendaWidgetShowFileName,
@@ -410,6 +438,12 @@ data class SettingsExport(
             autoArchiveDoneItems = s.autoArchiveDoneItems,
             autoArchiveFile = s.autoArchiveFile,
             autoArchiveHeadingPath = s.autoArchiveHeadingPath,
+            clockOutWhenDone = s.clockOutWhenDone,
+            discardZeroClocks = s.discardZeroClocks,
+            clockNotification = s.clockNotification,
+            clockInState = s.clockInState,
+            clockOutState = s.clockOutState,
+            clockCardPlacement = s.clockCardPlacement.storageKey,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
             roamFeaturesEnabled = s.roamFeaturesEnabled,

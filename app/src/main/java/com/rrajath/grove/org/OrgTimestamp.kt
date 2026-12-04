@@ -440,20 +440,37 @@ fun OrgTimestamp.firstOccurrenceOnOrAfter(day: LocalDate): LocalDate? {
  * 365.25, rounded down. Null when the stamp has no cookie or it doesn't parse.
  * On a DEADLINE it is the prewarning window; on a SCHEDULED it is a delay.
  */
-val OrgTimestamp.cookieDays: Int?
-    get() {
-        val m = COOKIE.matchEntire(warning?.trim() ?: return null) ?: return null
-        val n = m.groupValues[2].toIntOrNull() ?: return null
-        val factor = when (m.groupValues[3][0]) {
-            'h' -> 1.0 / 24
-            'd' -> 1.0
-            'w' -> 7.0
-            'm' -> 30.4
-            'y' -> 365.25
-            else -> return null
-        }
-        return kotlin.math.floor(n * factor).toInt()
+val OrgTimestamp.cookieDays: Int? get() = warningCookieDays(warning)
+
+/** [cookieDays] for a cookie held on its own (`-2d`), e.g. on a reminder row. */
+fun warningCookieDays(cookie: String?): Int? {
+    val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+    val n = m.groupValues[2].toIntOrNull() ?: return null
+    val factor = when (m.groupValues[3][0]) {
+        'h' -> 1.0 / 24
+        'd' -> 1.0
+        'w' -> 7.0
+        'm' -> 30.4
+        'y' -> 365.25
+        else -> return null
     }
+    return kotlin.math.floor(n * factor).toInt()
+}
+
+/**
+ * When the warning/delay cookie uses hours (`-2h`, `--3h`), returns the whole
+ * hour count; null for day/week/month/year cookies or when no cookie is present.
+ * Unlike [cookieDays] (which rounds sub-day hour cookies down to 0 days for
+ * day-granularity Agenda buckets), reminders use this for exact hour delays.
+ */
+val OrgTimestamp.cookieHours: Int? get() = warningCookieHours(warning)
+
+/** [cookieHours] for a cookie held on its own (`-2h`), e.g. on a reminder row. */
+fun warningCookieHours(cookie: String?): Int? {
+    val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+    if (m.groupValues[3][0] != 'h') return null
+    return m.groupValues[2].toIntOrNull()
+}
 
 /**
  * A double-dash cookie (`--2d`): on a repeating SCHEDULED, the delay holds back
@@ -463,6 +480,27 @@ val OrgTimestamp.cookieDays: Int?
 val OrgTimestamp.cookieFirstOnly: Boolean get() = warning?.trim()?.startsWith("--") == true
 
 private val COOKIE = Regex("(--?)(\\d+)([hdwmy])")
+
+/**
+ * A warning/delay cookie broken into its parts: `-2d` is (2, 'd'), `--3h` is
+ * (3, 'h', firstOnly). The Dates screen edits one of these and writes
+ * [toString] back to [OrgTimestamp.warning].
+ */
+data class WarningCookie(val value: Int, val unit: Char, val firstOnly: Boolean = false) {
+    override fun toString(): String = (if (firstOnly) "--" else "-") + value + unit
+
+    companion object {
+        /** Units in the order the Dates screen offers them. */
+        val UNITS = listOf('h', 'd', 'w', 'm', 'y')
+
+        /** Null for no cookie, or text that isn't one (kept verbatim on the stamp). */
+        fun parse(cookie: String?): WarningCookie? {
+            val m = COOKIE.matchEntire(cookie?.trim() ?: return null) ?: return null
+            val n = m.groupValues[2].toIntOrNull() ?: return null
+            return WarningCookie(n, m.groupValues[3][0], firstOnly = m.groupValues[1] == "--")
+        }
+    }
+}
 
 /** Whether any occurrence of this stamp ([occurrenceCovering]) touches a day in [from]..[to]. */
 fun OrgTimestamp.occursBetween(from: LocalDate, to: LocalDate): Boolean {

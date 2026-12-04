@@ -1,7 +1,7 @@
 # Tap an unresolvable link in the Link Hub body and assert the feedback toast.
 # Navigation does not change, so there is no `back`. Params: LINK (visible link
 # label), TOAST (regex expected in the toast pill).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:
@@ -9,8 +9,11 @@ appId: com.rrajath.grove.debug
     direction: DOWN
     timeout: 20000
     centerElement: true
+# Tap near the label's start, not the node's centre: the Text node is full
+# width, so on a wide screen the centre of a short label is blank space.
 - tapOn:
     text: "${LINK}"
+    point: "5%,50%"
 - extendedWaitUntil:
     visible:
       id: "grove_toast"

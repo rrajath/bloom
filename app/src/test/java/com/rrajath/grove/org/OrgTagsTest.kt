@@ -1,7 +1,6 @@
 package com.rrajath.grove.org
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -17,9 +16,14 @@ class OrgTagsTest {
     }
 
     @Test
-    fun `rejected tags`() {
-        for (tag in listOf("", "  ", "a b", "a:b", ":a:", "a.b", "a/b", "a+b")) {
-            assertNotNull(tag, OrgTags.error(tag))
+    fun `rejected tags report the specific problem`() {
+        assertEquals(OrgTags.Problem.EMPTY, OrgTags.error(""))
+        assertEquals(OrgTags.Problem.EMPTY, OrgTags.error("  "))
+        assertEquals(OrgTags.Problem.WHITESPACE, OrgTags.error("a b"))
+        assertEquals(OrgTags.Problem.COLON, OrgTags.error("a:b"))
+        assertEquals(OrgTags.Problem.COLON, OrgTags.error(":a:"))
+        for (tag in listOf("a.b", "a/b", "a+b")) {
+            assertEquals(tag, OrgTags.Problem.CHARSET, OrgTags.error(tag))
         }
     }
 }

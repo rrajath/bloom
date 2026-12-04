@@ -29,6 +29,13 @@ import com.rrajath.grove.attach.LocalAttachment
 import com.rrajath.grove.attach.attachDirLabel
 import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
@@ -47,7 +54,10 @@ import com.rrajath.grove.org.OrgLinkParser
 import com.rrajath.grove.org.OrgLinkTarget
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.headingRemap
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.clocks
+import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.advancedRepeatingPlanning
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.settings.NotebookDisplayNameMode
@@ -60,6 +70,8 @@ import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.editor.LinkSearchItem
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
+import com.rrajath.grove.vault.undoFilesNow
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.Notebook
 import com.rrajath.grove.vault.StateChangeResult
@@ -91,6 +103,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
@@ -145,6 +158,13 @@ sealed interface PinnedRow {
 }
 
 sealed class NotebooksUiState {
+    /**
+     * A folder is set but its vault hasn't opened yet (settings and the file
+     * store load after the first frame of a cold start). Renders nothing: showing
+     * [NoVault] there flashed the choose-folder screen on every cold start.
+     */
+    data object Loading : NotebooksUiState()
+
     data object NoVault : NotebooksUiState()
 
     @Immutable
@@ -203,6 +223,12 @@ sealed class NotebooksUiState {
          * lower it from Settings › Developer tools (see [folderDrillThresholdOverride]).
          */
         val drillThreshold: Int = FOLDER_DRILL_THRESHOLD,
+        /**
+         * Notebooks deleted here whose conflict copy (changed on another device)
+         * is still on disk, sorted. They have no row, so the screen shows a banner
+         * per name and counts them in the top-bar sync icon.
+         */
+        val orphanedConflicts: ImmutableList<String> = persistentListOf(),
     ) : NotebooksUiState()
 }
 
@@ -245,6 +271,12 @@ class NotebooksViewModel(
     private val expandedFoldersToPersist =
         MutableSharedFlow<Set<String>>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
+    /** What the tree is built from: no folder chosen, a folder whose vault is still opening, or [TreeInputs]. */
+    private sealed interface TreeSource {
+        data object NoVault : TreeSource
+        data object Opening : TreeSource
+    }
+
     private data class TreeInputs(
         val items: List<NotebookItem>,
         val showFileIcons: Boolean,
@@ -258,7 +290,7 @@ class NotebooksViewModel(
         val pinnedItems: List<PinnedItem>,
         /** Settings § Notebooks sort order; never reorders pinned notebooks/folders. */
         val sort: NotebookSort,
-    )
+    ) : TreeSource
 
     // Built separately from the sync banner inputs: syncManager.state ticks once
     // per pulled file during a sync, and must not re-map/re-group the whole tree.
@@ -268,7 +300,9 @@ class NotebooksViewModel(
         settingsRepository.settings,
         expandedFoldersFlow.filterNotNull(),
     ) { vault, notebooks, settings, expandedFolders ->
-        if (vault == null) return@combine null
+        if (vault == null) {
+            return@combine if (settings.vaultTreeUri != null) TreeSource.Opening else TreeSource.NoVault
+        }
         val items = notebooks.map {
             NotebookItem(
                 fileName = it.fileName,
@@ -284,7 +318,7 @@ class NotebooksViewModel(
                 isIndexed = it.isIndexed,
             )
         }
-        TreeInputs(
+        val inputs: TreeSource = TreeInputs(
             items,
             settings.showNotebookFileIcons,
             settings.flattenNotebookFolders,
@@ -295,6 +329,7 @@ class NotebooksViewModel(
             settings.pinnedItems,
             NotebookSort(settings.notebookSortKey, settings.notebookSortAscending),
         )
+        inputs
     }.distinctUntilChanged()
 
     // The built tree, rebuilt only when the tree inputs actually change — and on
@@ -302,8 +337,14 @@ class NotebooksViewModel(
     // below matters: syncManager.state ticks once per pulled file, so folding the
     // build into that combine re-grouped and re-sorted the whole vault once per
     // file of every sync (and did it on viewModelScope's Main.immediate).
-    private val builtTree: Flow<NotebooksUiState.Loaded?> = treeInputs
-        .map { inputs -> inputs?.let { buildLoaded(it) } }
+    private val builtTree: Flow<NotebooksUiState> = treeInputs
+        .map { inputs ->
+            when (inputs) {
+                TreeSource.NoVault -> NotebooksUiState.NoVault
+                TreeSource.Opening -> NotebooksUiState.Loading
+                is TreeInputs -> buildLoaded(inputs)
+            }
+        }
         .flowOn(dispatchers.default)
 
     val state: StateFlow<NotebooksUiState> = combine(
@@ -314,19 +355,23 @@ class NotebooksViewModel(
         folderDrillThresholdOverride,
     ) { loaded, syncState, lastResult, remindersPending, drillThreshold ->
         // Per-tick work is one shallow copy: the lists inside are shared, not rebuilt.
-        loaded?.copy(
+        if (loaded !is NotebooksUiState.Loaded) return@combine loaded
+        loaded.copy(
             syncState = syncState,
             lastSyncAt = lastResult?.completedAt,
+            orphanedConflicts = lastResult?.orphanedConflicts?.keys?.sorted()?.toImmutableList()
+                ?: persistentListOf(),
             remindersPendingPermission = remindersPending,
             drillThreshold = drillThreshold,
-        ) ?: NotebooksUiState.NoVault
+        )
         // WhileSubscribed, not Eagerly: this is the nav start destination, so its
         // NavBackStackEntry (and this ViewModel) outlives every screen the user
         // opens on top. Eagerly kept the whole tree pipeline — the deep
         // distinctUntilChanged over TreeInputs, buildLoaded — recomputing per
         // pulled file during background syncs the user never sees. The 5s stop
         // timeout still covers rotation and quick navigation.
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotebooksUiState.NoVault)
+        // Seeded Loading, not NoVault: the first frame renders before any of this emits.
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotebooksUiState.Loading)
 
     /**
      * Group, sort and flatten one [TreeInputs] snapshot into the screen's state.
@@ -502,7 +547,7 @@ class NotebooksViewModel(
     fun createNotebook(name: String, dir: String = "") {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            if (vault.createNotebook(name.trim(), dir.trim('/'))) {
+            if (vault.withWriteLock { vault.createNotebook(name.trim(), dir.trim('/')) }) {
                 _editEvents.emit(NotebookEditEvent.Succeeded)
                 sync.requestSync("notebook created")
             } else {
@@ -527,7 +572,7 @@ class NotebooksViewModel(
     ) {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            val newPath = vault.moveNotebook(path, newDir.trim('/'))
+            val newPath = vault.withWriteLock { vault.moveNotebook(path, newDir.trim('/')) }
             if (newPath != null) {
                 database.indexDao().removeNotebook(path)
                 val lifecycle = attachments()
@@ -584,7 +629,7 @@ class NotebooksViewModel(
             return
         }
         viewModelScope.launch {
-            if (vault.renameNotebook(oldName, newName)) {
+            if (vault.withWriteLock { vault.renameNotebook(oldName, newName) }) {
                 database.indexDao().removeNotebook(oldName)
                 settingsRepository.moveNotebookStyle(oldName, target)
                 favoritesRepository?.rebaseFile(oldName, target)
@@ -605,7 +650,7 @@ class NotebooksViewModel(
     ) {
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
-            if (vault.deleteNotebook(name)) {
+            if (vault.withWriteLock { vault.deleteNotebook(name) }) {
                 database.indexDao().removeNotebook(name)
                 val lifecycle = attachments()
                 if (lifecycle != null && !inventory.isEmpty) {
@@ -681,7 +726,7 @@ class NotebooksViewModel(
         }
         viewModelScope.launch {
             val affected = affectedPaths(dir)
-            val renamedTo = vault.renameFolder(dir, newName)
+            val renamedTo = vault.withWriteLock { vault.renameFolder(dir, newName) }
             if (renamedTo != null) {
                 attachments()?.let { lifecycle ->
                     val result = withContext(dispatchers.io) {
@@ -716,7 +761,7 @@ class NotebooksViewModel(
         val vault = vaultFlow.value ?: return
         viewModelScope.launch {
             val affected = affectedPaths(dir)
-            if (vault.deleteFolder(dir) > 0) {
+            if (vault.withWriteLock { vault.deleteFolder(dir) } > 0) {
                 attachments()?.let { lifecycle ->
                     withContext(dispatchers.io) { runCatching { lifecycle.deleteFolderAttachments(dir) } }
                 }
@@ -766,8 +811,12 @@ sealed class DocumentUiState {
 /** Transient bottom-center pill message (design spec: ~1.9s). */
 data class OutlineToast(val message: UiText, val id: Long)
 
-/** Undoable-operation snackbar (design spec: ~4.2s with an UNDO action). */
-data class OutlineSnack(val message: UiText, val id: Long)
+/**
+ * Undoable-operation snackbar (design spec: ~4.2s with an UNDO action). A
+ * notice with nothing to undo sets [undoable] false, so the bar shows no UNDO
+ * and a tap can't revert an earlier action.
+ */
+data class OutlineSnack(val message: UiText, val id: Long, val undoable: Boolean = true)
 
 /**
  * One-shot signal that marking the heading at [lineIndex] done advanced its
@@ -827,6 +876,12 @@ data class RefileUiState(
  */
 data class PendingEdit(val fileName: String, val lineIndex: Int, val text: String, val wholeFile: Boolean = false)
 
+
+/**
+ * @param fileIndexed every file the index just took in (see [GroveApplication.fileIndexed]):
+ *   the loaded file is re-read when it shows up, so a write from elsewhere (the clock
+ *   notification, the widget, a sync) isn't overwritten by this view model's next edit.
+ */
 class DocumentViewModel(
     private val vaultFlow: StateFlow<Vault?>,
     private val keywordsFlow: StateFlow<OrgKeywords>,
@@ -838,6 +893,8 @@ class DocumentViewModel(
     private val app: GroveApplication,
     /** [count] fresh vault-unique IDs ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend (count: Int) -> List<String> = { n -> List(n) { com.rrajath.grove.org.newOrgId() } },
+    private val clockService: ClockService,
+    fileIndexed: Flow<String> = emptyFlow(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DocumentUiState>(DocumentUiState.Loading)
@@ -939,6 +996,16 @@ class DocumentViewModel(
     private var onPendingBufferChanged: (String) -> Unit = {}
     private var onPendingPersisted: () -> Unit = {}
 
+    // Re-read the loaded file whenever the index takes it in, so a write from
+    // elsewhere isn't undone by this view model's next edit of a stale copy.
+    init {
+        viewModelScope.launch {
+            fileIndexed.collect { name ->
+                if ((_state.value as? DocumentUiState.Loaded)?.fileName == name) load(name, refreshTags = false)
+            }
+        }
+    }
+
     /**
      * Hand this view model the note editor's unsaved buffer (null when there is
      * none). [onBufferChanged] receives the new subtree text whenever a read-mode
@@ -1032,7 +1099,7 @@ class DocumentViewModel(
         showToast(UiText.res(R.string.outline_selection_cleared))
     }
 
-    fun load(fileName: String) {
+    fun load(fileName: String, refreshTags: Boolean = true) {
         // Under the edit lock, so an edit waiting for its turn can tell the file
         // changed on disk instead of saving over that change (see [mutate]).
         viewModelScope.launch { editLock.withLock {
@@ -1059,7 +1126,7 @@ class DocumentViewModel(
                 DocumentUiState.Error(e.message?.let(UiText::raw) ?: UiText.res(R.string.document_open_failed, fileName))
             }
         } }
-        viewModelScope.launch {
+        if (refreshTags) viewModelScope.launch {
             _allTags.value = database.indexDao().allTagStrings()
                 .flatMap { it.split(':') }
                 .filter { it.isNotEmpty() }
@@ -1323,26 +1390,83 @@ class DocumentViewModel(
      * handed through those edits (see [Mutation]); when the document was
      * replaced from outside meanwhile (a sync or another app), the edit is
      * dropped with a toast rather than applied to the wrong headings.
+     *
+     * With [lockVault], the edit runs under the vault's write lock and first
+     * re-reads the file: when the disk moved past the document on screen (a
+     * clock, widget or Agenda write that wasn't reloaded yet), the disk version
+     * is shown and the edit dropped with the same toast, instead of saving over
+     * that write. Clock edits pass false: [ClockService] takes the lock and
+     * re-reads the file itself.
      */
-    private fun mutate(followLines: Boolean = true, block: suspend Mutation.() -> Unit) {
+    private fun mutate(
+        followLines: Boolean = true,
+        lockVault: Boolean = true,
+        block: suspend Mutation.() -> Unit,
+    ) {
         val asked = _state.value as? DocumentUiState.Loaded ?: return
         editsInFlight++
         viewModelScope.launch {
             try {
                 editLock.withLock {
-                    val live = _state.value as? DocumentUiState.Loaded
-                    if (live == null || live.fileName != asked.fileName) return@withLock
-                    val path = if (followLines) pathBetween(asked.document, live.document) else emptyList()
-                    if (path == null) {
-                        showToast(UiText.res(R.string.outline_edit_stale))
-                        return@withLock
+                    val vault = vaultFlow.value
+                    if (!lockVault || vault == null) {
+                        runMutation(asked, followLines, block)
+                    } else {
+                        vault.withWriteLock {
+                            if (vault.revision(asked.fileName) == null && pending?.fileName != asked.fileName) {
+                                // Deleted or renamed elsewhere (a sync): saving would bring the old file back.
+                                showToast(UiText.res(R.string.outline_edit_file_gone))
+                            } else if (diskMovedOn(vault, asked.fileName)) {
+                                showToast(UiText.res(R.string.outline_edit_stale))
+                            } else {
+                                val before = undoSnapshot
+                                runMutation(asked, followLines, block)
+                                // Still under the lock: what the files hold now is
+                                // exactly what this mutation left for UNDO to find.
+                                val snap = undoSnapshot
+                                if (snap != null && snap !== before && snap.guard == null) {
+                                    undoSnapshot = snap.copy(guard = vault.undoFilesNow(snap.files))
+                                }
+                            }
+                        }
                     }
-                    Mutation(live, path).block()
                 }
             } finally {
                 if (--editsInFlight == 0) editTrail.clear()
             }
         }
+    }
+
+    private suspend fun runMutation(
+        asked: DocumentUiState.Loaded,
+        followLines: Boolean,
+        block: suspend Mutation.() -> Unit,
+    ) {
+        val live = _state.value as? DocumentUiState.Loaded
+        if (live == null || live.fileName != asked.fileName) return
+        val path = if (followLines) pathBetween(asked.document, live.document) else emptyList()
+        if (path == null) {
+            showToast(UiText.res(R.string.outline_edit_stale))
+            return
+        }
+        Mutation(live, path).block()
+    }
+
+    /**
+     * Whether [fileName] on disk is no longer the document on screen, and if so
+     * shows the disk version. Never while the editor holds an unsaved buffer for
+     * the file: the screen then shows that buffer, not the disk, on purpose.
+     * [Vault.open] is cached by (mtime, size), so this costs a stat.
+     */
+    private suspend fun diskMovedOn(vault: Vault, fileName: String): Boolean {
+        if (pending?.fileName == fileName) return false
+        val live = _state.value as? DocumentUiState.Loaded ?: return false
+        if (live.fileName != fileName) return false
+        val disk = vault.open(fileName) ?: return false
+        if (disk.text == live.document.text) return false
+        dropSelectionIfChanged(fileName, disk)
+        _state.value = DocumentUiState.Loaded(fileName, disk)
+        return true
     }
 
     /** The [editTrail] steps leading from [from] to [to]; null when [to] didn't come from [from] by them. */
@@ -1380,9 +1504,17 @@ class DocumentViewModel(
     /**
      * Single-step undo: the pre-mutation text of every file the mutation touched.
      * [cancelOnUndo] is work the mutation deferred until its UNDO window ran out
-     * (a heading delete's attachment deletion); UNDO cancels it.
+     * (a heading delete's attachment deletion); UNDO cancels it. [guard] adds
+     * what each file held right after the mutation, so UNDO can refuse when a
+     * sync or another edit changed it since; [mutate] stamps it under the lock.
      */
-    private data class UndoSnapshot(val files: List<Pair<String, String>>, val cancelOnUndo: Job? = null)
+    private data class UndoSnapshot(
+        val files: List<Pair<String, String>>,
+        val cancelOnUndo: Job? = null,
+        val guard: List<UndoFile>? = null,
+    ) {
+        constructor(undo: List<UndoFile>) : this(undo.map { it.fileName to it.before }, guard = undo)
+    }
 
     private var undoSnapshot: UndoSnapshot? = null
 
@@ -1401,6 +1533,12 @@ class DocumentViewModel(
             val snap = undoSnapshot ?: return@mutate
             undoSnapshot = null
             _snack.value = null
+            // A sync or another edit changed a file since: restoring would drop it.
+            // Checked before anything below lets go of the editor's buffer.
+            if (snap.guard?.any { vault.open(it.fileName)?.text != it.after } == true) {
+                showToast(UiText.res(R.string.undo_file_changed))
+                return@mutate
+            }
             // The focused line indexes the pre-undo document; don't let the
             // command bar act on whatever headline lands there after restore.
             _selectedLines.value = emptySet()
@@ -1972,6 +2110,146 @@ class DocumentViewModel(
             publish(loaded.fileName, loaded.document, newDoc)
             saveDoc(loaded.fileName, newText, "org-id generated", newDoc)
             showToast(UiText.res(R.string.metadata_toast_org_id_generated))
+        }
+    }
+
+    // --- clocking ---
+
+    /** The switch and resolve dialogs this screen's clock-ins wait on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
+
+    /**
+     * Clock in on [headline] (`org-clock-in`), closing whatever clock runs
+     * elsewhere once the switch (or resolve) dialog is answered: [fixes] and
+     * [switchConfirmed] carry those answers. With no unsaved editor buffer the
+     * clock goes straight to disk. With one, a heading inside it is clocked in
+     * the buffer only, nothing is saved, and the editor picks the change up;
+     * clocks running in other files are still closed on disk. Runs as a
+     * [mutate] edit, so it lands after any edit asked for before it.
+     */
+    fun clockIn(headline: OrgHeadline, fixes: Map<ClockId, ClockFix> = emptyMap(), switchConfirmed: Boolean = false) {
+        // ClockService takes the vault's write lock itself.
+        mutate(lockVault = false) {
+            val h = this.headline(headline) ?: return@mutate
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                clockService.clockInBuffer(loaded.fileName, region.doc, h.lineIndex - region.offset, fixes, switchConfirmed)
+            } else {
+                clockService.clockIn(loaded.fileName, h.lineIndex, pendingBase(loaded), fixes, switchConfirmed)
+            }
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockIn(headline, f, confirmed) }) return@mutate
+            applyClockResult(loaded, result, ClockAction.IN, region)
+        }
+    }
+
+    /** Clock out [headline]'s running clock (`org-clock-out`); in the editor's buffer when it holds the heading. */
+    fun clockOut(headline: OrgHeadline) {
+        mutate(lockVault = false) {
+            val h = this.headline(headline) ?: return@mutate
+            val clock = runningClockOf(loaded, h) ?: return@mutate
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                ClockActions.bufferResult(clockService.clockOutBuffer(region.doc, h.lineIndex - region.offset))
+            } else {
+                clockService.clockOut(clock, base = pendingBase(loaded))
+            }
+            val minutes = when (result) {
+                is ClockResult.Done -> result.buffer?.let { ClockActions.loggedMinutes(it, loaded.document.keywords, clock.start) }
+                    ?: ClockActions.loggedMinutes(result.writes.firstOrNull { it.fileName == loaded.fileName }?.doc, clock.start)
+                else -> null
+            }
+            applyClockResult(loaded, result, ClockAction.OUT, region, minutes)
+        }
+    }
+
+    /** Cancel [headline]'s running clock (`org-clock-cancel`): nothing is logged. */
+    fun cancelClock(headline: OrgHeadline) {
+        mutate(lockVault = false) {
+            val h = this.headline(headline) ?: return@mutate
+            val clock = runningClockOf(loaded, h) ?: return@mutate
+            val region = pendingRegion(loaded, h)
+            val result = if (region != null) {
+                ClockActions.bufferResult(clockService.cancelBuffer(region.doc, h.lineIndex - region.offset))
+            } else {
+                clockService.cancel(clock, base = pendingBase(loaded))
+            }
+            applyClockResult(loaded, result, ClockAction.CANCEL, region)
+        }
+    }
+
+    private fun runningClockOf(loaded: DocumentUiState.Loaded, headline: OrgHeadline): RunningClock? {
+        val open = loaded.document.runningClock(headline)?.start ?: return null
+        return RunningClock(ClockId(loaded.fileName, open), headline.lineIndex, headline.title, headline.keyword)
+    }
+
+    /** The loaded document when it carries the editor's unsaved buffer, so a clock write keeps it. */
+    private fun pendingBase(loaded: DocumentUiState.Loaded): OrgDocument? =
+        loaded.document.takeIf { pending?.fileName == loaded.fileName }
+
+    /** The editor's unsaved buffer of this file, parsed, starting at line [offset] of the loaded document. */
+    private class PendingRegion(val edit: PendingEdit, val doc: OrgDocument, val offset: Int)
+
+    /**
+     * The editor's buffer when it holds [h] (Read mode over unsaved edits), so a
+     * clock action on [h] changes the buffer instead of the file; null otherwise.
+     * The loaded document is the file with that buffer spliced in at
+     * [PendingEdit.lineIndex], so [h]'s line maps into the buffer by that offset.
+     */
+    private suspend fun pendingRegion(loaded: DocumentUiState.Loaded, h: OrgHeadline): PendingRegion? {
+        val p = pending?.takeIf { it.fileName == loaded.fileName } ?: return null
+        val doc = withContext(dispatchers.default) { OrgParser.parse(p.text, loaded.document.keywords) }
+        val offset = if (p.wholeFile) 0 else p.lineIndex
+        val inBuffer = doc.headlines.any { it.lineIndex == h.lineIndex - offset && it.title == h.title }
+        return if (inBuffer) PendingRegion(p, doc, offset) else null
+    }
+
+    private suspend fun applyClockResult(
+        loaded: DocumentUiState.Loaded,
+        result: ClockResult,
+        action: ClockAction,
+        region: PendingRegion? = null,
+        minutes: Int? = null,
+    ) {
+        val message = ClockActions.message(action, result, minutes) ?: return
+        when (result) {
+            is ClockResult.Done -> {
+                val buffer = result.buffer
+                if (region != null && buffer != null) {
+                    // Into the editor's buffer only: it saves it, and its own
+                    // undo covers it, so no Undo here (ours would drop the buffer).
+                    pending = region.edit.copy(text = buffer)
+                    onPendingBufferChanged(buffer)
+                    val spliced = withContext(dispatchers.default) {
+                        val text = if (region.edit.wholeFile) {
+                            buffer
+                        } else {
+                            loaded.document.headlineAtLine(region.offset)
+                                ?.let { OrgMutations.replaceSubtree(loaded.document, it, buffer) }
+                        }
+                        text?.let { OrgParser.parse(it, loaded.document.keywords) }
+                    }
+                    spliced?.let { publish(loaded.fileName, loaded.document, it) }
+                    undoSnapshot = null
+                    showToast(message)
+                    return
+                }
+                result.writes.firstOrNull { it.fileName == loaded.fileName }?.let { write ->
+                    if (pending?.fileName == loaded.fileName) {
+                        // The buffer went to disk with the clock line; the editor lets it go.
+                        pending = null
+                        onPendingPersisted()
+                    }
+                    // A switch can close a clock above this heading too, moving it.
+                    publish(loaded.fileName, loaded.document, write.doc, headingRemap(loaded.document, write.doc))
+                }
+                undoSnapshot = UndoSnapshot(ClockActions.undoFiles(result))
+                showSnack(message)
+            }
+            ClockResult.NotFound -> {
+                showToast(message)
+                load(loaded.fileName, refreshTags = false)
+            }
+            else -> showToast(message)
         }
     }
 
@@ -2560,6 +2838,7 @@ class DocumentViewModel(
                 it.vault, it.keywords, it.syncManager, it.database,
                 it.settingsRepository, it.favoritesRepository, it.dispatchers, it,
                 it.orgIdAllocator::allocate,
+                it.clockService, it.fileIndexed,
             )
         }
     }
@@ -2598,6 +2877,18 @@ data class NoteRef(val fileName: String, val lineIndex: Int, val customId: Strin
 
 fun OrgDocument.headlineAtLine(lineIndex: Int): OrgHeadline? =
     headlines.firstOrNull { it.lineIndex == lineIndex }
+
+/**
+ * The heading a row read from the index at [lineIndex] with [title] means, in
+ * this freshly read document. The index can lag the file (a sync or another
+ * device changed it since), so the line alone may now hold another heading:
+ * use it only when its title still matches, else the one heading in the file
+ * with that title, else null (gone, renamed or ambiguous), and the caller
+ * must not write.
+ */
+fun OrgDocument.relocateHeadline(lineIndex: Int, title: String): OrgHeadline? =
+    headlineAtLine(lineIndex)?.takeIf { it.title == title }
+        ?: headlines.filter { it.title == title }.singleOrNull()
 
 /**
  * Resolves a [NoteRef] to its headline. Tries [NoteRef.customId] first (via `:CUSTOM_ID:` then

@@ -25,10 +25,11 @@ When a heading's planning date arrives, Bloom fires a system notification. Wheth
 
 ### Task reminders
 
-A heading with a TODO keyword is a task: the notification reads "Your task is due now" and always carries both actions:
+A heading with a TODO keyword is a task: the notification reads "Your task is due now" and carries these actions:
 
 - **Complete**: marks the heading DONE directly from the notification
 - **Reschedule**: opens [Planning Dates](/features/planning-dates) to set a new date
+- **Clock in**: starts the org clock on the task. With no other clock running it clocks in without opening Bloom, and the clock notification appears. With another clock running, Bloom opens on the task and asks before switching clocks. The button is hidden when this task's clock is already running.
 
 ### Event reminders
 
@@ -37,6 +38,14 @@ A heading with no TODO keyword is an event: the notification reads "Your event i
 ### Repeating timestamps
 
 A timestamp with a repeater (`+1w`, `++1d`, `.+1m`, `+2h`) reminds you on every occurrence, not only on the date written in the file. A weekly meeting written as `<2026-10-28 Wed 12:00 +1w>` reminds you every Wednesday at noon, and after each reminder fires the next one is set up automatically. This applies to SCHEDULED, DEADLINE and bare active timestamps alike, so a recurring task you haven't marked done keeps reminding you on each repeat. Marking it done (or tapping **Complete**) moves the date in the file forward as usual. The daily digest still counts an unfinished recurring task whose date has passed, the same way the Agenda keeps it on Today.
+
+### SCHEDULED delays
+
+A delay cookie on a SCHEDULED timestamp (`-2d`, `-1w`, `-2h`, or double-dash `--2d`, `--2h`) holds back the reminder notification until the delay has passed (e.g. `SCHEDULED: <2026-11-03 Tue 09:00 -2d>` fires on Nov 5 at 9:00, and `-2h` fires on Nov 3 at 11:00). Day-or-longer delays also hold the task out of the daily digest until the delay passes, matching Emacs and the Agenda. On a repeating SCHEDULED timestamp, a single dash (`-2d`, `-2h`) delays every occurrence, while a double dash (`--2d`, `--2h`) delays only the date written in the file.
+
+### DEADLINE pre-warnings
+
+A pre-warning cookie on a DEADLINE (`-3d`, `-1w`, `-2h`) sends an extra notification that far ahead of the deadline, reading "Deadline in 3 days" (or "in 2 hours"). The deadline's own notification still fires on the deadline itself. For example, `DEADLINE: <2026-11-10 Tue 17:00 -3d>` notifies you on Nov 7 at 17:00 and again on Nov 10 at 17:00. The pre-warning follows the same rules as other reminders: the "Notify me" lead time moves it earlier when the deadline has a time, a date-only deadline warns at the default reminder time (only with "Notify for tasks without a time" on), and a repeating deadline warns ahead of every occurrence. Only a deadline with its own cookie gets one; the Agenda's "Deadline warning" setting doesn't add notifications, and pre-warnings aren't counted in the daily digest. A cookie on a bare active timestamp is ignored.
 
 Tapping the notification body itself deep-links into the note in Read mode.
 

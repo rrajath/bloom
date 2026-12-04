@@ -10,6 +10,10 @@
 # Flow 01 (onboarding + SAF system picker) is deferred. Flows 02-04 skip onboarding via the
 # hook.
 #
+# Every flow's appId defaults to the debug package; the release smoke gate
+# (scripts/release-smoke.sh) runs the `smoke`-tagged flows on the minified perf
+# build with `-e APP_ID=com.rrajath.grove.perf`.
+#
 # Run:
 #   ./gradlew :app:installDebug
 #   maestro test .maestro/flows

@@ -22,7 +22,8 @@ object FtsQuery {
 
     /**
      * The MATCH expression for [query], or null when the query does not qualify
-     * for narrowing.
+     * for narrowing. With [titleOnly] every term is restricted to the `title`
+     * column.
      *
      * `SearchQuery.groups` is an OR of AND-groups, and a group with no usable
      * text term can match rows that contain none of the query's text at all
@@ -31,7 +32,7 @@ object FtsQuery {
      * *every* group must contribute at least one term of [MIN_TERM_CHARS] or
      * the whole query falls back to the full scan.
      */
-    fun matchExpression(query: SearchQuery): String? {
+    fun matchExpression(query: SearchQuery, titleOnly: Boolean = false): String? {
         if (query.groups.isEmpty()) return null
         val groups = query.groups.map { group ->
             group.asSequence()
@@ -45,7 +46,11 @@ object FtsQuery {
                 .ifEmpty { return null }
         }
         return groups.joinToString(" OR ") { group ->
-            group.joinToString(separator = " AND ", prefix = "(", postfix = ")") { quote(it) }
+            group.joinToString(separator = " AND ", prefix = "(", postfix = ")") {
+                // A column filter keeps the lookup on the trigram index while
+                // ignoring body text (the Headings search scope).
+                if (titleOnly) "title : ${quote(it)}" else quote(it)
+            }
         }
     }
 

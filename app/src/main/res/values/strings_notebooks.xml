@@ -72,6 +72,8 @@
     <string name="notebooks_sync_checking">Checking sync</string>
     <string name="notebooks_sync_checking_detail">Checking for changes…</string>
     <string name="notebooks_sync_pulling">Syncing</string>
+    <!-- Accessibility label for the thin progress bar under the Notebooks top bar during a sync pass. -->
+    <string name="notebooks_indexing">Indexing notebooks</string>
     <!-- %1$s = file being read. -->
     <string name="notebooks_sync_pulling_detail">Syncing %1$s…</string>
     <string name="notebooks_sync_conflicts">Sync conflicts</string>
@@ -139,4 +141,32 @@
     <!-- Separator above a block of changed lines. %1$d is the line number in the current file. -->
     <string name="conflict_hunk_line">Line %1$d</string>
     <string name="conflict_no_differences">No textual differences between the two copies.</string>
+    <!-- Notebooks banner for a notebook deleted on this device whose conflict copy (changed on
+         another device) is still in the vault. %1$s is the notebook's vault path ("projects/acme.org"). -->
+    <string name="notebooks_orphaned_conflict_banner">%1$s was deleted here but changed on another device.</string>
+    <!-- Action at the end of that banner; opens the resolve screen. -->
+    <string name="notebooks_orphaned_conflict_review">Review</string>
+    <!-- Resolve screen for that case (ui/screens/ConflictScreen.kt). -->
+    <string name="conflict_orphaned_explanation">This notebook was deleted on this device, but another device changed it. Syncthing saved that version as a conflict copy. Restore it, or discard it to keep the notebook deleted.</string>
+    <!-- Header above the conflict copy's text, shown in capitals: "OTHER DEVICE'S VERSION · <date>". -->
+    <string name="conflict_other_device_version">Other device\'s version</string>
+    <string name="conflict_restore">Restore notebook</string>
+    <string name="conflict_discard">Discard</string>
+    <string name="conflict_discard_confirm_title">Discard the other device\'s version?</string>
+    <!-- %1$s is the notebook's vault path ("projects/acme.org"). -->
+    <string name="conflict_discard_confirm_text">%1$s stays deleted and the changes made on the other device are lost.</string>
+    <!-- Follows conflict_discard_confirm_text after a space, shown in the warning (red) colour. -->
+    <string name="conflict_discard_confirm_warning">This can\'t be undone.</string>
+    <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›
+         Show running clock). %1$s is the file name ("tasks.org"), %2$s the time of day the
+         clock started ("12:08" or "12:08 PM"). -->
+    <string name="notebooks_clock_file_started">%1$s · started %2$s</string>
+    <!-- Banner button: stop the running clock and log the time. -->
+    <string name="notebooks_clock_out">Clock out</string>
+    <!-- Banner button: stop the running clock without logging any time. -->
+    <string name="notebooks_clock_cancel">Cancel</string>
+    <!-- Banner button: open the clocked heading. -->
+    <string name="notebooks_clock_open">Open</string>
+    <!-- Screen reader label for the live timer pill on the notebook (or folder) holding the running clock. -->
+    <string name="notebooks_clock_pill">Clock running</string>
 </resources>

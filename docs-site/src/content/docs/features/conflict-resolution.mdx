@@ -29,6 +29,17 @@ Three choices:
 
 There's no automatic merge in v1; every conflict gets a deliberate choice. There's no hunk-level conflict resolution either.
 
+## A notebook deleted here but changed elsewhere
+
+If you delete a notebook in Bloom while another device is still editing it, Syncthing can leave the other device's version behind as a `.sync-conflict-*` copy with no notebook next to it. Bloom flags this as a conflict too: the sync notification counts it, the top bar shows the warning icon instead of the green check, and an amber banner at the top of the Notebooks screen names the deleted notebook.
+
+Tap **Review** on the banner to see the other device's version, then pick one:
+
+- **Restore notebook**: bring the notebook back with the other device's content
+- **Discard**: keep the notebook deleted and remove the conflict copy. Bloom asks you to confirm first, since the other device's changes can't be recovered afterwards
+
+If the notebook comes back on its own before you choose (Syncthing restoring it, for example), the banner goes away and the notebook shows the usual **Conflict** pill instead.
+
 ## Related
 
 - [Sync](/features/sync): how conflict copies get detected in the first place

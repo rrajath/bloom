@@ -1,0 +1,19 @@
+* TODO Odd drawers
+Some body text first.
+:LOGBOOK:
+CLOCK: [2026-11-01 Sun 09:00]--[2026-11-01 Sun 10:00] =>  1:00
+:END:
+:properties:
+:id: lowercase
+:end:
+:MYDRAWER:
+custom content
+:END:
+* Unterminated drawer
+:PROPERTIES:
+:ID: never-closed
+* NEXT Drawer before planning
+:PROPERTIES:
+:ID: wrong-order
+:END:
+DEADLINE: <2026-12-24 Thu>

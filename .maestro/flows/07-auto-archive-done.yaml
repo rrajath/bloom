@@ -14,7 +14,7 @@
 # "Tag the release" (nested under "Ship v2 release") needs that parent
 # expanded first; and notebook rows on the Notebooks screen now show the
 # full filename (reading-list.org), not the bare name RefileSheet uses.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
 ---
@@ -43,27 +43,53 @@ tags:
     direction: DOWN
 - tapOn:
     text: 'Auto-archive done items\?'
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       text: "Archive location"
-    timeout: 5000
+    direction: DOWN
 - tapOn:
     text: "Archive location"
 
-# "Set archive location" picker (a repurposed RefileSheet) -> pick reading-list.org
-# at its top level, no drill-down needed.
+# "Set archive location" picker (a repurposed RefileSheet) -> filter via the
+# search field (always visible above any soft keyboard on both API 24 and API 36,
+# avoiding hideKeyboard which sends BACK and dismisses the sheet when no keyboard
+# is open) -> pick Inbox at its top level.
 - extendedWaitUntil:
     visible:
       text: "Set archive location"
     timeout: 5000
 - tapOn:
-    text: "inbox"
+    text: "Search files and headings"
+- inputText: "inbo"
+- hideKeyboard
+- extendedWaitUntil:
+    visible:
+      text: "Inbox"
+    timeout: 5000
+- tapOn:
+    text: "Inbox"
+- extendedWaitUntil:
+    visible:
+      text: ".*inbox ›.*"
+    timeout: 5000
 - tapOn:
     text: "Set as archive location"
+- extendedWaitUntil:
+    notVisible:
+      text: "Set archive location"
+    timeout: 5000
 
 # Back out of Settings to the Notebooks screen, then into projects.org.
-- back
-- back
+# Tap the top-bar back arrow instead of hardware back so an auto-focused field
+# on API 24 cannot swallow the first back press to close the keyboard.
+- tapOn:
+    text: "←"
+- extendedWaitUntil:
+    visible:
+      text: "Settings"
+    timeout: 5000
+- tapOn:
+    text: "←"
 - runFlow: ../subflows/open-outline-projects.yaml
 
 # Mark "Tag the release" (a leaf TODO, no children) as DONE via the outline's

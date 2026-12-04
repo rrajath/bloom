@@ -166,7 +166,14 @@ fun SegmentedControl(
     leadingIcons: List<ImageVector?>? = null,
     /** Track color; pass the parent's background when the control sits on a `surface2` panel. */
     containerColor: Color = MaterialTheme.grove.surface2,
-) = SegmentedControlImpl(options, selectedIndex, onSelect, modifier, optionIcons, onControlClick = null, leadingIcons, containerColor)
+    /** Active pill color; pass a screen's own accent (the Dates screen's per-tab color). */
+    activeColor: Color = MaterialTheme.grove.accent,
+    /** Text/icon color on the active pill. */
+    activeInk: Color = MaterialTheme.grove.accentInk,
+) = SegmentedControlImpl(
+    options, selectedIndex, onSelect, modifier, optionIcons, onControlClick = null, leadingIcons, containerColor,
+    activeColor, activeInk,
+)
 
 /**
  * The Read/Edit mode switch every note, file, Dailies and capture top bar carries:
@@ -212,6 +219,8 @@ private fun SegmentedControlImpl(
     onControlClick: (() -> Unit)?,
     leadingIcons: List<ImageVector?>? = null,
     containerColor: Color = MaterialTheme.grove.surface2,
+    activeColor: Color = MaterialTheme.grove.accent,
+    activeInk: Color = MaterialTheme.grove.accentInk,
 ) {
     val c = MaterialTheme.grove
     Row(
@@ -224,13 +233,13 @@ private fun SegmentedControlImpl(
     ) {
         options.forEachIndexed { i, label ->
             val active = i == selectedIndex
-            val tint = if (active) c.accentInk else c.ink2
+            val tint = if (active) activeInk else c.ink2
             val icon = optionIcons?.getOrNull(i)
             Box(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (active) c.accent else Color.Transparent)
+                    .background(if (active) activeColor else Color.Transparent)
                     .then(if (onControlClick == null) Modifier.clickable { onSelect(i) } else Modifier)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
@@ -329,6 +338,8 @@ private val ThemeSwatches = listOf(
     ThemeSwatch(ThemePreference.COBALT, "Cobalt", Color(0xFFFFFFFF), Color(0xFF151A21), listOf(Color(0xFF1D5AA8), Color(0xFF3F6F52), Color(0xFF8A6F2C))),
     ThemeSwatch(ThemePreference.DELFT, "Delft", Color(0xFFEEF1F6), Color(0xFF1A222D), listOf(Color(0xFF2A5D9E), Color(0xFF456F57), Color(0xFF8A7030))),
     ThemeSwatch(ThemePreference.LIGHT, "Grove Light", Color(0xFFF3EDE1), Color(0xFF2A251F), listOf(Color(0xFF8A5A2B), Color(0xFF4F7A3A), Color(0xFF3F6F86))),
+    ThemeSwatch(ThemePreference.MODUSOPERANDI, "Modus Operandi", Color(0xFFFFFFFF), Color(0xFF000000), listOf(Color(0xFF0031A9), Color(0xFF006800), Color(0xFFA60000))),
+    ThemeSwatch(ThemePreference.MODUSOPERANDITINTED, "Modus Operandi Tinted", Color(0xFFFBF7F0), Color(0xFF000000), listOf(Color(0xFF3546C2), Color(0xFF006300), Color(0xFF894000))),
     ThemeSwatch(ThemePreference.ROSEPINEDAWN, "Rosé Pine Dawn", Color(0xFFFAF4ED), Color(0xFF575279), listOf(Color(0xFFD7827E), Color(0xFF286983), Color(0xFF907AA9))),
     ThemeSwatch(ThemePreference.SAGE, "Sage", Color(0xFFF6F8F4), Color(0xFF1F2622), listOf(Color(0xFF4E6B53), Color(0xFF4C6A78), Color(0xFF8A7333))),
     ThemeSwatch(ThemePreference.TOKYODAY, "Tokyo Day", Color(0xFFE1E2E7), Color(0xFF3760BF), listOf(Color(0xFF2E7DE9), Color(0xFF9854F1), Color(0xFF587539))),
@@ -338,6 +349,8 @@ private val ThemeSwatches = listOf(
     ThemeSwatch(ThemePreference.DARK, "Grove Dark", Color(0xFF201C15), Color(0xFFECE4D5), listOf(Color(0xFFCB9D62), Color(0xFF8FB46A), Color(0xFF7FB0C4))),
     ThemeSwatch(ThemePreference.LANTERN, "Lantern", Color(0xFF17181A), Color(0xFFE8E6E2), listOf(Color(0xFFE0C069), Color(0xFF8FAE86), Color(0xFF8AA8BD))),
     ThemeSwatch(ThemePreference.LIGHTHOUSE, "Lighthouse", Color(0xFF0F1723), Color(0xFFE3E8EF), listOf(Color(0xFFE8C777), Color(0xFF86A9CC), Color(0xFF8BB08F))),
+    ThemeSwatch(ThemePreference.MODUSVIVENDI, "Modus Vivendi", Color(0xFF000000), Color(0xFFFFFFFF), listOf(Color(0xFF2FAFFF), Color(0xFF44BC44), Color(0xFFFF5F59))),
+    ThemeSwatch(ThemePreference.MODUSVIVENDITINTED, "Modus Vivendi Tinted", Color(0xFF0D0E1C), Color(0xFFFFFFFF), listOf(Color(0xFF79A8FF), Color(0xFF44BC44), Color(0xFFFEC43F))),
     ThemeSwatch(ThemePreference.MOSS, "Moss", Color(0xFF000000), Color(0xFFE2E8DE), listOf(Color(0xFF8FAA87), Color(0xFF86A8AD), Color(0xFFC0A76C))),
     ThemeSwatch(ThemePreference.OBSIDIAN, "Obsidian", Color(0xFF000000), Color(0xFFE6E8EA), listOf(Color(0xFF9FB0BB), Color(0xFF86A58E), Color(0xFF8FABC0))),
     ThemeSwatch(ThemePreference.ROSEPINEMOON, "Rosé Pine Moon", Color(0xFF232136), Color(0xFFE0DEF4), listOf(Color(0xFFEA9A97), Color(0xFF3E8FB0), Color(0xFF9CCFD8))),

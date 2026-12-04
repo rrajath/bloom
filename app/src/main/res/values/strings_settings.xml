@@ -66,7 +66,7 @@
     <string name="settings_share_picker_confirm_file">Share to this file</string>
     <!-- Settings hub: one row per settings page (title + one-line summary). Each title is also that page's top bar title. -->
     <string name="settings_page_appearance_title">Look and Feel</string>
-    <string name="settings_page_appearance_summary">Theme, app icon, text size</string>
+    <string name="settings_page_appearance_summary">Theme, app icon, text size, date language</string>
     <string name="settings_page_notebooks_title">Notebooks</string>
     <string name="settings_page_notebooks_summary">File icons, folder flattening, display names, sort order</string>
     <string name="settings_page_capture_templates_title">Capture Templates</string>
@@ -80,6 +80,9 @@
     <string name="settings_page_notes_summary">TODO keywords, priorities, note display</string>
     <string name="settings_page_agenda_title">Agenda</string>
     <string name="settings_page_agenda_summary">Swipe actions, deadline warnings, start of week</string>
+    <!-- Org clocking (time tracking, Emacs' org-clock). -->
+    <string name="settings_page_clocking_title">Clocking</string>
+    <string name="settings_page_clocking_summary">Clock states, notification, Notebooks banner</string>
     <string name="settings_page_widget_title">Widget</string>
     <string name="settings_page_widget_summary">Home-screen Agenda widget: content, transparency, size</string>
     <string name="settings_page_reminders_title">Reminders</string>
@@ -107,6 +110,8 @@
     <string name="settings_badge_experimental">Experimental</string>
     <!-- Pill next to a settings page whose feature is an early preview. -->
     <string name="settings_badge_preview">Preview</string>
+    <!-- Note at the top of a settings page whose feature is an early preview. -->
+    <string name="settings_preview_note">Early preview. Expect changes as this feature develops.</string>
     <!-- Settings search: placeholder in the search field at the top of the Settings hub. -->
     <string name="settings_search_placeholder">Search settings</string>
     <!-- Settings search: shown when nothing matches. %1$s = what the user typed. -->
@@ -139,6 +144,11 @@
     <string name="settings_appearance_sync_icon_hint">Matches the theme in use. The icon changes the next time you leave %1$s.</string>
     <string name="settings_appearance_text_size">Text size</string>
     <string name="settings_appearance_text_size_hint">Applies across the whole app. Read and edit mode scale on top of this.</string>
+    <!-- Date language options (DateLocalePreference), shared by Settings > Look and Feel and Settings > Notes. -->
+    <string name="settings_date_locale_system">Phone\'s locale</string>
+    <string name="settings_date_locale_english">English</string>
+    <string name="settings_appearance_date_language">Date language</string>
+    <string name="settings_appearance_date_language_hint">Language for dates shown in the app, such as Agenda headers, calendars, and read mode.</string>
 
     <!-- Settings > Notebooks. -->
     <string name="settings_notebooks_file_icons">Show file icons in notebooks</string>
@@ -187,6 +197,9 @@
     <string name="settings_notes_default_priority_hint">Search\'s p. counts headings with no priority as this one</string>
     <!-- Priority option meaning no priority. Short: shares a segmented control with A, B, C. -->
     <string name="settings_notes_priority_none">None</string>
+    <!-- SCHEDULED and DEADLINE are org-mode keywords; keep them as is. -->
+    <string name="settings_notes_date_language">Timestamp date language</string>
+    <string name="settings_notes_date_language_hint">Language for day and month names written into .org files, such as SCHEDULED, DEADLINE, and active timestamps.</string>
     <string name="settings_notes_default_mode">Default note mode</string>
     <string name="settings_notes_default_mode_read_hint">Notes open in read mode</string>
     <string name="settings_notes_default_mode_edit_hint">Notes open in edit mode</string>
@@ -256,7 +269,6 @@
     <string name="settings_template_delete_title">Delete “%1$s”?</string>
     <string name="settings_template_delete_body">This removes the capture template. Notes you already captured with it are not affected.</string>
     <!-- Settings > Attachments. -->
-    <string name="settings_attach_preview_note">Early preview. Expect changes as this feature develops.</string>
     <!-- Section headers are shown in capitals; write them in normal case. -->
     <string name="settings_attach_section_attachments">Attachments</string>
     <!-- org-attach is the Emacs package name; keep it as is. -->
@@ -485,6 +497,8 @@
     <string name="settings_agenda_swipe_right_scheduled">Swiping an agenda item right will open the scheduled-date picker</string>
     <string name="settings_agenda_swipe_right_deadline">Swiping an agenda item right will open the deadline picker</string>
     <string name="settings_agenda_swipe_right_done">Swiping an agenda item right will mark it done</string>
+    <string name="settings_agenda_swipe_left_clock">Swiping an agenda item left will clock in on it, or out when its clock is running</string>
+    <string name="settings_agenda_swipe_right_clock">Swiping an agenda item right will clock in on it, or out when its clock is running</string>
     <string name="settings_agenda_deadline_warning">Deadline warning</string>
     <!-- "Due soon" and "Today" name Agenda sections; -3d is org syntax, keep it as is. -->
     <string name="settings_agenda_deadline_warning_hint">Days before a deadline that it shows under Due soon on Today. A warning on the deadline itself, like -3d, wins. 0 turns this off.</string>
@@ -515,4 +529,42 @@
     <!-- What's New dialog (ui/screens/WhatsNewDialog.kt): heading for changes not yet in a release.
          The dialog title reuses settings_page_whats_new_title. -->
     <string name="whats_new_latest_changes">Latest changes</string>
+
+    <!-- Settings › Clocking. Section headers are shown in capitals; write them in normal case. -->
+    <string name="settings_clocking_section_states">Clocking in and out</string>
+    <string name="settings_clocking_section_running">Running clock</string>
+    <!-- Settings › Clocking. The two state pickers list the TODO keywords set in
+         Settings › Notes; those keywords are org syntax and never translated. -->
+    <string name="settings_clock_in_state">State while clocked in</string>
+    <string name="settings_clock_in_state_desc">A heading switches to this state when you clock in on it</string>
+    <string name="settings_clock_out_state">State after clocking out</string>
+    <string name="settings_clock_out_state_desc">A heading switches to this state when you clock out of it</string>
+    <!-- First choice in both state pickers: leave the heading's state as it is. -->
+    <string name="settings_clock_state_unchanged">Unchanged</string>
+    <string name="settings_clock_out_when_done">Clock out when marked done</string>
+    <string name="settings_clock_out_when_done_desc">Marking a heading done stops a clock running on it</string>
+    <!-- "0:00" is a clock duration in hours:minutes. -->
+    <string name="settings_discard_zero_clocks">Discard 0:00 clocks</string>
+    <string name="settings_discard_zero_clocks_desc">A clock stopped in the same minute it started is deleted instead of logged</string>
+    <string name="settings_clock_notification">Clock notification</string>
+    <string name="settings_clock_notification_desc">Shows the running clock, with Clock out and Cancel, in the notification shade</string>
+    <!-- "Notebooks" is the app's main screen listing the user's .org files. -->
+    <!-- Settings › Clocking dropdown: where the running clock's card shows. -->
+    <string name="settings_clock_card_placement">Show running clock</string>
+    <string name="settings_clock_card_placement_desc">A card with the running clock, on Notebooks, in the sidebar, or both</string>
+    <!-- Settings › Clocking row, Android 16+ only. "Live Updates" is Android's name for promoted notifications (status-bar chip). -->
+    <string name="settings_clock_live_updates">Live Updates</string>
+    <string name="settings_clock_live_updates_desc">Shows the running clock as a timer in the status bar</string>
+    <string name="settings_clock_live_updates_off">Off. Turn on to show the running clock as a timer in the status bar</string>
+    <!-- Trailing status on the Live Updates row while they're on; tapping still opens the system page. -->
+    <string name="settings_clock_live_updates_on">On</string>
+    <string name="settings_clock_live_updates_turn_on">Turn on</string>
+    <!-- Choice of settings_clock_card_placement: the card shows nowhere. -->
+    <string name="settings_clock_card_placement_none">None</string>
+    <!-- Choice of settings_clock_card_placement: a banner at the top of Notebooks only. -->
+    <string name="settings_clock_card_placement_notebooks">Notebooks</string>
+    <!-- Choice of settings_clock_card_placement: the navigation drawer's card only. -->
+    <string name="settings_clock_card_placement_sidebar">Sidebar</string>
+    <!-- Choice of settings_clock_card_placement: Notebooks banner and sidebar card. -->
+    <string name="settings_clock_card_placement_both">Both</string>
 </resources>

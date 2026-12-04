@@ -1,8 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Pre-API-26 fallback: <adaptive-icon> needs API 26+, so devices below that
-     get a static composite of the same background+foreground art instead
-     (light theme, matching AppIconManager's other pre-26/disabled defaults). -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/ic_launcher_background" />
-    <item android:drawable="@drawable/ic_launcher_foreground" />
-</layer-list>
+     get a self-contained 48dp vector with legacy launcher padding, a rounded
+     tile (matching BrandMark's 0.27 corner fraction), and the 5-spoke mark
+     cropped/scaled from the 72dp adaptive viewport into the 40dp tile. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#F1E1DD"
+        android:pathData="M14.8,4 H33.2 A10.8,10.8 0 0 1 44,14.8 V33.2 A10.8,10.8 0 0 1 33.2,44 H14.8 A10.8,10.8 0 0 1 4,33.2 V14.8 A10.8,10.8 0 0 1 14.8,4 Z" />
+    <group android:rotation="36" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#C06A6E"
+            android:pathData="M21.67,24 A2.33,2.33 0 0 1 26.33,24 L26.33,32.33 A2.33,2.33 0 0 1 21.67,32.33 Z" />
+    </group>
+    <group android:rotation="108" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#C06A6E"
+            android:pathData="M21.67,24 A2.33,2.33 0 0 1 26.33,24 L26.33,32.33 A2.33,2.33 0 0 1 21.67,32.33 Z" />
+    </group>
+    <group android:rotation="180" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#C06A6E"
+            android:pathData="M21.67,24 A2.33,2.33 0 0 1 26.33,24 L26.33,32.33 A2.33,2.33 0 0 1 21.67,32.33 Z" />
+    </group>
+    <group android:rotation="252" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#C06A6E"
+            android:pathData="M21.67,24 A2.33,2.33 0 0 1 26.33,24 L26.33,32.33 A2.33,2.33 0 0 1 21.67,32.33 Z" />
+    </group>
+    <group android:rotation="324" android:pivotX="24" android:pivotY="24">
+        <path
+            android:fillColor="#C06A6E"
+            android:pathData="M21.67,24 A2.33,2.33 0 0 1 26.33,24 L26.33,32.33 A2.33,2.33 0 0 1 21.67,32.33 Z" />
+    </group>
+</vector>

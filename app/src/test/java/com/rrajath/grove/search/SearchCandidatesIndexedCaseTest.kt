@@ -58,4 +58,23 @@ class SearchCandidatesIndexedCaseTest {
             db.close()
         }
     }
+
+    @Test
+    fun `titleOnly candidates exclude body-only matches`() = runTest {
+        val bodyStore = FakeFileStore(
+            mapOf(
+                "Food.org" to "* Ramen places\nshoyu\n* Sushi\ntry the ramen here\n",
+            ),
+        )
+        val db = InMemoryGroveDatabase.create(queryCoroutineContext = StandardTestDispatcher(testScheduler))
+        try {
+            TestVaultSeeder.index(db, bodyStore)
+            advanceUntilIdle()
+            val query = QueryParser.parse("ramen")
+            assertEquals(listOf("Ramen places", "Sushi"), loadSearchCandidates(db, query).map { it.title }.sorted())
+            assertEquals(listOf("Ramen places"), loadSearchCandidates(db, query, titleOnly = true).map { it.title })
+        } finally {
+            db.close()
+        }
+    }
 }

@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.R
+import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.runningClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.GroveDatabase
@@ -10,17 +14,22 @@ import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -80,6 +89,10 @@ class AgendaViewModelIntegrationTest {
         SCHEDULED: ${orgDate(inTwentyDays)}
     """.trimIndent() + "\n"
 
+    /** The title of the heading at [line] of [file] on disk, as an index row would carry it. */
+    private suspend fun titleAt(file: String, line: Int): String =
+        OrgParser.parse(store.read(file)).headlines.first { it.lineIndex == line }.title
+
     /** Line index of the first headline whose title starts with [prefix], in [store]'s [file]. */
     private suspend fun headlineLine(file: String, prefix: String): Int {
         val doc = com.rrajath.grove.org.OrgParser.parse(store.read(file))
@@ -114,6 +127,9 @@ class AgendaViewModelIntegrationTest {
             vaultFlow = vaultFlow,
             sync = sync,
             dispatchers = mainDispatcherRule.appDispatchers,
+            clockService = TestClockService.create(
+                vaultFlow, db, store, settingsRepository, CoroutineScope(mainDispatcherRule.dispatcher),
+            ),
         )
     }
 
@@ -133,9 +149,11 @@ class AgendaViewModelIntegrationTest {
 
         val overdueTitles = vm.state.value.overdue.map { it.title }
         assertEquals(listOf("Renew the domain"), overdueTitles)
-        val todayTitles = vm.state.value.groups.flatMap { it.rows }.map { it.title }
-        assertTrue("expected 'Clean out the garage' carried onto today, was $todayTitles",
-            todayTitles.contains("Clean out the garage"))
+        val carried = vm.state.value.groups.single { it.key == AgendaViewModel.CARRIED_OVER_KEY }
+        assertEquals(listOf("Clean out the garage"), carried.rows.map { it.title })
+        assertEquals(AgendaViewModel.CARRIED_OVER_KEY, vm.state.value.groups.last().key)
+        assertTrue(vm.state.value.groups.filter { it.key != AgendaViewModel.CARRIED_OVER_KEY }
+            .flatMap { it.rows }.none { it.title == "Clean out the garage" })
         assertEquals(1, vm.state.value.todayCount)
         // The undated heading is excluded by the plannedNotes SQL narrowing.
         val everyTitle = (vm.state.value.overdue + vm.state.value.groups.flatMap { it.rows })
@@ -151,7 +169,7 @@ class AgendaViewModelIntegrationTest {
         advanceUntilIdle()
 
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceUntilIdle()
 
         val updated = store.read("agenda.org")
@@ -176,7 +194,7 @@ class AgendaViewModelIntegrationTest {
 
         val before = store.read("events.org")
         val line = headlineLine("events.org", "Team offsite")
-        vm.markDone("events.org", line)
+        vm.markDone("events.org", line, titleAt("events.org", line))
         advanceUntilIdle()
 
         assertEquals("an event has nothing to complete", before, store.read("events.org"))
@@ -199,7 +217,7 @@ class AgendaViewModelIntegrationTest {
 
         val before = store.read("events.org")
         val line = headlineLine("events.org", "Dentist appointment")
-        vm.markDone("events.org", line)
+        vm.markDone("events.org", line, titleAt("events.org", line))
         advanceUntilIdle()
 
         assertEquals("no keyword means nothing to complete", before, store.read("events.org"))
@@ -374,7 +392,7 @@ class AgendaViewModelIntegrationTest {
         advanceUntilIdle()
 
         val line = headlineLine("agenda.org", "Renew the domain")
-        vm.setPlanningDates("agenda.org", line, OrgTimestamp(inThreeDays), null, emptyList())
+        vm.setPlanningDates("agenda.org", line, titleAt("agenda.org", line), OrgTimestamp(inThreeDays), null, emptyList())
         advanceUntilIdle()
 
         assertTrue(store.read("agenda.org").contains("SCHEDULED: <$inThreeDays"))
@@ -390,7 +408,7 @@ class AgendaViewModelIntegrationTest {
         val before = store.read("agenda.org")
 
         val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
-        vm.markDone(row.fileName, row.lineIndex)
+        vm.markDone(row.fileName, row.lineIndex, row.title)
         advanceUntilIdle()
         assertFalse(store.read("agenda.org") == before)
 
@@ -447,5 +465,239 @@ class AgendaViewModelIntegrationTest {
         assertEquals(1, previews.size)
         assertEquals(PlanningKind.SCHEDULED, previews.single().previewKind)
         assertTrue(vm.state.value.groups.none { it.key == AgendaViewModel.DUE_SOON_KEY })
+    }
+
+    @Test
+    fun `clocking in on a row while another clock runs asks to switch, and confirming does`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val renew = headlineLine("agenda.org", "Renew the domain")
+        val garage = headlineLine("agenda.org", "Clean out the garage")
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        advanceUntilIdle()
+        assertNull("nothing else ran, so no dialog", vm.clockActions.dialog.value)
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Clean out the garage"), "Clean out the garage")
+        advanceUntilIdle()
+        val ask = vm.clockActions.dialog.value as com.rrajath.grove.ui.clock.ClockDialog.Switch
+        assertEquals("Renew the domain", ask.current.title)
+        assertEquals("Clean out the garage", ask.targetTitle)
+
+        vm.clockActions.confirmSwitch()
+        advanceUntilIdle()
+        val doc = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org"))
+        assertNull(doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
+        assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Clean out the garage" }))
+        assertTrue(garage >= 0)
+    }
+
+    /**
+     * M5 cold start: right after a process start, [com.rrajath.grove.clock.ClockService.running]
+     * still holds its `emptyList()` seed until Room first emits. The toggle used to
+     * decide in-vs-out from that seed, so swiping the running task clocked it in
+     * again (a no-op) instead of out.
+     */
+    @Test
+    fun `cold start toggling the running row clocks out before the running flow emits`() = runTest {
+        store.write("agenda.org", vaultText.replace(
+            "* TODO Renew the domain\n",
+            "* TODO Renew the domain\n:LOGBOOK:\nCLOCK: [2026-11-30 Mon 08:30]\n:END:\n",
+        ))
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        settingsRepository.settings.first()
+        // A scope nothing advances: its `running` stays on the cold-start seed.
+        val coldScope = CoroutineScope(kotlinx.coroutines.test.StandardTestDispatcher())
+        val cold = TestClockService.create(vaultFlow, db, store, settingsRepository, coldScope)
+        assertTrue("precondition: running still seeded empty", cold.running.value.isEmpty())
+        val vm = AgendaViewModel(
+            settingsRepository = settingsRepository,
+            keywordsFlow = keywords,
+            database = db,
+            vaultFlow = vaultFlow,
+            sync = sync,
+            dispatchers = mainDispatcherRule.appDispatchers,
+            clockService = cold,
+        )
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Renew the domain"), "Renew the domain")
+        advanceTimeBy(1000)
+
+        val doc = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org"))
+        assertNull("clocked out on disk", doc.runningClock(doc.headlines.first { it.title == "Renew the domain" }))
+        assertTrue(store.read("agenda.org").contains("CLOCK: [2026-11-30 Mon 08:30]--"))
+        coldScope.cancel()
+    }
+
+    @Test
+    fun `toggling a row with nothing running clocks in, and toggling it again clocks out`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val renew = headlineLine("agenda.org", "Renew the domain")
+        suspend fun renewClock() = com.rrajath.grove.org.OrgParser.parse(store.read("agenda.org")).let { doc ->
+            doc.runningClock(doc.headlines.first { it.title == "Renew the domain" })
+        }
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        // Not advanceUntilIdle: that would also run the snack's auto-dismiss delay.
+        advanceTimeBy(1000)
+        assertNotNull("clocked in on disk", renewClock())
+        assertEquals(
+            com.rrajath.grove.ui.util.UiText.res(com.rrajath.grove.R.string.clock_snack_clocked_in),
+            vm.snack.value?.message,
+        )
+
+        vm.toggleClock("agenda.org", renew, "Renew the domain")
+        advanceUntilIdle()
+        assertNull("the running row's toggle clocks out", renewClock())
+        assertNull("clocking out never asks to switch", vm.clockActions.dialog.value)
+    }
+
+    @Test
+    fun `keeping the current clock in the switch dialog changes nothing`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Renew the domain"), "Renew the domain")
+        advanceUntilIdle()
+        val before = store.read("agenda.org")
+
+        vm.toggleClock("agenda.org", headlineLine("agenda.org", "Clean out the garage"), "Clean out the garage")
+        advanceUntilIdle()
+        assertNotNull(vm.clockActions.dialog.value)
+        vm.clockActions.dismiss()
+        advanceUntilIdle()
+
+        assertNull(vm.clockActions.dialog.value)
+        assertEquals("the file is untouched", before, store.read("agenda.org"))
+    }
+
+    @Test
+    fun `toggling a row whose heading is gone shows the changed-on-disk snack and writes nothing`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val before = store.read("agenda.org")
+
+        vm.toggleClock("agenda.org", 999, "Vanished heading")
+        advanceTimeBy(1000)
+
+        assertEquals(before, store.read("agenda.org"))
+        assertEquals(
+            com.rrajath.grove.ui.util.UiText.res(com.rrajath.grove.R.string.clock_toast_changed_on_disk),
+            vm.snack.value?.message,
+        )
+    }
+
+    @Test
+    fun `markDone after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        store.delete(row.fileName)
+
+        vm.markDone(row.fileName, row.lineIndex, row.title)
+        advanceTimeBy(1000)
+
+        assertFalse(store.exists(row.fileName))
+    }
+
+    @Test
+    fun `undo refuses when the file changed since markDone`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        vm.markDone(row.fileName, row.lineIndex, row.title)
+        advanceTimeBy(1000)
+
+        val changed = store.read("agenda.org") + "* Added by sync\n"
+        store.write("agenda.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("agenda.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
+    }
+
+    // ---- rows drawn from an index that lags the file (M3) ----
+
+    @Test
+    fun `a row drawn before a sync moved its heading marks that heading, not the one now on its line`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        // A sync adds a heading above it; the index (and so the row) isn't refreshed yet.
+        store.write("agenda.org", store.read("agenda.org").replace("* TODO Renew", "* TODO Synced from the laptop\n* TODO Renew"))
+
+        vm.markDone(row.fileName, row.lineIndex, row.title)
+        advanceTimeBy(1000)
+
+        val doc = OrgParser.parse(store.read("agenda.org"))
+        assertEquals("TODO", doc.headlines.single { it.title == "Synced from the laptop" }.keyword)
+        assertEquals("DONE", doc.headlines.single { it.title == "Renew the domain" }.keyword)
+        assertTrue(vm.snack.value!!.undoable)
+    }
+
+    @Test
+    fun `a row whose heading was renamed by a sync writes nothing and refreshes the index`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val row = vm.state.value.overdue.single { it.title == "Renew the domain" }
+        val synced = store.read("agenda.org")
+            .replace("* TODO Renew the domain", "* TODO Synced from the laptop\n* TODO Renew the domain and DNS")
+        store.write("agenda.org", synced)
+
+        vm.addNote(row.fileName, row.lineIndex, row.title, "Called the registrar")
+        advanceTimeBy(1000)
+
+        assertEquals(synced, store.read("agenda.org"))
+        assertEquals(UiText.res(R.string.row_changed_not_applied), vm.snack.value?.message)
+        assertFalse("nothing to undo, so no UNDO", vm.snack.value!!.undoable)
+        assertTrue(sync.reindexCalls.any { it.fileName == "agenda.org" && it.text == synced })
+    }
+
+    @Test
+    fun `changing uiDateLocale updates agenda header immediately without touching org file locale`() = runTest {
+        val savedLocale = java.util.Locale.getDefault()
+        val savedOrg = com.rrajath.grove.org.DateLocales.orgOverride
+        val savedUi = com.rrajath.grove.org.DateLocales.uiOverride
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            com.rrajath.grove.org.DateLocales.orgOverride = null
+            com.rrajath.grove.org.DateLocales.uiOverride = null
+            TestVaultSeeder.index(db, store)
+            advanceUntilIdle()
+            val vm = agenda()
+            advanceUntilIdle()
+
+            val germanDay = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.GERMANY)
+            val englishDay = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            assertEquals(germanDay, vm.state.value.headerDay)
+
+            settingsRepository.setUiDateLocale(com.rrajath.grove.settings.DateLocalePreference.ENGLISH)
+            advanceUntilIdle()
+            assertEquals(englishDay, vm.state.value.headerDay)
+            // .org file locale stayed on phone's locale (German).
+            assertEquals(java.util.Locale.GERMANY, com.rrajath.grove.org.orgLocale())
+        } finally {
+            com.rrajath.grove.org.DateLocales.orgOverride = savedOrg
+            com.rrajath.grove.org.DateLocales.uiOverride = savedUi
+            java.util.Locale.setDefault(savedLocale)
+        }
     }
 }

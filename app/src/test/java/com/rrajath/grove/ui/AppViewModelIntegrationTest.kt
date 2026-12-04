@@ -3,7 +3,12 @@ package com.rrajath.grove.ui
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.R
 import com.rrajath.grove.capture.ShareIntake
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.util.UiText
+import java.time.LocalDateTime
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.FavoriteNote
@@ -19,6 +24,7 @@ import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.OrgFixtures
+import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
@@ -35,6 +41,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -70,7 +78,8 @@ class AppViewModelIntegrationTest {
     private val searchRepository = SearchRepository(app)
     private val favoritesRepository = FavoritesRepository(app)
     private val pendingShare = MutableStateFlow<SharedPayload?>(null)
-    private val vaultFlow = MutableStateFlow<Vault?>(Vault(FakeFileStore(OrgFixtures.all)))
+    private val store = FakeFileStore(OrgFixtures.all)
+    private val vaultFlow = MutableStateFlow<Vault?>(Vault(store))
 
     private val liveVms = mutableListOf<AppViewModel>()
 
@@ -116,6 +125,7 @@ class AppViewModelIntegrationTest {
             findAutoBackup = findAutoBackup,
             flushAutoBackup = { force -> flushes += force },
             repairAutoBackup = {},
+            clockService = TestClockService.create(vaultFlow, db, store, settingsRepository, repoScope),
         ).also { liveVms += it }
     }
 
@@ -180,9 +190,9 @@ class AppViewModelIntegrationTest {
         Shadows.shadowOf(app.contentResolver).registerInputStream(uri, json.byteInputStream())
 
         vm.importSettings(uri)
-        settleUntil { settingsRepository.settings.first().shareTargetFile == "imported-target.org" }
+        settleUntil { settingsRepository.current().shareTargetFile == "imported-target.org" }
 
-        assertEquals("imported-target.org", settingsRepository.settings.first().shareTargetFile)
+        assertEquals("imported-target.org", settingsRepository.current().shareTargetFile)
         assertTrue("precondition: value actually changed", before != "imported-target.org")
     }
 
@@ -457,7 +467,6 @@ class AppViewModelIntegrationTest {
     @Test
     fun `consumeSharedContent routes the pending share once and clears it`() = runTest {
         settingsRepository.setVaultTreeUri("content://vault/tree")
-        settleUntil { settingsRepository.settings.first().vaultTreeUri != null }
         val vm = appVm()
         pendingShare.value = SharedPayload(text = "Shared while open")
 
@@ -473,5 +482,106 @@ class AppViewModelIntegrationTest {
         vm.consumeSharedContent()
         advanceUntilIdle()
         assertEquals(1, sync.reindexCalls.size)
+    }
+
+    private val clockText = "* TODO Write\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 10:00]\n:END:\n"
+    private val clock = RunningClock(ClockId("clock.org", LocalDateTime.parse("2026-10-30T10:00")), 0, "Write", "TODO")
+
+    private suspend fun clockFile(): String? = vaultFlow.value?.open("clock.org")?.text
+
+    /**
+     * [settleUntil] without moving virtual time, so the clock snack's 4.2 s
+     * auto-dismiss (which also drops its Undo) doesn't run under the test.
+     */
+    private suspend fun TestScope.settleNow(timeoutMs: Long = 5_000, condition: suspend () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            testScheduler.runCurrent()
+            if (condition()) return
+            @Suppress("BlockingMethodInNonBlockingContext")
+            Thread.sleep(20)
+        }
+        throw AssertionError("condition not met within ${timeoutMs}ms")
+    }
+
+    @Test
+    fun `sidebar clock out closes the clock, then Undo puts it back`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.clockOut(clock)
+        settleNow { vm.clockSnack.value != null }
+        assertTrue(clockFile()!!.contains("CLOCK: [2026-10-30 Fri 10:00]--["))
+
+        vm.undoClock()
+        settleNow { clockFile() == clockText }
+        assertNull(vm.clockSnack.value)
+    }
+
+    @Test
+    fun `sidebar cancel drops the clock and says so`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.cancelClock(clock)
+        settleNow { vm.clockSnack.value != null }
+        assertEquals(UiText.res(R.string.clock_snack_canceled), vm.clockSnack.value!!.message)
+        assertFalse(clockFile()!!.contains("CLOCK:"))
+    }
+
+    @Test
+    fun `clock Undo writes nothing once the file changed again`() = runTest(mainDispatcherRule.dispatcher) {
+        vaultFlow.value!!.save("clock.org", clockText)
+        val vm = appVm()
+        vm.cancelClock(clock)
+        settleNow { vm.clockSnack.value != null }
+        val edited = clockFile()!! + "* Later\n"
+        vaultFlow.value!!.save("clock.org", edited)
+
+        vm.undoClock()
+        settleNow { vm.clockSnack.value != null }
+        assertEquals(UiText.res(R.string.clock_toast_changed_on_disk), vm.clockSnack.value!!.message)
+        assertEquals(edited, clockFile())
+    }
+
+    @Test
+    fun `liveClock fills closedMinutes once vaultFlow becomes ready after cold start`() = runTest(mainDispatcherRule.dispatcher) {
+        val vault = vaultFlow.value!!
+        val withPrior = "* TODO Task\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 10:00]\nCLOCK: [2026-10-29 Thu 09:00]--[2026-10-29 Thu 09:45] =>  0:45\n:END:\n"
+        vault.save("clock.org", withPrior)
+        db.indexDao().replaceNotebook(
+            com.rrajath.grove.data.NotebookEntity("clock.org", "rev", 1, 0L, conflictFileName = null),
+            listOf(
+                com.rrajath.grove.data.NoteEntity(
+                    fileName = "clock.org",
+                    lineIndex = 0,
+                    level = 1,
+                    title = "Task",
+                    keyword = "TODO",
+                    priority = null,
+                    tags = "",
+                    inheritedTags = "",
+                    scheduled = null,
+                    deadline = null,
+                    closed = null,
+                    activeTimestamps = null,
+                    orgId = null,
+                    customId = null,
+                    createdAt = null,
+                    body = "",
+                    isDone = false,
+                    lastModified = 0L,
+                    clockStart = "2026-10-30T10:00",
+                    clockedMinutes = 45,
+                ),
+            ),
+        )
+        // Simulate cold start: Room emits the running clock before vaultFlow is populated.
+        vaultFlow.value = null
+        val vm = appVm()
+        settleNow { vm.liveClock.value != null }
+        assertNull(vm.liveClock.value!!.closedMinutes)
+
+        vaultFlow.value = vault
+        settleNow { vm.liveClock.value?.closedMinutes == 45 }
+        assertEquals(45, vm.liveClock.value!!.closedMinutes)
     }
 }

@@ -1,5 +1,14 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.clock.ClockId
+import com.rrajath.grove.clock.ClockResult
+import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.ui.clock.ClockAction
+import com.rrajath.grove.ui.clock.ClockActions
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -41,6 +50,7 @@ import com.rrajath.grove.ui.vault.allFolderDirs
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -73,7 +83,78 @@ class CaptureViewModel(
     private val dispatchers: AppDispatchers,
     /** A fresh vault-unique `:ID:` ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend () -> String = { com.rrajath.grove.org.newOrgId() },
+    /** Clocking in the draft; null leaves Capture without clock actions. */
+    private val clockService: ClockService? = null,
 ) : ViewModel() {
+
+    // --- clocking (draft only) ---
+
+    /** The switch and resolve dialogs a clock-in from the draft waits on; shown by `ClockDialogsHost`. */
+    val clockActions = ClockActions()
+
+    private val _clockMessages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+
+    /** What to tell the user after a clock action on the draft, shown as a toast. */
+    val clockMessages: SharedFlow<UiText> = _clockMessages
+
+    /** Whether Capture offers clock actions at all. */
+    val clocking: Boolean get() = clockService != null
+
+    /**
+     * Clock in on the draft's heading, in the draft only: it's written when the
+     * capture is. A clock running anywhere in the vault is closed on disk once
+     * the switch (or resolve) dialog is answered. [draft] reads the field now;
+     * [replace] swaps its text for the result when it still reads `from`.
+     */
+    fun clockInDraft(
+        draft: () -> OrgDocument,
+        replace: (from: String, to: String) -> Boolean,
+        fixes: Map<ClockId, ClockFix> = emptyMap(),
+        switchConfirmed: Boolean = false,
+    ) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val doc = draft()
+            val h = doc.headlines.firstOrNull() ?: return@launch
+            val result = service.clockInBuffer(null, doc, h.lineIndex, fixes, switchConfirmed)
+            if (clockActions.offer(result, h.title) { f, confirmed -> clockInDraft(draft, replace, f, confirmed) }) return@launch
+            finishDraftClock(doc.text, result, ClockAction.IN, replace)
+        }
+    }
+
+    /** Clock out the draft heading's running clock, in the draft only. */
+    fun clockOutDraft(draft: () -> OrgDocument, replace: (from: String, to: String) -> Boolean) {
+        val service = clockService ?: return
+        viewModelScope.launch {
+            val doc = draft()
+            val h = doc.headlines.firstOrNull() ?: return@launch
+            val start = doc.runningClock(h)?.start ?: return@launch
+            val text = service.clockOutBuffer(doc, h.lineIndex)
+            val minutes = ClockActions.loggedMinutes(text, doc.keywords, start)
+            finishDraftClock(doc.text, ClockActions.bufferResult(text), ClockAction.OUT, replace, minutes)
+        }
+    }
+
+    /** Cancel the draft heading's running clock, in the draft only. */
+    fun cancelClockDraft(draft: () -> OrgDocument, replace: (from: String, to: String) -> Boolean) {
+        val service = clockService ?: return
+        val doc = draft()
+        val h = doc.headlines.firstOrNull() ?: return
+        finishDraftClock(doc.text, ClockActions.bufferResult(service.cancelBuffer(doc, h.lineIndex)), ClockAction.CANCEL, replace)
+    }
+
+    private fun finishDraftClock(
+        from: String,
+        result: ClockResult,
+        action: ClockAction,
+        replace: (from: String, to: String) -> Boolean,
+        minutes: Int? = null,
+    ) {
+        val buffer = (result as? ClockResult.Done)?.buffer
+        val applied = buffer == null || buffer == from || replace(from, buffer)
+        val message = if (applied) ClockActions.message(action, result, minutes) else ClockActions.message(action, ClockResult.NotFound)
+        message?.let { _clockMessages.tryEmit(it) }
+    }
 
     val templates: StateFlow<List<CaptureTemplate>> = templatesRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -124,13 +205,18 @@ class CaptureViewModel(
         database.headingOutlines.snapshot().autoLinkIndex()
 
     // Property-key suggestions: how often the vault uses each drawer key, loaded
-    // once when an editor opens (cached vault-wide in HeadingOutlineCache, so this
-    // is a map lookup unless the index changed). Not settings-gated.
+    // when a property key is first typed (rememberPropertyKeySuggestions), not on
+    // open. Cached vault-wide in HeadingOutlineCache, so a reload is a map lookup
+    // unless the index changed. Not settings-gated.
     private val _propertyKeyCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
     val propertyKeyCounts: StateFlow<Map<String, Int>> = _propertyKeyCounts
+    private var propertyKeyCountsJob: Job? = null
 
     fun loadPropertyKeyCounts() {
-        viewModelScope.launch { _propertyKeyCounts.value = database.headingOutlines.propertyKeyCounts() }
+        if (propertyKeyCountsJob?.isActive == true) return
+        propertyKeyCountsJob = viewModelScope.launch {
+            _propertyKeyCounts.value = database.headingOutlines.propertyKeyCounts()
+        }
     }
 
     // Selection-triggered roam-node suggestions inside a Roam-kind capture
@@ -231,10 +317,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
-                    ?: return@withLock
-                val newText = CaptureInserter.removeInsertion(text, prev)
-                vault.save(template.targetFile, newText)
+                val newText = vault.withWriteLock {
+                    val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
+                        ?: return@withLock
+                    CaptureInserter.removeInsertion(text, prev).also { vault.save(template.targetFile, it) }
+                }
                 sync.requestReindex(template.targetFile, newText, "capture discarded")
             }
         }
@@ -249,9 +336,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val newText = withContext(dispatchers.default) {
-                    val text = vault.open(path)?.text ?: return@withContext null
-                    withoutFileId(text, id)?.also { vault.save(path, it) }
+                val newText = vault.withWriteLock {
+                    withContext(dispatchers.default) {
+                        val text = vault.open(path)?.text ?: return@withContext null
+                        withoutFileId(text, id)?.also { vault.save(path, it) }
+                    }
                 } ?: return@withLock
                 sync.requestReindex(path, newText, "capture discarded")
             }
@@ -267,13 +356,15 @@ class CaptureViewModel(
      */
     suspend fun addFileId(path: String, id: String): Boolean = writeMutex.withLock {
         val vault = vaultFlow.value ?: return@withLock false
-        val saved = withContext(dispatchers.default) {
-            val text = vault.open(path)?.text ?: return@withContext null
-            val doc = OrgParser.parse(text)
-            if (doc.fileOwner().id != null) return@withContext text to text
-            val newText = OrgMutations.upsertFileProperty(doc, "ID", id)
-            vault.save(path, newText)
-            text to newText
+        val saved = vault.withWriteLock {
+            withContext(dispatchers.default) {
+                val text = vault.open(path)?.text ?: return@withContext null
+                val doc = OrgParser.parse(text)
+                if (doc.fileOwner().id != null) return@withContext text to text
+                val newText = OrgMutations.upsertFileProperty(doc, "ID", id)
+                vault.save(path, newText)
+                text to newText
+            }
         } ?: return@withLock false
         val (old, new) = saved
         if (old != new) {
@@ -321,17 +412,19 @@ class CaptureViewModel(
     suspend fun markAttachHeading(path: String, owner: AttachOwner.Heading, id: String?, tag: String): DiskHeadingMarks? =
         writeMutex.withLock {
             val vault = vaultFlow.value ?: return@withLock null
-            val saved = withContext(dispatchers.default) {
-                val text = vault.open(path)?.text ?: return@withContext null
-                val doc = OrgParser.parse(text)
-                val found = relocateOwner(doc, owner) as? AttachOwner.Heading ?: return@withContext null
-                val h = doc.headlines.first { it.lineIndex == found.lineIndex }
-                val addId = id.takeIf { found.id == null }
-                val withId = addId?.let { OrgMutations.upsertProperty(doc, h, "ID", it) } ?: text
-                val withTag = withAttachTag(withId, found.lineIndex, tag)
-                val newText = withTag ?: withId
-                if (newText != text) vault.save(path, newText)
-                Triple(text, newText, DiskHeadingMarks(addId, tag.trim().takeIf { withTag != null }))
+            val saved = vault.withWriteLock {
+                withContext(dispatchers.default) {
+                    val text = vault.open(path)?.text ?: return@withContext null
+                    val doc = OrgParser.parse(text)
+                    val found = relocateOwner(doc, owner) as? AttachOwner.Heading ?: return@withContext null
+                    val h = doc.headlines.first { it.lineIndex == found.lineIndex }
+                    val addId = id.takeIf { found.id == null }
+                    val withId = addId?.let { OrgMutations.upsertProperty(doc, h, "ID", it) } ?: text
+                    val withTag = withAttachTag(withId, found.lineIndex, tag)
+                    val newText = withTag ?: withId
+                    if (newText != text) vault.save(path, newText)
+                    Triple(text, newText, DiskHeadingMarks(addId, tag.trim().takeIf { withTag != null }))
+                }
             } ?: return@withLock null
             val (old, new, marks) = saved
             if (old != new) {
@@ -346,9 +439,11 @@ class CaptureViewModel(
         viewModelScope.launch {
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
-                val newText = withContext(dispatchers.default) {
-                    val text = vault.open(path)?.text ?: return@withContext null
-                    withoutHeadingMarks(text, added)?.also { vault.save(path, it) }
+                val newText = vault.withWriteLock {
+                    withContext(dispatchers.default) {
+                        val text = vault.open(path)?.text ?: return@withContext null
+                        withoutHeadingMarks(text, added)?.also { vault.save(path, it) }
+                    }
                 } ?: return@withLock
                 sync.requestReindex(path, newText, "capture discarded")
             }
@@ -361,10 +456,13 @@ class CaptureViewModel(
      */
     suspend fun renameLinksAfterMove(path: String, outcome: AttachMoveOutcome) = writeMutex.withLock {
         val vault = vaultFlow.value ?: return@withLock
-        val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock
-        val newText = applyMoveOutcomeText(doc, outcome).text
-        if (newText == doc.text) return@withLock
-        vault.save(path, newText)
+        val newText = vault.withWriteLock {
+            val doc = withContext(dispatchers.default) { vault.open(path) } ?: return@withLock
+            val newText = applyMoveOutcomeText(doc, outcome).text
+            if (newText == doc.text) return@withLock
+            vault.save(path, newText)
+            newText
+        }
         sync.requestReindex(path, newText, "attachment renamed")
     }
 
@@ -394,7 +492,9 @@ class CaptureViewModel(
         // over the whole document. The idle autosave fires while the user is
         // still typing, so this stays off the main thread: a parse stall there
         // desynchronizes the IME from the text field and swallows keystrokes.
-        val result = withContext(dispatchers.default) {
+        // The vault lock spans read to save, so a reminder, widget, clock or
+        // Agenda write to the same file can't land in between and be dropped.
+        val result = vault.withWriteLock { withContext(dispatchers.default) {
             if (vault.open(template.targetFile) == null) {
                 vault.createNotebook(template.targetFile)
             }
@@ -409,9 +509,8 @@ class CaptureViewModel(
                 entry = entryText,
                 today = LocalDate.from(context.now),
                 bodyOnly = bodyOnly,
-            )
-        }
-        vault.save(template.targetFile, result.newText)
+            ).also { vault.save(template.targetFile, it.newText) }
+        } }
         draftInsertion = result
         return template.targetFile to result.newText
     }
@@ -488,16 +587,17 @@ class CaptureViewModel(
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
                 if (prev.ownedNewFile) {
-                    if (withContext(dispatchers.default) { vault.deleteNotebook(resolvedPath) }) {
+                    if (vault.withWriteLock { withContext(dispatchers.default) { vault.deleteNotebook(resolvedPath) } }) {
                         database.indexDao().removeNotebook(resolvedPath)
                     }
                     sync.requestSync("capture discarded")
                 } else {
                     val insertion = prev.insertion ?: return@withLock
-                    val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
-                        ?: return@withLock
-                    val newText = CaptureInserter.removeInsertion(text, insertion)
-                    vault.save(resolvedPath, newText)
+                    val newText = vault.withWriteLock {
+                        val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
+                            ?: return@withLock
+                        CaptureInserter.removeInsertion(text, insertion).also { vault.save(resolvedPath, it) }
+                    }
                     sync.requestReindex(resolvedPath, newText, "capture discarded")
                 }
             }
@@ -515,7 +615,7 @@ class CaptureViewModel(
         }
         val vault = vaultFlow.filterNotNull().first()
         val prev = roamDraft
-        val result = withContext(dispatchers.default) {
+        val result = vault.withWriteLock { withContext(dispatchers.default) {
             if (prev != null && prev.path == resolvedPath && prev.ownedNewFile) {
                 // Still the same file this session created; it's ours alone,
                 // so the freshest draft simply replaces its whole content.
@@ -542,7 +642,7 @@ class CaptureViewModel(
                 vault.save(resolvedPath, insertion.newText)
                 RoamDraft(resolvedPath, insertion, ownedNewFile = false)
             }
-        }
+        } }
         roamDraft = result
         val savedText = result.insertion?.newText ?: RoamFileId.withFileId(fullDraftText, context.id)
         return resolvedPath to savedText
@@ -619,6 +719,7 @@ class CaptureViewModel(
                     app.settingsRepository,
                     app.dispatchers,
                     app.orgIdAllocator::next,
+                    app.clockService,
                 ) as T
             }
         }

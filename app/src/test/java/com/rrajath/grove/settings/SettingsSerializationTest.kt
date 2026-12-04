@@ -2,7 +2,9 @@ package com.rrajath.grove.settings
 
 import com.rrajath.grove.org.NotePlacement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +66,8 @@ class SettingsSerializationTest {
         agendaStateFilterUpcoming = AgendaStateFilter.All,
         agendaWidgetTransparency = 0.35f,
         weekStart = WeekStart.MONDAY,
+        orgDateLocale = DateLocalePreference.ENGLISH,
+        uiDateLocale = DateLocalePreference.ENGLISH,
         agendaWidgetDaysAhead = 21,
         agendaWidgetShowFileName = true,
         agendaWidgetShowTags = false,
@@ -72,6 +76,12 @@ class SettingsSerializationTest {
         autoArchiveDoneItems = true,
         autoArchiveFile = "archive.org",
         autoArchiveHeadingPath = "Done/2026",
+        clockOutWhenDone = false,
+        discardZeroClocks = false,
+        clockNotification = false,
+        clockInState = "NEXT",
+        clockOutState = "DONE",
+        clockCardPlacement = ClockCardPlacement.SIDEBAR,
         quickAddTargetFile = "tasks.org",
         quickAddHeadingPath = "Work/Inbox",
         shareTargetHeadingPath = "Projects/Reading",
@@ -106,6 +116,8 @@ class SettingsSerializationTest {
         assertEquals(sample.periodicSyncMinutes, restored.periodicSyncMinutes)
         assertEquals(sample.todoKeywords, restored.todoKeywords)
         assertEquals(sample.weekStart, restored.weekStart)
+        assertEquals(sample.orgDateLocale, restored.orgDateLocale)
+        assertEquals(sample.uiDateLocale, restored.uiDateLocale)
         assertEquals(sample.ignoreList, restored.ignoreList)
         assertEquals(sample.defaultPriority, restored.defaultPriority)
         assertEquals(sample.addIdToNewNotes, restored.addIdToNewNotes)
@@ -152,6 +164,12 @@ class SettingsSerializationTest {
         assertEquals(sample.autoArchiveDoneItems, restored.autoArchiveDoneItems)
         assertEquals(sample.autoArchiveFile, restored.autoArchiveFile)
         assertEquals(sample.autoArchiveHeadingPath, restored.autoArchiveHeadingPath)
+        assertEquals(sample.clockOutWhenDone, restored.clockOutWhenDone)
+        assertEquals(sample.discardZeroClocks, restored.discardZeroClocks)
+        assertEquals(sample.clockNotification, restored.clockNotification)
+        assertEquals(sample.clockInState, restored.clockInState)
+        assertEquals(sample.clockOutState, restored.clockOutState)
+        assertEquals(sample.clockCardPlacement, restored.clockCardPlacement)
         assertEquals(sample.quickAddTargetFile, restored.quickAddTargetFile)
         assertEquals(sample.quickAddHeadingPath, restored.quickAddHeadingPath)
         assertEquals(sample.shareTargetHeadingPath, restored.shareTargetHeadingPath)
@@ -470,6 +488,39 @@ class SettingsSerializationTest {
     }
 
     @Test
+    fun `a pre-v20 export without clocking fields imports at their defaults`() {
+        val restored = SettingsSerialization.import("""{"version": 19}""")
+        assertEquals(GroveSettings().clockOutPolicy, restored.clockOutPolicy)
+        assertTrue(restored.clockNotification)
+        assertNull(restored.clockInState)
+        assertNull(restored.clockOutState)
+        assertEquals(ClockCardPlacement.BOTH, restored.clockCardPlacement)
+    }
+
+    @Test
+    fun `a v20 export's Notebooks toggle imports as a placement`() {
+        assertEquals(
+            ClockCardPlacement.SIDEBAR,
+            SettingsSerialization.import("""{"version": 20, "showClockOnNotebooks": false}""").clockCardPlacement,
+        )
+        assertEquals(
+            ClockCardPlacement.BOTH,
+            SettingsSerialization.import("""{"version": 20, "showClockOnNotebooks": true}""").clockCardPlacement,
+        )
+    }
+
+    @Test
+    fun `an unknown placement imports as Both, and an export no longer writes the old toggle`() {
+        assertEquals(
+            ClockCardPlacement.BOTH,
+            SettingsSerialization.import("""{"version": 21, "clockCardPlacement": "ceiling"}""").clockCardPlacement,
+        )
+        val json = SettingsSerialization.export(GroveSettings(clockCardPlacement = ClockCardPlacement.NONE))
+        assertTrue(json.contains("\"clockCardPlacement\": \"none\"") || json.contains("\"clockCardPlacement\":\"none\""))
+        assertFalse(json.contains("showClockOnNotebooks\": true") || json.contains("showClockOnNotebooks\": false"))
+    }
+
+    @Test
     fun `a pre-v9 export without dailies fields imports at their defaults`() {
         val legacy = """{"version": 8, "roamOpenWholeFile": true}"""
         val restored = SettingsSerialization.import(legacy)
@@ -562,5 +613,19 @@ class SettingsSerializationTest {
         assertThrows(Exception::class.java) {
             SettingsSerialization.parse("""{"favorites": [{"nope": 1}]}""")
         }
+    }
+
+    @Test
+    fun `older exports without date locale fields default to phone locale and unknown values fall back`() {
+        val absent = SettingsSerialization.import("""{"version": 21}""", GroveSettings())
+        assertEquals(DateLocalePreference.SYSTEM, absent.orgDateLocale)
+        assertEquals(DateLocalePreference.SYSTEM, absent.uiDateLocale)
+
+        val unknown = SettingsSerialization.import(
+            """{"version": 22, "orgDateLocale": "klingon", "uiDateLocale": "elvish"}""",
+            GroveSettings(),
+        )
+        assertEquals(DateLocalePreference.SYSTEM, unknown.orgDateLocale)
+        assertEquals(DateLocalePreference.SYSTEM, unknown.uiDateLocale)
     }
 }

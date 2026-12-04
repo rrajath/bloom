@@ -394,4 +394,23 @@ class LineEditingTest {
     fun `dash bullets are not capitalized as numbered items`() {
         assertNull(LineEditing.capitalizeListItemOnType("- ", "- o", 3))
     }
+
+    @Test
+    fun `capitalization works when typing in the middle of a multi-line note`() {
+        val headingEdit = LineEditing.capitalizeHeadingOnType(
+            oldText = "* First\n* \n* Third\n",
+            newText = "* First\n* second\n* Third\n",
+            cursor = 16,
+        )!!
+        assertEquals("* First\n* Second\n* Third\n", headingEdit.text)
+        assertEquals(16, headingEdit.cursor)
+
+        val listEdit = LineEditing.capitalizeListItemOnType(
+            oldText = "1. first\n2. \n3. third\n",
+            newText = "1. first\n2. s\n3. third\n",
+            cursor = 13,
+        )!!
+        assertEquals("1. first\n2. S\n3. third\n", listEdit.text)
+        assertEquals(13, listEdit.cursor)
+    }
 }

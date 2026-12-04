@@ -18,11 +18,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.data.ReminderEntity
+import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.R
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.reminders.PlanningType
 import com.rrajath.grove.reminders.ReminderKeys
 import com.rrajath.grove.reminders.ReminderNotification
 import com.rrajath.grove.ui.components.PlanningDatesScreen
@@ -120,7 +123,7 @@ private fun RescheduleFlow(reminderKey: String, onDone: () -> Unit) {
             target = Target(
                 fileName = reminder.fileName,
                 headline = headline,
-                isDeadline = reminder.planningType.equals("DEADLINE", ignoreCase = true),
+                isDeadline = PlanningType.fromStorage(reminder.planningType)?.planningKind == PlanningKind.DEADLINE,
             )
         }
     }
@@ -174,15 +177,38 @@ private suspend fun writePlanning(
 ) {
     val reminder = app.database.reminderDao().get(reminderKey) ?: return
     val vault = app.vault.value ?: return
-    val doc = vault.open(reminder.fileName) ?: return
-    val headline = ReminderKeys.findHeadline(doc, reminder.headingPath, reminder.headingLevel) ?: return
-    val newText = OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
-    vault.save(reminder.fileName, newText)
-    app.syncManager.requestReindex(reminder.fileName, newText, "reminder rescheduled")
+    reschedulePlanningInFile(vault, reminder, scheduled, deadline, active) { newText ->
+        app.syncManager.requestReindex(reminder.fileName, newText, "reminder rescheduled")
+    } ?: return
     // Only now that the new date is durably on disk: the shown notification is
     // stale. Its alarm and row are the reconciler's to update, and it re-derives
     // them from the file the sync above re-indexes.
     ReminderNotification.cancel(app, reminder.notificationId)
+}
+
+/**
+ * The file side of [writePlanning], split out so race tests can drive it
+ * without a [GroveApplication]. Under [Vault.withWriteLock]: re-reads the file,
+ * finds the reminder's heading by path (not by a line that may have moved), sets
+ * its planning, saves, and runs [onSaved] with the new text while still holding
+ * the lock so index updates land in write order. Returns the new text, or null
+ * when the file or heading is gone (nothing is written).
+ */
+internal suspend fun reschedulePlanningInFile(
+    vault: Vault,
+    reminder: ReminderEntity,
+    scheduled: OrgTimestamp?,
+    deadline: OrgTimestamp?,
+    active: List<OrgTimestamp>,
+    onSaved: suspend (String) -> Unit = {},
+): String? = vault.withWriteLock {
+    val doc = vault.open(reminder.fileName) ?: return@withWriteLock null
+    val headline = ReminderKeys.findHeadline(doc, reminder.headingPath, reminder.headingLevel)
+        ?: return@withWriteLock null
+    val newText = OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+    vault.save(reminder.fileName, newText)
+    onSaved(newText)
+    newText
 }
 
 private val RESCHEDULED_DATE: DateTimeFormatter get() = LocalDates.formatter("EEEMMMd", "EEE, MMM d")

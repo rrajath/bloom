@@ -76,6 +76,8 @@
     <string name="action_done">Done</string>
     <!-- Undo action on the undo snackbar. Shown in capitals. -->
     <string name="action_undo">Undo</string>
+    <!-- Undo was tapped, but the file changed since the action (a sync or another edit), so nothing was undone. -->
+    <string name="undo_file_changed">The file changed, so that couldn\'t be undone</string>
     <!-- Snackbar after marking a heading done. -->
     <string name="snack_marked_done">Marked done</string>
     <!-- Snackbar after marking a recurring heading done. %1$s = the next date, e.g. "Jun 5th". -->
@@ -95,4 +97,6 @@
     <string name="tag_error_colons">Tags can\'t contain colons.</string>
     <!-- Keep the symbols _ @ # % - as they are: they are the characters org-mode allows. -->
     <string name="tag_error_charset">Use letters, numbers, _ @ # % or -.</string>
+    <!-- Snackbar when a list row (Agenda, Search) is out of date: the file changed since the list was built and the row's heading can't be found for sure. -->
+    <string name="row_changed_not_applied">That note changed in its file, so nothing was applied. Try again</string>
 </resources>

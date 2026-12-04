@@ -22,11 +22,12 @@ suspend fun loadSearchCandidates(
     database: GroveDatabase,
     textQuery: SearchQuery?,
     narrowing: FacetNarrowing = FacetNarrowing.NONE,
+    titleOnly: Boolean = false,
 ): List<NoteEntity> {
     val dao = database.indexDao()
     val match = textQuery
         ?.takeIf { database.ftsAvailable }
-        ?.let { FtsQuery.matchExpression(it) }
+        ?.let { FtsQuery.matchExpression(it, titleOnly) }
     val candidate = NoteCandidateQuery.build(match, textQuery, narrowing)
     return try {
         dao.notesMatching(rawQuery(candidate.sql, candidate.args))

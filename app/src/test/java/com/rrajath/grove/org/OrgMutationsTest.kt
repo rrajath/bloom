@@ -839,6 +839,27 @@ class OrgMutationsTest {
         )
     }
 
+    @Test
+    fun `prefaceRange handles leading Emacs comment lines with and without a drawer`() {
+        val withComment = OrgParser.parse("# -*- mode: org; -*-\n#+TITLE: Test\n\n* First\n")
+        assertEquals(
+            "# -*- mode: org; -*-\n#+TITLE: Test",
+            OrgMutations.regionText(withComment, OrgMutations.prefaceRange(withComment)!!),
+        )
+
+        val withDrawer = OrgParser.parse(
+            "# -*- mode: org; -*-\n:PROPERTIES:\n:ID: x\n:END:\n#+TITLE: Test\n\n* First\n",
+        )
+        assertEquals(1..3, OrgMutations.fileDrawerRange(withDrawer))
+        assertEquals(
+            "#+TITLE: Test",
+            OrgMutations.regionText(withDrawer, OrgMutations.prefaceRange(withDrawer)!!),
+        )
+
+        val commentOnly = OrgParser.parse("# -*- mode: org; -*-\n\n* First\n")
+        assertNull(OrgMutations.prefaceRange(commentOnly))
+    }
+
     // --- scoped drawer editors (fileDrawerRange / headingDrawerRange / replaceLines) ---
 
     private val drawerDoc = OrgParser.parse(
@@ -944,6 +965,33 @@ class OrgMutationsTest {
         )
         val range = OrgMutations.blockRange(doc, 4)!!
         assertEquals("#+CAPTION: foo\n#+NAME: bar", OrgMutations.regionText(doc, range))
+    }
+
+    @Test
+    fun `blockRange spans a standalone keyword run reaching EOF`() {
+        val doc = OrgParser.parse("* Notes\n#+CAPTION: foo\n#+NAME: bar")
+        val range = OrgMutations.blockRange(doc, 1)!!
+        assertEquals("#+CAPTION: foo\n#+NAME: bar", OrgMutations.regionText(doc, range))
+    }
+
+    @Test
+    fun `blockRange fallback picks the closest preceding block when tapped past all BEGINs`() {
+        val doc = OrgParser.parse(
+            """
+            * Notes
+            #+BEGIN_SRC sh
+            echo one
+            #+END_SRC
+
+            #+BEGIN_QUOTE
+            second block
+            #+END_QUOTE
+
+            trailing prose
+            """.trimIndent() + "\n"
+        )
+        val range = OrgMutations.blockRange(doc, 9)!!
+        assertEquals("#+BEGIN_QUOTE\nsecond block\n#+END_QUOTE", OrgMutations.regionText(doc, range))
     }
 
     @Test
@@ -1317,15 +1365,113 @@ class OrgMutationsTest {
     )
 
     @Test
-    fun `setActiveTimestamps inserts a dedicated line above the drawer`() {
+    fun `setActiveTimestamps puts the line below a PROPERTIES drawer so Org still sees it`() {
         val ts = OrgTimestamp.parse("<2026-09-12 Fri>")!!
         val result = OrgMutations.setActiveTimestamps(activeDoc, h2("Event"), listOf(ts))
         val redoc = OrgParser.parse(result)
         val ev = redoc.findByTitle("Event")!!
+        assertEquals(listOf(java.time.LocalDate.of(2026, 9, 12)), ev.dedicatedActiveTimestamps.map { it.date })
         assertEquals(listOf(java.time.LocalDate.of(2026, 9, 12)), ev.activeTimestamps.map { it.date })
-        assertEquals("<2026-09-12 Sat>", redoc.lines[ev.lineIndex + 1])
-        assertEquals(":PROPERTIES:", redoc.lines[ev.lineIndex + 2])
+        assertEquals(":PROPERTIES:", redoc.lines[ev.lineIndex + 1])
+        assertEquals("<2026-09-12 Sat>", redoc.lines[ev.lineIndex + 4])
+        assertEquals("e1", ev.properties["ID"])
         assertTrue(result.contains("the body"))
+    }
+
+    @Test
+    fun `setActiveTimestamps keeps the line right under the heading when there is no drawer`() {
+        val d = OrgParser.parse("* Event\nSCHEDULED: <2026-09-10 Thu>\nthe body\n")
+        val result = OrgMutations.setActiveTimestamps(
+            d, d.findByTitle("Event")!!, listOf(OrgTimestamp.parse("<2026-09-12 Sat>")!!)
+        )
+        assertEquals("* Event\nSCHEDULED: <2026-09-10 Thu>\n<2026-09-12 Sat>\nthe body\n", result)
+    }
+
+    @Test
+    fun `setActiveTimestamps keeps the line above a LOGBOOK-only drawer run`() {
+        val d = OrgParser.parse(
+            "* Event\n:LOGBOOK:\nCLOCK: [2026-09-10 Thu 09:00]--[2026-09-10 Thu 10:00] =>  1:00\n:END:\nthe body\n"
+        )
+        val result = OrgMutations.setActiveTimestamps(
+            d, d.findByTitle("Event")!!, listOf(OrgTimestamp.parse("<2026-09-12 Sat>")!!)
+        )
+        val redoc = OrgParser.parse(result)
+        val ev = redoc.findByTitle("Event")!!
+        assertEquals("<2026-09-12 Sat>", redoc.lines[ev.lineIndex + 1])
+        assertEquals(":LOGBOOK:", redoc.lines[ev.lineIndex + 2])
+        assertEquals(1, ev.logbook.size)
+    }
+
+    @Test
+    fun `setActiveTimestamps moves a line written above PROPERTIES below the drawer run`() {
+        // The layout Bloom wrote before 1.18.0: Org can't see this drawer.
+        val d = OrgParser.parse(
+            """
+            * Event
+            SCHEDULED: <2026-09-10 Thu>
+            <2026-09-08 Tue>
+            :PROPERTIES:
+            :ID: e1
+            :END:
+            :LOGBOOK:
+            - Note taken on [2026-09-09 Wed 10:00] \\
+              hi
+            :END:
+            the body
+            """.trimIndent() + "\n"
+        )
+        val result = OrgMutations.setActiveTimestamps(
+            d, d.findByTitle("Event")!!, listOf(OrgTimestamp.parse("<2026-09-12 Sat>")!!)
+        )
+        val expected = """
+            * Event
+            SCHEDULED: <2026-09-10 Thu>
+            :PROPERTIES:
+            :ID: e1
+            :END:
+            :LOGBOOK:
+            - Note taken on [2026-09-09 Wed 10:00] \\
+              hi
+            :END:
+            <2026-09-12 Sat>
+            the body
+            """.trimIndent() + "\n"
+        assertEquals(expected, result)
+        val ev = OrgParser.parse(result).findByTitle("Event")!!
+        assertEquals("e1", ev.properties["ID"])
+        assertEquals(2, ev.logbook.size)
+        assertEquals(listOf(java.time.LocalDate.of(2026, 9, 12)), ev.dedicatedActiveTimestamps.map { it.date })
+    }
+
+    @Test
+    fun `upsertProperty creating a drawer moves the dedicated line below it`() {
+        val d = OrgParser.parse("* Event\n<2026-09-12 Sat>\n:LOGBOOK:\n- x\n:END:\nthe body\n")
+        val result = OrgMutations.upsertProperty(d, d.findByTitle("Event")!!, "ID", "e1")
+        assertEquals(
+            "* Event\n:PROPERTIES:\n:ID: e1\n:END:\n:LOGBOOK:\n- x\n:END:\n<2026-09-12 Sat>\nthe body\n",
+            result,
+        )
+        val ev = OrgParser.parse(result).findByTitle("Event")!!
+        assertEquals("e1", ev.properties["ID"])
+        assertEquals(listOf("- x"), ev.logbook)
+        assertEquals(listOf(java.time.LocalDate.of(2026, 9, 12)), ev.dedicatedActiveTimestamps.map { it.date })
+    }
+
+    @Test
+    fun `upsertProperty repairs a line written above an existing PROPERTIES drawer`() {
+        val d = OrgParser.parse("* Event\n<2026-09-12 Sat>\n:PROPERTIES:\n:ID: e1\n:END:\nthe body\n")
+        val result = OrgMutations.upsertProperty(d, d.findByTitle("Event")!!, "CUSTOM_ID", "ev")
+        assertEquals(
+            "* Event\n:PROPERTIES:\n:ID: e1\n:CUSTOM_ID: ev\n:END:\n<2026-09-12 Sat>\nthe body\n",
+            result,
+        )
+    }
+
+    @Test
+    fun `upsertProperty leaves a heading without a dedicated line untouched otherwise`() {
+        val d = OrgParser.parse("* Event\n:PROPERTIES:\n:ID: e1\n:END:\n<2026-09-12 Sat> inline prose\n")
+        val result = OrgMutations.upsertProperty(d, d.findByTitle("Event")!!, "ID", "e2")
+        assertEquals("* Event\n:PROPERTIES:\n:ID: e2\n:END:\n<2026-09-12 Sat> inline prose\n", result)
     }
 
     @Test
@@ -1340,10 +1486,12 @@ class OrgMutationsTest {
         )
         val doc2 = OrgParser.parse(edited)
         val ev2 = doc2.findByTitle("Event")!!
+        // Below the PROPERTIES drawer (lines +1..+3).
         assertEquals(
             "<2026-09-08 Tue>--<2026-09-10 Thu>",
-            doc2.lines[ev2.lineIndex + 1],
+            doc2.lines[ev2.lineIndex + 4],
         )
+        assertEquals(1, Regex("2026-09-08").findAll(edited).count())
         // Re-applying the same list changes nothing.
         val again = OrgMutations.setActiveTimestamps(
             doc2, ev2,
@@ -1353,7 +1501,7 @@ class OrgMutationsTest {
     }
 
     @Test
-    fun `setActiveTimestamps migrates a pre-flip line below the drawer to above it`() {
+    fun `setActiveTimestamps keeps a line below the PROPERTIES drawer there`() {
         val preFlip = OrgParser.parse(
             """
             * Event
@@ -1375,9 +1523,9 @@ class OrgMutationsTest {
         )
         val redoc = OrgParser.parse(result)
         val ev = redoc.findByTitle("Event")!!
-        assertEquals("<2026-09-12 Sat>", redoc.lines[ev.lineIndex + 1])
-        assertEquals(":PROPERTIES:", redoc.lines[ev.lineIndex + 2])
-        // The stale below-the-drawer line is gone, not left behind.
+        assertEquals(":PROPERTIES:", redoc.lines[ev.lineIndex + 1])
+        assertEquals("<2026-09-12 Sat>", redoc.lines[ev.lineIndex + 4])
+        // The old line was replaced, not left behind.
         assertTrue(!result.contains("2026-09-08"))
         assertTrue(result.contains("the body"))
     }
@@ -1391,6 +1539,87 @@ class OrgMutationsTest {
         val cleared = OrgMutations.setActiveTimestamps(doc1, doc1.findByTitle("Event")!!, emptyList())
         assertTrue(!cleared.contains("<2026-09-12 Fri>"))
         assertTrue(cleared.contains("the body"))
+    }
+
+    @Test
+    fun `setActiveTimestamps replaces all consecutive dedicated lines below PROPERTIES`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val h = doc.findByTitle("Entry with 2 dates")!!
+        val updated = OrgMutations.setActiveTimestamps(
+            doc, h, listOf(OrgTimestamp.parse("<2026-12-01 Tue>")!!)
+        )
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            the body
+            """.trimIndent() + "\n",
+            updated,
+        )
+        val cleared = OrgMutations.setActiveTimestamps(doc, h, emptyList())
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            the body
+            """.trimIndent() + "\n",
+            cleared,
+        )
+    }
+
+    @Test
+    fun `setActiveTimestamps replaces all consecutive dedicated lines when there is no drawer`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val h = doc.findByTitle("Entry with 2 dates")!!
+        val cleared = OrgMutations.setActiveTimestamps(doc, h, emptyList())
+        assertEquals("* Entry with 2 dates\nthe body\n", cleared)
+    }
+
+    @Test
+    fun `upsertProperty moves all consecutive dedicated lines below PROPERTIES`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n"
+        )
+        val result = OrgMutations.upsertProperty(doc, doc.findByTitle("Entry with 2 dates")!!, "ID", "e1")
+        assertEquals(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :ID: e1
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            the body
+            """.trimIndent() + "\n",
+            result,
+        )
     }
 
     // --- OrgHeadline.dedicatedActiveTimestamps / setPlanningAndActiveTimestamps ---
@@ -1742,5 +1971,42 @@ class OrgMutationsTest {
         val out = OrgMutations.upsertFileProperty(d, "ID", "FILE")
         assertEquals(":PROPERTIES:\n:ID: FILE\n:END:\n* H\n:PROPERTIES:\n:ID: HEADING\n:END:\n", out)
         assertEquals("FILE", OrgParser.parse(out).fileId)
+    }
+
+    @Test
+    fun `upsertFileProperty inserts drawer after leading comment lines`() {
+        val d = OrgParser.parse("# -*- before-save-hook: (time-stamp); -*-\n#+title: My Title\n* H\n")
+        val out = OrgMutations.upsertFileProperty(d, "ID", "FILE")
+        assertEquals(
+            "# -*- before-save-hook: (time-stamp); -*-\n:PROPERTIES:\n:ID: FILE\n:END:\n#+title: My Title\n* H\n",
+            out,
+        )
+        val reparsed = OrgParser.parse(out)
+        assertEquals("FILE", reparsed.fileId)
+        assertEquals("My Title", reparsed.fileTitle)
+    }
+
+    @Test
+    fun `deleting the last subtree keeps the file's final newline`() {
+        val d = OrgParser.parse("#+TITLE: T\n\n* A\nbody a\n* B\nbody b\n")
+        assertEquals("#+TITLE: T\n\n* A\nbody a\n", OrgMutations.deleteSubtree(d, d.headlines.last()))
+        // No final newline: the line above keeps its own, as org-cut-subtree leaves it.
+        val bare = OrgParser.parse("* A\nbody a\n\n* B\nbody b")
+        assertEquals("* A\nbody a\n\n", OrgMutations.deleteSubtree(bare, bare.headlines.last()))
+    }
+
+    @Test
+    fun `moving the last subtree keeps the final newline at the end`() {
+        val d = OrgParser.parse("* A\nbody a\n* B\nbody b\n")
+        assertEquals("* B\nbody b\n* A\nbody a\n", OrgMutations.moveSubtree(d, d.headlines.last(), -1)!!.first)
+        assertEquals("* B\nbody b\n* A\nbody a\n", OrgMutations.moveSubtree(d, d.headlines.first(), 1)!!.first)
+    }
+
+    @Test
+    fun `lifting the last subtree keeps the final newline`() {
+        val d = OrgParser.parse("* A\nbody a\n* B\nbody b\n")
+        val lifted = OrgMutations.liftSubtrees(d, setOf(d.headlines.last().lineIndex))
+        assertEquals("* A\nbody a\n", lifted.doc.text)
+        assertEquals(listOf("* B\nbody b"), lifted.subtrees.map { it.trimEnd('\n') })
     }
 }

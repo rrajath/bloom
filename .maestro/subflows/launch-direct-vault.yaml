@@ -5,7 +5,7 @@
 # destroy anything adb pushed there ahead of time. clearState is left off
 # (default false) — the driving script does its own `adb shell pm clear`
 # before pushing files, and a clearState launch here would wipe them again.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - launchApp:
     arguments:

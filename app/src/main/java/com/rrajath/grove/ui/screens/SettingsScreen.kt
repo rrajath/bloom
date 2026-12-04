@@ -70,6 +70,7 @@ fun SettingsScreen(
     onOpenAi: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenAgenda: () -> Unit,
+    onOpenClocking: () -> Unit,
     onOpenWidget: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenRoam: () -> Unit,
@@ -128,6 +129,15 @@ fun SettingsScreen(
             badge = { NewDot(NewAnchors.SETTINGS_AGENDA) },
         ),
         SettingsPage(
+            R.string.settings_page_clocking_title,
+            R.string.settings_page_clocking_summary,
+            onClick = onOpenClocking,
+            badge = {
+                Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
+                NewDot(NewAnchors.SETTINGS_CLOCKING, Modifier.padding(start = 6.dp))
+            },
+        ),
+        SettingsPage(
             R.string.settings_page_widget_title,
             R.string.settings_page_widget_summary,
             onClick = onOpenWidget,
@@ -153,10 +163,7 @@ fun SettingsScreen(
             R.string.settings_page_attachments_title,
             R.string.settings_page_attachments_summary,
             onClick = onOpenAttachments,
-            badge = {
-                Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
-                NewDot(NewAnchors.SETTINGS_ATTACHMENTS, Modifier.padding(start = 6.dp))
-            },
+            badge = { NewDot(NewAnchors.SETTINGS_ATTACHMENTS) },
         ),
         SettingsPage(
             R.string.settings_page_sharing_title,

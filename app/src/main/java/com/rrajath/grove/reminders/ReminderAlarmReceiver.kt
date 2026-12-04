@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.clock.toRunningClocks
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,7 +32,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 // A date-only reminder only shows its own notification when the
                 // user opted in ("Notify for tasks without a time"); otherwise it
                 // is silent here and counted into the daily digest instead.
-                if (reminder.firesOwnNotification) ReminderNotification.show(context, reminder)
+                if (reminder.firesOwnNotification) {
+                    // From the index itself: on the cold start this alarm may have
+                    // caused, ClockService.running is still its empty seed.
+                    val running = app.database.indexDao().runningClocks().first().toRunningClocks()
+                    ReminderNotification.show(context, reminder, running)
+                }
                 app.database.reminderDao().markFired(key, System.currentTimeMillis())
                 // A repeating stamp re-arms for its next occurrence.
                 app.reminderReconciler.rollForward(reminder)

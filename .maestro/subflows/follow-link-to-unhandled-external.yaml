@@ -5,7 +5,7 @@
 # Grove never sees a failure. Either is correct handoff behavior, so accept
 # both and end back on the hub. Params: LINK (visible link label), TOAST
 # (regex expected in Grove's toast when there is no handler).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:
@@ -13,8 +13,11 @@ appId: com.rrajath.grove.debug
     direction: DOWN
     timeout: 20000
     centerElement: true
+# Tap near the label's start, not the node's centre: the Text node is full
+# width, so on a wide screen the centre of a short label is blank space.
 - tapOn:
     text: "${LINK}"
+    point: "5%,50%"
 - evalScript: ${output.mailtoToast = false; output.mailtoFallback = false}
 # No handler: Grove's toast. Checked first and without waitForAnimationToEnd,
 # which would wait out the toast's whole fade in/out. Optional because on the

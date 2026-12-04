@@ -10,6 +10,7 @@ plugins {
     // and wires the profile produced by :macrobenchmark's BaselineProfileGenerator
     // into the release APK. Harmless while no profile exists yet.
     alias(libs.plugins.androidx.baselineprofile)
+    alias(libs.plugins.roborazzi)
 }
 
 // versionName is the single source of truth for the app's version: a
@@ -263,6 +264,9 @@ android {
             all {
                 it.systemProperty("user.language", "en")
                 it.systemProperty("user.country", "US")
+                // Slow, opt-in tests (e.g. the 2k-file cold re-index): -Pgrove.slowTests=true.
+                // release.sh turns them on.
+                it.systemProperty("grove.slowTests", providers.gradleProperty("grove.slowTests").getOrElse("false"))
                 // CI logs are the only record of a CI-only failure: print the
                 // message, cause chain and stack, not just "AssertionError at :67".
                 it.testLogging {
@@ -309,6 +313,11 @@ composeCompiler {
     // Value types (domain models, java.time) that are immutable in practice but
     // the compiler can't verify.
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("app/compose_stability.conf"))
+}
+
+roborazzi {
+    // Component screenshot goldens live alongside the JVM test sources.
+    outputDir.set(file("src/test/snapshots/images"))
 }
 
 androidComponents {
@@ -358,7 +367,13 @@ androidComponents {
     }
 }
 
+val pitestRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
 dependencies {
+    pitestRuntime(libs.pitest.command.line)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -410,10 +425,14 @@ dependencies {
     // even though no fixture is a @Composable.
     testFixturesImplementation(platform(libs.androidx.compose.bom))
     testFixturesImplementation(libs.androidx.compose.runtime)
+    // TestClockService reads GroveDatabase's DAOs, and K2 needs RoomDatabase (its
+    // supertype) on the classpath to resolve them.
+    testFixturesImplementation(libs.androidx.room.runtime)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(libs.asm)
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.room.testing)
@@ -425,6 +444,9 @@ dependencies {
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
     testImplementation(testFixtures(project(":app")))
 
     androidTestImplementation(libs.androidx.junit)
@@ -468,4 +490,61 @@ tasks.register("installPerf") {
     group = "install"
     description = "Installs the Performance build (benchmarkRelease, com.rrajath.grove.perf)."
     dependsOn("installBenchmarkRelease")
+}
+
+// On-demand mutation testing on the pure-JVM org/ package (not a CI gate).
+// Uses PITest's CLI directly against the compiled debug unit-test classpath so
+// it works cleanly with AGP 9 without a third-party Android pitest plugin.
+// Excludes OrgIdTakenIndexTest (Robolectric / Room) which requires Robolectric's
+// sandbox classloader; OrgIdAllocatorTest covers OrgId.kt on the plain JVM.
+tasks.register<JavaExec>("pitestOrg") {
+    group = "verification"
+    description = "Runs PITest mutation testing on com.rrajath.grove.org.* (HTML + XML report in build/reports/pitest-org)."
+    val testTaskProvider = tasks.named<Test>("testDebugUnitTest")
+    val appClassesJarTask = tasks.named("bundleDebugClassesToRuntimeJar")
+    dependsOn(
+        appClassesJarTask,
+        "bundleLibRuntimeToJarDebugTestFixtures",
+        "compileDebugUnitTestKotlin",
+        "compileDebugUnitTestJavaWithJavac",
+        "processDebugUnitTestJavaRes",
+    )
+    mainClass.set("org.pitest.mutationtest.commandline.MutationCoverageReport")
+    classpath = pitestRuntime
+
+    val reportDir = layout.buildDirectory.dir("reports/pitest-org")
+    val classpathFile = layout.buildDirectory.file("tmp/pitest-org/classpath.txt")
+    val srcDir = layout.projectDirectory.dir("src/main/java")
+
+    doFirst {
+        val unitTestClasspath = testTaskProvider.get().classpath
+        val mutablePaths = appClassesJarTask.get().outputs.files.files
+            .filter { it.exists() }
+            .joinToString(",") { it.absolutePath }
+        val cpFile = classpathFile.get().asFile
+        cpFile.parentFile.mkdirs()
+        cpFile.writeText(
+            (pitestRuntime.files + unitTestClasspath.files)
+                .filter { it.exists() }
+                .joinToString("\n") { it.absolutePath }
+        )
+        val outDir = reportDir.get().asFile
+        outDir.mkdirs()
+        val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+        args = listOf(
+            "--reportDir=${outDir.absolutePath}",
+            "--targetClasses=com.rrajath.grove.org.*",
+            "--targetTests=com.rrajath.grove.org.*",
+            "--excludedTestClasses=com.rrajath.grove.org.OrgIdTakenIndexTest",
+            "--sourceDirs=${srcDir.asFile.absolutePath}",
+            "--mutableCodePaths=$mutablePaths",
+            "--classPathFile=${cpFile.absolutePath}",
+            "--outputFormats=HTML,XML",
+            "--timestampedReports=false",
+            "--threads=$threads",
+            "--mutators=DEFAULTS",
+            "--avoidCallsTo=kotlin.jvm.internal,kotlin.ResultKt",
+            "--jvmArgs=-Duser.language=en,-Duser.country=US",
+        )
+    }
 }

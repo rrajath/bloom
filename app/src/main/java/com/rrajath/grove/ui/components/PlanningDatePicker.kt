@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -128,6 +133,59 @@ fun SimpleTimePicker(
             ),
         ) {
             TimePicker(state = timeState)
+        }
+    }
+}
+
+/**
+ * Standalone single-date picker limited to [min]..[max] (e.g. the resolve
+ * dialog's "Out at..." for a clock left running past midnight). M3's
+ * [DatePickerDialog] chrome suits its compact single-month [DatePicker];
+ * buttons as in [SimpleTimePicker], dial and header text in PlexSans.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SimpleDatePicker(
+    initial: LocalDate,
+    min: LocalDate,
+    max: LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (LocalDate) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        yearRange = min.year..max.year,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().let { !it.isBefore(min) && !it.isAfter(max) }
+
+            override fun isSelectableYear(year: Int): Boolean = year in min.year..max.year
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        colors = DatePickerDefaults.colors(containerColor = c.surface),
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    state.selectedDateMillis?.let { onConfirm(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                },
+                enabled = state.selectedDateMillis != null,
+            ) {
+                Text(stringResource(R.string.action_set), color = c.accent, fontWeight = FontWeight.SemiBold, fontFamily = PlexSans)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel), color = c.ink2, fontFamily = PlexSans) }
+        },
+    ) {
+        MaterialTheme(
+            typography = MaterialTheme.typography.copy(
+                bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = PlexSans),
+            ),
+        ) {
+            DatePicker(state = state, showModeToggle = false)
         }
     }
 }

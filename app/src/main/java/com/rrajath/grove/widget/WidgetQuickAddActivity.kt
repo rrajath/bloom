@@ -76,7 +76,9 @@ import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.ShorthandParse
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.ui.components.GroveDropdownMenu
+import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.ui.components.PlanningDatesScreen
 import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.screens.ai.QuickCaptureBar
@@ -87,6 +89,7 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.headlineAtLine
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -556,29 +559,62 @@ private suspend fun submitQuickAdd(
     date: OrgTimestamp?,
 ): Boolean {
     if (title.isBlank()) return true
-    val notebook = target.fileName
     val vault = app.vault.filterNotNull().first()
+    val headingFound = quickAddToFile(
+        vault = vault,
+        target = target,
+        entry = "$keyword $title",
+        priority = priority,
+        date = date,
+        settings = app.settingsRepository,
+        nextId = { app.orgIdAllocator.next() },
+    ) { text ->
+        app.reindexNow(target.fileName, text)
+        app.syncManager.requestReindex(target.fileName, text, "widget quick add")
+    }
+    LedgerWidget().updateAll(app)
+    return headingFound
+}
+
+/**
+ * The file side of [submitQuickAdd], split out so race tests can drive it
+ * without a [GroveApplication]. Under [Vault.withWriteLock]: creates the
+ * notebook if missing, re-reads it, inserts [entry] via [composeQuickAdd],
+ * saves, and runs [onSaved] with the new text while still holding the lock.
+ * Returns whether the target heading was found.
+ */
+internal suspend fun quickAddToFile(
+    vault: Vault,
+    target: QuickAddTarget,
+    entry: String,
+    priority: Char?,
+    date: OrgTimestamp?,
+    settings: SettingsSource,
+    nextId: suspend () -> String,
+    now: () -> LocalDateTime = LocalDateTime::now,
+    composeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    onSaved: suspend (String) -> Unit = {},
+): Boolean = vault.withWriteLock {
+    val notebook = target.fileName
     if (vault.open(notebook) == null) vault.createNotebook(notebook)
-    val settings = app.settingsRepository.settings.first()
-    val orgKeywords = OrgKeywords.parse(settings.todoKeywords)
-    val newId = if (settings.addIdToNewNotes) app.orgIdAllocator.next() else null
-    val (text, headingFound) = withContext(Dispatchers.Default) {
+    val s = settings.settings.first()
+    val newId = if (s.addIdToNewNotes) nextId() else null
+    val baseText = vault.open(notebook)?.text ?: ""
+    val (text, headingFound) = withContext(composeDispatcher) {
         composeQuickAdd(
-            baseText = vault.open(notebook)?.text ?: "",
+            baseText = baseText,
             headingPath = target.headingPath,
-            entry = "$keyword $title",
-            keywords = orgKeywords,
+            entry = entry,
+            keywords = OrgKeywords.parse(s.todoKeywords),
             priority = priority,
             date = date,
             id = newId,
-            createdAt = if (settings.addCreatedToNewNotes) LocalDateTime.now() else null,
+            createdAt = if (s.addCreatedToNewNotes) now() else null,
         )
     }
     vault.save(notebook, text)
-    app.reindexNow(notebook, text)
-    app.syncManager.requestReindex(notebook, text, "widget quick add")
-    LedgerWidget().updateAll(app)
-    return headingFound
+    onSaved(text)
+    headingFound
 }
 
 /**

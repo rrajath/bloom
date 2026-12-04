@@ -37,7 +37,8 @@ object ReminderDiff {
             if (e == null || e.triggerAtMillis != d.triggerAtMillis ||
                 e.firesOwnNotification != d.firesOwnNotification ||
                 e.isTask != d.isTask || e.hasRepeater != d.hasRepeater ||
-                e.repeatStamp != d.repeatStamp
+                e.repeatStamp != d.repeatStamp || e.warning != d.warning ||
+                e.defaultTime != d.defaultTime
             ) {
                 toSchedule.add(d)
             } else {

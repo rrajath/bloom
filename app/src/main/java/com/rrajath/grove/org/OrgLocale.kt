@@ -6,17 +6,42 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Locale for day and month names, both the ones written into .org files
- * (timestamp day abbreviations, datetree headings, %month/%day) and the
- * dates shown in the UI. It's the device's format locale, which matches
- * Emacs: `format-time-string` names days and months in the system locale,
- * so a German setup writes `<2026-10-26 Mo>` and `2026-10 Oktober`.
+ * Runtime locale overrides for the two date-language settings:
+ * - [orgOverride]: day and month names written into `.org` files (timestamps,
+ *   datetree headings, capture `%month`/`%day`).
+ * - [uiOverride]: reader-facing dates shown in the UI, widgets, and notifications.
+ *
+ * `null` follows the device's format locale (`Locale.getDefault()`), which is
+ * the default and matches Emacs's `format-time-string`. Kept in sync by
+ * `SettingsRepository` and `GroveApplication`.
  */
-// Locale.Category needs API 24; on Android the plain default is the same locale.
-fun orgLocale(): Locale = Locale.getDefault()
+object DateLocales {
+    @Volatile
+    var orgOverride: Locale? = null
+
+    @Volatile
+    var uiOverride: Locale? = null
+}
 
 /**
- * Reader-facing dates in [orgLocale]'s own word order ("Mon, Oct 26" in
+ * Locale for day and month names written into `.org` files (timestamp day
+ * abbreviations, datetree headings, `%month`/`%day`). Follows the device's
+ * format locale by default (matching Emacs's `format-time-string`: a German
+ * setup writes `<2026-10-26 Mo>` and `2026-10 Oktober`), or English when set
+ * in Settings > Notes.
+ */
+// Locale.Category needs API 24; on Android the plain default is the same locale.
+fun orgLocale(): Locale = DateLocales.orgOverride ?: Locale.getDefault()
+
+/**
+ * Locale for reader-facing dates shown in the UI (Agenda headers, calendar
+ * weekday headers, Read-mode human timestamps, etc.). Follows the device's
+ * format locale by default, or English when set in Settings > Look and Feel.
+ */
+fun uiDateLocale(): Locale = DateLocales.uiOverride ?: Locale.getDefault()
+
+/**
+ * Reader-facing dates in [uiDateLocale]'s own word order ("Mon, Oct 26" in
  * English, "Mo., 26. Okt." in German), built from CLDR skeletons such as
  * `EEEMMMd`.
  */
@@ -35,9 +60,9 @@ object LocalDates {
 
     private val cache = ConcurrentHashMap<Pair<Locale, String>, DateTimeFormatter>()
 
-    /** [skeleton] resolved for [orgLocale]; [fallback] when no pattern is found or it won't compile. */
+    /** [skeleton] resolved for [uiDateLocale]; [fallback] when no pattern is found or it won't compile. */
     fun formatter(skeleton: String, fallback: String): DateTimeFormatter {
-        val locale = orgLocale()
+        val locale = uiDateLocale()
         return cache.getOrPut(locale to skeleton) {
             val pattern = bestPattern(locale, skeleton)
             pattern?.let { runCatching { DateTimeFormatter.ofPattern(it, locale) }.getOrNull() }

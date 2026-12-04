@@ -18,6 +18,17 @@ Opening Search with an empty query shows:
 - **Quick Start cards**: Overdue, Today, Open tasks, Browse tags, each a one-tap shortcut into a pre-built query. Overdue lists open tasks whose deadline has passed; a past SCHEDULED date alone shows as "3d ago" on a result, not as overdue
 - **Saved Searches**: your starred queries, each showing its name and underlying query string (e.g. `s.today`)
 
+## Search scopes
+
+While the search field is focused, a **Search scope** row sits under it with two pills:
+
+- **Headings**: match heading titles only. Body text and tags are ignored, and results show heading rows without body snippets.
+- **Filenames**: match notebook file names only. Results are file rows that open the notebook.
+
+Select both to match either. With no pill selected, search covers everything as usual. Scopes only narrow the text you type; a filter-only query such as `i.TODO` ignores them. Filters from the Filters panel still apply, though only the notebook filter applies to file names.
+
+Scrolling the results or hiding the keyboard hides the row; tap the search field to bring it back. While a scope is on, the result count names it (for example "3 results · 2 notebooks · Headings"). Scopes reset each time you open Search.
+
 ## Query syntax
 
 Terms combine like this:
@@ -95,7 +106,7 @@ As you type, matches highlight inline and results group by notebook under collap
 Each result is one of two kinds:
 
 - **Heading**: a heading whose title or own tags contain the search words (as in Orgzly, `phone` also finds a heading tagged `:phone:`), or one picked by a filter such as `i.TODO` or `s.today`. It shows its TODO keyword, priority, title, dates, and tags.
-- **Text match**: a line of body text that contains every search word, shown with up to 10 words of context on each side. Words that appear again inside that window stay in the same snippet; matches further apart get their own. Tapping one opens the heading it sits under (or the whole file, for text before the first heading).
+- **Text match**: a line of body text that contains every search word, shown with up to 10 words of context on each side. Words that appear again inside that window stay in the same snippet; matches further apart get their own. Tapping one opens the heading (or intro note, for text before the first heading) in Read mode, scrolls to the matched line, and briefly highlights it.
 
 A file that matches only through a file-level setting, such as a `#+filetags:` tag, shows a single file row instead of its text.
 
@@ -147,6 +158,8 @@ Long-press any search (in the drawer or the quick-start list) to **Rename** or *
 Results are backed by a SQLite FTS5 full-text index (`RoomNoteIndex`) for speed. Queries that FTS5 can't reliably narrow (short terms, negation, non-ASCII text, date-window arithmetic) fall back to a full scan automatically, so results stay correct even when the index can't help.
 
 File-name matching is a separate, lightweight pass over the vault's file list that the search screen already keeps in memory; it never changes how note content is matched.
+
+The Headings scope keeps the index lookup but restricts it to heading titles, so a scoped search reads less than a full one. The Filenames scope skips the note index entirely.
 
 ## Related
 

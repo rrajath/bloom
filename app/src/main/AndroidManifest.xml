@@ -3,6 +3,9 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 16+: lets the running-clock notification show as a Live Update
+         (status-bar chip, pinned at the top of the shade). Normal permission. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Fetch the page title for shared URLs so notes read better than a bare link. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Read the active network's Wi-Fi proxy so WebDAV follows system proxy settings. -->
@@ -427,6 +430,62 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".IconModusOperandi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusoperandi"
+            android:roundIcon="@mipmap/ic_launcher_modusoperandi_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusOperandiTinted"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusoperanditinted"
+            android:roundIcon="@mipmap/ic_launcher_modusoperanditinted_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusVivendi"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusvivendi"
+            android:roundIcon="@mipmap/ic_launcher_modusvivendi_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".IconModusVivendiTinted"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_modusvivenditinted"
+            android:roundIcon="@mipmap/ic_launcher_modusvivenditinted_round"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <receiver
             android:name=".widget.CaptureWidgetReceiver"
             android:exported="true"
@@ -437,6 +496,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/capture_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClockWidgetReceiver"
+            android:exported="true"
+            android:label="@string/clock_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/clock_widget_info" />
         </receiver>
 
         <receiver
@@ -486,6 +557,24 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.rrajath.grove.action.REMINDER_COMPLETE" />
+                <action android:name="com.rrajath.grove.action.REMINDER_CLOCK_IN" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".clock.ClockActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.rrajath.grove.action.CLOCK_OUT" />
+                <action android:name="com.rrajath.grove.action.CLOCK_CANCEL" />
+                <action android:name="com.rrajath.grove.action.CLOCK_REPOST" />
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".clock.ClockBootReceiver"
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
         <receiver

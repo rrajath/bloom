@@ -4,6 +4,7 @@ import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.async
@@ -40,6 +41,12 @@ data class SyncResult(
     /** Notebook file name → Syncthing conflict copy file name. */
     val conflicts: ImmutableMap<String, String>,
     val completedAt: Long,
+    /**
+     * Notebook file name → conflict copy, for copies whose notebook no longer
+     * exists (deleted here while another device changed it). Not in [conflicts]:
+     * there is no notebook row to mark, so the UI lists these on their own.
+     */
+    val orphanedConflicts: ImmutableMap<String, String> = persistentMapOf(),
 )
 
 /**
@@ -110,11 +117,17 @@ class SyncEngine(
             // image, a stray file Syncthing touched) are dropped here so they
             // never reach the notification/UI layer, which only understands
             // notebooks.
-            val conflicts = SyncConflicts.detect(entries.map { it.name })
+            val allConflicts = SyncConflicts.detect(entries.map { it.name })
                 .filterKeys { it.endsWith(".org") }
             val notebooks = entries.filter {
                 it.name.endsWith(".org") && !SyncConflicts.isConflictFile(it.name)
             }
+            // A copy whose notebook is gone (deleted on this device while another
+            // device changed it) has no row to hang a conflict marker on, so it is
+            // reported separately instead of as a regular conflict.
+            val notebookNames = notebooks.mapTo(HashSet()) { it.name }
+            val conflicts = allConflicts.filterKeys { it in notebookNames }
+            val orphanedConflicts = allConflicts.filterKeys { it !in notebookNames }
 
             val known = index.knownNotebooks()
             val current = notebooks.associateBy({ it.name }, revision)
@@ -184,11 +197,13 @@ class SyncEngine(
                 }
             }
             conflicts.forEach { (base, copy) -> log("conflict: $base vs $copy") }
+            orphanedConflicts.forEach { (base, copy) -> log("conflict: $base deleted, $copy remains") }
 
             val result = SyncResult(
                 pulled = changed.map { it.name }.toImmutableList(),
                 removed = removed.toImmutableList(),
                 conflicts = conflicts.toImmutableMap(),
+                orphanedConflicts = orphanedConflicts.toImmutableMap(),
                 completedAt = clock(),
             )
             _state.value = SyncState.Done(result)

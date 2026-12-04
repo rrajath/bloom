@@ -30,6 +30,7 @@ data class NewFeature(
  */
 object NewAnchors {
     const val DRAWER_SETTINGS = "drawer.settings"
+
     const val SETTINGS_TIPS = "settings.tips"
 
     /** The search field at the top of the Settings hub. */
@@ -44,8 +45,14 @@ object NewAnchors {
     /** The app-wide "Text size" block inside Settings § Look and Feel. */
     const val SETTINGS_APPEARANCE_TEXT_SIZE = "settings.appearance.textSize"
 
+    /** The "Date language" dropdown inside Settings § Look and Feel. */
+    const val SETTINGS_APPEARANCE_DATE_LANGUAGE = "settings.appearance.dateLanguage"
+
     /** The Settings hub row leading to the Notes page. */
     const val SETTINGS_NOTES = "settings.notes"
+
+    /** The "Timestamp date language" dropdown inside Settings § Notes. */
+    const val SETTINGS_NOTES_DATE_LANGUAGE = "settings.notes.dateLanguage"
 
     /** The "New note cursor" row inside Settings § Notes. */
     const val SETTINGS_NOTES_NEW_NOTE_CURSOR = "settings.notes.newNoteCursor"
@@ -76,6 +83,10 @@ object NewAnchors {
 
     /** The Settings hub row leading to the Agenda page. */
     const val SETTINGS_AGENDA = "settings.agenda"
+
+    /** The Settings hub row leading to the Clocking page, and that page itself. */
+    const val SETTINGS_CLOCKING = "settings.clocking"
+    const val SETTINGS_CLOCKING_PAGE = "settings.clocking.page"
 
     /** The "Deadline warning" row inside Settings § Agenda. */
     const val SETTINGS_AGENDA_DEADLINE_WARNING = "settings.agenda.deadlineWarning"
@@ -115,6 +126,9 @@ object NewAnchors {
     /** The ACTIVE tab in the tabbed planning-dates editor (bare active timestamps / events). */
     const val PLANNING_DATES_ACTIVE = "planningDates.active"
 
+    /** The Delay (SCHEDULED) / Warn before (DEADLINE) row in the planning-dates editor. */
+    const val PLANNING_DATES_COOKIE = "planningDates.cookie"
+
     /** The Outline's `⋮` overflow menu glyph. */
     const val OUTLINE_MENU = "outline.menu"
 
@@ -153,6 +167,12 @@ object NewAnchors {
 
     /** A single Tips & Tricks row, keyed by its [TipGroup] id and the tip's own id. */
     fun tipsItem(groupId: String, tipId: String) = "tips.item.$groupId.$tipId"
+
+    /** The Search button in the Notebooks screen's bottom dock. */
+    const val DOCK_SEARCH = "dock.search"
+
+    /** The Search screen's scope row (Headings / Filenames pills). */
+    const val SEARCH_SCOPES = "search.scopes"
 }
 
 /**
@@ -659,5 +679,91 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.SETTINGS_BACKUP_AUTO,
         ),
         destination = NewAnchors.SETTINGS_BACKUP_AUTO,
+    ),
+    NewFeature(
+        // Org clocking: Settings gained a Clocking page. Visiting it retires the
+        // dot. `since` is the versionCode of the release that ships it: bump it
+        // to match `gradle.properties` versionName when cutting the release.
+        id = "org-clocking",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_CLOCKING,
+            NewAnchors.SETTINGS_CLOCKING_PAGE,
+        ),
+        destination = NewAnchors.SETTINGS_CLOCKING_PAGE,
+    ),
+    NewFeature(
+        // Search scopes: Headings / Filenames pills under the search field.
+        // Seeing the scope row retires the dot. `since` is the versionCode of
+        // the release that ships it: bump it to match `gradle.properties`
+        // versionName when cutting the release.
+        id = "search-scopes",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.DOCK_SEARCH,
+            NewAnchors.SEARCH_SCOPES,
+        ),
+        destination = NewAnchors.SEARCH_SCOPES,
+    ),
+    NewFeature(
+        // Planning dates: a Delay row on the SCHEDULED tab and a Warn before row
+        // on the DEADLINE tab edit the org cookie (-2d, --2d, -3d). Seeing the row
+        // retires the dot. `since` is the versionCode of the release that ships
+        // it: bump it to match `gradle.properties` versionName when cutting the release.
+        id = "planning-dates-cookies",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.PLANNING_DATES_COOKIE,
+        ),
+        destination = NewAnchors.PLANNING_DATES_COOKIE,
+    ),
+    NewFeature(
+        // Settings § Look and Feel gained a "Date language" dropdown (Phone's
+        // locale or English) for UI dates. `since` is the versionCode of the
+        // release that ships it: bump it to match `gradle.properties`
+        // versionName when cutting the release.
+        id = "appearance-date-language",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_APPEARANCE,
+            NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE,
+        ),
+        destination = NewAnchors.SETTINGS_APPEARANCE_DATE_LANGUAGE,
+    ),
+    NewFeature(
+        // Settings § Notes gained a "Timestamp date language" dropdown (Phone's
+        // locale or English) for dates written into .org files. `since` is the
+        // versionCode of the release that ships it: bump it to match
+        // `gradle.properties` versionName when cutting the release.
+        id = "notes-date-language",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_NOTES,
+            NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE,
+        ),
+        destination = NewAnchors.SETTINGS_NOTES_DATE_LANGUAGE,
+    ),
+    NewFeature(
+        // Tips & Tricks gained a Writing entry explaining how to tap or drag the
+        // editor's line numbers to select a line or a range of lines. `since` is
+        // the versionCode of the release that ships it: bump it to match
+        // `gradle.properties` versionName when cutting the release.
+        id = "line-number-select-tip",
+        since = 11800,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_TIPS,
+            NewAnchors.tipsGroup("writing"),
+            NewAnchors.tipsItem("writing", "line-number-select"),
+        ),
+        destination = NewAnchors.tipsItem("writing", "line-number-select"),
     ),
 )

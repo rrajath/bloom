@@ -42,7 +42,6 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.attach.StyledArg
 import com.rrajath.grove.ui.attach.withStyledArgs
 import com.rrajath.grove.ui.components.NameDialog
-import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -52,7 +51,7 @@ import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 
 /**
- * Settings § Attachments (preview), prototype 1o:
+ * Settings § Attachments, prototype 1o:
  * Photo size for Camera/Photos imports, and the default read-mode image width
  * with a px stepper when Fixed. Below them, the org-attach compatibility group:
  * the attachment folder (`org-attach-id-dir`) and the attachment tag
@@ -77,14 +76,7 @@ fun SettingsAttachmentsScreen(
     SettingsPageScaffold(
         title = stringResource(R.string.settings_page_attachments_title),
         onBack = onBack,
-        titleBadge = { Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft) },
     ) {
-        // Same note style as Settings § Roam Features.
-        Text(
-            stringResource(R.string.settings_attach_preview_note),
-            fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 20.dp),
-        )
         SectionLabel(stringResource(R.string.settings_attach_section_attachments))
         SettingsGroup {
             Column(Modifier.settingAnchor(SettingSpecs.AttachPhotoSize).fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {

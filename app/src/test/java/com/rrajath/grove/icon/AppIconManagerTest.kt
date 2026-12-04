@@ -23,6 +23,10 @@ class AppIconManagerTest {
         assertEquals(".IconCatppuccin", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.CATPPUCCIN))
         assertEquals(".IconBloomLight", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.BLOOMLIGHT))
         assertEquals(".IconBloomDark", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.BLOOMDARK))
+        assertEquals(".IconModusOperandi", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.MODUSOPERANDI))
+        assertEquals(".IconModusOperandiTinted", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.MODUSOPERANDITINTED))
+        assertEquals(".IconModusVivendi", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.MODUSVIVENDI))
+        assertEquals(".IconModusVivendiTinted", AppIconManager.targetAlias(enabled = true, theme = ThemePreference.MODUSVIVENDITINTED))
     }
 
     @Test

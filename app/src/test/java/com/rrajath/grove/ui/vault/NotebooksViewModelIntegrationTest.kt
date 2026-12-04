@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.vault
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.FavoriteNote
@@ -144,6 +145,8 @@ class NotebooksViewModelIntegrationTest {
     fun `no vault yields the NoVault state`() = runTest {
         vaultFlow.value = null
         val vm = notebooksVm()
+        // WhileSubscribed: without a collector this would read the Loading seed.
+        backgroundScope.launch { vm.state.collect {} }
         advanceUntilIdle()
 
         assertEquals(NotebooksUiState.NoVault, vm.state.value)
@@ -394,5 +397,37 @@ class NotebooksViewModelIntegrationTest {
 
         vm.toggleFolder("work")
         settleUntil { settingsRepository.settings.first().expandedFolders == before }
+    }
+
+    // --- vault write lock (structural ops can't interleave with a save) ---
+
+    @Test
+    fun `createNotebook waits for the vault write lock`() = runTest {
+        val vm = seededVm()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) { vm.createNotebook("ideas") }
+
+        settleUntil { store.exists("ideas.org") }
+    }
+
+    @Test
+    fun `renameNotebook waits for the vault write lock`() = runTest {
+        val vm = seededVm()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.renameNotebook("reading-list.org", "library")
+        }
+
+        settleUntil { store.exists("library.org") }
+        assertFalse(store.exists("reading-list.org"))
+    }
+
+    @Test
+    fun `deleteNotebook waits for the vault write lock`() = runTest {
+        val vm = seededVm()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) { vm.deleteNotebook("reading-list.org") }
+
+        settleUntil { !store.exists("reading-list.org") }
     }
 }

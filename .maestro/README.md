@@ -18,8 +18,12 @@ flows verified against a Pixel_9a AVD (API 35, AOSP keyboard) on 2026-09-07.
 | `flows/10-add-note-to-heading.yaml` | Log a free-text LOGBOOK note against a heading from the outline's right-swipe panel and from the metadata sheet |
 | `flows/11-add-note-position.yaml` | Create a new note above, below, and as a child of an existing note via the outline's left-swipe panel |
 | `flows/12-pin-unpin-notebook.yaml` | Pin/unpin a notebook from its long-press context menu on the Notebooks screen |
+| `flows/13-clocking.yaml` | Clock in from the metadata sheet, switch clocks from an Agenda swipe (after binding Swipe left to Clock In / Out), clock out from the drawer's clock card. Unverified on-device |
 | `flows/attachments/01-dir-inheritance.yaml` | A child heading's image resolves through its parent's `:DIR:`, the attach sheet names the parent as the folder's source, and changing the parent's `:DIR:` moves the child's file too. Seeded by `grove_test_seed_set: attachments` (`debug/DebugTestAttachments`, which generates the image); `grove_test_cleanup` wipes the vault afterwards |
 | `scripts/ignore-list-settings.sh` | Settings § Notebooks' "Ignore list" row: the `.orgzlyignore` one-shot import (no file / empty file / imported with dedup) plus adding a pattern by hand and confirming it takes effect — see below |
+| `scripts/14-share-intake.sh` | M6: send an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, assert the shared text lands in `inbox.org` and appears in Outline after relaunch |
+| `scripts/15-external-file-change.sh` | M6: open a note in Edit mode, push an external change to `reading-list.org` with `adb push`, save to trigger `stale_file_banner`, tap Reload, assert the external edit is loaded |
+| `scripts/16-reminder-clock-in.sh` | M6: push a timed TODO for the next minute (device clock), sync to arm `AlarmManager`, wait for `ReminderAlarmReceiver`, tap "Clock in" in the notification shade, assert `CLOCK:` on disk and `drawer_clock_card` in Bloom |
 
 Journey 01 (onboarding + the SAF system folder picker) is **deferred** — see the
 design doc. Flows 02–05 skip onboarding entirely via the debug hook.
@@ -131,21 +135,31 @@ Known fragile points, same spirit as flows 07-12's caveats:
   `adb shell input text` doesn't reliably turn an embedded `\n` into a real
   line break.
 
-## The debug test-vault hook
+### Targeted journeys (M6): `scripts/run-targeted-journeys.sh`
 
-Flows launch the **debug** build (`com.rrajath.grove.debug`) with two intent
-extras:
+Three shell-driven Maestro journeys cover device-only seams that no lower layer can exercise (each uses `testTag` selectors rather than English copy so translations don't break them, and shares `scripts/lib-emulator.sh`, which refuses physical devices):
+
+- **`scripts/14-share-intake.sh`**: sends an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, then relaunches and verifies the shared text landed in `inbox.org` and shows in Outline.
+- **`scripts/15-external-file-change.sh`**: opens a note in Edit mode (`read_edit_toggle` / `edit_note_field`), pushes an external edit to `reading-list.org` via `adb push`, taps Save (`edit_note_save`) to trigger `stale_file_banner`, taps Reload (`stale_file_reload`), and asserts the external edit is loaded.
+- **`scripts/16-reminder-clock-in.sh`**: pushes a timed TODO for the next device-clock minute, triggers sync to arm `AlarmManager`, waits for `ReminderAlarmReceiver`, taps "Clock in" in the notification shade, and asserts both `CLOCK:` on disk and `drawer_clock_card` in Bloom.
+
+Run all three on a single emulator:
+
+```bash
+./gradlew :app:installDebug
+MAESTRO_SERIAL=emulator-5554 .maestro/scripts/run-targeted-journeys.sh
+```
+
+## The test-vault hook
+
+Flows launch the debug build (`com.rrajath.grove.debug`) — or `benchmarkRelease` (`com.rrajath.grove.perf`) for the release smoke gate — with two intent extras:
 
 ```
 --ez grove_test_direct_vault true    # vault = <app external files>/testvault, no SAF picker
 --ez grove_test_seed true            # (re)write the .org fixtures into it on launch
 ```
 
-`DebugTestVault` (`app/src/main/java/com/rrajath/grove/debug/`) reads them in
-`MainActivity.onCreate`, points `GroveApplication.fileStore` at a `JvmFileStore`
-via `TestVaultHook`, and marks onboarding skipped. Everything is a no-op unless
-`BuildConfig.DEBUG`; the release APK carries none of it and none of the fixture
-assets.
+`DebugTestVault` (`app/src/main/java/com/rrajath/grove/debug/`) reads them in `MainActivity.onCreate`, points `GroveApplication.fileStore` at a `JvmFileStore` via `TestVaultHook`, and marks onboarding skipped. Everything is gated on `BuildConfig.TEST_HOOKS` (`true` for `debug`, `benchmarkRelease`, and `nonMinifiedRelease`; `false` for `release`, where R8 dead-strips it and none of the fixture assets are packaged).
 
 ### Fixtures — single source of truth
 
@@ -180,11 +194,36 @@ The flows call `hideKeyboard` after each `inputText` that is followed by a tap
 or a `back`, so a stray IME can't hide the next target or absorb the first
 `back`. Keep that pattern when adding flows.
 
+## Release smoke gate
+
+`scripts/release-smoke.sh` runs the flows tagged `smoke` (02 capture, 03
+search-open, 04 edit-save, 05 follow-links) against the minified
+**Performance** build (`benchmarkRelease`, `com.rrajath.grove.perf`): same R8
+rules as release, but it keeps the test-vault hooks, so no SAF picker is
+needed. `scripts/release.sh` calls it before versioning anything and aborts the
+release if it fails; `--skip-device-smoke` bypasses it with a loud warning.
+
+```bash
+scripts/release-smoke.sh                       # first running emulator
+SMOKE_SERIAL=emulator-5554 scripts/release-smoke.sh
+SMOKE_AVD=Api35 scripts/release-smoke.sh       # boots the AVD headless if none is running
+```
+
+It only ever targets `emulator-*` serials; a physical device is refused even if
+it is the only one connected. Reports and screenshots go to
+`build/release-smoke/`.
+
+Every flow's `appId` is `${APP_ID || 'com.rrajath.grove.debug'}`, so the same
+YAML runs on the debug build by default and on the perf build with
+`-e APP_ID=com.rrajath.grove.perf`. Flows that `adb push` into the debug
+package's directories (attachments, ignore list, sync conflicts) only work on
+the debug build; keep them out of the `smoke` tag.
+
 ## CI
 
 `e2e-maestro` job in `.github/workflows/build.yml` — manual "Run workflow" only
 (`workflow_dispatch`). Boots API 24 and API 36 emulators (a matrix; Maestro's driver needs API 24+), installs the debug APK, runs
-`maestro test .maestro/flows`. A Maestro Cloud variant is noted in a comment
+`maestro test .maestro/flows`, and then runs `.maestro/scripts/run-targeted-journeys.sh` (the three M6 journeys: `14-share-intake.sh`, `15-external-file-change.sh`, `16-reminder-clock-in.sh`). Run them locally on a single emulator with `MAESTRO_SERIAL=emulator-5554 .maestro/scripts/run-targeted-journeys.sh` (physical devices are refused). A Maestro Cloud variant is noted in a comment
 there.
 
 ## Known fragile points (verify first)

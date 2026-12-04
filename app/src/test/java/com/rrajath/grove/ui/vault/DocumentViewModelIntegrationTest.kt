@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.vault
 
+import kotlinx.coroutines.test.advanceTimeBy
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.R
+import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.testing.support.english
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -11,11 +15,14 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.OrgFixtures
+import com.rrajath.grove.testing.TestClockService
+import com.rrajath.grove.ui.clock.ClockDialog
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.MainDispatcherRule
@@ -25,6 +32,7 @@ import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
@@ -40,6 +48,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDateTime
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
@@ -88,6 +97,9 @@ class DocumentViewModelIntegrationTest {
     private val settingsRepository = SettingsRepository(app, repoScope, settingsStore.store)
     private val favoritesRepository = FavoritesRepository(app)
 
+    private val clockService = TestClockService.create(vaultFlow, db, store, settingsRepository, repoScope)
+    private val fileIndexed = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
     private val liveVms = mutableListOf<DocumentViewModel>()
 
     /**
@@ -96,7 +108,7 @@ class DocumentViewModelIntegrationTest {
      * can sit on empty state on a slow runner. Awaiting the first value primes the
      * shared replay cache, which the VM then reads through the test scheduler.
      */
-    private suspend fun documentVm(): DocumentViewModel {
+    private suspend fun documentVm(clocks: ClockService = clockService): DocumentViewModel {
         settingsRepository.settings.first()
         return DocumentViewModel(
             vaultFlow = vaultFlow,
@@ -107,6 +119,8 @@ class DocumentViewModelIntegrationTest {
             favoritesRepository = favoritesRepository,
             dispatchers = mainDispatcherRule.appDispatchers,
             app = app,
+            clockService = clocks,
+            fileIndexed = fileIndexed,
         ).also { liveVms += it }
     }
 
@@ -373,6 +387,21 @@ class DocumentViewModelIntegrationTest {
         val text = store.read("projects.org")
         assertTrue("Backlog should now precede Ship v2", text.indexOf("Backlog") < text.indexOf("Ship v2 release"))
         assertTrue(sync.reindexCalls.isNotEmpty())
+    }
+
+    @Test
+    fun `an edit built on a document the disk has moved past is dropped and the disk shown`() = runTest {
+        val vm = loaded("projects.org")
+        val ship = headline(vm, "Ship v2 release")
+        // A write the screen hasn't reloaded yet (a clock or widget action).
+        val external = store.read("projects.org") + "\n* Written elsewhere\n"
+        store.write("projects.org", external)
+
+        vm.moveDown(ship)
+        advanceUntilIdle()
+
+        assertEquals(external, store.read("projects.org"))
+        assertEquals(external, loadedDoc(vm).text)
     }
 
     @Test
@@ -1069,5 +1098,204 @@ class DocumentViewModelIntegrationTest {
             listOf("Write the store listing"),
             doc.directChildren(doc.headlines.first { it.title == "Ship v2 release" }).map { it.title },
         )
+    }
+
+    // --- clocking ------------------------------------------------------
+
+    @Test
+    fun `clocking in from the sheet writes the LOGBOOK and offers undo`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+        vm.clockIn(headline(vm, "Tag the release"))
+        // Not advanceUntilIdle: that would also run the snack's auto-dismiss delay.
+        advanceTimeBy(1000)
+
+        val doc = OrgParser.parse(store.read("projects.org"))
+        val tag = doc.headlines.first { it.title == "Tag the release" }
+        assertNotNull(doc.runningClock(tag))
+        assertNotNull("the screen shows the clock at once", loadedDoc(vm).runningClock(headline(vm, "Tag the release")))
+        assertEquals(UiText.res(R.string.clock_snack_clocked_in), vm.snack.value?.message)
+
+        vm.undo()
+        advanceUntilIdle()
+        assertEquals(before, store.read("projects.org"))
+    }
+
+    /** The editor's unsaved edit of Ship v2's subtree, handed to [vm]; returns the buffer updates it gets. */
+    private suspend fun TestScope.pendingShipEdit(vm: DocumentViewModel, persisted: () -> Unit = {}): MutableList<String> {
+        val ship = headline(vm, "Ship v2 release")
+        val edited = com.rrajath.grove.org.OrgMutations.subtreeText(loadedDoc(vm), ship)
+            .replace("* TODO Ship v2 release", "* TODO Ship v2 release, edited")
+        val updates = mutableListOf<String>()
+        vm.setPendingEdit(PendingEdit("projects.org", ship.lineIndex, edited), onBufferChanged = { updates += it }, onPersisted = persisted)
+        vm.load("projects.org")
+        advanceUntilIdle()
+        return updates
+    }
+
+    /** A clock running on inbox.org's "Captured", started through the service the way another screen would. */
+    private suspend fun TestScope.clockRunningInInbox() {
+        TestVaultSeeder.index(db, store)
+        val line = OrgParser.parse(store.read("inbox.org")).headlines.first { it.title == "Captured" }.lineIndex
+        clockService.clockIn("inbox.org", line, switchConfirmed = true)
+        advanceUntilIdle()
+    }
+
+    private suspend fun inboxClockRuns(): Boolean =
+        OrgParser.parse(store.read("inbox.org")).let { d -> d.runningClock(d.headlines.first { it.title == "Captured" }) != null }
+
+    @Test
+    fun `a clock-in in Read mode over unsaved edits changes only the buffer`() = runTest {
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+        var persisted = false
+        val updates = pendingShipEdit(vm) { persisted = true }
+
+        vm.clockIn(headline(vm, "Ship v2 release, edited"))
+        advanceTimeBy(1000)
+
+        assertEquals("nothing saved", before, store.read("projects.org"))
+        assertFalse("the editor keeps its buffer", persisted)
+        val buffer = updates.last()
+        assertTrue(buffer.startsWith("* TODO Ship v2 release, edited"))
+        assertTrue(buffer.contains("CLOCK: ["))
+        assertNotNull("the screen shows it", loadedDoc(vm).runningClock(headline(vm, "Ship v2 release, edited")))
+        assertNull("no Undo that would drop the buffer", vm.snack.value)
+    }
+
+    @Test
+    fun `clocking in while another file's clock runs asks to switch, and confirming closes it`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+
+        vm.clockIn(headline(vm, "Tag the release"))
+        advanceTimeBy(1000)
+        val ask = vm.clockActions.dialog.value as ClockDialog.Switch
+        assertEquals("Captured", ask.current.title)
+        assertEquals("Tag the release", ask.targetTitle)
+        assertEquals("nothing written while asking", before, store.read("projects.org"))
+        assertTrue(inboxClockRuns())
+
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+        assertNull(vm.clockActions.dialog.value)
+        assertFalse(inboxClockRuns())
+        val doc = OrgParser.parse(store.read("projects.org"))
+        assertNotNull(doc.runningClock(doc.headlines.first { it.title == "Tag the release" }))
+    }
+
+    @Test
+    fun `switching to a heading below a 0-00 clock keeps Read mode on it`() = runTest {
+        // Alpha's clock started this minute, so switching discards it and its drawer,
+        // moving Beta up three lines.
+        store.write(
+            "switch.org",
+            "* TODO Alpha\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 09:00]\n:END:\n* TODO Beta\nBody.\n",
+        )
+        val fixed = TestClockService.create(
+            vaultFlow, db, store, settingsRepository, repoScope, now = { LocalDateTime.parse("2026-10-30T09:00:30") },
+        )
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = documentVm(fixed)
+        vm.load("switch.org")
+        advanceUntilIdle()
+        val oldBeta = headline(vm, "Beta").lineIndex
+
+        vm.clockIn(headline(vm, "Beta"))
+        advanceTimeBy(1000)
+        (vm.clockActions.dialog.value as ClockDialog.Switch)
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+
+        val loaded = vm.state.value as DocumentUiState.Loaded
+        val newBeta = loaded.document.headlines.first { it.title == "Beta" }.lineIndex
+        assertEquals(oldBeta - 3, newBeta)
+        assertEquals("Read mode can follow Beta", newBeta, loaded.lineRemap?.invoke(oldBeta))
+    }
+
+    @Test
+    fun `keeping the current clock changes nothing`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+
+        vm.clockIn(headline(vm, "Tag the release"))
+        advanceTimeBy(1000)
+        vm.clockActions.dismiss()
+        advanceUntilIdle()
+
+        assertNull(vm.clockActions.dialog.value)
+        assertEquals(before, store.read("projects.org"))
+        assertTrue(inboxClockRuns())
+    }
+
+    @Test
+    fun `a buffer clock-in closes another file's clock on disk once confirmed`() = runTest {
+        clockRunningInInbox()
+        val vm = loaded("projects.org")
+        val before = store.read("projects.org")
+        val updates = pendingShipEdit(vm)
+
+        vm.clockIn(headline(vm, "Ship v2 release, edited"))
+        advanceTimeBy(1000)
+        assertTrue(vm.clockActions.dialog.value is ClockDialog.Switch)
+        vm.clockActions.confirmSwitch()
+        advanceTimeBy(1000)
+
+        assertFalse(inboxClockRuns())
+        assertEquals(before, store.read("projects.org"))
+        assertTrue(updates.last().contains("CLOCK: ["))
+    }
+
+    @Test
+    fun `a write from elsewhere reloads the open file`() = runTest {
+        val vm = loaded("projects.org")
+        store.write("projects.org", store.read("projects.org").replace("Backlog", "Someday"))
+        fileIndexed.emit("notes.org")
+        advanceUntilIdle()
+        assertTrue(loadedDoc(vm).headlines.any { it.title == "Backlog" })
+
+        fileIndexed.emit("projects.org")
+        advanceUntilIdle()
+        assertTrue(loadedDoc(vm).headlines.any { it.title == "Someday" })
+    }
+
+    @Test
+    fun `setState after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("projects.org")
+        val target = headline(vm, "Backlog")
+        store.delete("projects.org")
+
+        vm.setState(target, "DONE")
+        advanceTimeBy(1000)
+
+        assertFalse(store.exists("projects.org"))
+        assertEquals(UiText.res(R.string.outline_edit_file_gone), vm.toast.value?.message)
+    }
+
+    @Test
+    fun `undo of a refile refuses when the destination file changed since`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("projects.org")
+        vm.startRefileEach(setOf(headline(vm, "Backlog").lineIndex))
+        advanceUntilIdle()
+        vm.refilePickNotebook("reading-list.org")
+        advanceUntilIdle()
+        vm.refileConfirm()
+        advanceUntilIdle()
+
+        // The open file is untouched, so only the guard can catch this.
+        val source = store.read("projects.org")
+        val changedDest = store.read("reading-list.org") + "* Added by sync\n"
+        store.write("reading-list.org", changedDest)
+        vm.undo()
+        advanceUntilIdle()
+
+        assertEquals(source, store.read("projects.org"))
+        assertEquals(changedDest, store.read("reading-list.org"))
     }
 }

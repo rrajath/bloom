@@ -248,6 +248,28 @@ class CaptureInserterTest {
     // --- datetree ---
 
     @Test
+    fun `removing a datetree draft also removes the date headings it created`() {
+        val doc = "#+TITLE: Journal\n\n* 2024\n** 2024-01 January\n"
+        val result = insert(doc, TargetLocation.Datetree(), "Draft")
+        assertEquals(doc, CaptureInserter.removeInsertion(result.newText, result))
+    }
+
+    @Test
+    fun `removing a datetree draft keeps date headings that existed or have filled up`() {
+        val existing = "* 2025\n** 2025-06 June\n*** 2025-06-11 Wednesday\n**** Earlier\n"
+        val reused = insert(existing, TargetLocation.Datetree(), "Draft")
+        assertEquals(existing, CaptureInserter.removeInsertion(reused.newText, reused))
+
+        val created = insert("", TargetLocation.Datetree(), "Draft")
+        // Another capture saved under the day while this draft was open.
+        val filled = created.newText.replace("**** Draft\n", "**** Draft\n**** Saved meanwhile\n")
+        assertEquals(
+            "* 2025\n** 2025-06 June\n*** 2025-06-11 Wednesday\n**** Saved meanwhile\n",
+            CaptureInserter.removeInsertion(filled, created),
+        )
+    }
+
+    @Test
     fun `datetree creates full hierarchy in empty file`() {
         val result = insert("", TargetLocation.Datetree(), "<2025-06-11 Wed 14:32>\nFerry back")
         val expected = """
@@ -270,6 +292,24 @@ class CaptureInserterTest {
             **** entry
         """.trimIndent() + "\n"
         assertEquals(expected, result.newText)
+    }
+
+    @Test
+    fun `datetree names honor org file English override on non-English device`() = withLocale(Locale.GERMANY) {
+        val savedOrg = com.rrajath.grove.org.DateLocales.orgOverride
+        try {
+            com.rrajath.grove.org.DateLocales.orgOverride = Locale.ENGLISH
+            val result = insert("", TargetLocation.Datetree(), "entry")
+            val expected = """
+                * 2025
+                ** 2025-06 June
+                *** 2025-06-11 Wednesday
+                **** entry
+            """.trimIndent() + "\n"
+            assertEquals(expected, result.newText)
+        } finally {
+            com.rrajath.grove.org.DateLocales.orgOverride = savedOrg
+        }
     }
 
     @Test
@@ -651,6 +691,55 @@ class CaptureInserterTest {
 
         val stripped = CaptureInserter.removeInsertion(first.newText, first)
         assertEquals(doc, stripped)
+    }
+
+    @Test
+    fun `removeInsertion finds the draft after another writer added a line above it`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft\nmore text")
+        // A reminder action / widget / sync added a line above the draft.
+        val shifted = first.newText.replace("* First\n", "* First\n:LOGBOOK:\n")
+
+        val stripped = CaptureInserter.removeInsertion(shifted, first)
+
+        assertEquals("* First\n:LOGBOOK:\nbody\n", stripped)
+    }
+
+    @Test
+    fun `removeInsertion finds the draft after another writer removed a line above it`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft\nmore text")
+        val shifted = first.newText.replace("body\n", "")
+
+        val stripped = CaptureInserter.removeInsertion(shifted, first)
+
+        assertEquals("* First\n", stripped)
+    }
+
+    @Test
+    fun `removeInsertion leaves the file alone when the draft is gone`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        val userEdited = "* First\nbody\n* Something else\n"
+
+        assertEquals(userEdited, CaptureInserter.removeInsertion(userEdited, first))
+    }
+
+    @Test
+    fun `removeInsertion leaves the file alone when the moved draft is ambiguous`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        // The draft is not at its spot, and its text appears twice elsewhere:
+        // either could be the user's own line, so neither is deleted.
+        val text = "* Draft\n* First\nnew line\nbody\nx\n* Draft\n"
+
+        assertEquals(text, CaptureInserter.removeInsertion(text, first))
+    }
+
+    @Test
+    fun `removeInsertion still verifies an insertion whose offset was shifted`() {
+        val first = insert("* First\nbody\n", TargetLocation.BottomOfFile, "* Draft")
+        val old = first.newText
+        val new = old.replace("* First\n", "* First\n:PROPERTIES:\n:ID: x\n:END:\n")
+        val moved = com.rrajath.grove.ui.capture.shiftForEdit(old, new)(first)
+
+        assertEquals("* First\n:PROPERTIES:\n:ID: x\n:END:\nbody\n", CaptureInserter.removeInsertion(new, moved))
     }
 
     @Test

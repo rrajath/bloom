@@ -1,5 +1,5 @@
 # From the (already-seeded) Notebooks screen, open projects.org's Outline.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - extendedWaitUntil:
     visible:

@@ -70,6 +70,10 @@ fun groveColorsFor(theme: ThemePreference): GroveColors = when (theme) {
     ThemePreference.WISTERIA -> GroveWisteriaColors
     ThemePreference.BLOOMLIGHT -> GroveBloomLightColors
     ThemePreference.BLOOMDARK -> GroveBloomDarkColors
+    ThemePreference.MODUSOPERANDI -> GroveModusOperandiColors
+    ThemePreference.MODUSOPERANDITINTED -> GroveModusOperandiTintedColors
+    ThemePreference.MODUSVIVENDI -> GroveModusVivendiColors
+    ThemePreference.MODUSVIVENDITINTED -> GroveModusVivendiTintedColors
 }
 
 // Built once, not per recomposition: groveTypography() doesn't depend on the

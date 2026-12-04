@@ -7,6 +7,16 @@
 
     <!-- Result summary under the search field. Example: "12 results · 3 notebooks". -->
     <string name="search_result_summary">%1$s · %2$s</string>
+    <!-- Search scope row under the search field: label, then selectable pills. -->
+    <string name="search_scope_label">Search scope:</string>
+    <!-- Search scope pill: match heading titles only. -->
+    <string name="search_scope_headings">Headings</string>
+    <!-- Search scope pill: match notebook file names only. -->
+    <string name="search_scope_filenames">Filenames</string>
+    <!-- Both scopes selected, as named in the result summary. -->
+    <string name="search_scope_both">Headings, Filenames</string>
+    <!-- Result summary plus the selected search scopes, e.g. "3 results · 2 notebooks · Headings". -->
+    <string name="search_result_summary_with_scope">%1$s · %2$s</string>
     <plurals name="search_result_count">
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>

@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.R
+import kotlinx.coroutines.test.advanceTimeBy
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.attach.AttachDirChange
@@ -679,5 +683,88 @@ class EditorViewModelIntegrationTest {
             // The templates DataStore is process-wide; put the defaults back for later tests.
             templatesRepository.save(DefaultTemplates.all)
         }
+    }
+
+    @Test
+    fun `deleteSubtree deletes the edited note, not whatever heading moved onto its old line`() = runTest {
+        store.write("test.org", "* A\n* B\n* C\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 1))
+        advanceUntilIdle()
+        // Another writer (a sync, the widget) adds a heading above: `* A` is now on line 1.
+        store.write("test.org", "* New\n* A\n* B\n* C\n")
+
+        var deleted = false
+        vm.deleteSubtree { deleted = true }
+        advanceUntilIdle()
+
+        assertTrue(deleted)
+        assertEquals("* New\n* A\n* C\n", store.read("test.org"))
+    }
+
+    @Test
+    fun `deleteSubtree refuses when the note itself changed in the file since it was opened`() = runTest {
+        store.write("test.org", "* A\n* B\nbody\n* C\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 1))
+        advanceUntilIdle()
+        val changed = "* A\n* B\nedited by sync\n* C\n"
+        store.write("test.org", changed)
+
+        var deleted = false
+        var refused = false
+        vm.deleteSubtree(onRefused = { refused = true }) { deleted = true }
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("test.org"))
+        assertTrue(refused)
+        assertFalse("stays on the note", deleted)
+        assertTrue("says why", vm.snack.value != null)
+    }
+
+    @Test
+    fun `save after the file was deleted elsewhere does not recreate it`() = runTest {
+        store.write("test.org", "* A\nbody\n")
+        val vm = editor()
+        vm.load(NoteRef("test.org", 0))
+        advanceUntilIdle()
+        store.delete("test.org")
+
+        vm.onBufferChange("* A\nedited")
+        vm.save()
+        advanceUntilIdle()
+
+        assertFalse(store.exists("test.org"))
+        assertTrue("asks instead", vm.state.value.staleFile)
+    }
+
+    @Test
+    fun `deleteSubtree waits for the vault write lock`() = runTest {
+        val vm = editor()
+        vm.load(NoteRef("projects.org", headlineLine("projects.org", "Backlog")))
+        advanceUntilIdle()
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) { vm.deleteSubtree() }
+
+        assertFalse(store.read("projects.org").contains("Backlog"))
+    }
+
+    @Test
+    fun `undo after an auto-archive refuses when the file changed since`() = runTest {
+        settings.update { it.copy(autoArchiveDoneItems = true, autoArchiveFile = "archive.org") }
+        val vm = editor()
+        vm.load(NoteRef("projects.org", headlineLine("projects.org", "Ship v2")))
+        advanceUntilIdle()
+        vm.changeKeyword("DONE")
+        advanceTimeBy(1000)
+        assertTrue("the archive offers undo", vm.snack.value != null)
+
+        val changed = store.read("projects.org") + "* Added by sync\n"
+        store.write("projects.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("projects.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
     }
 }

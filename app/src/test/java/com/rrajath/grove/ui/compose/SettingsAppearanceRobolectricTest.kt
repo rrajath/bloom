@@ -43,6 +43,7 @@ class SettingsAppearanceRobolectricTest {
         onSetAppFontSize: (FontSizePreference) -> Unit = {},
         onSetThemeMode: (ThemeMode) -> Unit = {},
         onSetLightTheme: (ThemePreference) -> Unit = {},
+        onSetSyncAppIconWithTheme: (Boolean) -> Unit = {},
     ) {
         composeRule.setContent {
             GroveTheme {
@@ -52,7 +53,7 @@ class SettingsAppearanceRobolectricTest {
                     onSetThemeMode = onSetThemeMode,
                     onSetLightTheme = onSetLightTheme,
                     onSetDarkTheme = {},
-                    onSetSyncAppIconWithTheme = {},
+                    onSetSyncAppIconWithTheme = onSetSyncAppIconWithTheme,
                     onSetAppFontSize = onSetAppFontSize,
                 )
             }
@@ -125,5 +126,25 @@ class SettingsAppearanceRobolectricTest {
         composeRule.onNodeWithText("In use").assertDoesNotExist()
         composeRule.onNodeWithText("Bloom Light").assertExists()
         composeRule.onNodeWithText("Bloom Dark").assertDoesNotExist()
+    }
+
+    @Test
+    fun togglingSyncAppIconReportsTheNewValue() {
+        var enabled: Boolean? = null
+        content(
+            settings = GroveSettings(syncAppIconWithTheme = false),
+            onSetSyncAppIconWithTheme = { enabled = it },
+        )
+        composeRule.onNodeWithText("Sync App Icon with Theme").performClick()
+        composeRule.waitForIdle()
+        assertEquals(true, enabled)
+    }
+
+    @Test
+    @Config(sdk = [25])
+    fun syncAppIconRowIsHiddenBelowApi26() {
+        content()
+        composeRule.onNodeWithText("Theme").assertExists()
+        composeRule.onNodeWithText("Sync App Icon with Theme").assertDoesNotExist()
     }
 }

@@ -28,6 +28,10 @@ desugarJdkLibs = "2.1.5"
 # Test-suite layers. Robolectric is
 # bumped past the design doc's 4.14.1 because AGP 9 / compileSdk 36 need 4.16+.
 robolectric = "4.16.1"
+roborazzi = "1.80.0"
+pitest = "1.30.2"
+# Bytecode scan in WritePathRegistryTest (same version Robolectric pulls in).
+asm = "9.8"
 turbine = "1.2.1"
 androidxTest = "1.7.0"
 # AndroidX Test Orchestrator runs each instrumented test in its own process, so
@@ -92,6 +96,11 @@ androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomato
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 java-diff-utils = { group = "io.github.java-diff-utils", name = "java-diff-utils", version.ref = "javaDiffUtils" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+asm = { group = "org.ow2.asm", name = "asm", version.ref = "asm" }
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+roborazzi-junit-rule = { group = "io.github.takahirom.roborazzi", name = "roborazzi-junit-rule", version.ref = "roborazzi" }
+pitest-command-line = { group = "org.pitest", name = "pitest-command-line", version.ref = "pitest" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 androidx-test-core = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTest" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTest" }
@@ -112,3 +121,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }

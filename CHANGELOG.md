@@ -58,6 +58,64 @@ re-uploads the APKs to the existing release instead of failing.
 ## [Unreleased]
 
 ### Added
+- Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock. (Thanks @bhwdev)
+- A running clock shows in an ongoing notification, the navigation drawer, and a resizable Clock in/out widget with Cancel.
+- An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
+- Clocking in while another task's clock runs asks before switching it off.
+- A new Settings › Clocking page holds every clocking option, including where the running clock's card shows.
+- The drawer and Notebooks show the running clock live, with Clock out, Cancel, and Undo.
+- The notebook or collapsed folder holding the running clock shows a live timer pill.
+- Read mode's live clock chip clocks in or out on tap; Outline and Agenda tint the running task.
+- Agenda rows show logged clock time, and Search and Favorites mark the running task.
+- Task reminders gain a Clock in button; the clock notification returns when swiped and shows time logged before.
+- Resolving a clock left open overnight lets you pick the day it stopped; blocked clock notifications are flagged once.
+- The clock notification sits above silent notifications; on Android 16 it's a Live Update with a status-bar timer.
+- On Android 16, the first clock-in offers to turn on Live Updates; Settings › Clocking shows their status.
+- Four Modus themes (Operandi, Vivendi, and their Tinted variants), each with matching themed app icons.
+- A thin progress bar under the Notebooks top bar shows ongoing indexing.
+- Search scope pills under the search field narrow a search to headings, filenames, or both.
+- A DEADLINE with a pre-warning cookie (`-3d`, `-2h`) sends a "Deadline in N days" notification that far ahead.
+- Planning dates gains a Delay toggle on SCHEDULED and a Warn before toggle on DEADLINE, with h/d/w/m/y units.
+- Separate Settings dropdowns choose Phone's locale or English for .org file timestamps and displayed UI dates.
+- Tapping a search text match scrolls to and briefly highlights that line in Read mode.
+- Tips & Tricks now includes a tip on selecting lines by tapping or dragging line numbers.
+
+### Changed
+- Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.
+- Quote and comment blocks word-wrap; code, other blocks, drawers, and keyword sections scroll horizontally instead.
+- Removed the Preview badge from Attachments in Settings and marked Clocking as Preview.
+
+### Fixed
+- Switching clocks within the same minute to a heading above in the same file now clocks in cleanly.
+- Agenda swipe left and swipe right actions now match the directions configured in Settings.
+- Tapping Reload on the editor's file-changed banner now always refreshes the text instead of keeping stale edits.
+- Widgets and the clock and quick-capture notifications follow a system language or text direction change.
+- Opening the app no longer flashes the choose-a-folder screen before your notebooks appear.
+- Swiping the running task in Agenda right after the app starts clocks it out instead of doing nothing.
+- Unsaved note edits and capture drafts are written when the app goes to the background, so a killed app keeps them.
+- A capture discarded just after typing could be written back by auto-save while closing.
+- Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
+- Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`).
+- A repeating date-only reminder with an hour delay no longer fires hours later on each repeat.
+- Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
+- Launcher icon on Android 6–7 now uses proper 48dp padding and shape instead of an oversized uncropped square.
+- Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.
+- Capture, sharing, Search actions, and notebook changes no longer drop an edit made to the same file at that moment.
+- Undo no longer overwrites a file that changed since the action; it says the file changed instead.
+- Deleting a note after its file synced no longer deletes a different heading; it refuses if the note changed.
+- Editing in Outline or Read no longer brings back a notebook that a sync deleted or renamed.
+- Bloom no longer crashes when saving a notebook that a sync renamed or deleted while it was open.
+- A notebook deleted here but changed on another device now shows a conflict banner to restore or discard it.
+- Deleting, moving, archiving, or refiling a file's last note no longer strips the file's final newline.
+- Notebooks saved with a byte-order mark (Windows Notepad) now show their first heading and keep the mark.
+- Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first.
+- Discarding a capture aimed at a date tree also removes the empty date headings it created.
+- Agenda, Search and Ledger widget actions no longer change the wrong note after a sync shifts the file.
+- Notices in Agenda, Search and the editor no longer offer an Undo that would revert an earlier action.
+
+## [1.17.0] - 2026-11-27
+
+### Added
 - Settings › Backup › Automatic backup keeps a settings JSON file up to date in a folder you choose.
 - Search settings from the top of the Settings hub, matches highlighted; flip switches right in the results.
 - Settings › Notes › Show line numbers: editors show real file line numbers; tap or drag them to select lines.
@@ -67,16 +125,23 @@ re-uploads the APKs to the existing release instead of failing.
 - The widget's quick-add sheet has AI capture: tap the sparkle to describe a task in your own words, review the TODO, and insert it into the same target.
 
 ### Changed
+- Metadata sheet actions now use a 3-column icon-tile grid with Copy ID and Delete.
 - Every new org ID Bloom generates is checked against your vault so it never duplicates an existing one.
 - Settings › Agenda › Start of week now names your region's first weekday in your device language.
 - Agenda: only missed deadlines are overdue; past scheduled tasks stay on Today with "3d ago" (#116).
 - Agenda's Overdue card drops "Move to today"; reschedule missed deadlines one at a time instead.
+- Agenda: past scheduled tasks get their own "Carried over" section on Today, below today's own items.
+- Editors open more smoothly in large vaults: property-key suggestions load only once you type a key.
+- Capture opens faster from the share sheet and widgets, without waiting to check new IDs against your vault.
+- Typing with line numbers on is smoother: the editor no longer redraws its whole field per keystroke.
 
 ### Fixed
+- Titles and file IDs now work when comment lines like Emacs `# -*- … -*-` headers start the file (#127).
 - Agenda widget: DONE keywords now get a green pill like in the app, and pills align with task text (#125).
 - Saving a capture template no longer risks being lost when the editor closes before the write finishes.
 - A newly saved capture template now always appears on the templates list right away, without reopening it.
 - In right-to-left languages, the conflict diff now shows file lines in their own direction, keeping punctuation in place.
+- The Outline and Read mode reload a file that was changed by a sync, a notification action or a widget, so their next edit can't undo that change.
 
 ## [1.16.0] - 2026-11-18
 

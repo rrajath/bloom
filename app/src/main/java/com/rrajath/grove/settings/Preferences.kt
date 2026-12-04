@@ -33,7 +33,11 @@ enum class ThemePreference(val storageKey: String, val isDark: Boolean) {
     MOSS("moss", true),
     WISTERIA("wisteria", true),
     BLOOMLIGHT("bloomlight", false),
-    BLOOMDARK("bloomdark", true);
+    BLOOMDARK("bloomdark", true),
+    MODUSOPERANDI("modusoperandi", false),
+    MODUSOPERANDITINTED("modusoperanditinted", false),
+    MODUSVIVENDI("modusvivendi", true),
+    MODUSVIVENDITINTED("modusvivenditinted", true);
 
     companion object {
         fun fromStorage(value: String?): ThemePreference =
@@ -335,6 +339,28 @@ object AttachAutoTag {
 }
 
 /**
+ * Language used for day and month names in dates: either the device's locale
+ * ([SYSTEM]) or English ([ENGLISH]). Shared by two independent settings:
+ * `.org` file timestamps/datetrees (Settings § Notes) and displayed UI dates
+ * (Settings § Look and Feel).
+ */
+enum class DateLocalePreference(val storageKey: String, @StringRes val labelRes: Int) {
+    SYSTEM("system", R.string.settings_date_locale_system),
+    ENGLISH("english", R.string.settings_date_locale_english);
+
+    /** Concrete locale override for [com.rrajath.grove.org.DateLocales], or null to follow the device. */
+    fun toLocaleOverride(): java.util.Locale? = when (this) {
+        SYSTEM -> null
+        ENGLISH -> java.util.Locale.ENGLISH
+    }
+
+    companion object {
+        fun fromStorage(value: String?): DateLocalePreference =
+            entries.firstOrNull { it.storageKey == value } ?: SYSTEM
+    }
+}
+
+/**
  * First column of every month calendar (Settings § Agenda "Start of week").
  * [SYSTEM] follows the device region, so it can resolve to a day other than
  * Sunday or Monday (e.g. Saturday). Display only: org repeaters, ISO week
@@ -370,7 +396,10 @@ enum class WeekStart(val storageKey: String, @StringRes val labelRes: Int) {
 enum class AgendaSwipeAction(val storageKey: String, @StringRes val labelRes: Int) {
     SET_SCHEDULED("set_scheduled", R.string.agenda_swipe_action_schedule),
     SET_DEADLINE("set_deadline", R.string.agenda_swipe_action_deadline),
-    MARK_DONE("mark_done", R.string.agenda_swipe_action_done);
+    MARK_DONE("mark_done", R.string.agenda_swipe_action_done),
+
+    /** Clock in on the row's heading, or out when its clock runs (the Emacs agenda's `I` / `O`). */
+    CLOCK("clock", R.string.agenda_swipe_action_clock);
 
     companion object {
         fun fromStorage(value: String?, default: AgendaSwipeAction): AgendaSwipeAction =
@@ -432,5 +461,33 @@ sealed interface AgendaStateFilter {
                 value.removePrefix(KEYWORD_PREFIX).takeIf { it.isNotEmpty() }?.let(::Keyword) ?: Open
             else -> Open
         }
+    }
+}
+
+/**
+ * Where the running clock's card shows (Settings › Clocking): the Notebooks banner, the
+ * navigation drawer's card, both, or neither. The notebook row's live pill and the
+ * notification don't depend on it.
+ */
+enum class ClockCardPlacement(val storageKey: String, @StringRes val labelRes: Int) {
+    NONE("none", R.string.settings_clock_card_placement_none),
+    NOTEBOOKS("notebooks", R.string.settings_clock_card_placement_notebooks),
+    SIDEBAR("sidebar", R.string.settings_clock_card_placement_sidebar),
+    BOTH("both", R.string.settings_clock_card_placement_both);
+
+    val onNotebooks: Boolean get() = this == NOTEBOOKS || this == BOTH
+    val inSidebar: Boolean get() = this == SIDEBAR || this == BOTH
+
+    companion object {
+        /**
+         * [value] when it names a placement; else the old "Show clock on Notebooks" toggle
+         * ([legacyShowOnNotebooks]) maps on to BOTH / SIDEBAR, since the sidebar card
+         * always showed then; else [BOTH], the default.
+         */
+        fun fromStorage(value: String?, legacyShowOnNotebooks: Boolean? = null): ClockCardPlacement =
+            entries.firstOrNull { it.storageKey == value } ?: when (legacyShowOnNotebooks) {
+                false -> SIDEBAR
+                else -> BOTH
+            }
     }
 }

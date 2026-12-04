@@ -8,7 +8,7 @@
 # the menu now offers "Unpin" (proves the pin stuck) -> Unpin -> long-press
 # once more, the menu is back to "Pin to top" (proves the unpin stuck) ->
 # dismiss without re-pinning.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 tags:
   - e2e
 ---

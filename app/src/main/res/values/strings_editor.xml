@@ -131,15 +131,110 @@
     <!-- %1$s = the typed tag name. -->
     <string name="metadata_tag_create">Create tag “%1$s”</string>
     <string name="metadata_tag_remove_hint">tap an existing tag to remove it</string>
-    <!-- Actions under the dates. Keep the leading symbol. -->
-    <string name="metadata_add_note">+ Add note</string>
+    <!-- Action tiles under the dates (short labels for a 3-column icon-above-label grid). -->
+    <string name="metadata_add_note">Add note</string>
     <string name="metadata_refile">Refile</string>
-    <string name="metadata_favorite">★ Favorite</string>
-    <string name="metadata_unfavorite">★ Unfavorite</string>
+    <!-- Org clocking strip above the action tiles (Emacs' org-clock-in / org-clock-out /
+         org-clock-cancel): start or stop timing the heading. -->
+    <string name="metadata_clock_title">Time tracking</string>
+    <string name="metadata_clock_idle">Not clocked in</string>
+    <string name="metadata_clock_in">Clock in</string>
+    <!-- Short button label: clock out of the running clock. -->
+    <string name="metadata_clock_out">Out</string>
+    <!-- %1$s is the time of day the clock started, e.g. "12:08" or "12:08 PM". -->
+    <string name="metadata_clock_since">Clocked in · %1$s</string>
+    <!-- Screen reader label for the ✕ button: stops the clock without logging any time. -->
+    <string name="metadata_clock_cancel">Cancel clock</string>
+    <string name="metadata_favorite">Favorite</string>
+    <string name="metadata_unfavorite">Favorited</string>
     <!-- org-id is the org-mode ID property; keep the term. -->
-    <string name="metadata_generate_id">+ Generate org-id</string>
+    <string name="metadata_generate_id">Generate org-id</string>
+    <string name="metadata_copy_id">Copy ID</string>
+    <string name="metadata_toast_org_id_copied">Org-ID copied</string>
     <!-- Placeholder when a heading has no dates. -->
     <string name="metadata_set_date">set date…</string>
     <!-- After SCHEDULED / DEADLINE when several headings are selected and their dates differ. -->
     <string name="metadata_multiple">multiple</string>
+
+    <!-- Org clocking: messages after Clock in / Clock out / Cancel clock (Outline, Read mode, Agenda, editor, Capture). -->
+    <string name="clock_snack_clocked_in">Clocked in</string>
+    <string name="clock_snack_clocked_out">Clocked out</string>
+    <!-- %1$s is the time logged on that clock as hours:minutes, e.g. "1:05". -->
+    <string name="clock_snack_clocked_out_after">Clocked out after %1$s</string>
+    <!-- The running clock was stopped without logging any time. -->
+    <string name="clock_snack_canceled">Clock canceled</string>
+    <!-- One-time snackbar when a clock runs but the app's notifications are blocked, so its notification can't show. -->
+    <string name="clock_snack_notifications_off">Clock notifications are off</string>
+    <!-- The action on clock_snack_notifications_off: opens the app's notification settings. -->
+    <string name="clock_snack_notifications_settings">Settings</string>
+    <!-- Clock in on a heading whose clock already runs: nothing changes. -->
+    <string name="clock_toast_continues">Clock continues</string>
+    <string name="clock_toast_changed_on_disk">That clock changed on disk; reloaded</string>
+    <!-- A notification or widget button stopped a clock that a sync had already closed. -->
+    <string name="clock_toast_already_stopped">That clock was already stopped</string>
+    <!-- A running clock's live figure: %1$s is this session as h:mm:ss ("0:25:13"), %2$s the
+         heading's clocked total as h:mm ("1:40"). -->
+    <string name="clock_figure">%1$s · %2$s</string>
+    <!-- The sheet's clock strip: as clock_figure, with the total labeled the way the Read mode chip
+         labels it (clock_chip_total). -->
+    <string name="clock_figure_total">%1$s · %2$s total</string>
+    <!-- Read mode clock chip, running: the heading's clocked total after the live session timer.
+         %1$s is h:mm ("1:40"). -->
+    <string name="clock_chip_total">· %1$s total</string>
+    <!-- Read mode clock chip, idle: time already clocked into the heading; %1$s is h:mm ("1:20"). -->
+    <string name="clock_chip_logged">%1$s logged</string>
+    <!-- Read mode clock chip, idle with no clocked time. Tapping it clocks in. -->
+    <string name="clock_chip_clock_in">Clock in</string>
+    <!-- Screen reader action for tapping the Read mode clock chip while idle: starts a clock. -->
+    <string name="clock_chip_action_in">Clock in</string>
+    <!-- Screen reader action for tapping the Read mode clock chip while its clock runs. -->
+    <string name="clock_chip_action_out">Clock out</string>
+    <!-- Screen reader action for long-pressing the running Read mode clock chip: asks before canceling. -->
+    <string name="clock_chip_action_cancel">Cancel clock</string>
+    <!-- Confirm dialog after long-pressing the running Read mode clock chip. -->
+    <string name="clock_cancel_title">Cancel this clock?</string>
+    <string name="clock_cancel_body">The clock stops and nothing is logged.</string>
+    <!-- Dismisses the cancel dialog; the clock keeps running. -->
+    <string name="clock_cancel_keep">Leave it on</string>
+    <!-- Confirms: the running clock is canceled without logging time. -->
+    <string name="clock_cancel_confirm">Cancel it</string>
+    <!-- Screen reader label for the timer mark on a heading whose clock is running. -->
+    <string name="clock_clocked_in">Clocked in</string>
+
+    <!-- Dialog before clocking in while other clocks look forgotten (several open at once, or one
+         running for 12 hours or more), after Emacs' org-resolve-clocks (ui/components/ClockResolveDialog.kt). -->
+    <plurals name="clock_resolve_title">
+        <item quantity="one">A clock is still running</item>
+        <item quantity="other">%1$d clocks are still running</item>
+    </plurals>
+    <!-- Under each open clock's heading. %1$s is when it started ("9:05 AM", or "Mon, Nov 24 9:05 AM"
+         on another day); %2$s how long it has run as hours:minutes, e.g. "13:20". -->
+    <string name="clock_resolve_since">Since %1$s · %2$s</string>
+    <!-- Choices for each open clock. Short chips in a wrapping row. -->
+    <string name="clock_resolve_out_now">Out now</string>
+    <!-- Opens a time picker for when the clock should have stopped. -->
+    <string name="clock_resolve_out_at_pick">Out at…</string>
+    <!-- After a time was picked. %1$s is that time, formatted as in clock_resolve_since. -->
+    <string name="clock_resolve_out_at">Out at %1$s</string>
+    <!-- Under a clock in the resolve dialog when the picked stop time was before its start or after now and was moved there. -->
+    <string name="clock_resolve_out_at_clamped">Kept between its start and now</string>
+    <!-- Delete the open clock without logging its time. -->
+    <string name="clock_resolve_cancel_it">Cancel it</string>
+    <string name="clock_resolve_leave_open">Leave open</string>
+    <!-- Confirm button: applies the choices, then clocks in on the new heading. -->
+    <string name="clock_resolve_confirm">Clock in</string>
+
+    <!-- Dialog before clocking in while another heading's clock runs (ui/components/ClockSwitchDialog.kt). -->
+    <string name="clock_switch_title">Switch active clock?</string>
+    <!-- %1$s is the literal org drawer name ":LOGBOOK:", shown in monospace. -->
+    <string name="clock_switch_body">Another task is currently clocked in. Switching will clock out the current task and log its time to %1$s.</string>
+    <!-- Tag on the row of the task whose clock stops. -->
+    <string name="clock_switch_tag_out">Clock out</string>
+    <!-- Tag on the row of the task whose clock starts. -->
+    <string name="clock_switch_tag_in">Clock in</string>
+    <!-- Dismiss: the running clock keeps running, nothing changes. -->
+    <string name="clock_switch_keep">Keep current</string>
+    <string name="clock_switch_confirm">Switch clock</string>
+    <!-- Snackbar: Delete (or discarding a new note) was refused because the note's lines changed in the file since the editor opened it (a sync or another edit). -->
+    <string name="editor_delete_note_changed">This note changed in the file, so it wasn\'t deleted. Reopen it and try again.</string>
 </resources>

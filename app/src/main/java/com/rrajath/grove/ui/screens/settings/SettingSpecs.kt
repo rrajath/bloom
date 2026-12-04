@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.screens.settings
 
 import android.content.res.Resources
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -19,6 +20,7 @@ enum class SettingsPageId(val route: String, @StringRes val title: Int, val visi
     SYNC(Routes.SETTINGS_SYNC, R.string.settings_page_sync_title),
     NOTES(Routes.SETTINGS_NOTES, R.string.settings_page_notes_title),
     AGENDA(Routes.SETTINGS_AGENDA, R.string.settings_page_agenda_title),
+    CLOCKING(Routes.SETTINGS_CLOCKING, R.string.settings_page_clocking_title),
     WIDGET(Routes.SETTINGS_WIDGET, R.string.settings_page_widget_title),
     REMINDERS(Routes.SETTINGS_REMINDERS, R.string.settings_page_reminders_title),
     ROAM(Routes.SETTINGS_ROAM, R.string.settings_page_roam_title, visible = BuildConfig.ROAM_FEATURES),
@@ -67,6 +69,8 @@ class SettingSpec(
     val inline: Boolean = false,
     val descriptionArgs: List<Any> = emptyList(),
     val revealFallback: String? = null,
+    /** The lowest API level whose page shows this row; search hides it below that. */
+    val minSdk: Int = 0,
 ) {
     val testTag: String get() = "setting:$id"
 }
@@ -120,7 +124,8 @@ object SettingSpecs {
         inline: Boolean = false,
         args: List<Any> = emptyList(),
         fallback: String? = null,
-    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback)
+        minSdk: Int = 0,
+    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback, minSdk)
 
     private val TOGGLE = SettingKind.TOGGLE
     private val CHOICE = SettingKind.CHOICE
@@ -131,6 +136,10 @@ object SettingSpecs {
     val AppearanceTextSize = s(
         "appearance.textSize", SettingsPageId.APPEARANCE,
         R.string.settings_appearance_text_size, R.string.settings_appearance_text_size_hint, CHOICE, inline = true,
+    )
+    val AppearanceDateLanguage = s(
+        "appearance.dateLanguage", SettingsPageId.APPEARANCE,
+        R.string.settings_appearance_date_language, R.string.settings_appearance_date_language_hint, CHOICE,
     )
 
     // Notebooks
@@ -174,6 +183,10 @@ object SettingSpecs {
     val NotesDefaultPriority = s(
         "notes.defaultPriority", SettingsPageId.NOTES,
         R.string.settings_notes_default_priority, R.string.settings_notes_default_priority_hint, CHOICE, inline = true,
+    )
+    val NotesDateLanguage = s(
+        "notes.dateLanguage", SettingsPageId.NOTES,
+        R.string.settings_notes_date_language, R.string.settings_notes_date_language_hint, CHOICE,
     )
     val NotesDefaultMode = s("notes.defaultMode", SettingsPageId.NOTES, R.string.settings_notes_default_mode, kind = CHOICE, inline = true)
     val NotesFontSize = s("notes.fontSize", SettingsPageId.NOTES, R.string.settings_notes_font_size, R.string.settings_notes_font_size_hint, CHOICE)
@@ -229,6 +242,35 @@ object SettingSpecs {
     )
     val AgendaWeekStart = s(
         "agenda.weekStart", SettingsPageId.AGENDA, R.string.settings_agenda_week_start, R.string.settings_agenda_week_start_hint, CHOICE,
+    )
+
+    // Clocking
+    val ClockingInState = s(
+        "clocking.inState", SettingsPageId.CLOCKING, R.string.settings_clock_in_state, R.string.settings_clock_in_state_desc, CHOICE,
+    )
+    val ClockingOutState = s(
+        "clocking.outState", SettingsPageId.CLOCKING, R.string.settings_clock_out_state, R.string.settings_clock_out_state_desc, CHOICE,
+    )
+    val ClockingOutWhenDone = s(
+        "clocking.outWhenDone", SettingsPageId.CLOCKING,
+        R.string.settings_clock_out_when_done, R.string.settings_clock_out_when_done_desc, TOGGLE, inline = true,
+    )
+    val ClockingDiscardZero = s(
+        "clocking.discardZero", SettingsPageId.CLOCKING,
+        R.string.settings_discard_zero_clocks, R.string.settings_discard_zero_clocks_desc, TOGGLE, inline = true,
+    )
+    val ClockingNotification = s(
+        "clocking.notification", SettingsPageId.CLOCKING,
+        R.string.settings_clock_notification, R.string.settings_clock_notification_desc, TOGGLE, inline = true,
+    )
+    // Android 16+: Live Updates are an Android 16 feature, so the row (and its search result) only exists there.
+    val ClockingLiveUpdates = s(
+        "clocking.liveUpdates", SettingsPageId.CLOCKING,
+        R.string.settings_clock_live_updates, R.string.settings_clock_live_updates_desc, minSdk = Build.VERSION_CODES.BAKLAVA,
+    )
+    val ClockingCardPlacement = s(
+        "clocking.cardPlacement", SettingsPageId.CLOCKING,
+        R.string.settings_clock_card_placement, R.string.settings_clock_card_placement_desc, CHOICE, inline = true,
     )
 
     // Widget
@@ -360,14 +402,16 @@ object SettingSpecs {
     )
 
     val all: List<SettingSpec> = listOf(
-        AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize,
+        AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize, AppearanceDateLanguage,
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
         TemplatesNew, TemplatesNotification,
         SyncFolder, SyncAuto, SyncInterval, SyncLog,
-        NotesTodoKeywords, NotesDefaultPriority, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
+        NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
         AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,
+        ClockingInState, ClockingOutState, ClockingOutWhenDone, ClockingDiscardZero, ClockingNotification,
+        ClockingLiveUpdates, ClockingCardPlacement,
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
@@ -378,8 +422,8 @@ object SettingSpecs {
         BugReportPage, TipsPage, WhatsNewPage, DeveloperPage,
     )
 
-    /** What search offers in this build (debug-only pages stay hidden, as on the hub). */
-    val searchable: List<SettingSpec> get() = all.filter { it.page.visible }
+    /** What search offers in this build (debug-only pages stay hidden, as on the hub, and rows this Android version doesn't show). */
+    val searchable: List<SettingSpec> get() = all.filter { it.page.visible && Build.VERSION.SDK_INT >= it.minSdk }
 
     fun byId(id: String): SettingSpec? = all.firstOrNull { it.id == id }
 }

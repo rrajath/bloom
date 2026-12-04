@@ -38,6 +38,7 @@ class DeepLinksTest {
         DeepLinks.agenda() to Routes.AGENDA,
         DeepLinks.note(Routes.encode("work/inbox.org#12"), mode = "read", isNew = false) to Routes.NOTE,
         DeepLinks.reminder("my notes.org", "Top/Sub heading", level = 2) to Routes.REMINDER,
+        DeepLinks.reminder("my notes.org", "Top/Sub heading", level = 2, clockIn = true) to Routes.REMINDER,
     )
 
     private fun matching(uri: String): List<String> =
@@ -88,6 +89,10 @@ class DeepLinksTest {
         assertEquals(
             "bloom://reminder/my%20notes.org?headingPath=Top%2FSub&level=2",
             DeepLinks.reminder("my notes.org", "Top/Sub", 2),
+        )
+        assertEquals(
+            "bloom://reminder/my%20notes.org?headingPath=Top%2FSub&level=2&clockIn=true",
+            DeepLinks.reminder("my notes.org", "Top/Sub", 2, clockIn = true),
         )
     }
 

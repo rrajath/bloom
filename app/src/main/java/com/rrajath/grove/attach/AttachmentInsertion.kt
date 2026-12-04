@@ -81,7 +81,13 @@ fun insertAttachmentLinks(
     val after = working.substring(at)
     val prefix = if (before.isEmpty() || before.endsWith("\n")) "" else "\n"
     val block = names.joinToString("\n") { attachmentLinkText(it) }
-    val suffix = if (after.isEmpty() || after.startsWith("\n")) "" else "\n"
+    // At the end of a file that ends in a newline, the links take over that
+    // position and must end in one too, or the file loses its final newline.
+    val suffix = when {
+        after.startsWith("\n") -> ""
+        after.isEmpty() -> if (text.endsWith("\n")) "\n" else ""
+        else -> "\n"
+    }
     val newText = before + prefix + block + suffix + after
     return AttachInsertResult(newText, at + prefix.length + block.length, drawerLines)
 }

@@ -322,8 +322,59 @@ class OrgTimestampTest {
     }
 
     @Test
+    fun `org file date locale and UI date locale operate independently`() {
+        val saved = Locale.getDefault()
+        val savedOrg = DateLocales.orgOverride
+        val savedUi = DateLocales.uiOverride
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            val ts = OrgTimestamp(LocalDate.of(2025, 10, 26)) // Sunday, Oct 26 (German: So, Okt)
+            val today = LocalDate.of(2025, 10, 1)
+
+            // English .org files on a German phone: written stamp is English, UI date stays German.
+            DateLocales.orgOverride = Locale.ENGLISH
+            DateLocales.uiOverride = null
+            assertEquals("<2025-10-26 Sun>", ts.format())
+            val expectedGermanHuman = java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.GERMANY).format(ts.date)
+            assertEquals(expectedGermanHuman, ts.formatHuman(today))
+
+            // English UI dates on a German phone: written stamp stays German, UI date is English.
+            DateLocales.orgOverride = null
+            DateLocales.uiOverride = Locale.ENGLISH
+            assertEquals("<2025-10-26 So>", ts.format())
+            assertEquals("Oct 26", ts.formatHuman(today))
+        } finally {
+            DateLocales.orgOverride = savedOrg
+            DateLocales.uiOverride = savedUi
+            Locale.setDefault(saved)
+        }
+    }
+
+    @Test
     fun `parses timestamps whose day name is in another language`() {
         assertEquals(LocalDate.of(2025, 6, 11), OrgTimestamp.parse("<2025-06-11 Mi 14:00>")!!.date)
         assertEquals(LocalTime.of(14, 0), OrgTimestamp.parse("<2025-06-11 mer. 14:00>")!!.time)
+    }
+
+    @Test
+    fun `a WarningCookie from the Dates screen round-trips through the written stamp`() {
+        val base = OrgTimestamp.parse("<2026-11-03 Tue 09:00 +1w>")!!
+        for (unit in WarningCookie.UNITS) for (firstOnly in listOf(false, true)) {
+            val cookie = WarningCookie(12, unit, firstOnly)
+            val written = base.copy(warning = cookie.toString()).format()
+            val read = OrgTimestamp.parse(written)!!
+            assertEquals(written, cookie, WarningCookie.parse(read.warning))
+            // Only the cookie changed: date, time and repeater read back as before.
+            assertEquals(written, base, read.copy(warning = null))
+        }
+        assertEquals("<2026-11-03 Tue 09:00 +1w --2d>", base.copy(warning = "--2d").format())
+    }
+
+    @Test
+    fun `WarningCookie parse rejects what isn't a cookie`() {
+        assertNull(WarningCookie.parse(null))
+        assertNull(WarningCookie.parse("2d"))
+        assertNull(WarningCookie.parse("-2x"))
+        assertEquals(WarningCookie(3, 'h', firstOnly = true), WarningCookie.parse("--3h"))
     }
 }

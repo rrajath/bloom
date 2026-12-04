@@ -13,6 +13,10 @@ data class OrgTableModel(
     val headerRows: List<List<String>>,
     val bodyRows: List<List<String>>,
     val columnCount: Int,
+    /** 0-based index into the input `lines` list for each row in [headerRows]. */
+    val headerSourceLines: List<Int> = emptyList(),
+    /** 0-based index into the input `lines` list for each row in [bodyRows]. */
+    val bodySourceLines: List<Int> = emptyList(),
 ) {
     val isEmpty: Boolean get() = columnCount == 0
 }
@@ -30,15 +34,17 @@ private fun splitRow(trimmed: String): List<String> {
 
 fun parseOrgTable(lines: List<String>): OrgTableModel {
     val rows = mutableListOf<List<String>>()
+    val rowSourceLines = mutableListOf<Int>()
     var headerCount = -1
-    for (raw in lines) {
+    lines.forEachIndexed { lineIdx, raw ->
         val t = raw.trim()
-        if (t.isEmpty() || !t.startsWith("|")) continue
+        if (t.isEmpty() || !t.startsWith("|")) return@forEachIndexed
         if (isRule(t)) {
             if (headerCount < 0 && rows.isNotEmpty()) headerCount = rows.size
-            continue
+            return@forEachIndexed
         }
         rows.add(splitRow(t))
+        rowSourceLines.add(lineIdx)
     }
     if (rows.isEmpty()) return OrgTableModel(emptyList(), emptyList(), 0)
 
@@ -52,5 +58,7 @@ fun parseOrgTable(lines: List<String>): OrgTableModel {
         headerRows = rows.take(headerN).map(::pad),
         bodyRows = rows.drop(headerN).map(::pad),
         columnCount = columnCount,
+        headerSourceLines = rowSourceLines.take(headerN),
+        bodySourceLines = rowSourceLines.drop(headerN),
     )
 }

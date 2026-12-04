@@ -43,6 +43,10 @@ object AppIconManager {
         ThemePreference.WISTERIA to ".IconWisteria",
         ThemePreference.BLOOMLIGHT to ".IconBloomLight",
         ThemePreference.BLOOMDARK to ".IconBloomDark",
+        ThemePreference.MODUSOPERANDI to ".IconModusOperandi",
+        ThemePreference.MODUSOPERANDITINTED to ".IconModusOperandiTinted",
+        ThemePreference.MODUSVIVENDI to ".IconModusVivendi",
+        ThemePreference.MODUSVIVENDITINTED to ".IconModusVivendiTinted",
     )
 
     val ALL_ALIASES: List<String> = listOf(DEFAULT_ALIAS) + THEME_ALIASES.values
@@ -72,6 +76,10 @@ object AppIconManager {
         ThemePreference.WISTERIA to 0xFFA99BC4.toInt(),
         ThemePreference.BLOOMLIGHT to 0xFFC06A6E.toInt(),
         ThemePreference.BLOOMDARK to 0xFFEBA8A2.toInt(),
+        ThemePreference.MODUSOPERANDI to 0xFF0031A9.toInt(),
+        ThemePreference.MODUSOPERANDITINTED to 0xFF3546C2.toInt(),
+        ThemePreference.MODUSVIVENDI to 0xFF2FAFFF.toInt(),
+        ThemePreference.MODUSVIVENDITINTED to 0xFF79A8FF.toInt(),
     )
 
     /**
@@ -130,6 +138,10 @@ object AppIconManager {
         ThemePreference.WISTERIA to R.mipmap.ic_launcher_wisteria,
         ThemePreference.BLOOMLIGHT to R.mipmap.ic_launcher_bloomlight,
         ThemePreference.BLOOMDARK to R.mipmap.ic_launcher_bloomdark,
+        ThemePreference.MODUSOPERANDI to R.mipmap.ic_launcher_modusoperandi,
+        ThemePreference.MODUSOPERANDITINTED to R.mipmap.ic_launcher_modusoperanditinted,
+        ThemePreference.MODUSVIVENDI to R.mipmap.ic_launcher_modusvivendi,
+        ThemePreference.MODUSVIVENDITINTED to R.mipmap.ic_launcher_modusvivenditinted,
     )
 
     /** Same (enabled, theme) mapping as [markColor]/[targetAlias], as the actual icon mipmap. */

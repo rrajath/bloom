@@ -1,0 +1,20 @@
+# Part 2 of Journey 16: reopen Bloom without re-seeding, open the navigation
+# drawer, assert the clock card shows the task clocked in from the reminder
+# notification, and clock out so the emulator is left clean.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- runFlow: launch-direct-vault.yaml
+- tapOn:
+    text: "☰"
+- extendedWaitUntil:
+    visible:
+      id: "drawer_clock_card"
+    timeout: 10000
+- assertVisible:
+    text: ".*Maestro reminder task.*"
+- tapOn:
+    id: "drawer_clock_out"
+- extendedWaitUntil:
+    notVisible:
+      id: "drawer_clock_card"
+    timeout: 10000

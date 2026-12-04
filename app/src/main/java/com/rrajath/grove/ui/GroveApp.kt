@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +58,7 @@ import com.rrajath.grove.ui.editor.UnsavedNoteDialog
 import com.rrajath.grove.ui.capture.CapturePickerSheet
 import com.rrajath.grove.ui.capture.TemplateEditScreen
 import com.rrajath.grove.ui.components.GroveActionSnackbar
+import com.rrajath.grove.ui.components.GroveUndoSnackbar
 import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.theme.groveColorsFor
@@ -91,6 +93,7 @@ import com.rrajath.grove.ui.screens.settings.SettingsAppearanceScreen
 import com.rrajath.grove.ui.screens.settings.SettingsBackupScreen
 import com.rrajath.grove.ui.screens.settings.SettingsBugReportScreen
 import com.rrajath.grove.ui.screens.settings.SettingsCaptureTemplatesScreen
+import com.rrajath.grove.ui.screens.settings.SettingsClockingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsDeveloperScreen
 import com.rrajath.grove.ui.screens.settings.SettingsNotebooksScreen
 import com.rrajath.grove.ui.screens.settings.SettingsNotesScreen
@@ -397,7 +400,19 @@ private fun GroveNavigation(
         }
     }
 
-    CompositionLocalProvider(LocalNewBadges provides newBadges) {
+    val liveClock by viewModel.liveClock.collectAsStateWithLifecycle()
+    // ModalNavigationDrawer keeps drawerContent composed offscreen while closed;
+    // don't mount SidebarClockCard's 1s ticker and pulse animation until visible.
+    val drawerVisible by remember(drawerState) {
+        derivedStateOf { drawerState.isOpen || drawerState.isAnimationRunning || drawerState.targetValue == DrawerValue.Open }
+    }
+
+    val clockStarts by app.clockService.startSeconds.exact.collectAsStateWithLifecycle()
+
+    CompositionLocalProvider(
+        LocalNewBadges provides newBadges,
+        com.rrajath.grove.ui.components.clock.LocalClockStarts provides clockStarts,
+    ) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = currentRoute == Routes.NOTEBOOKS,
@@ -423,6 +438,10 @@ private fun GroveNavigation(
                     onDeleteFavorite = { viewModel.removeFavorite(it.fileName, it.lineIndex, it.customId) },
                     onRenameFavorite = { fav, title -> viewModel.renameFavorite(fav.fileName, fav.lineIndex, title, fav.customId) },
                     onMoveFavorite = { fav, delta -> viewModel.moveFavorite(fav.fileName, fav.lineIndex, delta, fav.customId) },
+                    clock = liveClock?.takeIf { drawerVisible && settings.clockCardPlacement.inSidebar },
+                    // Close the drawer first, so its scrim doesn't cover the Undo snackbar.
+                    onClockOut = { clock -> closeDrawerAnd { viewModel.clockOut(clock) } },
+                    onClockCancel = { clock -> closeDrawerAnd { viewModel.cancelClock(clock) } },
                 )
             }
         },
@@ -467,6 +486,13 @@ private fun GroveNavigation(
                     onOpenNotebook = { id -> navController.navigate(Routes.outline(id, autoOpen = true)) },
                     onOpenConflict = { id -> navController.navigate(Routes.conflict(id)) },
                     onOpenAiSettings = { navController.navigate(Routes.SETTINGS_AI) },
+                    liveClock = liveClock,
+                    showClockBanner = settings.clockCardPlacement.onNotebooks,
+                    onOpenClock = { clock ->
+                        navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
+                    },
+                    onClockOut = viewModel::clockOut,
+                    onClockCancel = viewModel::cancelClock,
                 )
             }
             screen(Routes.OUTLINE) { entry ->
@@ -707,6 +733,8 @@ private fun GroveNavigation(
             ) { entry ->
                 val noteId = entry.arguments?.getString("noteId").orEmpty()
                 val isNew = entry.arguments?.getString("isNew") == "true"
+                val clockInOnOpen = entry.arguments?.getString("clockIn") == "true"
+                val revealLine = entry.arguments?.getString("revealLine")?.toIntOrNull()
                 val ref = NoteRef.decode(noteId)
                 if (ref == null) {
                     navController.popBackStack()
@@ -812,7 +840,8 @@ private fun GroveNavigation(
                         DiscardBlankHeadingDialog(
                             onDiscard = {
                                 confirmDiscardBlankHeadingRead = false
-                                editorViewModel.deleteSubtree(onDeleted = { pendingExit() })
+                                // Refused (the note changed in the file): show it in edit mode, where the snackbar says why.
+                                editorViewModel.deleteSubtree(onRefused = { mode = "edit" }, onDeleted = { pendingExit() })
                             },
                             // Send the user into edit mode to actually fix the heading,
                             // rather than strand them on a read view with nothing to show.
@@ -864,6 +893,8 @@ private fun GroveNavigation(
                         }
                         ReadNoteScreen(
                             noteRef = ref,
+                            clockInOnOpen = clockInOnOpen,
+                            revealBodyLine = revealLine,
                             onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
                             onBack = leaveRead,
                             pendingEdit = pendingEdit,
@@ -918,8 +949,9 @@ private fun GroveNavigation(
                     headingPath = entry.arguments?.getString("headingPath").orEmpty(),
                     level = entry.arguments?.getString("level")?.toIntOrNull() ?: 1,
                     onResolved = { ref ->
+                        val clockIn = entry.arguments?.getString("clockIn") == "true"
                         navController.navigate(
-                            Routes.note(ref.encode(), mode = "read")
+                            Routes.note(ref.encode(), mode = "read", clockIn = clockIn)
                         ) { popUpTo(Routes.REMINDER) { inclusive = true } }
                     },
                     onFailed = {
@@ -1027,8 +1059,12 @@ private fun GroveNavigation(
                     initialNotebook = entry.arguments?.getString("notebook"),
                     onBack = { navController.popBackStack() },
                     onOpenNote = { ref -> navController.navigate(Routes.note(ref.encode())) },
+                    onOpenTextMatch = { ref, bodyLine ->
+                        navController.navigate(Routes.note(ref.encode(), revealLine = bodyLine))
+                    },
                     onOpenOutline = { fileName -> navController.navigate(Routes.outline(fileName, autoOpen = true)) },
                     onShowInNotebook = { ref -> navController.navigate(Routes.outline(ref.fileName, reveal = ref.lineIndex)) },
+                    runningClock = liveClock?.clock,
                 )
             }
             screen(
@@ -1058,6 +1094,7 @@ private fun GroveNavigation(
                     onOpenAi = { navController.navigate(Routes.SETTINGS_AI) },
                     onOpenNotes = { navController.navigate(Routes.SETTINGS_NOTES) },
                     onOpenAgenda = { navController.navigate(Routes.SETTINGS_AGENDA) },
+                    onOpenClocking = { navController.navigate(Routes.SETTINGS_CLOCKING) },
                     onOpenWidget = { navController.navigate(Routes.SETTINGS_WIDGET) },
                     onOpenReminders = { navController.navigate(Routes.SETTINGS_REMINDERS) },
                     onOpenRoam = { navController.navigate(Routes.SETTINGS_ROAM) },
@@ -1086,6 +1123,7 @@ private fun GroveNavigation(
                     onSetDarkTheme = viewModel::setDarkTheme,
                     onSetSyncAppIconWithTheme = viewModel::setSyncAppIconWithTheme,
                     onSetAppFontSize = viewModel::setAppFontSize,
+                    onSetUiDateLocale = viewModel::setUiDateLocale,
                 )
             }
             settingsScreen(Routes.SETTINGS_NOTEBOOKS) {
@@ -1192,6 +1230,7 @@ private fun GroveNavigation(
                     onSetShowLineNumbers = viewModel::setShowLineNumbers,
                     onSetAutoArchiveDoneItems = viewModel::setAutoArchiveDoneItems,
                     onOpenArchiveLocationPicker = viewModel::startArchiveLocationPick,
+                    onSetOrgDateLocale = viewModel::setOrgDateLocale,
                 )
                 val locationPicker by viewModel.locationPicker.collectAsStateWithLifecycle()
                 locationPicker?.let { picker ->
@@ -1221,6 +1260,18 @@ private fun GroveNavigation(
                     onSetAgendaSwipeRightAction = viewModel::setAgendaSwipeRightAction,
                     onSetAgendaDeadlineWarningDays = viewModel::setAgendaDeadlineWarningDays,
                     onSetWeekStart = viewModel::setWeekStart,
+                )
+            }
+            settingsScreen(Routes.SETTINGS_CLOCKING) {
+                SettingsClockingScreen(
+                    settings = settings,
+                    onBack = { navController.popBackStack() },
+                    onSetClockInState = viewModel::setClockInState,
+                    onSetClockOutState = viewModel::setClockOutState,
+                    onSetClockOutWhenDone = viewModel::setClockOutWhenDone,
+                    onSetDiscardZeroClocks = viewModel::setDiscardZeroClocks,
+                    onSetClockNotification = viewModel::setClockNotification,
+                    onSetClockCardPlacement = viewModel::setClockCardPlacement,
                 )
             }
             settingsScreen(Routes.SETTINGS_WIDGET) {
@@ -1385,6 +1436,32 @@ private fun GroveNavigation(
         // Overlays whatever the capture route's onSaved popped back onto, since
         // AppViewModel (not a route-scoped ViewModel) owns this state -- see
         // AppViewModel.captureSavedSnack.
+        // Clock out / Cancel from the sidebar card or the Notebooks banner (AppViewModel.clockSnack).
+        val clockSnack by viewModel.clockSnack.collectAsStateWithLifecycle()
+        GroveUndoSnackbar(
+            snack = clockSnack,
+            onUndo = viewModel::undoClock,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+        )
+        // The one-time "Clock notifications are off" hint (ClockPermissionPrompt).
+        val clockNotificationsOff by viewModel.clockNotificationsOff.collectAsStateWithLifecycle()
+        val notificationsContext = androidx.compose.ui.platform.LocalContext.current
+        GroveActionSnackbar(
+            visible = clockNotificationsOff,
+            message = stringResource(R.string.clock_snack_notifications_off),
+            actionLabel = stringResource(R.string.clock_snack_notifications_settings),
+            onAction = {
+                viewModel.dismissClockNotificationsOff()
+                com.rrajath.grove.ui.reminders.ReminderAccessIntents.openNotificationSettings(notificationsContext)
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 14.dp),
+        )
         val captureSavedSnack by viewModel.captureSavedSnack.collectAsStateWithLifecycle()
         GroveActionSnackbar(
             visible = captureSavedSnack != null,
@@ -1441,6 +1518,13 @@ private fun GroveNavigation(
             onNotNow = viewModel::onExactAlarmPromptNotNow,
         )
     }
+
+    // One-time notification access ask on the first clock-in, queued behind the above.
+    com.rrajath.grove.ui.clock.ClockPermissionPrompt(
+        settings = settings,
+        enabled = settings.onboardingDone && whatsNew.isEmpty() && !exactAlarmPrompt,
+        onNotificationsOff = viewModel::showClockNotificationsOff,
+    )
 
     // One-time warning for a vault folder served by another app (Seafile, Nextcloud...),
     // once per folder; queued behind What's New and the exact-alarm prompt. Hidden while

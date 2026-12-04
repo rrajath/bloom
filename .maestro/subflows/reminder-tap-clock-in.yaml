@@ -1,0 +1,22 @@
+# Part 1 of Journey 16: with the notification shade already expanded, tap the
+# reminder notification's "Clock in" action (SystemUI renders it as "CLOCK IN"
+# on API 24 and "Clock in" on newer APIs, so match case-insensitively).
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      text: ".*Maestro reminder task.*"
+    timeout: 10000
+# If the notification is collapsed (common when other system notifications are
+# present), expand it so its action buttons appear.
+- swipe:
+    direction: DOWN
+    from:
+      text: ".*Maestro reminder task.*"
+    optional: true
+- extendedWaitUntil:
+    visible:
+      text: "(?i)clock in"
+    timeout: 10000
+- tapOn:
+    text: "(?i)clock in"

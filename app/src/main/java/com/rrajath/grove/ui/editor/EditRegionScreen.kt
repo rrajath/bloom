@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -357,7 +358,6 @@ fun EditRegionScreen(
         if (!resumedDirty) viewModel.loadRegion(fileName, noteId, region, blockLine)
     }
     LaunchedEffect(Unit) { if (region == EditRegion.WHOLE_FILE) viewModel.loadAutoLinkIndex() }
-    LaunchedEffect(Unit) { viewModel.loadPropertyKeyCounts() }
     // Recomputed on every text/selection change so it tracks whatever word is
     // being typed right now; see EditNoteScreen's identical wiring.
     LaunchedEffect(roamSuggestionsEnabled, region) {
@@ -369,14 +369,13 @@ fun EditRegionScreen(
             autoLinkTrigger = wordAtCursor(text, selection)?.takeIf { it.text.length >= 3 && !isInPreface(text, selection.start) }
         }
     }
-    LaunchedEffect(state.loading) {
+    LaunchedEffect(state.loading, state.loadRevision) {
         if (!state.loading && state.error == null) {
             setText(state.buffer, TextRange(0))
             fieldLoaded = true
             if (region == EditRegion.WHOLE_FILE) {
                 val doc = OrgParser.parse(state.buffer, state.keywords)
-                val title = doc.preambleKeywords.firstOrNull { it.first.equals("#+TITLE:", ignoreCase = true) }
-                    ?.second ?: fileName.removeSuffix(".org")
+                val title = doc.fileTitle ?: fileName.removeSuffix(".org")
                 wholeFileMeta = doc.fileId to title
                 // No file :ID: means no bar, so no scan.
                 if (doc.fileId != null) {
@@ -529,6 +528,7 @@ fun EditRegionScreen(
                 roamNodeTemplates = roamNodeTemplates,
                 autoLinkIndex = autoLinkIndex,
                 propertyKeyCounts = propertyKeyCounts,
+                loadPropertyKeyCounts = viewModel::loadPropertyKeyCounts,
                 createOrLinkRoamNode = viewModel::createOrLinkRoamNode,
             )
         }
@@ -658,6 +658,8 @@ internal fun WholeFileEditorBody(
     /** Vault-wide drawer-key usage counts for the property-key chips ([PropertyKeySuggestionStrip]);
      *  only takes effect with [suggestionSlotEnabled]. */
     propertyKeyCounts: Map<String, Int> = emptyMap(),
+    /** Loads [propertyKeyCounts]; called the first time a property key is typed. */
+    loadPropertyKeyCounts: () -> Unit = {},
     createOrLinkRoamNode: suspend (CaptureTemplate, String) -> RoamNodeResult? = { _, _ -> null },
     /** Whether the suggestion slot is on screen; Dailies hides its floating date pills
      *  while it is, since with the keyboard down they'd sit on top of the strip. */
@@ -699,7 +701,9 @@ internal fun WholeFileEditorBody(
     // `<q` / `<e` / `<s` block-template chip: on wherever the slot is, no setting gate.
     val blockTrigger by rememberBlockTrigger(textState)
     val propertyKeyTrigger by rememberPropertyKeyTrigger(textState)
-    val propertyKeySuggestions = rememberPropertyKeySuggestions(textState, propertyKeyTrigger, propertyKeyCounts)
+    val propertyKeySuggestions = rememberPropertyKeySuggestions(
+        textState, propertyKeyTrigger, propertyKeyCounts, loadPropertyKeyCounts,
+    )
     // Reserved while typing (so the text never jumps as link chips come and go), and
     // also shown for a selection with the keyboard down: entering Edit doesn't raise
     // the keyboard, so a long-press selection is often made without it, and the
@@ -891,6 +895,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .testTag("stale_file_banner")
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(11.dp))
             .background(c.amberSoft)
@@ -908,6 +913,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
             color = c.red,
             modifier = Modifier
+                .testTag("stale_file_overwrite")
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onOverwrite)
                 .padding(6.dp),
@@ -917,6 +923,7 @@ private fun StaleFileBanner(onOverwrite: () -> Unit, onReload: () -> Unit) {
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
             color = c.accent,
             modifier = Modifier
+                .testTag("stale_file_reload")
                 .clip(RoundedCornerShape(7.dp))
                 .clickable(onClick = onReload)
                 .padding(6.dp),

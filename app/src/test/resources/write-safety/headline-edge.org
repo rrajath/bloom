@@ -1,0 +1,8 @@
+*bold* is not a heading
+* 
+** :onlytags:
+* TODO
+* [#A]
+* TODO [#B] Priority and tags :a:b:
+*** Skipped a level
+* COMMENT Commented heading

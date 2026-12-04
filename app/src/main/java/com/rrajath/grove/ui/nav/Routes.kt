@@ -19,7 +19,9 @@ object Routes {
      * (Search's "show in notebook").
      */
     const val OUTLINE = "outline/{notebookId}?narrowTo={narrowTo}&auto={auto}&reveal={reveal}"
-    const val NOTE = "note/{noteId}?mode={mode}&isNew={isNew}"
+    /** [clockIn] (`true`) starts a clock-in on the heading once Read mode shows it (reminder Clock in).
+     *  [revealLine] is a 0-based body line index to scroll to and briefly highlight (Search text match). */
+    const val NOTE = "note/{noteId}?mode={mode}&isNew={isNew}&clockIn={clockIn}&revealLine={revealLine}"
     /**
      * The whole `.org` file as one note: preface, intro and every heading in one
      * Read scroll, or the entire buffer in one editor. Gated on the file's line
@@ -56,6 +58,7 @@ object Routes {
     const val AI_DECOMPOSE = "ai/decompose"
     const val SETTINGS_NOTES = "settings/notes"
     const val SETTINGS_AGENDA = "settings/agenda"
+    const val SETTINGS_CLOCKING = "settings/clocking"
     const val SETTINGS_WIDGET = "settings/widget"
     const val SETTINGS_REMINDERS = "settings/reminders"
     const val SETTINGS_SHARING = "settings/sharing"
@@ -85,8 +88,10 @@ object Routes {
      * index, so it lands here first and is then handed off to NOTE in read mode.
      * (The "Reschedule" action does not come through here; it opens
      * `RescheduleActivity` in its own task instead of entering the app.)
+     * [clockIn] is set by the reminder's Clock in action when another clock
+     * runs, and carried on to NOTE.
      */
-    const val REMINDER = "reminder/{fileName}?headingPath={headingPath}&level={level}"
+    const val REMINDER = "reminder/{fileName}?headingPath={headingPath}&level={level}&clockIn={clockIn}"
 
     /** Sentinel templateId that opens the editor in create mode. */
     const val NEW_TEMPLATE_ID = "new"
@@ -118,8 +123,15 @@ object Routes {
         return "outline/${encode(notebookId)}" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
     }
 
-    fun note(noteId: String, mode: String = "read", isNew: Boolean = false) =
-        "note/${encode(noteId)}?mode=$mode&isNew=$isNew"
+    fun note(
+        noteId: String,
+        mode: String = "read",
+        isNew: Boolean = false,
+        clockIn: Boolean = false,
+        revealLine: Int? = null,
+    ) = "note/${encode(noteId)}?mode=$mode&isNew=$isNew" +
+        (if (clockIn) "&clockIn=true" else "") +
+        (revealLine?.let { "&revealLine=$it" } ?: "")
     fun file(fileName: String, mode: String = "read") = "file/${encode(fileName)}?mode=$mode"
     fun preface(fileName: String) = "preface/${encode(fileName)}"
     fun drawer(fileName: String, kind: String, noteId: String? = null) =

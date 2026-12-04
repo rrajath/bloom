@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Abc
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.UnfoldLess
 import androidx.compose.material.icons.filled.UnfoldMore
@@ -463,6 +465,15 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                     s(R.string.tip_property_keys_title), s(R.string.tip_property_keys_body),
                     newAnchor = NewAnchors.tipsItem("writing", "property-keys"),
                 ),
+                Tip(
+                    "line-number-select", Icons.Default.FormatListNumbered,
+                    s(R.string.tip_line_number_select_title), s(R.string.tip_line_number_select_body),
+                    listOf(
+                        s(R.string.tip_line_number_select_step_1),
+                        s(R.string.tip_line_number_select_step_2),
+                    ),
+                    newAnchor = NewAnchors.tipsItem("writing", "line-number-select"),
+                ),
             ),
         ),
         TipGroup(
@@ -527,6 +538,16 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                     // i18n: "%s" is org's archive-location placeholder for the current file
                     s(R.string.tip_archive_location_title), s(R.string.tip_archive_location_body, "%s"),
                     newAnchor = NewAnchors.tipsItem("capture-automation", "archive-location"),
+                ),
+            ),
+        ),
+        TipGroup(
+            "clocking",
+            s(R.string.tips_group_clocking),
+            listOf(
+                Tip(
+                    "clock", Icons.Default.Timer, s(R.string.tip_clock_title), s(R.string.tip_clock_body),
+                    listOf(s(R.string.tip_clock_step_1), s(R.string.tip_clock_step_2)),
                 ),
             ),
         ),

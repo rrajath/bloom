@@ -38,6 +38,15 @@ import java.util.concurrent.TimeUnit
 enum class ConflictResolution { KEEP_CURRENT, KEEP_CONFLICT_COPY, KEEP_BOTH }
 
 /**
+ * Choices for a conflict copy whose notebook was deleted here while another
+ * device changed it: bring the notebook back with the copy's text, or drop the copy.
+ */
+enum class OrphanResolution { RESTORE, DISCARD }
+
+/** An orphaned conflict copy: its vault-relative [copyName] and its [text]. */
+data class OrphanedConflictCopy(val copyName: String, val text: String)
+
+/**
  * Android-side orchestration around [SyncEngine]: triggers (manual, lifecycle,
  * periodic work, continuous polling), sync log, conflict notification and
  * resolution.
@@ -56,6 +65,12 @@ class SyncManager(
      * removals to reconcile against).
      */
     private val onSyncCompleted: suspend (result: SyncResult?) -> Unit = {},
+    /**
+     * Runs a vault write under [Vault.withWriteLock], so resolving a conflict
+     * can't interleave with an in-app writer on the same file. SyncManager only
+     * holds the [FileStore], so the app passes the lock in.
+     */
+    private val withVaultWriteLock: suspend (block: suspend () -> Unit) -> Unit = { it() },
     /**
      * Optional remote leg, awaited before every full pass. A WebDAV (or any
      * future remote backend) pass reconciles files on disk first; then
@@ -132,7 +147,7 @@ class SyncManager(
         if (result != null) {
             _lastResult.value = result
             messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size} conflicts")  // i18n: sync log, stays English
-            notifyConflicts(result.conflicts.keys)
+            notifyConflicts(result.conflicts.keys + result.orphanedConflicts.keys)
         }
         logBatch(messages.toList())
         database.syncLogDao().trim()
@@ -196,7 +211,7 @@ class SyncManager(
                 if (result != null) {
                     _lastResult.value = result
                     messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size} conflicts")  // i18n: sync log, stays English
-                    notifyConflicts(result.conflicts.keys)
+                    notifyConflicts(result.conflicts.keys + result.orphanedConflicts.keys)
                 }
                 logBatch(messages.toList())
                 database.syncLogDao().trim()
@@ -225,22 +240,71 @@ class SyncManager(
     override suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean {
         val store = store ?: return false
         val copyName = database.indexDao().conflictFileNameFor(baseName) ?: return false
-        when (resolution) {
-            ConflictResolution.KEEP_CURRENT -> Unit
-            ConflictResolution.KEEP_CONFLICT_COPY ->
-                store.write(baseName, store.read(copyName))
+        withVaultWriteLock {
+            when (resolution) {
+                ConflictResolution.KEEP_CURRENT -> Unit
+                ConflictResolution.KEEP_CONFLICT_COPY ->
+                    store.write(baseName, store.read(copyName))
 
-            ConflictResolution.KEEP_BOTH ->
-                store.write(
-                    baseName,
-                    ConflictResolver.keepBoth(
-                        mainText = store.read(baseName),
-                        conflictText = store.read(copyName),
-                    ),
-                )
+                ConflictResolution.KEEP_BOTH ->
+                    store.write(
+                        baseName,
+                        ConflictResolver.keepBoth(
+                            mainText = store.read(baseName),
+                            conflictText = store.read(copyName),
+                        ),
+                    )
+            }
+            store.delete(copyName)
         }
-        store.delete(copyName)
         log("conflict on $baseName resolved: ${resolution.name.lowercase()}")
+        requestSync("conflict resolved")
+        return true
+    }
+
+    /**
+     * The conflict copy on disk for [baseName] when [baseName] itself is gone,
+     * else null. Reads the store, not [lastResult], so a copy Syncthing removed
+     * or a notebook it brought back since the last pass is seen.
+     */
+    private suspend fun orphanCopyFor(store: FileStore, baseName: String): String? {
+        val names = store.list().map { it.name }
+        if (baseName in names || store.exists(baseName)) return null
+        return SyncConflicts.detect(names)[baseName]
+    }
+
+    override suspend fun orphanedConflict(baseName: String): OrphanedConflictCopy? {
+        val store = store ?: return null
+        val copy = orphanCopyFor(store, baseName) ?: return null
+        return OrphanedConflictCopy(copy, store.read(copy))
+    }
+
+    /**
+     * Restores [baseName] from its orphaned conflict copy, or discards the copy.
+     * Returns false (and writes nothing) when there is no store, the copy is gone,
+     * or [baseName] exists again: restoring then would overwrite it, and the pair
+     * is a regular conflict for [resolveConflict] to handle instead.
+     */
+    override suspend fun resolveOrphanedConflict(baseName: String, resolution: OrphanResolution): Boolean {
+        val store = store ?: return false
+        var applied = false
+        withVaultWriteLock {
+            val copyName = orphanCopyFor(store, baseName) ?: return@withVaultWriteLock
+            when (resolution) {
+                OrphanResolution.RESTORE -> {
+                    val text = store.read(copyName)
+                    // create() refuses an existing file, so a notebook that came
+                    // back between the check above and here is never overwritten.
+                    if (!store.create(baseName)) return@withVaultWriteLock
+                    store.write(baseName, text)
+                }
+                OrphanResolution.DISCARD -> Unit
+            }
+            store.delete(copyName)
+            applied = true
+        }
+        if (!applied) return false
+        log("orphaned conflict on $baseName resolved: ${resolution.name.lowercase()}")  // i18n: sync log, stays English
         requestSync("conflict resolved")
         return true
     }

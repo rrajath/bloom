@@ -127,6 +127,18 @@ class ReminderReconciler(
         dao.overdueUnfired(clock()).forEach { arm(it) }
     }
 
+    /**
+     * A new process: drop reminders of files no longer in the index
+     * ([liveFileNames]), fire what was missed while the process was dead, and
+     * settle the ones waiting on a permission. Alarms armed before the process
+     * died stay armed (AlarmManager keeps them until a reboot).
+     */
+    suspend fun onAppStart(liveFileNames: Set<String>) {
+        pruneRemovedFiles(liveFileNames)
+        catchUpOverdue()
+        reconcilePending()
+    }
+
     /** `BOOT_COMPLETED`: AlarmManager alarms don't survive a reboot; re-arm everything stored. */
     suspend fun rearmAll() {
         dao.all().forEach { arm(it) }
@@ -156,14 +168,21 @@ class ReminderReconciler(
     suspend fun rollForward(entity: ReminderEntity) {
         val stamp = entity.repeatStamp?.let { OrgTimestamp.parse(it) } ?: return
         val z = zone()
-        // A date-only stamp fires at the default reminder time, which the row's
-        // own trigger already carries; a timed stamp ignores this value.
-        val timeOfDay = Instant.ofEpochMilli(entity.triggerAtMillis).atZone(z).toLocalTime()
+        // A date-only stamp fires at the default reminder time the row was armed
+        // with. Not the trigger's own time: an hour delay or pre-warning has moved
+        // that, and reusing it would stack the cookie again on every roll. Rows
+        // armed before defaultTime existed fall back to it. A timed stamp ignores
+        // this value.
+        val timeOfDay = entity.defaultTime?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+            ?: Instant.ofEpochMilli(entity.triggerAtMillis).atZone(z).toLocalTime()
+        val type = PlanningType.fromStorage(entity.planningType)
         // Never before the trigger that just fired, so an alarm delivered a
         // little early can't re-arm the same occurrence.
         val after = maxOf(clock(), entity.triggerAtMillis)
         val next = ReminderPlanning.nextTriggerMillis(
             stamp, timeOfDay, after, z, ReminderLeadTime.fromStorage(entity.leadTime),
+            applyDelay = type == PlanningType.SCHEDULED,
+            prewarn = type == PlanningType.DEADLINE_WARNING,
         )
         if (next <= after) return
         arm(entity.copy(triggerAtMillis = next, firedAt = null))

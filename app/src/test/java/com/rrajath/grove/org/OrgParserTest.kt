@@ -81,6 +81,52 @@ class OrgParserTest {
     }
 
     @Test
+    fun `preambleKeywords and fileTitle skip leading Emacs file-local comment lines`() {
+        val doc = OrgParser.parse(
+            "# -*- before-save-hook: (time-stamp); -*-\n#+title: My Title\n\n* Heading\nbody\n",
+        )
+        assertEquals(listOf("#+title:" to "My Title"), doc.preambleKeywords)
+        assertEquals("My Title", doc.fileTitle)
+        assertTrue(!doc.hasIntro)
+        assertEquals(doc.preambleEnd, doc.introStart)
+    }
+
+    @Test
+    fun `leading comment lines can precede a file-level property drawer and keywords`() {
+        val doc = OrgParser.parse(
+            "# -*- mode: org; -*-\n:PROPERTIES:\n:ID: 1a2b3c\n:END:\n# comment between\n#+title: My Title\n\nIntro prose.\n\n* Heading\n",
+        )
+        assertEquals(listOf(":ID:" to "1a2b3c"), doc.filePropertyDrawer)
+        assertEquals("1a2b3c", doc.fileId)
+        assertEquals(listOf("#+title:" to "My Title"), doc.preambleKeywords)
+        assertEquals("My Title", doc.fileTitle)
+        assertTrue(doc.hasIntro)
+        assertEquals("Intro prose.", doc.introTitle)
+    }
+
+    @Test
+    fun `comment-only preamble does not create a bogus intro note`() {
+        val doc = OrgParser.parse("# -*- mode: org; -*-\n# just a comment\n\n* Heading\nbody\n")
+        assertTrue(doc.preambleKeywords.isEmpty())
+        assertNull(doc.fileTitle)
+        assertTrue(!doc.hasIntro)
+    }
+
+    @Test
+    fun `fileTitle finds TITLE anywhere in the preamble outside blocks`() {
+        val afterProse = OrgParser.parse("Intro line.\n#+TITLE: Late Title\n\n* Heading\n")
+        assertEquals("Late Title", afterProse.fileTitle)
+
+        val insideSrc = OrgParser.parse(
+            "Intro line.\n#+BEGIN_SRC org\n#+TITLE: Fake Title\n#+END_SRC\n* Heading\n",
+        )
+        assertNull(insideSrc.fileTitle)
+
+        val afterHeading = OrgParser.parse("* Heading\n#+TITLE: Not File Title\n")
+        assertNull(afterHeading.fileTitle)
+    }
+
+    @Test
     fun `intro helpers see real content before the first heading`() {
         val doc = OrgParser.parse(
             ":PROPERTIES:\n:ID: x\n:END:\n#+title: Roam note\n\nOriginally proposed by Hegel.\nMore prose.\n",
@@ -409,6 +455,90 @@ class OrgParserTest {
     }
 
     @Test
+    fun `consecutive bare active timestamp lines below properties are all dedicated and stripped from body`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            Body text.
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry with 2 dates")!!
+        val expected = listOf(
+            java.time.LocalDate.of(2026, 12, 1),
+            java.time.LocalDate.of(2026, 12, 2),
+        )
+        assertEquals(expected, entry.dedicatedActiveTimestamps.map { it.date })
+        assertEquals(expected, entry.activeTimestamps.map { it.date })
+        assertEquals(listOf("Body text.", ""), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart + 2, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
+    fun `consecutive bare active timestamp lines without drawers are all dedicated and kept in activeTimestamps`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry with 2 dates
+            <2026-12-01 Tue>
+            <2026-12-02 Wed>
+            Body text with <2026-12-05 Sat> inline.
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry with 2 dates")!!
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+            ),
+            entry.dedicatedActiveTimestamps.map { it.date },
+        )
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+                java.time.LocalDate.of(2026, 12, 5),
+            ),
+            entry.activeTimestamps.map { it.date },
+        )
+        assertEquals(listOf("Body text with <2026-12-05 Sat> inline.", ""), doc.bodyOf(entry))
+        assertEquals(doc.bodyOf(entry), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
+    fun `a blank line stops the consecutive dedicated timestamp run`() {
+        val doc = OrgParser.parse(
+            """
+            * Entry
+            :PROPERTIES:
+            :CREATED: [2026-11-30 Mon 11:37]
+            :END:
+            <2026-12-01 Tue>
+
+            <2026-12-02 Wed>
+            """.trimIndent() + "\n"
+        )
+        val entry = doc.findByTitle("Entry")!!
+        assertEquals(
+            listOf(java.time.LocalDate.of(2026, 12, 1)),
+            entry.dedicatedActiveTimestamps.map { it.date },
+        )
+        assertEquals(
+            listOf(
+                java.time.LocalDate.of(2026, 12, 1),
+                java.time.LocalDate.of(2026, 12, 2),
+            ),
+            entry.activeTimestamps.map { it.date },
+        )
+        assertEquals(listOf("", "<2026-12-02 Wed>", ""), doc.bodyWithoutDedicatedTimestamp(entry))
+        assertEquals(entry.bodyStart + 1, doc.bodyStartWithoutDedicatedTimestamp(entry))
+    }
+
+    @Test
     fun `active timestamps exclude descendants, planning and inactive stamps`() {
         val doc = OrgParser.parse(
             "* Parent\nSCHEDULED: <2026-09-01 Tue>\n:PROPERTIES:\n:CREATED: [2026-08-01 Sat]\n:END:\n" +
@@ -419,5 +549,24 @@ class OrgParserTest {
             listOf(java.time.LocalDate.of(2026, 9, 5)),
             parent.activeTimestamps.map { it.date },
         )
+    }
+
+    @Test
+    fun `a blank line before the drawer means it is not the file drawer`() {
+        // Matches org-get-property-block, which skips comment lines only.
+        val doc = OrgParser.parse("# c\n\n:PROPERTIES:\n:ID: abc\n:END:\n")
+        assertEquals(null, OrgMutations.fileDrawerRange(doc))
+        assertEquals(null, doc.fileId)
+    }
+
+    @Test
+    fun `OrgKeywords next cycles none to active to done to none`() {
+        val kw = OrgKeywords.parse("TODO NEXT | DONE CANCELLED")
+        assertEquals("TODO", kw.next(null))
+        assertEquals("NEXT", kw.next("TODO"))
+        assertEquals("DONE", kw.next("NEXT"))
+        assertEquals("CANCELLED", kw.next("DONE"))
+        assertNull(kw.next("CANCELLED"))
+        assertNull(kw.next("UNKNOWN"))
     }
 }

@@ -43,6 +43,30 @@ class QueryMatcherTest {
         assertEquals(listOf("Sushi"), run("ramen sushi", a, b, c))
     }
 
+    private fun runTitleOnly(query: String, vararg notes: NoteMeta): List<String> =
+        QueryMatcher.filter(notes.toList(), QueryParser.parse(query), today, MatchOptions(titleOnly = true)).map { it.title }
+
+    @Test
+    fun `titleOnly text term matches title not body`() {
+        val a = note("Ramen places", body = "the best shoyu")
+        val b = note("Sushi", body = "try the RAMEN here too")
+        assertEquals(listOf("Ramen places"), runTitleOnly("ramen", a, b))
+    }
+
+    @Test
+    fun `titleOnly text term ignores tags`() {
+        val a = note("Groceries", tags = listOf("ramen"))
+        val b = note("Ramen night")
+        assertEquals(listOf("Ramen night"), runTitleOnly("ramen", a, b))
+    }
+
+    @Test
+    fun `titleOnly short term matches title only`() {
+        val a = note("AB testing")
+        val b = note("Other", body = "ab in body")
+        assertEquals(listOf("AB testing"), runTitleOnly("ab", a, b))
+    }
+
     @Test
     fun `state notebook tag priority conditions`() {
         val a = note("A", keyword = "TODO", fileName = "work.org", tags = listOf("project"), priority = "A")

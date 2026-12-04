@@ -1,0 +1,8 @@
+* TODO Tabbed	heading		:work:
+	:PROPERTIES:
+	:ID:	tab-id
+	:END:
+	Body indented with a tab.
+** 	Child after a tab
+	- [ ] tab item
+	- [X] done item

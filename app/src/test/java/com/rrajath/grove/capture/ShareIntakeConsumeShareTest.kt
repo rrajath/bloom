@@ -1,5 +1,8 @@
 package com.rrajath.grove.capture
 
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.launch
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.R
 import com.rrajath.grove.org.NotePlacement
@@ -40,9 +43,10 @@ class ShareIntakeConsumeShareTest {
     private fun deps(
         settings: GroveSettings,
         title: String? = "Fetched title",
+        vault: Vault = Vault(store),
     ) = ShareIntake.Deps(
         settings = FakeSettingsRepository(settings),
-        vault = MutableStateFlow(Vault(store)),
+        vault = MutableStateFlow(vault),
         sync = sync,
         context = context,
         newOrgId = { "fixed-id" },
@@ -145,5 +149,16 @@ class ShareIntakeConsumeShareTest {
         ShareIntake.consumeShare(deps(configured), SharedPayload(text = "Plain"))
         val plainTail = store.read("notes.org").substringAfter("* Plain")
         assertFalse(plainTail, plainTail.contains(":PROPERTIES:"))
+    }
+
+    @Test
+    fun `consumeShare waits for the vault write lock`() = runTest {
+        val vault = Vault(store, parseDispatcher = StandardTestDispatcher(testScheduler))
+
+        assertWaitsForVaultLock(vault, { store.snapshot() }) {
+            launch { ShareIntake.consumeShare(deps(configured, vault = vault), SharedPayload(text = "Locked share")) }
+        }
+
+        assertTrue(store.read("notes.org").contains("* Locked share"))
     }
 }

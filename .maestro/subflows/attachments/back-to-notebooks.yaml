@@ -1,6 +1,6 @@
 # Press back until the Notebooks screen shows (at most 5 presses): from Read
 # mode, the editor, the outline or a Settings page.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - hideKeyboard
 - repeat:

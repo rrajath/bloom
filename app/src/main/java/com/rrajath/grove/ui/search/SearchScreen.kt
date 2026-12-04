@@ -124,6 +124,8 @@ import java.time.LocalDate
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -133,6 +135,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import com.rrajath.grove.ui.components.FlyUpPositionProvider
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.components.clock.RunningClockMark
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 
 private val OPERATOR_CHIPS = listOf(
     "t.TAG", "i.STATE", "s.PERIOD", "d.PERIOD", "a.PERIOD", "c.PERIOD", "cr.PERIOD", "b.NOTEBOOK", "p.PRIORITY",
@@ -143,11 +155,14 @@ private val OPERATOR_CHIPS = listOf(
 /** Full-text + faceted search, results grouped by file (design spec §9
  *  "Search B: panel"). Finding a specific note; for upcoming/overdue browsing
  *  see the dedicated Agenda screen. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     initialQuery: String?,
     onBack: () -> Unit,
     onOpenNote: (NoteRef) -> Unit,
+    /** A body/intro text match row: open that note in Read mode and reveal [bodyLineIndex]. */
+    onOpenTextMatch: (NoteRef, bodyLineIndex: Int) -> Unit = { ref, _ -> onOpenNote(ref) },
     /** A result whose notebook file name matched the query: open that notebook's outline. */
     onOpenOutline: (fileName: String) -> Unit = {},
     /** A heading row's "Reveal" swipe cell: its notebook's outline, scrolled to it. */
@@ -159,6 +174,8 @@ fun SearchScreen(
      * to all notebooks, and the mirrored `b.` token in the search field follows.
      */
     initialNotebook: String? = null,
+    /** The vault's running clock, so its heading's result row shows a static mark. */
+    runningClock: RunningClock? = null,
     viewModel: SearchViewModel = viewModel(factory = SearchViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -172,6 +189,25 @@ fun SearchScreen(
     var statePickerFor by remember { mutableStateOf<SearchResult?>(null) }
     var schedulePickerFor by remember { mutableStateOf<SearchResult?>(null) }
     val focusRequester = remember { FocusRequester() }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    // Scrolling the results or hiding the keyboard ends "typing mode": the
+    // field gives up focus, which hides the scope row (the meta row still
+    // names any selected scope).
+    val clearFocusOnScroll = remember(focusManager) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f) focusManager.clearFocus()
+                return Offset.Zero
+            }
+        }
+    }
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeWasVisible && !imeVisible) focusManager.clearFocus()
+        imeWasVisible = imeVisible
+    }
     val listState = rememberLazyListState()
     val collapsedFiles = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -216,6 +252,7 @@ fun SearchScreen(
     val handleBack = { if (!state.isBlank) viewModel.resetToBlank() else onBack() }
     BackHandler(enabled = !state.isBlank, onBack = { viewModel.resetToBlank() })
 
+    CompositionLocalProvider(LocalSearchRunningClock provides runningClock) {
     Scaffold(containerColor = c.bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             // Search field row
@@ -248,6 +285,7 @@ fun SearchScreen(
                         modifier = Modifier
                             .weight(1f)
                             .focusRequester(focusRequester)
+                            .onFocusChanged { fieldFocused = it.isFocused }
                             .testTag("search_field"),
                     )
                     if (state.query.isNotEmpty()) {
@@ -274,6 +312,10 @@ fun SearchScreen(
                 }
             }
 
+            if (fieldFocused) {
+                SearchScopeRow(scopes = state.scopes, onToggle = viewModel::toggleScope)
+            }
+
             // Meta row: result count on the left (hidden until there's an active
             // query/filter to count), Advanced toggle on the right.
             Row(
@@ -281,12 +323,15 @@ fun SearchScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!state.isBlank) {
+                    val summary = stringResource(
+                        R.string.search_result_summary,
+                        pluralStringResource(R.plurals.search_result_count, state.resultCount, state.resultCount),
+                        pluralStringResource(R.plurals.search_notebook_count, state.notebookCount, state.notebookCount),
+                    )
+                    val scopeName = scopeSummary(state.scopes)
                     Text(
-                        stringResource(
-                            R.string.search_result_summary,
-                            pluralStringResource(R.plurals.search_result_count, state.resultCount, state.resultCount),
-                            pluralStringResource(R.plurals.search_notebook_count, state.notebookCount, state.notebookCount),
-                        ),
+                        if (scopeName == null) summary
+                        else stringResource(R.string.search_result_summary_with_scope, summary, scopeName),
                         fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
                         modifier = Modifier.weight(1f),
                     )
@@ -304,12 +349,13 @@ fun SearchScreen(
 
             val rowActions = ResultRowActions(
                 onOpenNote = onOpenNote,
+                onOpenTextMatch = onOpenTextMatch,
                 onShowInNotebook = onShowInNotebook,
                 onOpenStatePicker = { statePickerFor = it },
                 onOpenSchedulePicker = { schedulePickerFor = it },
-                onMarkDone = { viewModel.markDone(it.fileName, it.lineIndex) },
+                onMarkDone = { viewModel.markDone(it.fileName, it.lineIndex, it.title) },
             )
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(Modifier.weight(1f).fillMaxWidth().nestedScroll(clearFocusOnScroll)) {
                 when {
                     state.isBlank -> BlankState(
                         quickCounts = state.quickCounts,
@@ -352,6 +398,7 @@ fun SearchScreen(
             FiltersBar(activeCount = state.filters.activeCount, onClick = { filterPanelOpen = true })
         }
     }
+    }
 
     if (filterPanelOpen) {
         FilterPanel(
@@ -384,7 +431,7 @@ fun SearchScreen(
             keywords = keywords,
             current = result.keyword,
             onPick = { keyword ->
-                viewModel.setState(result.fileName, result.lineIndex, keyword)
+                viewModel.setState(result.fileName, result.lineIndex, result.title, keyword)
                 statePickerFor = null
             },
             onDismiss = { statePickerFor = null },
@@ -400,7 +447,7 @@ fun SearchScreen(
             focus = PlanningKind.SCHEDULED,
             onDismiss = { schedulePickerFor = null },
             onConfirm = { sched, dead, active ->
-                viewModel.setPlanningDates(result.fileName, result.lineIndex, sched, dead, active)
+                viewModel.setPlanningDates(result.fileName, result.lineIndex, result.title, sched, dead, active)
                 schedulePickerFor = null
             },
         )
@@ -946,11 +993,10 @@ private fun GroupedResultsList(
                                 },
                             )
                         }
-                        // Text before the first heading has no note of its own to
-                        // open, so it opens the file.
+                        // Open the heading (or intro note) directly in Read mode, scrolled
+                        // to and highlighting the matched body line.
                         is SearchRow.Text -> TextMatchRow(row.snippet, row.chips, group.fileName, row.lineIndex, matchedTerms) {
-                            if (row.lineIndex == INTRO_LINE_INDEX) onOpenOutline(group.fileName)
-                            else actions.onOpenNote(NoteRef(group.fileName, row.lineIndex))
+                            actions.onOpenTextMatch(NoteRef(group.fileName, row.lineIndex), row.bodyLineIndex)
                         }
                     }
                 }
@@ -962,6 +1008,7 @@ private fun GroupedResultsList(
 /** What a heading result row's tap and swipe cells do, shared by both result layouts. */
 private class ResultRowActions(
     val onOpenNote: (NoteRef) -> Unit,
+    val onOpenTextMatch: (NoteRef, Int) -> Unit,
     val onShowInNotebook: (NoteRef) -> Unit,
     val onOpenStatePicker: (SearchResult) -> Unit,
     val onOpenSchedulePicker: (SearchResult) -> Unit,
@@ -1011,9 +1058,16 @@ private fun ResultSwipeRow(
         // Agenda's row radius, so the swipe underlay and flood get rounded ends too.
         shape = RoundedCornerShape(12.dp),
     ) {
-        SearchResultRow(result, matchedTerms)
+        val running = LocalSearchRunningClock.current
+        SearchResultRow(
+            result, matchedTerms,
+            isClocking = running != null && running.fileName == result.fileName && running.lineIndex == result.lineIndex,
+        )
     }
 }
+
+/** The running clock, provided by [SearchScreen] so result rows deep in the list can mark it. */
+private val LocalSearchRunningClock = compositionLocalOf<RunningClock?> { null }
 
 /**
  * The `ad.N` layout: day sections (Overdue first) under the Agenda's
@@ -1275,7 +1329,7 @@ private fun highlightedPlainText(text: String, terms: List<String>, c: com.rraja
     highlightMatches(text, terms, c)
 
 @Composable
-private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>) {
+private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>, isClocking: Boolean = false) {
     val c = MaterialTheme.grove
     val titleText = remember(result.title, matchedTerms, c) { highlightedOrgText(result.title, matchedTerms, c) }
     // A done-type item's dates are no longer actionable, so they're not worth
@@ -1290,6 +1344,11 @@ private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>) {
         titleText = titleText,
         snippetText = null,
         titleWeight = FontWeight.Normal,
+        titleTrailing = if (isClocking) {
+            { RunningClockMark(14.dp, c.green, contentDescription = stringResource(R.string.clock_clocked_in)) }
+        } else {
+            null
+        },
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -1358,7 +1417,7 @@ private fun FilterPanel(
     val pickedTags = remember {
         mutableStateListOf<String>().apply { addAll((filters.tags + filters.excludedTags).sorted()) }
     }
-    ModalBottomSheet(
+    com.rrajath.grove.ui.components.GroveModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -1624,7 +1683,7 @@ private fun FilterSection(label: String, negatable: Boolean = false, content: @C
 /** [excluded] renders a NOT-styled chip (see [FacetState.EXCLUDED]); date
  *  presets and other non-tri-state chips just pass [included]. */
 @Composable
-private fun PanelChip(label: String, included: Boolean, excluded: Boolean = false, onClick: () -> Unit) {
+internal fun PanelChip(label: String, included: Boolean, excluded: Boolean = false, onClick: () -> Unit) {
     val c = MaterialTheme.grove
     val bg = when {
         included -> c.accent

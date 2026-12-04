@@ -115,15 +115,21 @@ class QuickCaptureViewModel(private val app: GroveApplication) : ViewModel() {
             }
             val vault = app.vault.filterNotNull().first()
             val target = targetFile.ifBlank { InboxAppender.TARGET_FILE }
-            if (vault.open(target) == null) vault.createNotebook(target)
-            val current = vault.open(target)?.text.orEmpty()
-            val newText = InboxAppender.insert(
-                existing = current,
-                entry = _ui.value.orgText,
-                headingPath = headingPath.filter { it.isNotBlank() },
-                keywords = OrgKeywords.parse(settings.todoKeywords),
-            )
-            vault.save(target, newText)
+            // Read-modify-write under the vault write lock: an editor's auto-save
+            // or a widget/notification action on the same file must not interleave
+            // between our read and our write, or the later one silently wins.
+            val newText = vault.withWriteLock {
+                if (vault.open(target) == null) vault.createNotebook(target)
+                val current = vault.open(target)?.text.orEmpty()
+                val text = InboxAppender.insert(
+                    existing = current,
+                    entry = _ui.value.orgText,
+                    headingPath = headingPath.filter { it.isNotBlank() },
+                    keywords = OrgKeywords.parse(settings.todoKeywords),
+                )
+                vault.save(target, text)
+                text
+            }
             app.syncManager.requestReindex(target, newText, "ai quick capture")
             afterWrite(newText)
             _ui.update {

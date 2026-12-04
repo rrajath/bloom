@@ -31,6 +31,10 @@ class ThemeTest {
         assertEquals(GroveWisteriaColors, groveColorsFor(ThemePreference.WISTERIA))
         assertEquals(GroveBloomLightColors, groveColorsFor(ThemePreference.BLOOMLIGHT))
         assertEquals(GroveBloomDarkColors, groveColorsFor(ThemePreference.BLOOMDARK))
+        assertEquals(GroveModusOperandiColors, groveColorsFor(ThemePreference.MODUSOPERANDI))
+        assertEquals(GroveModusOperandiTintedColors, groveColorsFor(ThemePreference.MODUSOPERANDITINTED))
+        assertEquals(GroveModusVivendiColors, groveColorsFor(ThemePreference.MODUSVIVENDI))
+        assertEquals(GroveModusVivendiTintedColors, groveColorsFor(ThemePreference.MODUSVIVENDITINTED))
     }
 
     // Keyword keys (#+title:, :width, drawer keys) render in synKw next to values

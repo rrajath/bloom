@@ -31,6 +31,10 @@ done
 
 # Give post-boot background work (dexopt, media scan) a moment to quiet down.
 sleep 15
+# On API 24 AOSP images, LatinIME launches PermissionsActivity for READ_CONTACTS
+# the first time an input field focuses, covering the app mid-flow. Pre-grant it
+# so the dialog never interrupts a Maestro flow (no-op on newer API images).
+adb shell pm grant com.android.inputmethod.latin android.permission.READ_CONTACTS >/dev/null 2>&1 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
 adb shell input keyevent 3 >/dev/null 2>&1
 echo "settle: emulator ready"

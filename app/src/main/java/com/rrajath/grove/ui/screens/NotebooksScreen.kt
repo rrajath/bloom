@@ -14,6 +14,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.ui.components.clock.LiveClock
+import com.rrajath.grove.ui.components.clock.LiveClockPill
+import com.rrajath.grove.ui.components.clock.NotebooksClockBanner
+import java.time.LocalDateTime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -66,11 +72,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -80,6 +91,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +120,7 @@ import com.rrajath.grove.ui.components.notebookIcon
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.ReminderPermissionBanner
 import com.rrajath.grove.ui.components.ScrollJumpButtons
+import com.rrajath.grove.ui.components.StorageNoticeBanner
 import com.rrajath.grove.ui.components.monogramLetter
 import com.rrajath.grove.ui.components.monogramPalette
 import com.rrajath.grove.ui.components.nameHashPaletteKey
@@ -141,6 +155,9 @@ import com.rrajath.grove.ui.vault.NotebooksUiState
 import com.rrajath.grove.ui.vault.NotebooksViewModel
 import com.rrajath.grove.ui.vault.PinnedRow
 import com.rrajath.grove.vault.vaultPath
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Notebook list home screen (design spec §2), driven by the sync index. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,6 +169,13 @@ fun NotebooksScreen(
     onOpenNotebook: (String) -> Unit,
     onOpenConflict: (String) -> Unit,
     onOpenAiSettings: () -> Unit = {},
+    /** The running clock, if any: a live pill on its notebook, and the banner when [showClockBanner]. */
+    liveClock: LiveClock? = null,
+    /** Settings › Clocking › Show clock on Notebooks. */
+    showClockBanner: Boolean = true,
+    onOpenClock: (RunningClock) -> Unit = {},
+    onClockOut: (RunningClock) -> Unit = {},
+    onClockCancel: (RunningClock) -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
     quickCaptureViewModel: QuickCaptureViewModel = viewModel(factory = QuickCaptureViewModel.Factory),
 ) {
@@ -191,6 +215,19 @@ fun NotebooksScreen(
     }
 
     BackHandler(enabled = drillDir != null) { drillUp() }
+
+    // The pull-to-refresh spinner shows only for a user pull; background syncs
+    // show just the thin IndexingProgressBar under the top bar.
+    var pullRefreshing by remember { mutableStateOf(false) }
+    val syncBusy = rememberUpdatedState((state as? NotebooksUiState.Loaded)?.syncState.isBusy())
+    LaunchedEffect(pullRefreshing) {
+        if (!pullRefreshing) return@LaunchedEffect
+        // requestSync is debounced and may coalesce into a pass already running:
+        // wait for a pass to start (or give up), then for it to finish.
+        withTimeoutOrNull(PULL_SYNC_START_TIMEOUT_MS) { snapshotFlow { syncBusy.value }.first { it } }
+        snapshotFlow { syncBusy.value }.first { !it }
+        pullRefreshing = false
+    }
 
     // Create/rename outcomes: close the open name dialog on success, or toast the
     // collision and leave the dialog mounted so the user can correct the name.
@@ -310,12 +347,34 @@ fun NotebooksScreen(
                 .padding(horizontal = 14.dp),
         ) {
             when (val s = state) {
+                // Blank for the few frames a cold start takes to open the vault.
+                NotebooksUiState.Loading -> Unit
+
                 is NotebooksUiState.NoVault ->
                     NoVaultState(onChooseFolder = { folderPicker.launch(null) })
 
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
+                    // A notebook deleted here that another device changed: no row to
+                    // carry the Conflict pill, so it gets a banner of its own.
+                    s.orphanedConflicts.forEach { name ->
+                        StorageNoticeBanner(
+                            message = stringResource(R.string.notebooks_orphaned_conflict_banner, name),
+                            actionLabel = stringResource(R.string.notebooks_orphaned_conflict_review),
+                            onAction = { onOpenConflict(name) },
+                        )
+                    }
+                    if (showClockBanner && liveClock != null) {
+                        val running = liveClock.clock
+                        NotebooksClockBanner(
+                            live = liveClock,
+                            onOpen = { onOpenClock(running) },
+                            onClockOut = { onClockOut(running) },
+                            onCancel = { onClockCancel(running) },
+                            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+                        )
+                    }
 
                     // Read once as primitives instead of inside the row closures below: `s` is
                     // a fresh instance on every sync-pulling tick, and a composable lambda that
@@ -326,6 +385,10 @@ fun NotebooksScreen(
                     val showFileIcons = s.showFileIcons
                     val drillThreshold = s.drillThreshold
                     val livePins = s.livePins
+                    // The running clock's file and start, for the live pill on its row and on
+                    // each collapsed folder above it.
+                    val clockFile = liveClock?.clock?.fileName
+                    val clockStart = liveClock?.clock?.start
 
                     @Composable
                     fun fileRow(
@@ -342,6 +405,7 @@ fun NotebooksScreen(
                             showPathSubtitle = showPath,
                             flat = flat,
                             pinnedByFolder = pinnedByFolder,
+                            clockStart = clockStart?.takeIf { nb.fileName == clockFile },
                             onClick = { onOpenNotebook(nb.fileName) },
                             onOpenConflict = { onOpenConflict(nb.fileName) },
                             onRename = { renameTarget = nb.fileName },
@@ -371,6 +435,9 @@ fun NotebooksScreen(
                             chevron = !flat && node.recursiveOrgCount > drillThreshold,
                             flat = flat,
                             pinnedStrip = pinnedStrip,
+                            clockStart = clockStart?.takeIf {
+                                !expanded && clockFile != null && clockFile.startsWith(node.dir + "/")
+                            },
                             onClick = onClick,
                             onPin = { viewModel.pinFolder(node.dir) },
                             onUnpin = { viewModel.unpinFolder(node.dir) },
@@ -392,10 +459,12 @@ fun NotebooksScreen(
                     if (s.flat) {
                         // Settings § Look and Feel → "Flatten folders": one path-subtitled
                         // file list, no tree / drill-down / expand-collapse.
-                        val isRefreshing = s.syncState is SyncState.Checking || s.syncState is SyncState.Pulling
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = { viewModel.requestSync() },
+                            isRefreshing = pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                viewModel.requestSync()
+                            },
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             if (s.notebooks.isEmpty()) {
@@ -474,10 +543,12 @@ fun NotebooksScreen(
                             }
                         }
                     } else {
-                        val isRefreshing = s.syncState is SyncState.Checking || s.syncState is SyncState.Pulling
                         PullToRefreshBox(
-                            isRefreshing = isRefreshing,
-                            onRefresh = { viewModel.requestSync() },
+                            isRefreshing = pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                viewModel.requestSync()
+                            },
                             modifier = Modifier.fillMaxSize(),
                         ) {
                             if (s.notebooks.isEmpty()) {
@@ -614,6 +685,13 @@ fun NotebooksScreen(
                 }
             }
         }
+        // Overlaid (not in the topBar slot) so showing/hiding it never shifts the list.
+        IndexingProgressBar(
+            syncState = (state as? NotebooksUiState.Loaded)?.syncState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = padding.calculateTopPadding()),
+        )
         // Reachability dock: Search / Capture / New notebook all sit in the
         // thumb zone. Shown on the tree view and while drilling a folder;
         // "New notebook" targets the folder currently in view.
@@ -871,7 +949,8 @@ fun NotebooksScreen(
 /**
  * Sync status indicator in the top app bar. Shows a green check when the last sync
  * completed successfully with no conflicts, a warning glyph when there is an active
- * sync error or any notebook has an unresolved conflict, or a spinner mid-sync.
+ * sync error or any notebook has an unresolved conflict (including one deleted here
+ * whose conflict copy remains), or a spinner mid-sync.
  * Tapping any of them shows a toast with the sync status detail.
  */
 @Composable
@@ -879,7 +958,9 @@ private fun SyncStatusIcon(state: NotebooksUiState.Loaded, context: android.cont
     val c = MaterialTheme.grove
     // Only re-scan for conflicts when the notebooks list itself changes, not on every
     // sync-state tick (this icon is in the always-visible top bar).
-    val conflictCount = remember(state.notebooks) { state.notebooks.count { it.hasConflict } }
+    val conflictCount = remember(state.notebooks, state.orphanedConflicts) {
+        state.notebooks.count { it.hasConflict } + state.orphanedConflicts.size
+    }
     val resources = LocalResources.current
     when (val sync = state.syncState) {
         is SyncState.Error -> {
@@ -1049,6 +1130,8 @@ private fun FolderRow(
     chevron: Boolean = false,
     flat: Boolean = false,
     pinnedStrip: Boolean = false,
+    /** The running clock's start when it's in a file under this folder, which is collapsed: a live pill. */
+    clockStart: LocalDateTime? = null,
     onClick: () -> Unit,
     onPin: () -> Unit = {},
     onUnpin: () -> Unit = {},
@@ -1085,11 +1168,14 @@ private fun FolderRow(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    node.name,
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp, color = c.ink,
-                )
+                NameWithClockPill(clockStart) {
+                    Text(
+                        node.name,
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.5.sp, color = c.ink,
+                        modifier = it,
+                    )
+                }
                 Text(
                     buildString {
                         append(countLabel(R.plurals.count_files, node.recursiveOrgCount))
@@ -1199,6 +1285,22 @@ private fun PinMoveItems(pinIndex: Int, pinCount: Int, onMovePin: (delta: Int) -
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * A row's name, then the live clock pill 6dp after it when [clockStart] is set.
+ * The name gets the passed modifier, so it gives way to the pill on a narrow row.
+ */
+@Composable
+private fun NameWithClockPill(clockStart: LocalDateTime?, name: @Composable (Modifier) -> Unit) {
+    if (clockStart == null) {
+        name(Modifier)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        name(Modifier.weight(1f, fill = false))
+        LiveClockPill(clockStart)
+    }
+}
+
 @Composable
 private fun FileRow(
     notebook: NotebookItem,
@@ -1208,6 +1310,8 @@ private fun FileRow(
     flat: Boolean = false,
     /** Force the pin indicator on: the file itself isn't pinned, but a pinned ancestor folder is. */
     pinnedByFolder: Boolean = false,
+    /** The running clock's start when it runs in this file: a live pill after the name. */
+    clockStart: LocalDateTime? = null,
     onClick: () -> Unit,
     onOpenConflict: () -> Unit,
     onRename: () -> Unit,
@@ -1247,11 +1351,14 @@ private fun FileRow(
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(
-                    notebook.displayName,
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp, color = c.ink,
-                )
+                NameWithClockPill(clockStart) {
+                    Text(
+                        notebook.displayName,
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp, color = c.ink,
+                        modifier = it,
+                    )
+                }
                 if (showPathSubtitle && notebook.dir.isNotEmpty()) {
                     Text(
                         "${notebook.dir}/",
@@ -1411,7 +1518,7 @@ private fun MoveToFolderSheet(
         drillLevel(notebooks, pickerDir).childFolders
     }
 
-    ModalBottomSheet(
+    com.rrajath.grove.ui.components.GroveModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -1628,7 +1735,9 @@ private fun NotebooksDock(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DockIconButton(searchIcon(), stringResource(R.string.nav_search), onSearch)
+            NewDotBadge(NewAnchors.DOCK_SEARCH, ringColor = c.surface2) {
+                DockIconButton(searchIcon(), stringResource(R.string.nav_search), onSearch)
+            }
             // requiredHeight ignores the 48dp content slot so the pill grows to
             // 72dp and, centred, overhangs the capsule by ~6dp top and bottom.
             Row(
@@ -1724,4 +1833,71 @@ private fun emphasized(text: String, phrase: String, style: SpanStyle): Annotate
     append(text)
     val start = if (phrase.isEmpty()) -1 else text.indexOf(phrase)
     if (start >= 0) addStyle(style, start, start + phrase.length)
+}
+
+/** Longest a pull waits for its debounced sync pass to start before dropping the spinner. */
+private const val PULL_SYNC_START_TIMEOUT_MS = 2_000L
+
+/** Show the bar only once a pass has run this long, so a no-op sync doesn't flash it. */
+private const val INDEXING_BAR_SHOW_DELAY_MS = 250L
+
+private fun SyncState?.isBusy(): Boolean = this is SyncState.Checking || this is SyncState.Pulling
+
+/**
+ * Thin 2dp bar pinned under the Notebooks top bar while a sync pass runs:
+ * indeterminate while scanning for changes ([SyncState.Checking]), then filling
+ * with files indexed so far ([SyncState.Pulling] index / total).
+ */
+@Composable
+private fun IndexingProgressBar(syncState: SyncState?, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.grove
+    val busy = syncState.isBusy()
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) {
+        if (busy) {
+            delay(INDEXING_BAR_SHOW_DELAY_MS)
+            visible = true
+        } else {
+            visible = false
+        }
+    }
+    // Keep the last fraction through the fade-out instead of snapping back to indeterminate.
+    var fraction by remember { mutableStateOf<Float?>(null) }
+    when (syncState) {
+        is SyncState.Pulling -> fraction = syncState.index.toFloat() / syncState.total.coerceAtLeast(1)
+        is SyncState.Checking -> fraction = null
+        else -> Unit
+    }
+    val animated by animateFloatAsState(fraction ?: 0f, tween(200), label = "indexingProgress")
+    val description = stringResource(R.string.notebooks_indexing)
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("notebooks_indexing_bar")
+            .semantics { contentDescription = description },
+    ) {
+        val barModifier = Modifier.fillMaxWidth().height(2.dp)
+        if (fraction != null) {
+            LinearProgressIndicator(
+                progress = { animated.coerceIn(0f, 1f) },
+                modifier = barModifier,
+                color = c.accent,
+                trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = barModifier,
+                color = c.accent,
+                trackColor = Color.Transparent,
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+            )
+        }
+    }
 }

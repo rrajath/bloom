@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.components
 
 import android.content.res.Resources
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -71,9 +73,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -102,6 +108,7 @@ import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.Repeater
 import com.rrajath.grove.org.RepeaterType
 import com.rrajath.grove.org.ShorthandParse
+import com.rrajath.grove.org.WarningCookie
 import com.rrajath.grove.org.orgLocale
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
@@ -643,6 +650,11 @@ fun PlanningDatesScreen(
                                 accent = accent,
                                 accentSoft = accentSoft,
                                 onChange = { next -> patchCurrent { next } },
+                                cookieRole = when (tab) {
+                                    PlanningKind.SCHEDULED -> CookieRole.DELAY
+                                    PlanningKind.DEADLINE -> CookieRole.WARNING
+                                    PlanningKind.ACTIVE -> null
+                                },
                             )
                         }
                     }
@@ -1259,6 +1271,8 @@ private fun StampEditor(
     accent: Color,
     accentSoft: Color,
     onChange: (OrgTimestamp) -> Unit,
+    /** Which cookie this stamp's tab edits: a SCHEDULED delay, a DEADLINE warning, or none. */
+    cookieRole: CookieRole? = null,
 ) {
     val c = MaterialTheme.grove
     fun patch(block: (OrgTimestamp) -> OrgTimestamp) = onChange(block(value))
@@ -1346,7 +1360,162 @@ private fun StampEditor(
                 onChange = { next -> patch { it.copy(repeater = next) } },
             )
         }
+
+        if (cookieRole != null) {
+            MarkNewFeatureSeen(NewAnchors.PLANNING_DATES_COOKIE)
+            // A cookie that doesn't parse stays on the stamp untouched until the
+            // switch replaces it; the switch reads it as off.
+            val cookie = WarningCookie.parse(value.warning)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(cookieRole.labelRes),
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp, color = c.ink,
+                    )
+                    NewDot(NewAnchors.PLANNING_DATES_COOKIE, Modifier.padding(start = 6.dp))
+                }
+                GroveSwitch(on = cookie != null, accent = accent, label = stringResource(cookieRole.labelRes)) {
+                    if (cookie != null) patch { it.copy(warning = null) }
+                    else patch { it.copy(warning = WarningCookie(1, 'd').toString()) }
+                }
+            }
+            cookie?.let { ck ->
+                CookieCard(
+                    cookie = ck,
+                    role = cookieRole,
+                    repeats = value.repeater != null,
+                    accent = accent,
+                    accentSoft = accentSoft,
+                    onChange = { next -> patch { it.copy(warning = next.toString()) } },
+                )
+            }
+        }
     }
+}
+
+/** The cookie a Dates tab edits: SCHEDULED's delay or DEADLINE's pre-warning. */
+internal enum class CookieRole(@StringRes val labelRes: Int) {
+    DELAY(R.string.planning_delay),
+    WARNING(R.string.planning_warning),
+}
+
+/**
+ * `[-2d]  Held back until 2 days after this date.` over a −/N/+ stepper and the
+ * h/d/w/m/y unit control, like [RepeaterCard]. On a repeating SCHEDULED stamp a
+ * switch picks `--2d` (only the date written here) over `-2d` (every repeat).
+ */
+@Composable
+private fun CookieCard(
+    cookie: WarningCookie,
+    role: CookieRole,
+    repeats: Boolean,
+    accent: Color,
+    accentSoft: Color,
+    onChange: (WarningCookie) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    val res = LocalResources.current
+    val span = cookieSpan(res, cookie)
+    val hint = when {
+        role == CookieRole.WARNING -> res.getString(R.string.planning_warning_hint, span)
+        cookie.firstOnly && repeats -> res.getString(R.string.planning_delay_hint_first_only, span)
+        else -> res.getString(R.string.planning_delay_hint, span)
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.surface)
+            .border(1.dp, c.line, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(
+                cookie.toString(),
+                fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp,
+                color = accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(accentSoft)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            Text(
+                hint,
+                fontFamily = PlexSans, fontSize = 11.5.sp, color = c.ink2, lineHeight = 16.sp,
+                modifier = Modifier.weight(1f).padding(top = 3.dp),
+            )
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(top = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            StepButton("−") { onChange(cookie.copy(value = (cookie.value - 1).coerceAtLeast(1))) }
+            Text(
+                cookie.value.toString(),
+                fontFamily = PlexMono, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                color = c.ink, textAlign = TextAlign.Center,
+                modifier = Modifier.width(22.dp),
+            )
+            StepButton("+") { onChange(cookie.copy(value = (cookie.value + 1).coerceAtMost(MAX_COOKIE_VALUE))) }
+            val units = WarningCookie.UNITS
+            SegmentedControl(
+                // i18n: org cookie unit letters, written to the file as is.
+                options = units.map { it.toString() },
+                selectedIndex = units.indexOf(cookie.unit),
+                onSelect = { i -> onChange(cookie.copy(unit = units[i])) },
+                modifier = Modifier.weight(1f).testTag("cookie_units"),
+                activeColor = accent,
+            )
+        }
+
+        if (role == CookieRole.DELAY && repeats) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    stringResource(R.string.planning_delay_first_only),
+                    fontFamily = PlexSans, fontSize = 13.sp, color = c.ink,
+                    modifier = Modifier.weight(1f),
+                )
+                GroveSwitch(
+                    on = cookie.firstOnly, accent = accent,
+                    label = stringResource(R.string.planning_delay_first_only),
+                ) {
+                    onChange(cookie.copy(firstOnly = !cookie.firstOnly))
+                }
+            }
+        }
+    }
+}
+
+/** Largest stepper value for a delay or warning cookie. */
+private const val MAX_COOKIE_VALUE = 99
+
+/** "2 days", "1 hour": a cookie's span for its hint. */
+private fun cookieSpan(res: Resources, cookie: WarningCookie): String {
+    val n = cookie.value
+    val plural = when (cookie.unit) {
+        'h' -> R.plurals.planning_units_hour
+        'w' -> R.plurals.planning_units_week
+        'm' -> R.plurals.planning_units_month
+        'y' -> R.plurals.planning_units_year
+        else -> R.plurals.planning_units_day
+    }
+    return res.getQuantityString(plural, n, n)
 }
 
 /** `› [ fri 10-11am ++1w ]  (Set)`: the free-text row above the calendar. */
@@ -1634,14 +1803,15 @@ private fun MiniChip(label: String, onClick: () -> Unit) {
 
 /** 40×23 pill switch matching the prototype's toggles. */
 @Composable
-private fun GroveSwitch(on: Boolean, accent: Color, onToggle: () -> Unit) {
+private fun GroveSwitch(on: Boolean, accent: Color, label: String? = null, onToggle: () -> Unit) {
     val c = MaterialTheme.grove
     Box(
         Modifier
             .size(width = 40.dp, height = 23.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (on) accent else c.surface3)
-            .clickable(onClick = onToggle),
+            .toggleable(value = on, role = Role.Switch, onValueChange = { onToggle() })
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
     ) {
         Box(
             Modifier

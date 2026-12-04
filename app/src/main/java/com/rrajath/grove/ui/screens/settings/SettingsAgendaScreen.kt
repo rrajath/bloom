@@ -16,7 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
-import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.WeekStart
@@ -31,10 +31,10 @@ import java.time.DayOfWeek
 import java.time.format.TextStyle
 
 /**
- * Only these two are offered from the swipe-action pickers below; [AgendaSwipeAction.SET_DEADLINE]
+ * Only these are offered from the swipe-action pickers below; [AgendaSwipeAction.SET_DEADLINE]
  * stays a valid stored value (an older export can still carry it) but is no longer user-selectable.
  */
-private val SWIPE_ACTION_OPTIONS = listOf(AgendaSwipeAction.MARK_DONE, AgendaSwipeAction.SET_SCHEDULED)
+private val SWIPE_ACTION_OPTIONS = listOf(AgendaSwipeAction.MARK_DONE, AgendaSwipeAction.SET_SCHEDULED, AgendaSwipeAction.CLOCK)
 
 /** Settings § Agenda. */
 @Composable
@@ -154,6 +154,8 @@ private fun swipeDescriptionRes(left: Boolean, action: AgendaSwipeAction): Int =
         if (left) R.string.settings_agenda_swipe_left_deadline else R.string.settings_agenda_swipe_right_deadline
     AgendaSwipeAction.MARK_DONE ->
         if (left) R.string.settings_agenda_swipe_left_done else R.string.settings_agenda_swipe_right_done
+    AgendaSwipeAction.CLOCK ->
+        if (left) R.string.settings_agenda_swipe_left_clock else R.string.settings_agenda_swipe_right_clock
 }
 
 /** "System default (Monday)" names the day the device region resolves to, in the app's language. */
@@ -162,7 +164,7 @@ private fun weekStartLabel(weekStart: WeekStart, systemFirstDay: DayOfWeek): Str
     if (weekStart == WeekStart.SYSTEM) {
         stringResource(
             R.string.settings_week_start_system_with_day,
-            systemFirstDay.getDisplayName(TextStyle.FULL, orgLocale()),
+            systemFirstDay.getDisplayName(TextStyle.FULL, uiDateLocale()),
         )
     } else {
         stringResource(weekStart.labelRes)

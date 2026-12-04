@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.search
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
@@ -99,6 +100,10 @@ class SearchViewModelIntegrationTest {
     }
 
     /** Line index of the first headline whose title starts with [prefix], in [file]. */
+    /** The title of the heading at [line] of [file] in the fixture, as a search result would carry it. */
+    private fun titleAt(file: String, line: Int): String =
+        OrgParser.parse(OrgFixtures.all.getValue(file)).headlines.first { it.lineIndex == line }.title
+
     private fun headlineLine(file: String, prefix: String): Int {
         val doc = OrgParser.parse(OrgFixtures.all.getValue(file))
         return doc.headlines.first { it.title.startsWith(prefix) }.lineIndex
@@ -254,7 +259,7 @@ class SearchViewModelIntegrationTest {
         val vm = readySearch()
 
         val line = headlineLine("projects.org", "Tag the release")
-        vm.setState("projects.org", line, "DONE")
+        vm.setState("projects.org", line, titleAt("projects.org", line), "DONE")
         advanceUntilIdle()
 
         assertTrue(store.read("projects.org").contains("DONE Tag the release"))
@@ -268,7 +273,7 @@ class SearchViewModelIntegrationTest {
         val vm = readySearch()
 
         val line = headlineLine("projects.org", "Tag the release")
-        vm.markDone("projects.org", line)
+        vm.markDone("projects.org", line, titleAt("projects.org", line))
         // Not advanceUntilIdle: that would also run the snack's auto-dismiss delay.
         advanceTimeBy(1000)
 
@@ -286,7 +291,7 @@ class SearchViewModelIntegrationTest {
         val vm = readySearch()
         val before = store.read("projects.org")
 
-        vm.markDone("projects.org", headlineLine("projects.org", "Cut the changelog"))
+        vm.markDone("projects.org", headlineLine("projects.org", "Cut the changelog"), titleAt("projects.org", headlineLine("projects.org", "Cut the changelog")))
         advanceUntilIdle()
 
         assertEquals(before, store.read("projects.org"))
@@ -410,6 +415,37 @@ class SearchViewModelIntegrationTest {
     }
 
     @Test
+    fun `text match rows carry the exact 0-based body line index for headings and intros`() = runTest {
+        val docText = """
+            #+TITLE: Line offsets
+            Intro line zero
+            Intro line one has needleintro
+
+            * Main heading
+              Body line zero
+
+              - Bullet line two
+              Body line three has needlebody
+        """.trimIndent() + "\n"
+        store.write("lines.org", docText)
+        val expectedHeadingLine = com.rrajath.grove.org.OrgParser.parse(docText)
+            .headlines.first { it.title == "Main heading" }.lineIndex
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+
+        runQuery(vm, "needlebody")
+        val bodyMatch = vm.state.value.groups.flatMap { it.rows }.single() as SearchRow.Text
+        assertEquals(expectedHeadingLine, bodyMatch.lineIndex)
+        assertEquals(3, bodyMatch.bodyLineIndex)
+
+        runQuery(vm, "needleintro")
+        val introMatch = vm.state.value.groups.flatMap { it.rows }.single() as SearchRow.Text
+        assertEquals(com.rrajath.grove.org.INTRO_LINE_INDEX, introMatch.lineIndex)
+        assertEquals(1, introMatch.bodyLineIndex)
+    }
+
+    @Test
     fun `a negated group excludes matching notes`() = runTest {
         TestVaultSeeder.index(db, store)
         advanceUntilIdle()
@@ -419,5 +455,97 @@ class SearchViewModelIntegrationTest {
 
         val titles = vm.state.value.groups.flatMap { g -> g.headings.map { it.title } }
         assertEquals(listOf("Write the store listing"), titles)
+    }
+
+    // --- vault write lock ---
+
+    @Test
+    fun `markDone after the file was deleted elsewhere does not recreate it`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+        store.delete("projects.org")
+
+        vm.markDone("projects.org", line, titleAt("projects.org", line))
+        advanceUntilIdle()
+
+        assertFalse(store.exists("projects.org"))
+    }
+
+    @Test
+    fun `markDone waits for the vault write lock`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) { vm.markDone("projects.org", line, titleAt("projects.org", line)) }
+
+        assertTrue(store.read("projects.org").contains("DONE Tag the release"))
+    }
+
+    @Test
+    fun `setPlanningDates waits for the vault write lock`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        val line = headlineLine("projects.org", "Tag the release")
+        val deadline = com.rrajath.grove.org.OrgTimestamp.parse("<2031-03-04 Tue>")
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.setPlanningDates("projects.org", line, titleAt("projects.org", line), scheduled = null, deadline = deadline, active = emptyList())
+        }
+
+        assertTrue(store.read("projects.org").contains("DEADLINE: <2031-03-04 Tue>"))
+    }
+
+    @Test
+    fun `undo refuses when the file changed since markDone`() = runTest {
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+        vm.markDone("projects.org", headlineLine("projects.org", "Tag the release"), titleAt("projects.org", headlineLine("projects.org", "Tag the release")))
+        advanceTimeBy(1000)
+
+        val changed = store.read("projects.org") + "* Added by sync\n"
+        store.write("projects.org", changed)
+        vm.undo()
+        advanceTimeBy(1000)
+
+        assertEquals(changed, store.read("projects.org"))
+        assertEquals(UiText.res(R.string.undo_file_changed), vm.snack.value?.message)
+    }
+
+    // ---- results drawn from an index that lags the file (M3) ----
+
+    @Test
+    fun `a result drawn before a sync moved its heading marks that heading, not the one now on its line`() = runTest {
+        val vm = search()
+        val line = headlineLine("projects.org", "Tag the release")
+        store.write("projects.org", store.read("projects.org").replace("** TODO Tag", "** TODO Synced from the laptop\n** TODO Tag"))
+
+        vm.markDone("projects.org", line, "Tag the release")
+        advanceTimeBy(1000)
+
+        val doc = OrgParser.parse(store.read("projects.org"))
+        assertEquals("TODO", doc.headlines.single { it.title == "Synced from the laptop" }.keyword)
+        assertEquals("DONE", doc.headlines.single { it.title == "Tag the release" }.keyword)
+    }
+
+    @Test
+    fun `a result whose heading was renamed by a sync writes nothing`() = runTest {
+        val vm = search()
+        val line = headlineLine("projects.org", "Tag the release")
+        val synced = store.read("projects.org")
+            .replace("** TODO Tag the release", "** TODO Synced from the laptop\n** TODO Tag the release candidate")
+        store.write("projects.org", synced)
+
+        vm.setState("projects.org", line, "Tag the release", "DONE")
+        advanceTimeBy(1000)
+
+        assertEquals(synced, store.read("projects.org"))
+        assertEquals(UiText.res(R.string.row_changed_not_applied), vm.snack.value?.message)
+        assertFalse("nothing to undo, so no UNDO", vm.snack.value!!.undoable)
     }
 }

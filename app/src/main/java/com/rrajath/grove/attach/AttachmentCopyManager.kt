@@ -5,6 +5,7 @@ import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -234,6 +235,32 @@ fun appendAttachmentLinksToFile(
 }
 
 /**
+ * The file fallback for a finished attach whose editor closed: writes the links
+ * into [AttachRequest.orgFile] on disk, re-read under the vault write lock so a
+ * concurrent write to that file isn't dropped, then hands the new text to
+ * [onWritten] (reindex). Returns the toast: null for a failed copy, "kept, but
+ * the heading is gone" when there's no vault, file, or owner to link from.
+ */
+suspend fun applyAttachDoneToFile(
+    vault: Vault?,
+    done: AttachDone,
+    onWritten: (fileName: String, text: String) -> Unit,
+): UiText? {
+    val request = done.request
+    val result = done.result as? ImportResult.Success ?: return null
+    // 6.7: a copy finished after its editor closed and the owner heading was gone.
+    val keptNotFound = UiText.res(R.string.attach_kept_heading_missing)
+    val v = vault ?: return keptNotFound
+    val edit = v.withWriteLock {
+        val doc = v.open(request.orgFile) ?: return keptNotFound
+        appendAttachmentLinksToFile(doc.text, request.owner, request.newId, result.names, request.autoTag)
+            ?.also { v.save(request.orgFile, it.text) }
+    } ?: return keptNotFound
+    onWritten(request.orgFile, edit.text)
+    return successMessage(request, result)
+}
+
+/**
  * Inserts links for [names] into the live editor [text]: re-finds [owner] (by
  * `:ID:`, then title path), adds [newId] when it still has neither `:ID:` nor
  * `:DIR:`, tags a heading owner [autoTag] (blank for none, as when linking a file
@@ -273,7 +300,10 @@ private fun locateOwner(doc: OrgDocument, owner: AttachOwner): AttachOwner? = wh
     is AttachOwner.File -> doc.fileOwner()
     is AttachOwner.Heading -> {
         val byId = owner.id?.let { id -> doc.headlines.firstOrNull { doc.ownerOf(it).id == id } }
-        val match = byId ?: doc.headlines.firstOrNull { doc.titlePath(it).takeLast(owner.titlePath.size) == owner.titlePath }
+        // Titles repeat (two "Meeting" headings, empty headings): among the
+        // headings with the owner's title path, the one still at its line wins.
+        val byPath = doc.headlines.filter { doc.titlePath(it).takeLast(owner.titlePath.size) == owner.titlePath }
+        val match = byId ?: byPath.firstOrNull { it.lineIndex == owner.lineIndex } ?: byPath.firstOrNull()
         match?.let { doc.ownerOf(it) }
     }
 }

@@ -1,0 +1,22 @@
+#+TITLE: Repeaters
+
+* Weekly review
+<2026-12-01 Tue 09:00 +1w>
+  A repeating event on its own line.
+* Standup
+:PROPERTIES:
+:ID: standup
+:END:
+<2026-12-02 Wed 10:00 .+1d>
+* Inline repeat
+  Talk on <2026-12-03 Thu ++1m> and a one-off <2026-12-04 Fri>.
+* TODO Water plants
+SCHEDULED: <2026-12-01 Tue .+3d>
+:PROPERTIES:
+:LAST_REPEAT: [2026-11-28 Sat 08:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO"       [2026-11-28 Sat 08:00]
+:END:
+* Pay rent
+DEADLINE: <2026-12-05 Sat +1m -3d>

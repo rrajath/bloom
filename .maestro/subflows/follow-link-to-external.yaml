@@ -2,7 +2,7 @@
 # (the Read screen goes away and the system browser shows the URL), then bring
 # Grove back to the hub. Params: LINK (visible link label), URL (regex expected
 # in the browser's address bar).
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - scrollUntilVisible:
     element:
@@ -10,8 +10,11 @@ appId: com.rrajath.grove.debug
     direction: DOWN
     timeout: 20000
     centerElement: true
+# Tap near the label's start, not the node's centre: the Text node is full
+# width, so on a wide screen the centre of a short label is blank space.
 - tapOn:
     text: "${LINK}"
+    point: "5%,50%"
 - extendedWaitUntil:
     notVisible:
       id: "read_note_screen"

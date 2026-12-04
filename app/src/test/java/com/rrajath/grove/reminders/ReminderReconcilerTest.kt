@@ -328,4 +328,78 @@ class ReminderReconcilerTest {
         assertNull(dao.rows["weekly"]!!.firedAt)
         assertEquals(listOf("weekly"), rec.scheduled)
     }
+
+    @Test
+    fun `rollForward honors single-dash SCHEDULED delay but ignores DEADLINE prewarning`() = runTest {
+        val dao = FakeReminderDao()
+        val sched = repeating("sched", at(6, 12), "<2026-10-28 Wed 12:00 +1w -2d>")
+            .copy(planningType = PlanningType.SCHEDULED.storageKey, firedAt = at(6, 12))
+        val deadline = repeating("dl", at(4, 12), "<2026-10-28 Wed 12:00 +1w -2d>")
+            .copy(planningType = PlanningType.DEADLINE.storageKey, firedAt = at(4, 12))
+        dao.rows["sched"] = sched
+        dao.rows["dl"] = deadline
+
+        val rec = Recorder()
+        reconcilerAt(at(6, 12), dao, rec).rollForward(sched)
+        reconcilerAt(at(4, 12), dao, rec).rollForward(deadline)
+
+        // SCHEDULED Nov 11 + 2d delay -> Nov 13 12:00.
+        assertEquals(at(13, 12), dao.rows["sched"]!!.triggerAtMillis)
+        // DEADLINE Nov 11 stays Nov 11 12:00 (-2d is a prewarning, not a delay).
+        assertEquals(at(11, 12), dao.rows["dl"]!!.triggerAtMillis)
+    }
+
+    @Test
+    fun `a date-only repeat with an hour delay fires at the same delayed time after every roll`() = runTest {
+        val dao = FakeReminderDao()
+        val doc = OrgParser.parse("* TODO Water\nSCHEDULED: <2026-11-02 Mon +1d -2h>\n")
+        val armed = ReminderPlanning.desiredReminders(
+            "a.org", doc, LocalTime.of(9, 0), remindersEnabled = true, zone = utc, nowMillis = at(1, 0),
+        ).single()
+        // The "Send reminder at" 09:00, delayed 2h.
+        assertEquals(at(2, 11), armed.triggerAtMillis)
+        dao.rows[armed.key] = armed
+
+        reconcilerAt(at(2, 11), dao, Recorder()).rollForward(armed)
+        val next = dao.rows.getValue(armed.key)
+        reconcilerAt(at(3, 11), dao, Recorder()).rollForward(next)
+
+        // Each roll lands on 11:00 again; it must not stack the delay (13:00, 15:00...).
+        assertEquals(at(4, 11), dao.rows.getValue(armed.key).triggerAtMillis)
+    }
+
+    // --- M5: process death. The DAO outlives the process (it's Room on disk);
+    // each reconciler built over it is a new process running the app-start pass.
+
+    @Test
+    fun `a new process fires a reminder missed while it was dead, once, and keeps the rest`() = runTest {
+        val dao = FakeReminderDao()
+        dao.rows["missed"] = entity("missed", triggerAtMillis = now - 1_000L)
+        dao.rows["future"] = entity("future", triggerAtMillis = now + 60_000L)
+        dao.rows["fired"] = entity("fired", triggerAtMillis = now - 5_000L, firedAt = now - 4_000L)
+
+        val first = Recorder()
+        reconciler(dao, first).onAppStart(setOf("a.org"))
+        val second = Recorder()
+        reconciler(dao, second).onAppStart(setOf("a.org"))
+
+        assertEquals(listOf("missed"), first.notified)
+        assertTrue("a second restart fires nothing again", second.notified.isEmpty())
+        assertEquals(setOf("missed", "future", "fired"), dao.rows.keys)
+        assertTrue("the armed future alarm is left alone", "future" !in first.cancelled + second.cancelled)
+    }
+
+    @Test
+    fun `a new process drops reminders of files deleted while it was dead`() = runTest {
+        val dao = FakeReminderDao()
+        dao.rows["gone"] = entity("gone", triggerAtMillis = now + 60_000L).copy(fileName = "deleted.org")
+        dao.rows["kept"] = entity("kept", triggerAtMillis = now + 60_000L)
+        val rec = Recorder()
+
+        reconciler(dao, rec).onAppStart(setOf("a.org"))
+
+        assertEquals(setOf("kept"), dao.rows.keys)
+        assertEquals(listOf("gone"), rec.cancelled)
+        assertTrue(rec.notified.isEmpty())
+    }
 }

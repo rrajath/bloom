@@ -134,6 +134,8 @@
     <!-- The selected headings were cleared because their file changed on disk. -->
     <string name="outline_selection_cleared">Selection cleared: the file was synced or changed elsewhere</string>
     <string name="outline_edit_stale">The file changed, so that edit wasn\'t applied. Try again</string>
+    <!-- Toast: an Outline/Read edit was dropped because the open notebook's file was deleted or renamed outside the app (e.g. by a sync) since it was opened. -->
+    <string name="outline_edit_file_gone">This notebook was deleted or moved elsewhere, so that edit wasn\'t applied</string>
     <!-- After the UNDO action. -->
     <string name="outline_undone">Undone</string>
     <!-- Editing metadata on text before the first heading first inserts an empty heading above it. -->

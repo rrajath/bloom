@@ -50,6 +50,7 @@ sealed class OrgBlock {
         val text: String,
         val checkbox: Char?,
         val line: Int = 0,
+        val endLine: Int = line,
     )
 }
 
@@ -58,19 +59,16 @@ object BlockParser {
     private val UNORDERED = Regex("""^(\s*)[-+]\s+(?:\[([ Xx-])\]\s+)?(.*)$""")
     private val ORDERED = Regex("""^(\s*)\d+[.)]\s+(?:\[([ Xx-])\]\s+)?(.*)$""")
 
-    /** `#+BEGIN_<type>` (any type); group 1 is the type, group 2 the trailing text (SRC language / switches). */
-    private val BEGIN = Regex("""^\s*#\+(?i:BEGIN_)(\S+)(.*)$""")
-
-    /** `#+END_<type>`; group 1 is the type. */
-    private val END = Regex("""^\s*#\+(?i:END_)(\S+)\s*$""")
+    // Block markers come from [BlockScan], shared with OrgMutations and OrgClock.
+    private val BEGIN get() = BlockScan.BEGIN
+    private val END get() = BlockScan.END
 
     /**
-     * Any standalone `#+KEYWORD:` line (`#+CAPTION:`, `#+NAME:`, `#+ATTR_HTML:`,
-     * `#+TBLFM:`, a custom keyword, …) — anything that isn't a `#+BEGIN_`/`#+END_`
-     * marker. A run of these directly above a `#+BEGIN` line folds into that
-     * block's drawer; on its own it becomes its own collapsible block.
+     * A standalone `#+KEYWORD:` line ([BlockScan.KEYWORD]). A run of these
+     * directly above a `#+BEGIN` line folds into that block's drawer; on its
+     * own it becomes its own collapsible block.
      */
-    private val KEYWORD = Regex("""^\s*#\+(?!(?i:BEGIN_|END_))[A-Za-z][\w-]*:.*$""")
+    private val KEYWORD get() = BlockScan.KEYWORD
 
     private val WHITESPACE = Regex("""\s+""")
 
@@ -211,7 +209,7 @@ object BlockParser {
                         }
                         val last = items.lastOrNull()
                         if (last != null && isListContinuation(bodyLines[i], last.indent)) {
-                            items[items.size - 1] = last.copy(text = "${last.text} ${bodyLines[i].trim()}")
+                            items[items.size - 1] = last.copy(text = "${last.text} ${bodyLines[i].trim()}", endLine = i)
                             i++
                             continue
                         }

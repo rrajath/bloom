@@ -525,7 +525,9 @@ jobs:
             maestro test .maestro/flows
             --format junit --output maestro-report-api${{ matrix.api-level }}.xml
             --test-output-dir maestro-artifacts-api${{ matrix.api-level }}
-            --debug-output maestro-debug-api${{ matrix.api-level }} --flatten-debug-output
+            --debug-output maestro-debug-api${{ matrix.api-level }} --flatten-debug-output &&
+            MAESTRO_OUT_DIR=maestro-debug-api${{ matrix.api-level }}/targeted
+            .maestro/scripts/run-targeted-journeys.sh
 
       # Screenshots, per-command logs and the failing step's view hierarchy, so a
       # CI-only failure can be diagnosed without re-running it locally.

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.SyncLogEntity
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.SyncConflicts
 import com.rrajath.grove.sync.SyncTrigger
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,16 @@ sealed class ConflictUiState {
         val copyLabel: String,
     ) : ConflictUiState()
 
+    /**
+     * The notebook was deleted here while another device changed it: only the
+     * other device's version (the conflict copy) is left to restore or discard.
+     */
+    data class Orphaned(
+        val fileName: String,
+        val copyText: String,
+        val copyLabel: String,
+    ) : ConflictUiState()
+
     data object Resolved : ConflictUiState()
 }
 
@@ -39,15 +50,21 @@ class ConflictViewModel(
         viewModelScope.launch {
             val copyName = database.indexDao().conflictFileNameFor(fileName)
             val texts = sync.conflictTexts(fileName)
-            _state.value = if (texts == null || copyName == null) {
-                ConflictUiState.NoConflict
-            } else {
+            _state.value = if (texts != null && copyName != null) {
                 ConflictUiState.Loaded(
                     fileName = fileName,
                     currentText = texts.first,
                     copyText = texts.second,
                     copyLabel = SyncConflicts.label(copyName),
                 )
+            } else {
+                sync.orphanedConflict(fileName)?.let {
+                    ConflictUiState.Orphaned(
+                        fileName = fileName,
+                        copyText = it.text,
+                        copyLabel = SyncConflicts.label(it.copyName),
+                    )
+                } ?: ConflictUiState.NoConflict
             }
         }
     }
@@ -64,6 +81,17 @@ class ConflictViewModel(
                 // user sees the real state (no conflict, or a fresh copy to
                 // resolve) rather than a silent no-op that looks like "kept
                 // current".
+                load(fileName)
+            }
+        }
+    }
+
+    /** Restore or discard an orphaned copy; reloads (like [resolve]) when nothing was written. */
+    fun resolveOrphan(fileName: String, resolution: OrphanResolution) {
+        viewModelScope.launch {
+            if (sync.resolveOrphanedConflict(fileName, resolution)) {
+                _state.value = ConflictUiState.Resolved
+            } else {
                 load(fileName)
             }
         }

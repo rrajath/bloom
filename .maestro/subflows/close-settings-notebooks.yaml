@@ -2,7 +2,7 @@
 # field commits its pending edit on DisposableEffect(Unit).onDispose (see
 # SettingsNotebooksScreen.kt), which back-navigation triggers same as any
 # other way the screen leaves composition.
-appId: com.rrajath.grove.debug
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
 ---
 - back
 - back

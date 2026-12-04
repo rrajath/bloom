@@ -1,0 +1,12 @@
+* Code
+#+BEGIN_SRC org
+* not a heading inside src
+:PROPERTIES:
+:END:
+#+END_SRC
+#+begin_quote
+- [ ] not a checkbox to touch
+#+end_quote
+* TODO After block
+  - [ ] real item [/]
+  - [ ] second

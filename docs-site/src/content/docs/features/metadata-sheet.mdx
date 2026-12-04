@@ -18,9 +18,19 @@ The top of the sheet names the heading your changes apply to, led by its org sta
 
 When both a SCHEDULED and a DEADLINE date are set, the pill shows them stacked on two lines (`SCHED ...` above `DUE ...`) rather than crammed onto one, so both stay legible.
 
-## Add note
+## Time tracking
 
-**+ Add note** opens the same timestamped-note dialog available from Outline View's swipe action; it appends an entry to the heading's `:LOGBOOK:` drawer without leaving the current screen.
+Below **Dates**, a time-tracking strip clocks the heading in and out, the way `org-clock-in` and `org-clock-out` do in Emacs. When no clock runs on the heading it reads **Not clocked in**, with a **Clock in** button. Once clocked in, it shows a pulsing dot, a live timer with this session and the heading's total (`0:25:13 · 1:40`), the time the clock started, an **Out** button that logs the time, and a cancel button that stops the clock without logging anything. In Edit mode and Capture, clocking changes only the text you're editing; it's written when you save.
+
+## Actions
+
+Below the time-tracking strip, a 3-column grid of icon tiles groups heading actions:
+
+- **Add note**: opens the same timestamped-note dialog available from Outline View's swipe action; it appends an entry to the heading's `:LOGBOOK:` drawer without leaving the current screen.
+- **Refile**: moves the heading (and its sub-headings) to another notebook or heading.
+- **Favorite / Favorited**: pins or unpins the heading in the navigation drawer (Read mode and single-heading Outline selection).
+- **Generate org-id / Copy ID**: generates a vault-unique `:ID:` property when the heading has none, and switches to **Copy ID** (copies the existing `:ID:` to the clipboard) once one is set.
+- **Delete**: deletes the heading (and its sub-headings) after confirmation, offering attachment cleanup when the heading owns attachment folders.
 
 ## Related
 

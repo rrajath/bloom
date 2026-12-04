@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.ui.components.clock.RunningClockMark
+import com.rrajath.grove.ui.components.clock.ReadClockChip
+import com.rrajath.grove.ui.components.clock.ClockControl
+import com.rrajath.grove.ui.clock.ClockDialogsHost
 import android.content.ClipData
 import android.content.Intent
 import androidx.compose.foundation.Canvas
@@ -58,7 +62,11 @@ import com.rrajath.grove.ui.components.GroveDropdownMenu
 import com.rrajath.grove.ui.screens.ai.AiCaptureAction
 import com.rrajath.grove.ui.screens.ai.AiCaptureSheet
 import com.rrajath.grove.ui.screens.ai.rememberAiCapture
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -107,6 +115,8 @@ import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.components.ReadEditToggle
 import com.rrajath.grove.ui.components.rememberTapFlash
@@ -114,14 +124,18 @@ import com.rrajath.grove.ui.vault.RepeatAdvance
 import com.rrajath.grove.ui.components.CollapsibleBlockSection
 import com.rrajath.grove.ui.components.CollapsibleKvSection
 import com.rrajath.grove.ui.components.CollapsibleLogSection
+import com.rrajath.grove.ui.components.blockWordWraps
 import com.rrajath.grove.ui.components.FavoriteStar
 import com.rrajath.grove.ui.components.GroveToast
+import com.rrajath.grove.ui.components.ProvideSheetToast
+import com.rrajath.grove.attach.AttachmentInventory
 import com.rrajath.grove.attach.ParagraphSegment
 import com.rrajath.grove.attach.attrOrgWidth
 import com.rrajath.grove.attach.hasImageLink
 import com.rrajath.grove.attach.isAttrOnlyRun
 import com.rrajath.grove.attach.splitParagraphAtImages
 import com.rrajath.grove.ui.attach.AttachmentImage
+import com.rrajath.grove.ui.attach.HeadingDeleteAttachmentsSheet
 import com.rrajath.grove.ui.attach.ProvideAttachmentRendering
 import com.rrajath.grove.ui.attach.LocalAttachmentRender
 import com.rrajath.grove.ui.attach.chipLinksIn
@@ -224,11 +238,35 @@ fun ReadNoteScreen(
     onSavePending: () -> Unit = {},
     /** Open the AI model settings (top-bar AI capture entry). */
     onOpenAiSettings: () -> Unit = {},
+    /**
+     * Opened from a reminder's Clock in while another clock runs: clock in on
+     * the heading once it shows, so the switch dialog asks about the other clock.
+     * Runs once per screen, not again after a rotation or a return.
+     */
+    clockInOnOpen: Boolean = false,
+    /**
+     * 0-based body line index (`bodyOf(h)` or `introBody`) to scroll to and briefly
+     * highlight with the Reveal wash (tapped Search text match). Runs once per entry.
+     */
+    revealBodyLine: Int? = null,
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
     val aiCapture = rememberAiCapture()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var revealDone by rememberSaveable(noteRef, revealBodyLine) { mutableStateOf(false) }
+    // The heading shown, followed through edits that move it (a clock switch that
+    // closed a clock above it), in the same composition the new document arrives in.
+    var shownLine by rememberSaveable(noteRef) { mutableIntStateOf(noteRef.lineIndex) }
+    var remappedFor by remember { mutableStateOf<DocumentUiState.Loaded?>(null) }
+    (state as? DocumentUiState.Loaded)?.let { loaded ->
+        val lineRemap = loaded.lineRemap
+        if (lineRemap != null && remappedFor !== loaded && !noteRef.isIntro) {
+            remappedFor = loaded
+            lineRemap(shownLine)?.let { shownLine = it }
+        }
+    }
+    val shownRef = if (shownLine == noteRef.lineIndex) noteRef else noteRef.copy(lineIndex = shownLine)
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
     val refileState by viewModel.refile.collectAsStateWithLifecycle()
     val introPromotedLine by viewModel.introPromotedLine.collectAsStateWithLifecycle()
@@ -243,11 +281,15 @@ fun ReadNoteScreen(
     val repeatAdvance by viewModel.repeatAdvanced.collectAsStateWithLifecycle()
     // Resolves a tapped org link (heading/id: → Read mode, whole file → outline,
     // external scheme → OS, unresolved → toast). See DocumentViewModel.openOrgLink.
-    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, noteRef) {
-        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = noteRef) }
+    val onOpenLink: (String) -> Unit = remember(viewModel, onOpenNote, onOpenOutline, shownRef) {
+        { target -> viewModel.openOrgLink(target, noteRef.fileName, onOpenNote, onOpenOutline, scopeNote = shownRef) }
     }
     val showToast: (String) -> Unit = remember(viewModel) { { message -> viewModel.showToast(message) } }
+    val resources = LocalResources.current
+    val deleteScope = rememberCoroutineScope()
     var metadataOpen by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteInventory by remember { mutableStateOf<AttachmentInventory?>(null) }
     // Set on a completed move (refileConfirm/refileToArchive/refileToLastUsed), not a plain
     // cancel/back-out. The move itself (file write + the "Refiled to X" snack) runs async in
     // viewModel.viewModelScope *after* `refile` is already nulled out to close the sheet, so
@@ -269,7 +311,17 @@ fun ReadNoteScreen(
             onBack()
         }
     }
-    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(noteRef)
+    val currentHeadline = (state as? DocumentUiState.Loaded)?.document?.headlineFor(shownRef)
+    var clockInPending by rememberSaveable(noteRef) { mutableStateOf(clockInOnOpen) }
+    LaunchedEffect(clockInPending, currentHeadline != null) {
+        val h = currentHeadline
+        if (clockInPending && h != null) {
+            clockInPending = false
+            // Already running (a second tap on a reminder's Clock in): just show it.
+            val doc = (state as? DocumentUiState.Loaded)?.document
+            if (doc?.runningClock(h) == null) viewModel.clockIn(h)
+        }
+    }
     // Reload whenever the screen comes back to the foreground (e.g. returning
     // from the editor) so saved edits show immediately. The ON_RESUME right
     // after this screen enters composition is skipped: the LaunchedEffect
@@ -301,6 +353,7 @@ fun ReadNoteScreen(
     // document.
     LaunchedEffect(noteRef.fileName, pendingEdit) { viewModel.load(noteRef.fileName) }
 
+    ProvideSheetToast(toast) {
     Scaffold(
         containerColor = c.bg,
         topBar = {
@@ -330,7 +383,7 @@ fun ReadNoteScreen(
                         if (noteRef.isIntro) {
                             // No heading segment: the intro sits above every heading.
                             ReadModeBreadcrumb(noteRef.fileName, emptyList(), onOpenBreadcrumb, onOpenNotebooks = onOpenNotebooks)
-                        } else doc.headlineFor(noteRef)?.let { h ->
+                        } else doc.headlineFor(shownRef)?.let { h ->
                             val path = remember(doc, h) {
                                 val chain = mutableListOf(h)
                                 var p = doc.parent(h)
@@ -359,7 +412,7 @@ fun ReadNoteScreen(
 
             is DocumentUiState.Loaded -> {
                 val doc = s.document
-                val headline = doc.headlineFor(noteRef)
+                val headline = doc.headlineFor(shownRef)
                 if (noteRef.isIntro && doc.hasIntro) {
                     val listState = rememberLazyListState()
                     Box(Modifier.fillMaxSize().padding(padding)) {
@@ -381,6 +434,9 @@ fun ReadNoteScreen(
                                 if (longPress) viewModel.toggleChecklistProgress(line)
                                 else viewModel.toggleChecklistDone(line)
                             },
+                            revealBodyLine = revealBodyLine,
+                            revealDone = revealDone,
+                            onRevealDone = { revealDone = true },
                             modifier = Modifier.fillMaxSize(),
                         )
                         }
@@ -445,6 +501,12 @@ fun ReadNoteScreen(
                             favorites = favorites,
                             repeatAdvance = repeatAdvance,
                             onRepeatAdvanceShown = viewModel::clearRepeatAdvanced,
+                            onClockIn = { viewModel.clockIn(headline) },
+                            onClockOut = { viewModel.clockOut(headline) },
+                            onCancelClock = { viewModel.cancelClock(headline) },
+                            revealBodyLine = revealBodyLine,
+                            revealDone = revealDone,
+                            onRevealDone = { revealDone = true },
                         )
                         }
                         }
@@ -576,10 +638,75 @@ fun ReadNoteScreen(
                 showFavorite = true,
                 isFavorite = favorites.any { it.matches(headline) },
                 onToggleFavorite = { viewModel.toggleFavorite(headline) },
+                onIdCopied = { viewModel.showToast(resources.getString(R.string.metadata_toast_org_id_copied)) },
+                onDelete = {
+                    metadataOpen = false
+                    deleteScope.launch {
+                        val inv = viewModel.headingDeleteAttachments(setOf(headline.lineIndex))
+                        if (inv.isEmpty) confirmDelete = true else deleteInventory = inv
+                    }
+                },
+                clock = ClockControl.of(
+                    doc, headline,
+                    onIn = { viewModel.clockIn(headline) },
+                    onOut = { viewModel.clockOut(headline) },
+                    onCancel = { viewModel.cancelClock(headline) },
+                ),
                 onDismiss = { metadataOpen = false },
             )
         }
     }
+
+    val deleteHeadline = currentHeadline
+    deleteInventory?.let { inv ->
+        if (deleteHeadline != null) {
+            HeadingDeleteAttachmentsSheet(
+                title = deleteHeadline.title,
+                count = 1,
+                inventory = inv,
+                onDelete = { deleteAttachments ->
+                    refileAwaitingLeave = true
+                    viewModel.deleteNotes(setOf(deleteHeadline.lineIndex), inv.takeIf { deleteAttachments })
+                    deleteInventory = null
+                },
+                onDismiss = { deleteInventory = null },
+            )
+        }
+    }
+
+    if (confirmDelete && deleteHeadline != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            containerColor = c.surface,
+            title = {
+                Text(
+                    stringResource(R.string.outline_delete_one_title),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp, color = c.ink,
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.outline_delete_one_body),
+                    fontFamily = PlexSans, fontSize = 14.sp, color = c.ink2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    refileAwaitingLeave = true
+                    viewModel.deleteNotes(setOf(deleteHeadline.lineIndex))
+                    confirmDelete = false
+                }) { Text(stringResource(R.string.action_delete), color = c.red, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) {
+                    Text(stringResource(R.string.action_cancel), color = c.ink2)
+                }
+            },
+        )
+    }
+
+    ClockDialogsHost(viewModel.clockActions)
 
     refileState?.let { refile ->
         val doc = (state as? DocumentUiState.Loaded)?.document
@@ -596,6 +723,7 @@ fun ReadNoteScreen(
             onPickLastUsed = { refileAwaitingLeave = true; viewModel.refileToLastUsed() },
             onSelectSearchResult = viewModel::refileSelectSearchResult,
         )
+    }
     }
 }
 
@@ -664,9 +792,14 @@ private fun IntroContent(
     onOpenBlock: (Int) -> Unit,
     /** Toggle a checklist box: `longPress` false = tap (done), true = long-press (in-progress). */
     onToggleCheckbox: (line: Int, longPress: Boolean) -> Unit,
+    revealBodyLine: Int? = null,
+    revealDone: Boolean = false,
+    onRevealDone: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.grove
+    val lineReveal = rememberBodyLineReveal(revealBodyLine?.takeIf { it >= 0 })
+    BodyLineRevealEffect(lineReveal, listState, revealDone, onRevealDone)
     var boxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var linkMenuState by remember { mutableStateOf<Pair<String, IntOffset>?>(null) }
     val openLink = onOpenLink
@@ -690,8 +823,8 @@ private fun IntroContent(
         ) {
             item(key = "intro-body") {
                 SelectionContainer {
-                    Column {
-                        BodyBlocks(body, doc.introStart, onToggleCheckbox, openLink, onLinkLongPress, onEdit, onOpenBlock)
+                    Column(Modifier.onGloballyPositioned { lineReveal.itemCoords = it }) {
+                        BodyBlocks(body, doc.introStart, onToggleCheckbox, openLink, onLinkLongPress, onEdit, onOpenBlock, reveal = lineReveal)
                     }
                 }
             }
@@ -732,8 +865,21 @@ private fun NoteContent(
     repeatAdvance: RepeatAdvance? = null,
     /** [repeatAdvance] has been flashed; the arg is its id. */
     onRepeatAdvanceShown: (Long) -> Unit = {},
+    /** The idle clock chip was tapped: clock in on the shown heading. */
+    onClockIn: () -> Unit = {},
+    /** The running clock chip was tapped: clock it out. */
+    onClockOut: () -> Unit = {},
+    /** The running clock chip's long-press cancel was confirmed. */
+    onCancelClock: () -> Unit = {},
+    /** 0-based line index within `doc.bodyOf(headline)` to scroll to and highlight once. */
+    revealBodyLine: Int? = null,
+    revealDone: Boolean = false,
+    onRevealDone: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
+    val targetOwnBodyLine = revealBodyLine?.let { it - headline.bodyDedicatedLineCount }?.takeIf { it >= 0 }
+    val lineReveal = rememberBodyLineReveal(targetOwnBodyLine)
+    BodyLineRevealEffect(lineReveal, listState, revealDone, onRevealDone)
     // Marking a recurring task done keeps its keyword and only moves the date,
     // so flash just the SCHEDULED/DEADLINE chip(s) that moved, for the user to
     // notice. Same flash as the timestamp picker's preview.
@@ -821,7 +967,7 @@ private fun NoteContent(
         ) {
             item(key = "own") {
                 SelectionContainer {
-                    Column {
+                    Column(Modifier.onGloballyPositioned { lineReveal.itemCoords = it }) {
                         // An RTL title mirrors the tags, keyword and title rows, like a child heading.
                         val titleRtl = remember(headline.title) { orgInlineStartsRtl(headline.title) }
                         CompositionLocalProvider(LocalLayoutDirection provides if (titleRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -877,9 +1023,29 @@ private fun NoteContent(
                         // renders first here too, matching edit mode's line order.
                         // Both chips share a row and wrap to a second line only if
                         // they don't fit side by side.
-                        if (headline.planning.scheduled != null || headline.planning.deadline != null ||
-                            headline.planning.closed != null || headline.dedicatedActiveTimestamps.isNotEmpty()
-                        ) {
+                        // The clock chip (always shown, so this row always is): the
+                        // heading's own running clock ticks each second in its leaf;
+                        // idle, it shows the mode-line total, refreshed each minute
+                        // while a clock runs further down the subtree. One summary
+                        // per parse, shared by every heading on screen.
+                        val ownClockStart = remember(doc, headline) { doc.runningClock(headline)?.start }
+                        val subtreeRunning = remember(doc, headline) { doc.clockSummary.isRunningInSubtree(headline) }
+                        val closedClockMinutes = remember(doc, headline, ownClockStart) {
+                            if (ownClockStart == null) 0
+                            else doc.clockSummary.modeLineClosedMinutes(headline, java.time.LocalDateTime.now())
+                        }
+                        val loggedClockMinutes = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart != null || subtreeRunning) 0
+                            else doc.clockSummary.modeLineMinutes(headline, java.time.LocalDateTime.now())
+                        }
+                        val liveLoggedMinutes: ((java.time.LocalDateTime) -> Int)? = remember(doc, headline, ownClockStart, subtreeRunning) {
+                            if (ownClockStart == null && subtreeRunning) {
+                                { now -> doc.clockSummary.modeLineMinutes(headline, now) }
+                            } else {
+                                null
+                            }
+                        }
+                        run {
                             Spacer(Modifier.height(6.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -919,6 +1085,16 @@ private fun NoteContent(
                                 headline.planning.closed?.let {
                                     PlanningChip(remember(it) { it.formatHuman() }, icon = Icons.Filled.Check, fg = c.ink3, bg = c.surface2)
                                 }
+                                ReadClockChip(
+                                    runningStart = ownClockStart,
+                                    closedMinutes = closedClockMinutes,
+                                    loggedMinutes = loggedClockMinutes,
+                                    onClockIn = onClockIn,
+                                    onClockOut = onClockOut,
+                                    onCancel = onCancelClock,
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    liveLoggedMinutes = liveLoggedMinutes,
+                                )
                             }
                         }
 
@@ -955,7 +1131,7 @@ private fun NoteContent(
                         Spacer(Modifier.height(16.dp))
 
                         // Own body
-                        BodyBlocks(ownBody, ownBodyStart, onToggleCheckbox, openLink, onLinkLongPress, { onEditAt(null) }, onOpenBlock)
+                        BodyBlocks(ownBody, ownBodyStart, onToggleCheckbox, openLink, onLinkLongPress, { onEditAt(null) }, onOpenBlock, reveal = lineReveal)
                     }
                 }
             }
@@ -1115,6 +1291,15 @@ internal fun ReadHeadingRow(
                             "… $directChildCount",
                             fontFamily = PlexMono, fontSize = 12.sp, color = c.ink3,
                             modifier = Modifier.padding(top = 3.dp),
+                        )
+                    }
+                    if (remember(doc, child) { doc.runningClock(child) != null }) {
+                        Spacer(Modifier.width(8.dp))
+                        val clockedIn = stringResource(R.string.clock_clocked_in)
+                        RunningClockMark(
+                            15.dp, c.green,
+                            modifier = Modifier.padding(top = 2.dp),
+                            contentDescription = clockedIn,
                         )
                     }
                     if (isFavorite) {
@@ -1411,6 +1596,8 @@ internal fun BodyBlocks(
     onEditAt: () -> Unit,
     /** Double-tap on a `#+BEGIN_x` block body; arg is the absolute doc line of its first line. */
     onOpenBlock: (Int) -> Unit = {},
+    /** Optional reveal state to scroll to and briefly highlight one body line. */
+    reveal: BodyLineRevealState? = null,
 ) {
     val c = MaterialTheme.grove
     val haptics = LocalHapticFeedback.current
@@ -1470,37 +1657,122 @@ internal fun BodyBlocks(
                     // paragraphs upstream in BlockParser. Full width so each line can
                     // align to its own direction: text direction is picked per line
                     // from its first strong character, so an RTL line sits on the right.
-                    OrgText(
-                        block.lines.joinToString("\n") { it.trim() },
-                        onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
-                        onDoubleTapAt = onEditAt,
-                        style = paragraphStyle,
-                        modifier = Modifier.fillMaxWidth(),
-                        attachmentChips = true,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                } else {
-                    segments.forEach { seg ->
-                        when (seg) {
-                            is ParagraphSegment.Text -> {
+                    val paraRange = block.startLine until (block.startLine + block.lines.size)
+                    if (reveal != null && reveal.wantsIn(paraRange)) {
+                        val relIdx = reveal.targetLine!! - block.startLine
+                        Column(Modifier.fillMaxWidth()) {
+                            if (relIdx > 0) {
                                 OrgText(
-                                    seg.lines.joinToString("\n"),
+                                    block.lines.subList(0, relIdx).joinToString("\n") { it.trim() },
                                     onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
                                     onDoubleTapAt = onEditAt,
                                     style = paragraphStyle,
                                     modifier = Modifier.fillMaxWidth(),
                                     attachmentChips = true,
                                 )
+                            }
+                            OrgText(
+                                block.lines[relIdx].trim(),
+                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                onDoubleTapAt = onEditAt,
+                                style = paragraphStyle,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bodyLineRevealAnchor(reveal, isTarget = true),
+                                attachmentChips = true,
+                            )
+                            if (relIdx < block.lines.lastIndex) {
+                                OrgText(
+                                    block.lines.subList(relIdx + 1, block.lines.size).joinToString("\n") { it.trim() },
+                                    onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                    onDoubleTapAt = onEditAt,
+                                    style = paragraphStyle,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    attachmentChips = true,
+                                )
+                            }
+                        }
+                    } else {
+                        OrgText(
+                            block.lines.joinToString("\n") { it.trim() },
+                            onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                            onDoubleTapAt = onEditAt,
+                            style = paragraphStyle,
+                            modifier = Modifier.fillMaxWidth(),
+                            attachmentChips = true,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                } else {
+                    segments.forEach { seg ->
+                        when (seg) {
+                            is ParagraphSegment.Text -> {
+                                val relTarget = reveal?.targetLine?.let { it - block.startLine }
+                                val matchPositions = if (relTarget != null && seg.lineIndices.isNotEmpty()) {
+                                    seg.lineIndices.indices.filter { seg.lineIndices[it] == relTarget }
+                                } else {
+                                    emptyList()
+                                }
+                                if (reveal != null && matchPositions.isNotEmpty()) {
+                                    val firstMatch = matchPositions.first()
+                                    val lastMatch = matchPositions.last()
+                                    Column(Modifier.fillMaxWidth()) {
+                                        if (firstMatch > 0) {
+                                            OrgText(
+                                                seg.lines.subList(0, firstMatch).joinToString("\n"),
+                                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                                onDoubleTapAt = onEditAt,
+                                                style = paragraphStyle,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                attachmentChips = true,
+                                            )
+                                        }
+                                        OrgText(
+                                            seg.lines.subList(firstMatch, lastMatch + 1).joinToString("\n"),
+                                            onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                            onDoubleTapAt = onEditAt,
+                                            style = paragraphStyle,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .bodyLineRevealAnchor(reveal, isTarget = true),
+                                            attachmentChips = true,
+                                        )
+                                        if (lastMatch < seg.lines.lastIndex) {
+                                            OrgText(
+                                                seg.lines.subList(lastMatch + 1, seg.lines.size).joinToString("\n"),
+                                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                                onDoubleTapAt = onEditAt,
+                                                style = paragraphStyle,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                attachmentChips = true,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    OrgText(
+                                        seg.lines.joinToString("\n"),
+                                        onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                        onDoubleTapAt = onEditAt,
+                                        style = paragraphStyle,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        attachmentChips = true,
+                                    )
+                                }
                                 Spacer(Modifier.height(12.dp))
                             }
-                            is ParagraphSegment.Image -> AttachmentImage(
-                                link = seg.link,
-                                rawTarget = seg.rawTarget,
-                                docLine = lineOffset + block.startLine + seg.line,
-                                widthAttr = seg.widthAttr,
-                                render = attachments,
-                                onDoubleTap = onEditAt,
-                            )
+                            is ParagraphSegment.Image -> {
+                                val isTargetImage = reveal?.wants(block.startLine + seg.line) == true
+                                Box(Modifier.bodyLineRevealAnchor(reveal, isTarget = isTargetImage)) {
+                                    AttachmentImage(
+                                        link = seg.link,
+                                        rawTarget = seg.rawTarget,
+                                        docLine = lineOffset + block.startLine + seg.line,
+                                        widthAttr = seg.widthAttr,
+                                        render = attachments,
+                                        onDoubleTap = onEditAt,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1515,7 +1787,11 @@ internal fun BodyBlocks(
                         val rtl = remember(item.text) { orgInlineStartsRtl(item.text) }
                         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Row(
-                            Modifier.padding(vertical = 2.dp).padding(start = (8 + item.indent * 20).dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .padding(start = (8 + item.indent * 20).dp)
+                                .bodyLineRevealAnchor(reveal, isTarget = reveal?.wantsIn(item.line..item.endLine) == true),
                             verticalAlignment = Alignment.Top,
                         ) {
                             // Sized to the first line's box (16sp * 1.55 line-height
@@ -1613,7 +1889,12 @@ internal fun BodyBlocks(
             is OrgBlock.Block -> {
                 // `#+BEGIN` blocks open expanded (their content is note content);
                 // a standalone keyword run opens collapsed, like a metadata drawer.
-                val expanded = blockExpanded[block.startLine] ?: !block.keywordRun
+                // Auto-expand a collapsed block when the search-revealed line is inside it.
+                val blockHasTarget = reveal?.targetLine?.let { blockContainsBodyLine(block, it) } == true
+                val expanded = blockExpanded[block.startLine] ?: (!block.keywordRun || blockHasTarget)
+                val affIdx = reveal?.targetLine?.let { blockAffiliatedIndex(block, it) }
+                val contentIdx = reveal?.targetLine?.let { blockContentIndex(block, it) }
+                val wholeBlockTarget = blockHasTarget && affIdx == null && contentIdx == null
                 CollapsibleBlockSection(
                     label = block.kind,
                     trailingLabel = block.language,
@@ -1621,13 +1902,36 @@ internal fun BodyBlocks(
                     contentLines = block.contentLines,
                     expanded = expanded,
                     onToggle = { blockExpanded[block.startLine] = !expanded },
+                    modifier = Modifier.bodyLineRevealAnchor(reveal, isTarget = wholeBlockTarget),
                     onDoubleTap = { onOpenBlock(lineOffset + block.startLine) },
+                    wordWrap = blockWordWraps(block.kind, block.keywordRun),
+                    highlightAffiliatedIndex = affIdx,
+                    highlightContentIndex = contentIdx,
+                    highlightProgress = { if (reveal?.active == true) reveal.highlight.value else 0f },
+                    onHighlightPositioned = if (affIdx != null || contentIdx != null) {
+                        { reveal?.targetCoords = it }
+                    } else {
+                        null
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
             }
 
             is OrgBlock.Table -> {
-                OrgTableView(block.lines, onDoubleTap = onEditAt)
+                val tableSourceLine = reveal?.targetLine?.let {
+                    (it - block.startLine).takeIf { rel -> rel in block.lines.indices }
+                }
+                OrgTableView(
+                    block.lines,
+                    onDoubleTap = onEditAt,
+                    highlightSourceLine = tableSourceLine,
+                    highlightProgress = { if (reveal?.active == true) reveal.highlight.value else 0f },
+                    onHighlightPositioned = if (tableSourceLine != null) {
+                        { reveal?.targetCoords = it }
+                    } else {
+                        null
+                    },
+                )
                 Spacer(Modifier.height(12.dp))
             }
         }

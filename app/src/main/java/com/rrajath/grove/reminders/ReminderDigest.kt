@@ -2,6 +2,7 @@ package com.rrajath.grove.reminders
 
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.cookieDays
 import com.rrajath.grove.org.occurrenceCovering
 import java.time.Instant
 import java.time.LocalDate
@@ -28,12 +29,25 @@ object ReminderDigest {
 
         // A repeating reminder's trigger has rolled on to its next occurrence,
         // but the Agenda still places the heading by the date written in the
-        // file (a weekly task left undone stays overdue), so count by that.
+        // file (a weekly task left undone stays overdue), so count by that —
+        // shifted by any SCHEDULED delay cookie so a delayed repeating task
+        // stays out of the digest until its delay passes, matching Agenda.
         fun repeatStamp(r: ReminderEntity): OrgTimestamp? = r.repeatStamp?.let { OrgTimestamp.parse(it) }
 
-        fun dateOf(r: ReminderEntity): LocalDate = repeatStamp(r)?.date ?: triggerDate(r)
+        fun dateOf(r: ReminderEntity): LocalDate {
+            val stamp = repeatStamp(r) ?: return triggerDate(r)
+            val delay = if (r.planningType == PlanningType.SCHEDULED.storageKey) {
+                (stamp.cookieDays ?: 0).coerceAtLeast(0).toLong()
+            } else {
+                0L
+            }
+            return stamp.date.plusDays(delay)
+        }
 
-        val (active, planning) = reminders.partition { it.planningType == PlanningType.ACTIVE.storageKey }
+        // A DEADLINE's pre-warning is its own notification only: the digest
+        // counts what's due or overdue, and the DEADLINE row already stands for it.
+        val counted = reminders.filterNot { it.planningType == PlanningType.DEADLINE_WARNING.storageKey }
+        val (active, planning) = counted.partition { it.planningType == PlanningType.ACTIVE.storageKey }
 
         // One SCHEDULED and one DEADLINE row can both belong to the same heading;
         // collapse them to that heading's single anchor so this picks the same

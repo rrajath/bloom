@@ -6,6 +6,8 @@
     <!-- Add or change the task's DEADLINE date. -->
     <string name="agenda_swipe_action_deadline">Set Deadline</string>
     <string name="agenda_swipe_action_done">Mark as Done</string>
+    <!-- Start the org clock on the task, or stop it when its clock is already running. -->
+    <string name="agenda_swipe_action_clock">Clock In / Out</string>
 
     <!-- Agenda "Group by" chips (AgendaGrouping). Short chips in one row. -->
     <string name="agenda_group_by_date">Date</string>
@@ -30,6 +32,8 @@
     <string name="agenda_section_scheduled_today">Scheduled today</string>
     <!-- Deadlines coming up within their warning period, shown on the Today tab. -->
     <string name="agenda_section_due_soon">Due soon</string>
+    <!-- Today tab: open tasks whose SCHEDULED date has passed but whose deadline (if any) hasn't. -->
+    <string name="agenda_section_carried_over">Carried over</string>
     <!-- Items whose date has passed. -->
     <string name="agenda_section_overdue">Overdue</string>
     <!-- "Group by: Priority" section for org priority A, B or C. %1$s is the letter. -->
@@ -68,6 +72,10 @@
     <string name="agenda_swipe_scheduled">Sched</string>
     <!-- Short for "Deadline". -->
     <string name="agenda_swipe_deadline">Deadl</string>
+    <!-- Start the org clock on the task (Settings > Agenda swipe action "Clock In / Out"). -->
+    <string name="agenda_swipe_clock_in">Clock</string>
+    <!-- Stop the task's running org clock. Short for "Clock out". -->
+    <string name="agenda_swipe_clock_out">Out</string>
 
     <!-- Agenda snackbars. -->
     <!-- A done task was set back to an open state. -->
@@ -98,4 +106,6 @@
         <item quantity="one">in %dd</item>
         <item quantity="other">in %dd</item>
     </plurals>
+    <!-- Screen reader text for an Agenda row's clocked total; %1$s is h:mm ("1:20"). -->
+    <string name="agenda_clock_logged">%1$s logged</string>
 </resources>

@@ -24,6 +24,15 @@ class FtsQueryTest {
     }
 
     @Test
+    fun `titleOnly qualifies every term with the title column`() {
+        assertEquals(
+            "(title : \"foo\" AND title : \"bar\") OR (title : \"baz\")",
+            FtsQuery.matchExpression(QueryParser.parse("foo bar OR baz"), titleOnly = true),
+        )
+        assertNull(FtsQuery.matchExpression(QueryParser.parse("ab"), titleOnly = true))
+    }
+
+    @Test
     fun `an empty query does not narrow`() {
         assertNull(expressionFor(""))
         assertNull(FtsQuery.matchExpression(SearchQuery(groups = emptyList())))

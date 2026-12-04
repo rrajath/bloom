@@ -18,6 +18,17 @@ const val INTRO_LINE_INDEX = -1
  */
 internal val PURE_ACTIVE_TS_LINE = Regex("""^\s*(?:<[^<>\n]+>(?:--<[^<>\n]+>)?\s*)+$""")
 
+/**
+ * Parse a line that holds only active `<…>` timestamps (and whitespace).
+ * Returns the parsed active timestamps, or an empty list when the line
+ * contains anything else or no valid active timestamps.
+ */
+internal fun parsePureActiveTimestampLine(line: String): List<OrgTimestamp> {
+    if (!PURE_ACTIVE_TS_LINE.matches(line)) return emptyList()
+    val stamps = OrgTimestamp.parseAll(line.trim())
+    return if (stamps.isNotEmpty() && stamps.all { it.active }) stamps else emptyList()
+}
+
 /** SCHEDULED / DEADLINE / CLOSED metadata from a headline's planning line. */
 data class Planning(
     val scheduled: OrgTimestamp? = null,
@@ -54,17 +65,23 @@ data class OrgHeadline(
      */
     val activeTimestamps: List<OrgTimestamp> = emptyList(),
     /**
-     * The active timestamps on the headline's dedicated timestamp line — a
-     * line that is nothing but `<…>` stamps (and whitespace), living right
-     * after the planning line and before any drawers. This is the subset the
-     * tabbed Dates editor manages; [activeTimestamps] additionally includes any
-     * stamp the note carries inline in its prose, which the editor leaves alone.
-     * Also recognized in the pre-flip position (below the drawers, as the
-     * body's own first line) for files written before that line moved above
-     * the drawers — see [OrgMutations.setActiveTimestamps]. Empty when neither
-     * position holds one.
+     * The active timestamps on the headline's dedicated timestamp line(s) — one
+     * or more consecutive lines that are nothing but `<…>` stamps (and
+     * whitespace), living right after the planning line and before any drawers,
+     * or directly below the drawers at the start of the body (where Bloom puts
+     * them when the heading has a `:PROPERTIES:` drawer, see
+     * [OrgMutations.setActiveTimestamps]). This is the subset the tabbed Dates
+     * editor manages; [activeTimestamps] additionally includes any stamp the
+     * note carries inline in its prose, which the editor leaves alone. Empty
+     * when neither position holds one.
      */
     val dedicatedActiveTimestamps: List<OrgTimestamp> = emptyList(),
+    /**
+     * Number of consecutive leading pure active-timestamp lines at [bodyStart]
+     * that were folded into [dedicatedActiveTimestamps] (0 when the dedicated
+     * lines sit above the drawers or there are none).
+     */
+    val bodyDedicatedLineCount: Int = 0,
     /**
      * First line of body content: after the planning line, the dedicated
      * active-timestamp line (only when it's in its canonical position above
@@ -108,31 +125,84 @@ class OrgDocument(
     }
 
     /**
-     * A leading file-level `:PROPERTIES: … :END:` drawer (before the first
-     * headline and before any `#+KEY:` lines), as ordered `:KEY:` → value
-     * pairs in file order. Empty when the preamble has no such drawer, or when
-     * the drawer is unclosed (degrades exactly like [introStart], which
-     * treats an unclosed drawer as prose). The drawer must start on the very
-     * first line of the file, matching org-mode's file-level property drawer
-     * rule and [introStart]'s own check.
+     * File-level `#+TITLE:` value from the preamble (before the first headline),
+     * or null when the file has no `#+TITLE:` line. Checks [preambleKeywords]
+     * first and falls back to scanning the rest of the preamble (outside
+     * `#+BEGIN_…`/`#+END_…` blocks) so `#+TITLE:` is still found if non-keyword
+     * lines precede it.
      */
-    val filePropertyDrawer: List<Pair<String, String>> by lazy {
-        if (preambleEnd == 0 ||
-            !lines[0].trim().equals(":PROPERTIES:", ignoreCase = true)
-        ) {
-            emptyList()
-        } else {
-            val end = (1 until preambleEnd).firstOrNull {
-                lines[it].trim().equals(":END:", ignoreCase = true)
-            }
-            if (end == null) {
-                emptyList()
-            } else {
-                (1 until end).mapNotNull { i ->
-                    OrgParser.PROPERTY_LINE.matchEntire(lines[i])?.let { m ->
-                        ":${m.groupValues[1]}:" to m.groupValues[2].trim()
+    val fileTitle: String? by lazy {
+        preambleKeywords.firstOrNull { it.first.equals("#+TITLE:", ignoreCase = true) }?.second
+            ?: run {
+                var inBlock: String? = null
+                for (i in introStart until preambleEnd) {
+                    val trimmed = lines[i].trim()
+                    if (inBlock != null) {
+                        val endMatch = BlockScan.END.matchEntire(trimmed)
+                        if (endMatch != null && endMatch.groupValues[1].equals(inBlock, ignoreCase = true)) {
+                            inBlock = null
+                        }
+                        continue
+                    }
+                    val beginMatch = BlockScan.BEGIN.matchEntire(trimmed)
+                    if (beginMatch != null) {
+                        inBlock = beginMatch.groupValues[1]
+                        continue
+                    }
+                    val kw = OrgParser.PREAMBLE_KEYWORD.matchEntire(trimmed) ?: continue
+                    if (kw.groupValues[1].equals("TITLE", ignoreCase = true)) {
+                        return@run kw.groupValues[2].trim()
                     }
                 }
+                null
+            }
+    }
+
+    /**
+     * Line index of the first line that isn't a `# ` comment line (such as an
+     * Emacs `# -*- ... -*-` file-local variable header): where the file-level
+     * property drawer must start, and where a new one is inserted. Mirrors
+     * org-mode's `org-get-property-block` / `org-insert-property-drawer`, which
+     * skip leading comment lines only, not blank lines.
+     */
+    internal val fileDrawerSlot: Int by lazy {
+        var i = 0
+        while (i < preambleEnd && OrgParser.isCommentLine(lines[i])) i++
+        i
+    }
+
+    /**
+     * Inclusive line range (drawer markers included) of the leading file-level
+     * `:PROPERTIES: … :END:` drawer, or null when there is no such closed drawer
+     * at the top of the file. The drawer must open on [fileDrawerSlot]: the first
+     * line, or right after leading comment lines. A blank line before it means
+     * it isn't the file drawer, as in org-mode.
+     */
+    internal val fileDrawerLineRange: IntRange? by lazy {
+        val i = fileDrawerSlot
+        if (i >= preambleEnd || !lines[i].trim().equals(":PROPERTIES:", ignoreCase = true)) {
+            null
+        } else {
+            val end = (i + 1 until preambleEnd).firstOrNull {
+                lines[it].trim().equals(":END:", ignoreCase = true)
+            }
+            if (end == null) null else i..end
+        }
+    }
+
+    /**
+     * A leading file-level `:PROPERTIES: … :END:` drawer (before the first
+     * headline and before any `#+KEY:` lines, optionally preceded by `# `
+     * comment lines), as ordered `:KEY:` → value pairs in file order.
+     * Empty when the preamble has no such drawer, or when the drawer is
+     * unclosed (degrades exactly like [introStart], which treats an unclosed
+     * drawer as prose).
+     */
+    val filePropertyDrawer: List<Pair<String, String>> by lazy {
+        val range = fileDrawerLineRange ?: return@lazy emptyList()
+        (range.first + 1 until range.last).mapNotNull { i ->
+            OrgParser.PROPERTY_LINE.matchEntire(lines[i])?.let { m ->
+                ":${m.groupValues[1]}:" to m.groupValues[2].trim()
             }
         }
     }
@@ -149,21 +219,15 @@ class OrgDocument(
     /**
      * First line index of the intro: the real content in the preamble (the region
      * before the first headline). Skips a leading file-level `:PROPERTIES: … :END:`
-     * drawer, `#+KEY:` lines and blank lines. Equals [preambleEnd] when the preamble
-     * is only a property drawer / keywords / blank lines (the common case).
+     * drawer, `#+KEY:` lines, `# ` comment lines (including Emacs `-*-` headers),
+     * and blank lines. Equals [preambleEnd] when the preamble has no real prose.
      */
     val introStart: Int by lazy {
-        var i = 0
-        if (i < preambleEnd && lines[i].trim().equals(":PROPERTIES:", ignoreCase = true)) {
-            val end = (i + 1 until preambleEnd).firstOrNull {
-                lines[it].trim().equals(":END:", ignoreCase = true)
-            }
-            if (end != null) i = end + 1
-        }
+        var i = fileDrawerLineRange?.let { it.last + 1 } ?: 0
         while (i < preambleEnd) {
             val line = lines[i]
             val isKeyword = OrgParser.PREAMBLE_KEYWORD.matchEntire(line.trim()) != null
-            if (line.isNotBlank() && !isKeyword) break
+            if (line.isNotBlank() && !isKeyword && !OrgParser.isCommentLine(line)) break
             i++
         }
         i
@@ -177,6 +241,16 @@ class OrgDocument(
 
     /** One-line label for the intro note: its first non-blank content line, trimmed. */
     val introTitle: String get() = introBody.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+
+    /**
+     * Each headline's own `CLOCK:` lines (indexed by [OrgHeadline.index]),
+     * scanned once on first use rather than during [OrgParser.parse], so the
+     * re-parse after every mutation pays nothing for clocks it never reads.
+     */
+    internal val clockIndex: List<List<OrgClock>> by lazy { OrgClock.scan(this) }
+
+    /** Backing field of [clockSummary], filled on first use like [clockIndex]. */
+    internal val clockSummaryCache: ClockSummary by lazy { OrgClock.summarize(this) }
 
     fun serialize(): String = text
 
@@ -258,27 +332,21 @@ class OrgDocument(
     }
 
     /**
-     * [bodyOf] without the leading bare active-timestamp line, when [h] still
-     * carries one in the pre-flip position (below its drawers, as the body's
-     * own first line — see [OrgMutations.setActiveTimestamps]). The current,
-     * canonical position (right after the planning line, before any drawers)
-     * already sits outside [bodyOf], so there is nothing to strip there. Read
-     * mode and the Outline preview show [OrgHeadline.dedicatedActiveTimestamps]
-     * as a chip, so that line would otherwise appear twice: once as the chip, once
+     * [bodyOf] without any leading bare active-timestamp lines when [h] carries
+     * them below its drawers (at the start of its body — see
+     * [OrgMutations.setActiveTimestamps]). Dedicated timestamp lines above the
+     * drawers already sit outside [bodyOf], so there is nothing to strip there.
+     * Read mode and the Outline preview show [OrgHeadline.dedicatedActiveTimestamps]
+     * as chips, so those lines would otherwise appear twice: once as chips, once
      * as plain body text. Inline `<…>` stamps inside prose are left alone.
      */
-    fun bodyWithoutDedicatedTimestamp(h: OrgHeadline): List<String> {
-        val body = bodyOf(h)
-        val firstLineIsDedicated = body.firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        return if (firstLineIsDedicated) body.drop(1) else body
-    }
+    fun bodyWithoutDedicatedTimestamp(h: OrgHeadline): List<String> =
+        bodyOf(h).drop(h.bodyDedicatedLineCount)
 
-    /** [OrgHeadline.bodyStart] shifted past the line [bodyWithoutDedicatedTimestamp] drops, so
+    /** [OrgHeadline.bodyStart] shifted past the lines [bodyWithoutDedicatedTimestamp] drops, so
      *  body-relative block line numbers still resolve to absolute document lines. */
-    fun bodyStartWithoutDedicatedTimestamp(h: OrgHeadline): Int {
-        val firstLineIsDedicated = bodyOf(h).firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        return if (firstLineIsDedicated) h.bodyStart + 1 else h.bodyStart
-    }
+    fun bodyStartWithoutDedicatedTimestamp(h: OrgHeadline): Int =
+        h.bodyStart + h.bodyDedicatedLineCount
 
     /** Exclusive end line of [h]'s entire subtree (own content + descendants). */
     fun subtreeEndLine(h: OrgHeadline): Int =
@@ -303,6 +371,16 @@ object OrgParser {
     private val PLANNING_PART = Regex("""(SCHEDULED|DEADLINE|CLOSED):\s*""")
 
     internal val PREAMBLE_KEYWORD = Regex("""^#\+([A-Za-z][A-Za-z0-9_-]*):(.*)$""")
+
+    /**
+     * Org-mode comment line: optional leading whitespace, `#`, then whitespace
+     * or end-of-line (e.g. `# -*- mode: org; -*-`, `# note`, or bare `#`).
+     * Distinct from `#+KEY:` keyword lines, where `#` is followed by `+`.
+     */
+    internal fun isCommentLine(line: String): Boolean {
+        val t = line.trimStart()
+        return t == "#" || (t.length >= 2 && t[0] == '#' && t[1].isWhitespace())
+    }
 
     fun parse(text: String, keywords: OrgKeywords = OrgKeywords.DEFAULT): OrgDocument {
         val lines = text.split("\n")
@@ -375,17 +453,19 @@ object OrgParser {
             cursor++
         }
 
-        // Dedicated active-timestamp line, in its canonical slot right after
-        // the planning line and before any drawers. A pre-flip file with the
-        // line below the drawers instead is picked up further down, once the
-        // drawer run has been scanned.
-        var dedicatedActiveTimestamps = emptyList<OrgTimestamp>()
-        if (cursor < contentEnd && PURE_ACTIVE_TS_LINE.matches(lines[cursor])) {
-            val stamps = OrgTimestamp.parseAll(lines[cursor].trim()).filter { it.active }
-            if (stamps.isNotEmpty()) {
-                dedicatedActiveTimestamps = stamps
-                cursor++
-            }
+        // Dedicated active-timestamp line(s) right after the planning line, before
+        // any drawers: where Bloom writes them when the heading has no
+        // :PROPERTIES: drawer. With one, Bloom writes them below the drawer run
+        // instead (Org hides a property drawer that doesn't directly follow
+        // the planning line); that layout is picked up further down, once the
+        // drawer run has been scanned. Both positions are read, including
+        // multiple consecutive bare timestamp lines stacked one per line.
+        val aboveDrawerTimestamps = mutableListOf<OrgTimestamp>()
+        while (cursor < contentEnd) {
+            val stamps = parsePureActiveTimestampLine(lines[cursor])
+            if (stamps.isEmpty()) break
+            aboveDrawerTimestamps.addAll(stamps)
+            cursor++
         }
 
         // Drawers (:PROPERTIES: and/or :LOGBOOK:), immediately after the planning
@@ -449,15 +529,24 @@ object OrgParser {
         val body = if (cursor < contentEnd) lines.subList(cursor, contentEnd) else emptyList()
         val bodyActiveTimestamps = OrgTimestamp.parseAll(body.joinToString("\n"))
             .filter { it.active }
-        // Pre-flip layout: the dedicated line sits below the drawers, as the
-        // body's own first line, so it's still part of [body] above.
-        val dedicatedLineInBody = body.firstOrNull()?.let { PURE_ACTIVE_TS_LINE.matches(it) } == true
-        if (dedicatedActiveTimestamps.isEmpty() && dedicatedLineInBody) {
-            dedicatedActiveTimestamps = OrgTimestamp.parseAll(body.first().trim()).filter { it.active }
+        // Below-drawer layout: one or more consecutive pure active-timestamp
+        // lines right after the drawers, at the start of [body].
+        var bodyDedicatedLineCount = 0
+        val bodyDedicated = mutableListOf<OrgTimestamp>()
+        if (aboveDrawerTimestamps.isEmpty()) {
+            for (line in body) {
+                val stamps = parsePureActiveTimestampLine(line)
+                if (stamps.isEmpty()) break
+                bodyDedicated.addAll(stamps)
+                bodyDedicatedLineCount++
+            }
         }
-        // Avoid double-counting: a pre-flip dedicated line is already folded
-        // into bodyActiveTimestamps via the body text itself.
-        val activeTimestamps = if (dedicatedLineInBody) bodyActiveTimestamps else bodyActiveTimestamps + dedicatedActiveTimestamps
+        val dedicatedActiveTimestamps =
+            if (aboveDrawerTimestamps.isNotEmpty()) aboveDrawerTimestamps else bodyDedicated
+        // Above-drawer stamps sit before [body], so include them alongside
+        // [bodyActiveTimestamps]; below-drawer dedicated lines are already
+        // inside [body] (and thus in [bodyActiveTimestamps]).
+        val activeTimestamps = aboveDrawerTimestamps + bodyActiveTimestamps
 
         return OrgHeadline(
             index = index,
@@ -472,6 +561,7 @@ object OrgParser {
             logbook = logbook,
             activeTimestamps = activeTimestamps,
             dedicatedActiveTimestamps = dedicatedActiveTimestamps,
+            bodyDedicatedLineCount = bodyDedicatedLineCount,
             bodyStart = cursor,
             contentEnd = contentEnd,
         )

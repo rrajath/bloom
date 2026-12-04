@@ -126,4 +126,92 @@ class ReminderRepeatPlanningTest {
         val weekly = reminder("weekly", PlanningType.ACTIVE, millis(2026, 11, 11, 12), "<2026-10-28 Wed 12:00 +1w>")
         assertEquals(0, ReminderDigest.count(listOf(weekly), LocalDate.of(2026, 11, 5), zone))
     }
+
+    // --- SCHEDULED delay cookies on repeating stamps ---
+
+    @Test
+    fun `single-dash SCHEDULED delay shifts every repeat occurrence`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 09:00 +1w -3d>")!!
+        // Stored occurrence (Nov 1) delayed by 3d -> Nov 4 09:00.
+        assertEquals(
+            millis(2026, 11, 4, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 2, 10), zone, applyDelay = true),
+        )
+        // Nov 8 occurrence delayed by 3d -> Nov 11 09:00, still ahead on Nov 9.
+        assertEquals(
+            millis(2026, 11, 11, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 9, 10), zone, applyDelay = true),
+        )
+        // Once Nov 11 09:00 fires, next is Nov 15 + 3d = Nov 18 09:00.
+        assertEquals(
+            millis(2026, 11, 18, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 11, 9), zone, applyDelay = true),
+        )
+    }
+
+    @Test
+    fun `double-dash SCHEDULED delay shifts only the stored occurrence, not later repeats`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 09:00 +1w --3d>")!!
+        // Stored occurrence (Nov 1) delayed by 3d -> Nov 4 09:00.
+        assertEquals(
+            millis(2026, 11, 4, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 2, 10), zone, applyDelay = true),
+        )
+        // Once Nov 4 09:00 fires, the Nov 8 repeat is NOT delayed -> Nov 8 09:00.
+        assertEquals(
+            millis(2026, 11, 8, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 4, 9), zone, applyDelay = true),
+        )
+    }
+
+    @Test
+    fun `the digest hides a delayed repeating SCHEDULED until its delay has passed`() {
+        val delayed = reminder(
+            "weekly-delayed", PlanningType.SCHEDULED,
+            millis(2026, 11, 5, 9), "<2026-11-03 Tue 09:00 +1w -2d>",
+        )
+        assertEquals(0, ReminderDigest.count(listOf(delayed), LocalDate.of(2026, 11, 3), zone))
+        assertEquals(0, ReminderDigest.count(listOf(delayed), LocalDate.of(2026, 11, 4), zone))
+        assertEquals(1, ReminderDigest.count(listOf(delayed), LocalDate.of(2026, 11, 5), zone))
+        assertEquals(1, ReminderDigest.count(listOf(delayed), LocalDate.of(2026, 11, 6), zone))
+    }
+
+    @Test
+    fun `the digest does not delay a repeating DEADLINE with a prewarning cookie`() {
+        val deadline = reminder(
+            "weekly-dl", PlanningType.DEADLINE,
+            millis(2026, 11, 10, 9), "<2026-11-03 Tue 09:00 +1w -2d>",
+        )
+        assertEquals(1, ReminderDigest.count(listOf(deadline), LocalDate.of(2026, 11, 3), zone))
+    }
+
+    @Test
+    fun `single-dash hour delay shifts every repeat occurrence including across midnight`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 23:00 +1w -3h>")!!
+        // Nov 8 23:00 + 3h -> Nov 9 02:00, still ahead at Nov 9 00:30.
+        assertEquals(
+            millis(2026, 11, 9, 2),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 9, 0, 30), zone, applyDelay = true),
+        )
+        // After Nov 9 02:00 fires, next is Nov 15 23:00 + 3h -> Nov 16 02:00.
+        assertEquals(
+            millis(2026, 11, 16, 2),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 9, 2), zone, applyDelay = true),
+        )
+    }
+
+    @Test
+    fun `double-dash hour delay shifts only the stored occurrence, not later repeats`() {
+        val ts = OrgTimestamp.parse("<2026-11-01 Sun 09:00 +1w --3h>")!!
+        // Stored occurrence (Nov 1 09:00) delayed by 3h -> Nov 1 12:00.
+        assertEquals(
+            millis(2026, 11, 1, 12),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 1, 10), zone, applyDelay = true),
+        )
+        // Once Nov 1 12:00 fires, the Nov 8 repeat is NOT delayed -> Nov 8 09:00.
+        assertEquals(
+            millis(2026, 11, 8, 9),
+            ReminderPlanning.nextTriggerMillis(ts, nineAm, millis(2026, 11, 1, 12), zone, applyDelay = true),
+        )
+    }
 }

@@ -46,7 +46,9 @@ import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.vault.factory
-import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.ui.vault.relocateHeadline
+import com.rrajath.grove.vault.restoreUnchanged
+import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
@@ -57,7 +59,9 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -66,6 +70,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.collections.immutable.toPersistentSet
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
@@ -197,6 +203,8 @@ sealed interface SearchRow {
         val ordinal: Int,
         /** Attachment links in [snippet], drawn as 1j preview chips. */
         val chips: ImmutableList<PreviewChip> = persistentListOf(),
+        /** 0-based line index within the note's body (`bodyOf(h)` or `introBody`), for scroll + reveal highlight. */
+        val bodyLineIndex: Int = 0,
     ) : SearchRow {
         override val key: String get() = "t-$lineIndex-$ordinal"
     }
@@ -263,6 +271,8 @@ data class SearchUiState(
     val activeStates: ImmutableList<String> = persistentListOf(),
     /** Current query's plain-text terms: result rows highlight these after org-rendering. */
     val matchedTerms: ImmutableList<String> = persistentListOf(),
+    /** Selected search scopes; empty = full text search. Reset each visit. */
+    val scopes: ImmutableSet<SearchScope> = persistentSetOf(),
 )
 
 /** Full-text + faceted search, results grouped by file (design spec §9 "Search
@@ -284,10 +294,10 @@ class SearchViewModel(
     private val _snack = MutableStateFlow<OutlineSnack?>(null)
     val snack: StateFlow<OutlineSnack?> = _snack
     private var eventId = 0L
-    private var undoSnapshot: List<Pair<String, String>>? = null
+    private var undoSnapshot: List<UndoFile>? = null
 
-    private fun showSnack(message: UiText) {
-        val s = OutlineSnack(message, ++eventId)
+    private fun showSnack(message: UiText, undoable: Boolean = true) {
+        val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
         viewModelScope.launch {
             delay(4200)
@@ -302,11 +312,12 @@ class SearchViewModel(
         _snack.value = null
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
-            val rewrites = vault.rewritesFor(snap)
-            snap.forEach { (name, text) ->
-                vault.save(name, text)
-                sync.requestReindex(name, text, "search undo")
-            }
+            // Refused when a file changed since the action: restoring would drop that change.
+            val rewrites = vault.withWriteLock {
+                val rewrites = vault.rewritesFor(snap.map { it.fileName to it.before })
+                rewrites.takeIf { vault.restoreUnchanged(snap) }
+            } ?: return@launch showSnack(UiText.res(R.string.undo_file_changed), undoable = false)
+            snap.forEach { sync.requestReindex(it.fileName, it.before, "search undo") }
             attachFollow.filesRewritten(rewrites, FollowAction.Undone)
         }
     }
@@ -319,6 +330,7 @@ class SearchViewModel(
 
     private val queryFlow = MutableStateFlow("")
     private val filtersFlow = MutableStateFlow(SearchFilters())
+    private val scopesFlow = MutableStateFlow<Set<SearchScope>>(emptySet())
 
     // Whole-vault facet projection: no titles, no bodies. Backs the filter
     // catalog and the blank-state quick counts, and doubles as the
@@ -359,8 +371,8 @@ class SearchViewModel(
             // changes under an active query (e.g. a sync finishing while the
             // search screen is up). collectLatest cancels a search the next
             // trigger has made outdated instead of letting it run to the end.
-            combine(queryFlow.debounce(300), facets.filterNotNull(), filtersFlow) { q, _, f -> q to f }
-                .collectLatest { (q, f) -> runSearch(q, f) }
+            combine(queryFlow.debounce(300), facets.filterNotNull(), filtersFlow, scopesFlow) { q, _, f, s -> Triple(q, f, s) }
+                .collectLatest { (q, f, s) -> runSearch(q, f, s) }
         }
         viewModelScope.launch {
             // Mirrors Filters-panel selections into the editable query field as
@@ -434,8 +446,8 @@ class SearchViewModel(
      * files, so (unlike the Outline's single open document) the target file is
      * opened and saved on demand, the way Agenda's row swipes do.
      */
-    fun setState(fileName: String, lineIndex: Int, keyword: String?) {
-        viewModelScope.launch { applyState(fileName, lineIndex) { _, _ -> keyword } }
+    fun setState(fileName: String, lineIndex: Int, title: String, keyword: String?) {
+        viewModelScope.launch { applyState(fileName, lineIndex, title) { _, _ -> keyword } }
     }
 
     /**
@@ -445,9 +457,9 @@ class SearchViewModel(
      * keyword-less heading (an event has nothing to complete) or one that's
      * already done.
      */
-    fun markDone(fileName: String, lineIndex: Int) {
+    fun markDone(fileName: String, lineIndex: Int, title: String) {
         viewModelScope.launch {
-            applyState(fileName, lineIndex, announceDone = true) { doc, headline ->
+            applyState(fileName, lineIndex, title, announceDone = true) { doc, headline ->
                 val keyword = headline.keyword ?: return@applyState null
                 if (keyword in doc.keywords.done) null else doc.keywords.done.firstOrNull()
             }
@@ -460,12 +472,39 @@ class SearchViewModel(
     private suspend fun applyState(
         fileName: String,
         lineIndex: Int,
+        title: String,
         announceDone: Boolean = false,
         target: (OrgDocument, OrgHeadline) -> String?,
     ) {
         val vault = vaultFlow.value ?: return
+        // Read to save under the vault lock: auto-archive may write two files.
+        vault.withWriteLock { applyStateLocked(vault, fileName, lineIndex, title, announceDone, target) }
+    }
+
+    /**
+     * The heading the result at [lineIndex] titled [title] stands for in [doc],
+     * read under the write lock. Results come from the index, which can lag the
+     * file (a sync since the last index pass): when the heading can't be found
+     * for sure, nothing is written, a snackbar says so, and the file is
+     * reindexed so the results catch up.
+     */
+    private fun resultHeadline(fileName: String, doc: OrgDocument, lineIndex: Int, title: String): OrgHeadline? =
+        doc.relocateHeadline(lineIndex, title) ?: run {
+            sync.requestReindex(fileName, doc.text, "search result out of date")
+            showSnack(UiText.res(R.string.row_changed_not_applied), undoable = false)
+            null
+        }
+
+    private suspend fun applyStateLocked(
+        vault: Vault,
+        fileName: String,
+        lineIndex: Int,
+        title: String,
+        announceDone: Boolean,
+        target: (OrgDocument, OrgHeadline) -> String?,
+    ) {
         val doc = vault.open(fileName) ?: return
-        val headline = doc.headlineAtLine(lineIndex) ?: return
+        val headline = resultHeadline(fileName, doc, lineIndex, title) ?: return
         val keyword = target(doc, headline)
         if (headline.keyword == keyword || (announceDone && keyword == null)) return
         val currentSettings = settings.settings.first()
@@ -476,18 +515,21 @@ class SearchViewModel(
                 vault.save(fileName, result.text)
                 sync.requestReindex(fileName, result.text, "search state set")
                 // A recurring task keeps its keyword and just moves its date, so say where it went.
-                val next = result.doc.headlines.firstOrNull { it.lineIndex == lineIndex }
+                val next = result.doc.headlines.firstOrNull { it.lineIndex == headline.lineIndex }
                     ?.let { nextRepeatOccurrence(headline, it) }
                 if (next != null || announceDone) {
-                    undoSnapshot = listOf(fileName to doc.text)
+                    undoSnapshot = listOf(UndoFile(fileName, doc.text, result.text))
                     showSnack(markedDoneMessage(next, LocalDate.now()))
                 }
             }
             is StateChangeResult.Archived -> {
                 undoSnapshot = if (result.sourceFile == result.destFile) {
-                    listOf(result.sourceFile to doc.text)
+                    listOf(UndoFile(result.sourceFile, doc.text, result.sourceText))
                 } else {
-                    listOf(fileName to doc.text, result.destFile to result.destTextBefore)
+                    listOf(
+                        UndoFile(fileName, doc.text, result.sourceText),
+                        UndoFile(result.destFile, result.destTextBefore, result.destText),
+                    )
                 }
                 vault.save(fileName, result.sourceText)
                 sync.requestReindex(fileName, result.sourceText, "search state set")
@@ -511,18 +553,20 @@ class SearchViewModel(
     fun setPlanningDates(
         fileName: String,
         lineIndex: Int,
+        title: String,
         scheduled: OrgTimestamp?,
         deadline: OrgTimestamp?,
         active: List<OrgTimestamp>,
     ) {
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
-            val doc = vault.open(fileName) ?: return@launch
-            val headline = doc.headlineAtLine(lineIndex) ?: return@launch
-            val newText = withContext(dispatchers.default) {
-                OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+            val newText = vault.withWriteLock {
+                val doc = vault.open(fileName) ?: return@launch
+                val headline = resultHeadline(fileName, doc, lineIndex, title) ?: return@launch
+                withContext(dispatchers.default) {
+                    OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+                }.also { vault.save(fileName, it) }
             }
-            vault.save(fileName, newText)
             sync.requestReindex(fileName, newText, "search planning edit")
         }
     }
@@ -604,6 +648,12 @@ class SearchViewModel(
         filtersFlow.update { it.copy(notebooks = setOf(name), excludedNotebooks = emptySet()) }
     }
 
+    /** Adds or removes [scope] from the selected search scopes. */
+    fun toggleScope(scope: SearchScope) {
+        val next = scopesFlow.updateAndGet { if (scope in it) it - scope else it + scope }
+        _state.update { it.copy(scopes = next.toPersistentSet()) }
+    }
+
     fun clearFilters() {
         filtersFlow.value = SearchFilters()
     }
@@ -655,8 +705,14 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun runSearch(raw: String, filters: SearchFilters) {
+    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
         val textQuery = if (raw.isBlank()) null else QueryParser.parse(raw)
+        // Scopes narrow where text terms match; a query with no text terms
+        // (facets only) has nothing to narrow and runs unscoped.
+        val effectiveScopes = if (textQuery?.textTerms.isNullOrEmpty()) emptySet() else scopes
+        val headingsOnly = SearchScope.HEADINGS in effectiveScopes
+        val contentPass = effectiveScopes.isEmpty() || headingsOnly
+        val namePass = effectiveScopes.isEmpty() || SearchScope.FILENAMES in effectiveScopes
 
         // Nothing typed and nothing filtered: the screen shows the quick-start
         // cards, so there are no results to build. The Filters sheet still wants
@@ -674,13 +730,14 @@ class SearchViewModel(
             return
         }
 
-        val notes = loadCandidates(textQuery, filters)
+        // Filenames alone never needs note rows: skip the index query entirely.
+        val notes = if (contentPass) loadCandidates(textQuery, filters, titleOnly = headingsOnly) else emptyList()
         val facetRows = facets.value.orEmpty()
 
         withContext(dispatchers.default) {
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
-            val options = matchOptions()
+            val options = matchOptions().copy(titleOnly = headingsOnly)
             val textMatched = textQuery?.let { QueryMatcher.filter(notes, it, today, options, now) } ?: notes
             val terms = textQuery?.textTerms ?: emptyList()
             val filtered = textMatched.filter { matchesFilters(it, filters, today) }
@@ -716,13 +773,15 @@ class SearchViewModel(
             filtered.forEach { note ->
                 ensureActive()
                 val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
+                // Headings scope: intro (heading-less) text is not a heading.
+                if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
                 val rows = byFile.getOrPut(note.fileName) { mutableListOf() }
                 if (note.lineIndex == INTRO_LINE_INDEX) {
                     if (groups.any { it.textTerms().isEmpty() }) fileLevel += note.fileName
                 } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
                     rows += SearchRow.Heading(toResult(note, today))
                 }
-                rows += lineSnippets(note, groups, ordinalFrom = rows.size)
+                if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
             }
             byFile.entries.removeAll { (file, rows) -> rows.isEmpty() && file !in fileLevel }
 
@@ -731,6 +790,7 @@ class SearchViewModel(
             // even when nothing inside it matched. Notebook scoping from the
             // Filters sheet still applies.
             val nameHits = textQuery
+                ?.takeIf { namePass }
                 ?.let { FilenameMatcher.match(facetRows.map(NoteFacets::fileName), it) }
                 ?.filter { hit ->
                     (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
@@ -773,8 +833,12 @@ class SearchViewModel(
      * [QueryMatcher] and [matchesFilters] below still decide every result and
      * the visible behaviour is identical to scanning the whole vault.
      */
-    private suspend fun loadCandidates(textQuery: SearchQuery?, filters: SearchFilters): List<NoteMeta> {
-        val rows = loadSearchCandidates(database, textQuery, filters.toNarrowing())
+    private suspend fun loadCandidates(
+        textQuery: SearchQuery?,
+        filters: SearchFilters,
+        titleOnly: Boolean = false,
+    ): List<NoteMeta> {
+        val rows = loadSearchCandidates(database, textQuery, filters.toNarrowing(), titleOnly)
         return withContext(dispatchers.default) { rows.map { it.toNoteMeta() } }
     }
 
@@ -884,10 +948,12 @@ class SearchViewModel(
         val groupProbes = groupTerms.map { terms -> terms.map { LineProbe(it, note.inTags(it)) } }
         var ordinal = ordinalFrom
         return note.searchText.substringAfter('\n', "").lineSequence()
+            .mapIndexed { bodyLineIdx, raw -> bodyLineIdx to raw }
             // Most body lines can't match; only those that might get rendered.
-            .filter { raw -> raw.contains("[[") || groupProbes.any { LineProbe.mayMatch(raw, it) } }
-            .map { raw -> renderedWithChips(raw) }
-            .flatMap { (line, chips) ->
+            .filter { (_, raw) -> raw.contains("[[") || groupProbes.any { LineProbe.mayMatch(raw, it) } }
+            .map { (bodyLineIdx, raw) -> bodyLineIdx to renderedWithChips(raw) }
+            .flatMap { (bodyLineIdx, rendered) ->
+                val (line, chips) = rendered
                 // A term found in the note's own tags is already satisfied, so
                 // a line only needs the rest; it highlights what it contains.
                 val lineTerms = groupTerms
@@ -902,11 +968,13 @@ class SearchViewModel(
                         val inWindow = chips
                             .filter { it.range.first >= w.range.first && it.range.last <= w.range.last }
                             .map { it.copy(range = (it.range.first - w.range.first + w.offset)..(it.range.last - w.range.first + w.offset)) }
-                        w.text(line) to inWindow.toImmutableList()
+                        Triple(bodyLineIdx, w.text(line), inWindow.toImmutableList())
                     }
                 }
             }
-            .map { (snippet, chips) -> SearchRow.Text(note.fileName, note.lineIndex, snippet, ordinal++, chips) }
+            .map { (bodyLineIdx, snippet, chips) ->
+                SearchRow.Text(note.fileName, note.lineIndex, snippet, ordinal++, chips, bodyLineIdx)
+            }
             .toList()
     }
 

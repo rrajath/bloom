@@ -12,7 +12,7 @@ import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.org.LocalDates
-import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.uiDateLocale
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -257,7 +257,7 @@ internal object AgendaBuckets {
         if (n == -1L) return UiText.res(R.string.agenda_day_yesterday)
         return UiText.raw(
             if (abs(n) > 6) LocalDates.format(date, "EEEEMMMd", "EEEE, MMM d")
-            else date.dayOfWeek.getDisplayName(TextStyle.FULL, orgLocale()),
+            else date.dayOfWeek.getDisplayName(TextStyle.FULL, uiDateLocale()),
         )
     }
 

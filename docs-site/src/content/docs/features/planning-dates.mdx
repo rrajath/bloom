@@ -38,6 +38,15 @@ One-tap presets for the most common targets: **Today**, **Tomorrow**, **This wee
 - **Time** toggle switches between all-day and a specific time range. A timed active timestamp fires its own [reminder](/features/reminders); a date-only one is folded into the daily digest.
 - **Repeat** toggle exposes the org repeater cookie editor (`+1w`, `++1m`, `.+3d`) for recurring SCHEDULED / DEADLINE tasks. When you mark a recurring task done in [Read Mode](/features/read-mode), the date that moved to its next occurrence briefly flashes so you can see it changed.
 
+## Delay and Warn before
+
+The SCHEDULED tab has a **Delay** toggle and the DEADLINE tab a **Warn before** toggle; each edits that stamp's org cookie. Turn it on, then use the stepper and the **h / d / w / m / y** control to set the amount and unit.
+
+- **Delay** (`SCHEDULED: <… -2d>`) holds a scheduled task back: it stays off the Agenda until the delay passes, and its [reminder](/features/reminders) fires that much later. On a repeating date, **Only the first occurrence** writes a double-dash cookie (`--2d`) that delays just the date written in the file, not later repeats.
+- **Warn before** (`DEADLINE: <… -3d>`) sends a "Deadline in 3 days" reminder that far ahead, and a warning of a day or more also lists the deadline under the Agenda's Due soon from then.
+
+The ACTIVE tab has neither: org ignores these cookies on plain timestamps.
+
 ## Preview footer
 
 A raw org-syntax preview sits above the action button, so you see exactly what will be written before committing. **Confirm** applies all three kinds at once; the ACTIVE line is written as the heading's first body line.

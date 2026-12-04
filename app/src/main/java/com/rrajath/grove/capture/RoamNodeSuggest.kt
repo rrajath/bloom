@@ -71,7 +71,7 @@ object RoamNodeCreator {
         val stem = FilenamePattern.expand(template.filenamePattern, now, slug)
         val resolvedPath = if (template.roamDirectory.isBlank()) "$stem.org" else "${template.roamDirectory}/$stem.org"
 
-        val newText = if (vault.open(resolvedPath) == null) {
+        val newText = vault.withWriteLock { if (vault.open(resolvedPath) == null) {
             vault.createNotebook(resolvedPath)
             vault.save(resolvedPath, fullText)
             fullText
@@ -85,7 +85,7 @@ object RoamNodeCreator {
             val insertion = CaptureInserter.appendVerbatim(currentText, roamBody(fullText))
             vault.save(resolvedPath, insertion.newText)
             insertion.newText
-        }
+        } }
         sync.requestReindex(resolvedPath, newText, "roam node created from selection")
         // An already-existing file may keep its own :ID:; link to that one.
         val fileId = OrgParser.parse(newText).fileId?.takeIf { it.isNotBlank() } ?: id

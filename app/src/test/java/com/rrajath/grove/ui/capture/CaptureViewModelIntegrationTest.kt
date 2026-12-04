@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.R
@@ -220,6 +221,24 @@ class CaptureViewModelIntegrationTest {
     }
 
     @Test
+    fun `save after another writer shifted the autosaved draft keeps every line of the user's file`() = runTest {
+        val vm = capture()
+        vm.autosave(quickNote, "* Draft one", context)
+        advanceUntilIdle()
+
+        // Another writer (reminder action, widget, sync) adds a line above the draft.
+        val withDraft = store.read("inbox.org")
+        val userFile = withDraft.replace("* Draft one\n", "")
+        store.write("inbox.org", "#+FILETAGS: :new:\n$withDraft")
+
+        vm.save(quickNote, "* Final entry", context)
+        advanceUntilIdle()
+
+        val saved = store.read("inbox.org")
+        assertEquals("#+FILETAGS: :new:\n$userFile* Final entry\n", saved)
+    }
+
+    @Test
     fun `a second autosave replaces the first draft in place rather than duplicating it`() = runTest {
         val vm = capture()
 
@@ -365,5 +384,29 @@ class CaptureViewModelIntegrationTest {
 
         assertFalse(store.read("inbox.org").contains("Abandoned draft"))
         assertTrue(sync.reindexCalls.any { it.reason == "capture discarded" })
+    }
+
+    // --- vault write lock (another writer can't land between read and save) ---
+
+    @Test
+    fun `save waits for the vault write lock`() = runTest {
+        val vm = capture()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.save(quickNote, "* Locked entry", context)
+        }
+
+        assertTrue(store.read("inbox.org").contains("* Locked entry"))
+    }
+
+    @Test
+    fun `autosave waits for the vault write lock`() = runTest {
+        val vm = capture()
+
+        assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
+            vm.autosave(quickNote, "* Locked draft", context)
+        }
+
+        assertTrue(store.read("inbox.org").contains("* Locked draft"))
     }
 }
