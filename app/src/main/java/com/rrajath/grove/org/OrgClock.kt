@@ -238,6 +238,17 @@ fun OrgDocument.clockedMinutes(
 val OrgDocument.clockSummary: ClockSummary get() = clockSummaryCache
 
 /**
+ * Fill the lazy clock caches ([clocks], [clockSummary]) now, when the text has
+ * any `CLOCK:` line, so a caller can pay for them off the main thread rather
+ * than on the first read in composition. A no-op once filled.
+ */
+fun OrgDocument.warmClockCaches() {
+    if (!text.contains("CLOCK:")) return
+    clockIndex
+    clockSummaryCache
+}
+
+/**
  * Clock figures for every heading of [doc], from one O(n) pass
  * ([OrgClock.summarize]). Closed minutes follow `org-clock-sum`; a running clock
  * adds its whole elapsed time up to the `now` it is asked with, the way Emacs'

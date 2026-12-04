@@ -58,6 +58,7 @@ import com.rrajath.grove.org.headingRemap
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.org.warmClockCaches
 import com.rrajath.grove.org.advancedRepeatingPlanning
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.settings.NotebookDisplayNameMode
@@ -1114,6 +1115,9 @@ class DocumentViewModel(
                     DocumentUiState.Error(UiText.res(R.string.document_not_found, fileName))
                 } else {
                     val spliced = withPending(fileName, doc)
+                    // Outline rows and the Read clock chip read the clock caches in
+                    // composition; fill them here so Main doesn't scan the file.
+                    withContext(dispatchers.default) { spliced.warmClockCaches() }
                     val current = _state.value
                     if (current is DocumentUiState.Loaded && current.fileName == fileName && current.document === spliced) {
                         current
