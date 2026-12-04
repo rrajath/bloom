@@ -1826,6 +1826,11 @@ private const val PULL_SYNC_START_TIMEOUT_MS = 2_000L
 /** Show the bar only once a pass has run this long, so a no-op sync doesn't flash it. */
 private const val INDEXING_BAR_SHOW_DELAY_MS = 250L
 
+/** [IndexingProgressBar]'s last determinate fraction, outside the snapshot system. */
+private class LastFraction {
+    var value: Float? = null
+}
+
 private fun SyncState?.isBusy(): Boolean = this is SyncState.Checking || this is SyncState.Pulling
 
 /**
@@ -1847,12 +1852,15 @@ private fun IndexingProgressBar(syncState: SyncState?, modifier: Modifier = Modi
         }
     }
     // Keep the last fraction through the fade-out instead of snapping back to indeterminate.
-    var fraction by remember { mutableStateOf<Float?>(null) }
-    when (syncState) {
-        is SyncState.Pulling -> fraction = syncState.index.toFloat() / syncState.total.coerceAtLeast(1)
-        is SyncState.Checking -> fraction = null
-        else -> Unit
+    // A plain holder, not state: writing state read in this same composition would
+    // invalidate it and run a second pass on every sync tick.
+    val lastFraction = remember { LastFraction() }
+    val fraction: Float? = when (syncState) {
+        is SyncState.Pulling -> syncState.index.toFloat() / syncState.total.coerceAtLeast(1)
+        is SyncState.Checking -> null
+        else -> lastFraction.value
     }
+    lastFraction.value = fraction
     val animated by animateFloatAsState(fraction ?: 0f, tween(200), label = "indexingProgress")
     val description = stringResource(R.string.notebooks_indexing)
     AnimatedVisibility(
