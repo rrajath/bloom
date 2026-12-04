@@ -22,8 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -167,6 +174,14 @@ fun CollapsibleBlockSection(
     /** Double-tapping anywhere in the block body opens an editor scoped to this block. */
     onDoubleTap: (() -> Unit)? = null,
     wordWrap: Boolean = blockWordWraps(label),
+    /** Optional 0-based index in [affiliated] to reveal-highlight (Search text match). */
+    highlightAffiliatedIndex: Int? = null,
+    /** Optional 0-based index in [contentLines] to reveal-highlight (Search text match). */
+    highlightContentIndex: Int? = null,
+    /** Reveal wash progress in `0f..1f`, read in draw scope to avoid recomposing the block. */
+    highlightProgress: () -> Float = { 0f },
+    /** Reports the highlighted line's coordinates so the host can scroll it into view. */
+    onHighlightPositioned: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
     CollapsibleDrawer(
@@ -180,25 +195,45 @@ fun CollapsibleBlockSection(
         onBodyDoubleTap = onDoubleTap,
     ) {
         val lineModifier = if (wordWrap) Modifier.fillMaxWidth() else Modifier
-        affiliated.forEach { line ->
+        fun Modifier.maybeHighlight(isTarget: Boolean): Modifier = if (!isTarget) {
+            this
+        } else {
+            this
+                .testTag("revealed_body_line")
+                .onGloballyPositioned { onHighlightPositioned?.invoke(it) }
+                .drawBehind {
+                    val h = highlightProgress()
+                    if (h > 0f) {
+                        val bx = 4.dp.toPx()
+                        val r = 4.dp.toPx()
+                        drawRoundRect(
+                            color = c.accentSoft.copy(alpha = c.accentSoft.alpha * h),
+                            topLeft = Offset(-bx, 0f),
+                            size = Size(size.width + bx * 2f, size.height),
+                            cornerRadius = CornerRadius(r, r),
+                        )
+                    }
+                }
+        }
+        affiliated.forEachIndexed { idx, line ->
             Text(
                 line.trim(),
                 fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink3,
                 softWrap = wordWrap,
-                modifier = lineModifier,
+                modifier = lineModifier.maybeHighlight(idx == highlightAffiliatedIndex),
             )
         }
         // Prose blocks (QUOTE, CENTER, ...) take each line's direction from its first
         // strong character, full width so an RTL line aligns right. Code stays LTR.
         val contentStyle = if (label == "SRC" || label == "EXAMPLE") TextStyle.Default
         else TextStyle(textDirection = TextDirection.Content)
-        contentLines.forEach { line ->
+        contentLines.forEachIndexed { idx, line ->
             Text(
                 line,
                 style = contentStyle,
                 fontFamily = PlexMono, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
                 softWrap = wordWrap,
-                modifier = lineModifier,
+                modifier = lineModifier.maybeHighlight(idx == highlightContentIndex),
             )
         }
     }

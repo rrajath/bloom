@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -19,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +28,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -66,10 +71,27 @@ fun OrgTableView(
     lines: List<String>,
     onDoubleTap: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Optional 0-based index into [lines] to reveal-highlight (Search text match). */
+    highlightSourceLine: Int? = null,
+    /** Reveal wash progress in `0f..1f`, read in draw scope. */
+    highlightProgress: () -> Float = { 0f },
+    /** Reports the highlighted row's coordinates so the host can scroll it into view. */
+    onHighlightPositioned: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
     val model = remember(lines) { parseOrgTable(lines) }
     if (model.isEmpty) return
+
+    val highlightHeaderIdx = remember(model, highlightSourceLine) {
+        highlightSourceLine?.let { model.headerSourceLines.indexOf(it).takeIf { i -> i >= 0 } }
+    }
+    val highlightBodyIdx = remember(model, highlightSourceLine) {
+        highlightSourceLine?.let { model.bodySourceLines.indexOf(it).takeIf { i -> i >= 0 } }
+    }
+    val bodyListState = rememberLazyListState()
+    LaunchedEffect(highlightBodyIdx) {
+        if (highlightBodyIdx != null) bodyListState.scrollToItem(highlightBodyIdx)
+    }
 
     // A table whose first strong character is RTL mirrors as a whole: columns run
     // right to left and the grid anchors to the right. Each cell's text still takes
@@ -108,11 +130,16 @@ fun OrgTableView(
     val maxBodyHeight = with(density) { (containerHeightPx * MAX_BODY_HEIGHT_FRACTION).toDp() }
     val hScroll = rememberScrollState()
 
+    val fallbackContainerAnchor = highlightSourceLine != null && highlightHeaderIdx == null && highlightBodyIdx == null
     CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     Box(Modifier.fillMaxWidth()) {
     Column(
         modifier
             .testTag("org_table")
+            .then(
+                if (fallbackContainerAnchor) Modifier.onGloballyPositioned { onHighlightPositioned?.invoke(it) }
+                else Modifier
+            )
             .clip(RoundedCornerShape(10.dp))
             .border(1.dp, c.line, RoundedCornerShape(10.dp))
             .background(c.surface)
@@ -125,21 +152,33 @@ fun OrgTableView(
         ) {
             // Header: outside the vertical scroll, so it stays pinned.
             model.headerRows.forEachIndexed { i, row ->
-                TableRow(row, colWidths, headerStyle, c.surface2, c.line, divider = i < model.headerRows.lastIndex)
+                val isTarget = i == highlightHeaderIdx
+                TableRow(
+                    row, colWidths, headerStyle, c.surface2, c.line,
+                    divider = i < model.headerRows.lastIndex,
+                    highlightProgress = if (isTarget) highlightProgress else null,
+                    highlightColor = c.accentSoft,
+                    onHighlightPositioned = if (isTarget) onHighlightPositioned else null,
+                )
             }
             if (model.bodyRows.isNotEmpty()) {
                 HorizontalDivider(color = c.line2)
                 // Body: only the visible rows are composed; scrolls vertically
                 // within the height cap. Shares `hScroll` via the parent Column.
                 LazyColumn(
-                    Modifier
+                    state = bodyListState,
+                    modifier = Modifier
                         .heightIn(max = maxBodyHeight)
                         .width(gridWidth),
                 ) {
                     itemsIndexed(model.bodyRows, key = { i, row -> "$i:${row.hashCode()}" }) { i, row ->
+                        val isTarget = i == highlightBodyIdx
                         TableRow(
                             row, colWidths, bodyStyle, Color.Transparent, c.line,
                             divider = i < model.bodyRows.lastIndex,
+                            highlightProgress = if (isTarget) highlightProgress else null,
+                            highlightColor = c.accentSoft,
+                            onHighlightPositioned = if (isTarget) onHighlightPositioned else null,
                         )
                     }
                 }
@@ -158,14 +197,37 @@ private fun TableRow(
     background: Color,
     dividerColor: Color,
     divider: Boolean,
+    highlightProgress: (() -> Float)? = null,
+    highlightColor: Color = Color.Transparent,
+    onHighlightPositioned: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     Row(
         Modifier
             .background(background)
+            .then(
+                if (highlightProgress != null) {
+                    Modifier
+                        .testTag("revealed_body_line")
+                        .onGloballyPositioned { onHighlightPositioned?.invoke(it) }
+                } else {
+                    Modifier
+                }
+            )
             // Draws the per-cell dividers against the row's own measured height, instead of
             // forcing an IntrinsicSize.Min pass (an extra full measurement of every cell) just
             // so a sibling Box could fillMaxHeight to match.
             .drawBehind {
+                if (highlightProgress != null) {
+                    val h = highlightProgress()
+                    if (h > 0f) {
+                        val wash = if (background == Color.Transparent) {
+                            highlightColor.copy(alpha = highlightColor.alpha * h)
+                        } else {
+                            lerp(background, highlightColor, h)
+                        }
+                        drawRect(wash)
+                    }
+                }
                 // Measured from the row's start edge, so mirror x in an RTL table.
                 val lineWidth = 1.dp.toPx()
                 var x = 0f

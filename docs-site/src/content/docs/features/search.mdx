@@ -106,7 +106,7 @@ As you type, matches highlight inline and results group by notebook under collap
 Each result is one of two kinds:
 
 - **Heading**: a heading whose title or own tags contain the search words (as in Orgzly, `phone` also finds a heading tagged `:phone:`), or one picked by a filter such as `i.TODO` or `s.today`. It shows its TODO keyword, priority, title, dates, and tags.
-- **Text match**: a line of body text that contains every search word, shown with up to 10 words of context on each side. Words that appear again inside that window stay in the same snippet; matches further apart get their own. Tapping one opens the heading it sits under (or the whole file, for text before the first heading).
+- **Text match**: a line of body text that contains every search word, shown with up to 10 words of context on each side. Words that appear again inside that window stay in the same snippet; matches further apart get their own. Tapping one opens the heading (or intro note, for text before the first heading) in Read mode, scrolls to the matched line, and briefly highlights it.
 
 A file that matches only through a file-level setting, such as a `#+filetags:` tag, shows a single file row instead of its text.
 

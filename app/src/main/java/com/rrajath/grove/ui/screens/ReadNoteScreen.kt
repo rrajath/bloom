@@ -239,10 +239,16 @@ fun ReadNoteScreen(
      * Runs once per screen, not again after a rotation or a return.
      */
     clockInOnOpen: Boolean = false,
+    /**
+     * 0-based body line index (`bodyOf(h)` or `introBody`) to scroll to and briefly
+     * highlight with the Reveal wash (tapped Search text match). Runs once per entry.
+     */
+    revealBodyLine: Int? = null,
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var revealDone by rememberSaveable(noteRef, revealBodyLine) { mutableStateOf(false) }
     // The heading shown, followed through edits that move it (a clock switch that
     // closed a clock above it), in the same composition the new document arrives in.
     var shownLine by rememberSaveable(noteRef) { mutableIntStateOf(noteRef.lineIndex) }
@@ -421,6 +427,9 @@ fun ReadNoteScreen(
                                 if (longPress) viewModel.toggleChecklistProgress(line)
                                 else viewModel.toggleChecklistDone(line)
                             },
+                            revealBodyLine = revealBodyLine,
+                            revealDone = revealDone,
+                            onRevealDone = { revealDone = true },
                             modifier = Modifier.fillMaxSize(),
                         )
                         }
@@ -488,6 +497,9 @@ fun ReadNoteScreen(
                             onClockIn = { viewModel.clockIn(headline) },
                             onClockOut = { viewModel.clockOut(headline) },
                             onCancelClock = { viewModel.cancelClock(headline) },
+                            revealBodyLine = revealBodyLine,
+                            revealDone = revealDone,
+                            onRevealDone = { revealDone = true },
                         )
                         }
                         }
@@ -764,9 +776,14 @@ private fun IntroContent(
     onOpenBlock: (Int) -> Unit,
     /** Toggle a checklist box: `longPress` false = tap (done), true = long-press (in-progress). */
     onToggleCheckbox: (line: Int, longPress: Boolean) -> Unit,
+    revealBodyLine: Int? = null,
+    revealDone: Boolean = false,
+    onRevealDone: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.grove
+    val lineReveal = rememberBodyLineReveal(revealBodyLine?.takeIf { it >= 0 })
+    BodyLineRevealEffect(lineReveal, listState, revealDone, onRevealDone)
     var boxCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var linkMenuState by remember { mutableStateOf<Pair<String, IntOffset>?>(null) }
     val openLink = onOpenLink
@@ -790,8 +807,8 @@ private fun IntroContent(
         ) {
             item(key = "intro-body") {
                 SelectionContainer {
-                    Column {
-                        BodyBlocks(body, doc.introStart, onToggleCheckbox, openLink, onLinkLongPress, onEdit, onOpenBlock)
+                    Column(Modifier.onGloballyPositioned { lineReveal.itemCoords = it }) {
+                        BodyBlocks(body, doc.introStart, onToggleCheckbox, openLink, onLinkLongPress, onEdit, onOpenBlock, reveal = lineReveal)
                     }
                 }
             }
@@ -838,8 +855,15 @@ private fun NoteContent(
     onClockOut: () -> Unit = {},
     /** The running clock chip's long-press cancel was confirmed. */
     onCancelClock: () -> Unit = {},
+    /** 0-based line index within `doc.bodyOf(headline)` to scroll to and highlight once. */
+    revealBodyLine: Int? = null,
+    revealDone: Boolean = false,
+    onRevealDone: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
+    val targetOwnBodyLine = revealBodyLine?.let { it - headline.bodyDedicatedLineCount }?.takeIf { it >= 0 }
+    val lineReveal = rememberBodyLineReveal(targetOwnBodyLine)
+    BodyLineRevealEffect(lineReveal, listState, revealDone, onRevealDone)
     // Marking a recurring task done keeps its keyword and only moves the date,
     // so flash just the SCHEDULED/DEADLINE chip(s) that moved, for the user to
     // notice. Same flash as the timestamp picker's preview.
@@ -927,7 +951,7 @@ private fun NoteContent(
         ) {
             item(key = "own") {
                 SelectionContainer {
-                    Column {
+                    Column(Modifier.onGloballyPositioned { lineReveal.itemCoords = it }) {
                         // An RTL title mirrors the tags, keyword and title rows, like a child heading.
                         val titleRtl = remember(headline.title) { orgInlineStartsRtl(headline.title) }
                         CompositionLocalProvider(LocalLayoutDirection provides if (titleRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -1091,7 +1115,7 @@ private fun NoteContent(
                         Spacer(Modifier.height(16.dp))
 
                         // Own body
-                        BodyBlocks(ownBody, ownBodyStart, onToggleCheckbox, openLink, onLinkLongPress, { onEditAt(null) }, onOpenBlock)
+                        BodyBlocks(ownBody, ownBodyStart, onToggleCheckbox, openLink, onLinkLongPress, { onEditAt(null) }, onOpenBlock, reveal = lineReveal)
                     }
                 }
             }
@@ -1556,6 +1580,8 @@ internal fun BodyBlocks(
     onEditAt: () -> Unit,
     /** Double-tap on a `#+BEGIN_x` block body; arg is the absolute doc line of its first line. */
     onOpenBlock: (Int) -> Unit = {},
+    /** Optional reveal state to scroll to and briefly highlight one body line. */
+    reveal: BodyLineRevealState? = null,
 ) {
     val c = MaterialTheme.grove
     val haptics = LocalHapticFeedback.current
@@ -1615,37 +1641,122 @@ internal fun BodyBlocks(
                     // paragraphs upstream in BlockParser. Full width so each line can
                     // align to its own direction: text direction is picked per line
                     // from its first strong character, so an RTL line sits on the right.
-                    OrgText(
-                        block.lines.joinToString("\n") { it.trim() },
-                        onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
-                        onDoubleTapAt = onEditAt,
-                        style = paragraphStyle,
-                        modifier = Modifier.fillMaxWidth(),
-                        attachmentChips = true,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                } else {
-                    segments.forEach { seg ->
-                        when (seg) {
-                            is ParagraphSegment.Text -> {
+                    val paraRange = block.startLine until (block.startLine + block.lines.size)
+                    if (reveal != null && reveal.wantsIn(paraRange)) {
+                        val relIdx = reveal.targetLine!! - block.startLine
+                        Column(Modifier.fillMaxWidth()) {
+                            if (relIdx > 0) {
                                 OrgText(
-                                    seg.lines.joinToString("\n"),
+                                    block.lines.subList(0, relIdx).joinToString("\n") { it.trim() },
                                     onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
                                     onDoubleTapAt = onEditAt,
                                     style = paragraphStyle,
                                     modifier = Modifier.fillMaxWidth(),
                                     attachmentChips = true,
                                 )
+                            }
+                            OrgText(
+                                block.lines[relIdx].trim(),
+                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                onDoubleTapAt = onEditAt,
+                                style = paragraphStyle,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .bodyLineRevealAnchor(reveal, isTarget = true),
+                                attachmentChips = true,
+                            )
+                            if (relIdx < block.lines.lastIndex) {
+                                OrgText(
+                                    block.lines.subList(relIdx + 1, block.lines.size).joinToString("\n") { it.trim() },
+                                    onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                    onDoubleTapAt = onEditAt,
+                                    style = paragraphStyle,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    attachmentChips = true,
+                                )
+                            }
+                        }
+                    } else {
+                        OrgText(
+                            block.lines.joinToString("\n") { it.trim() },
+                            onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                            onDoubleTapAt = onEditAt,
+                            style = paragraphStyle,
+                            modifier = Modifier.fillMaxWidth(),
+                            attachmentChips = true,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                } else {
+                    segments.forEach { seg ->
+                        when (seg) {
+                            is ParagraphSegment.Text -> {
+                                val relTarget = reveal?.targetLine?.let { it - block.startLine }
+                                val matchPositions = if (relTarget != null && seg.lineIndices.isNotEmpty()) {
+                                    seg.lineIndices.indices.filter { seg.lineIndices[it] == relTarget }
+                                } else {
+                                    emptyList()
+                                }
+                                if (reveal != null && matchPositions.isNotEmpty()) {
+                                    val firstMatch = matchPositions.first()
+                                    val lastMatch = matchPositions.last()
+                                    Column(Modifier.fillMaxWidth()) {
+                                        if (firstMatch > 0) {
+                                            OrgText(
+                                                seg.lines.subList(0, firstMatch).joinToString("\n"),
+                                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                                onDoubleTapAt = onEditAt,
+                                                style = paragraphStyle,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                attachmentChips = true,
+                                            )
+                                        }
+                                        OrgText(
+                                            seg.lines.subList(firstMatch, lastMatch + 1).joinToString("\n"),
+                                            onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                            onDoubleTapAt = onEditAt,
+                                            style = paragraphStyle,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .bodyLineRevealAnchor(reveal, isTarget = true),
+                                            attachmentChips = true,
+                                        )
+                                        if (lastMatch < seg.lines.lastIndex) {
+                                            OrgText(
+                                                seg.lines.subList(lastMatch + 1, seg.lines.size).joinToString("\n"),
+                                                onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                                onDoubleTapAt = onEditAt,
+                                                style = paragraphStyle,
+                                                modifier = Modifier.fillMaxWidth(),
+                                                attachmentChips = true,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    OrgText(
+                                        seg.lines.joinToString("\n"),
+                                        onOpenLink = openTarget, onLinkLongPress = onLinkLongPress,
+                                        onDoubleTapAt = onEditAt,
+                                        style = paragraphStyle,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        attachmentChips = true,
+                                    )
+                                }
                                 Spacer(Modifier.height(12.dp))
                             }
-                            is ParagraphSegment.Image -> AttachmentImage(
-                                link = seg.link,
-                                rawTarget = seg.rawTarget,
-                                docLine = lineOffset + block.startLine + seg.line,
-                                widthAttr = seg.widthAttr,
-                                render = attachments,
-                                onDoubleTap = onEditAt,
-                            )
+                            is ParagraphSegment.Image -> {
+                                val isTargetImage = reveal?.wants(block.startLine + seg.line) == true
+                                Box(Modifier.bodyLineRevealAnchor(reveal, isTarget = isTargetImage)) {
+                                    AttachmentImage(
+                                        link = seg.link,
+                                        rawTarget = seg.rawTarget,
+                                        docLine = lineOffset + block.startLine + seg.line,
+                                        widthAttr = seg.widthAttr,
+                                        render = attachments,
+                                        onDoubleTap = onEditAt,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1660,7 +1771,11 @@ internal fun BodyBlocks(
                         val rtl = remember(item.text) { orgInlineStartsRtl(item.text) }
                         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Row(
-                            Modifier.padding(vertical = 2.dp).padding(start = (8 + item.indent * 20).dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp)
+                                .padding(start = (8 + item.indent * 20).dp)
+                                .bodyLineRevealAnchor(reveal, isTarget = reveal?.wantsIn(item.line..item.endLine) == true),
                             verticalAlignment = Alignment.Top,
                         ) {
                             // Sized to the first line's box (16sp * 1.55 line-height
@@ -1758,7 +1873,12 @@ internal fun BodyBlocks(
             is OrgBlock.Block -> {
                 // `#+BEGIN` blocks open expanded (their content is note content);
                 // a standalone keyword run opens collapsed, like a metadata drawer.
-                val expanded = blockExpanded[block.startLine] ?: !block.keywordRun
+                // Auto-expand a collapsed block when the search-revealed line is inside it.
+                val blockHasTarget = reveal?.targetLine?.let { blockContainsBodyLine(block, it) } == true
+                val expanded = blockExpanded[block.startLine] ?: (!block.keywordRun || blockHasTarget)
+                val affIdx = reveal?.targetLine?.let { blockAffiliatedIndex(block, it) }
+                val contentIdx = reveal?.targetLine?.let { blockContentIndex(block, it) }
+                val wholeBlockTarget = blockHasTarget && affIdx == null && contentIdx == null
                 CollapsibleBlockSection(
                     label = block.kind,
                     trailingLabel = block.language,
@@ -1766,14 +1886,36 @@ internal fun BodyBlocks(
                     contentLines = block.contentLines,
                     expanded = expanded,
                     onToggle = { blockExpanded[block.startLine] = !expanded },
+                    modifier = Modifier.bodyLineRevealAnchor(reveal, isTarget = wholeBlockTarget),
                     onDoubleTap = { onOpenBlock(lineOffset + block.startLine) },
                     wordWrap = blockWordWraps(block.kind, block.keywordRun),
+                    highlightAffiliatedIndex = affIdx,
+                    highlightContentIndex = contentIdx,
+                    highlightProgress = { if (reveal?.active == true) reveal.highlight.value else 0f },
+                    onHighlightPositioned = if (affIdx != null || contentIdx != null) {
+                        { reveal?.targetCoords = it }
+                    } else {
+                        null
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
             }
 
             is OrgBlock.Table -> {
-                OrgTableView(block.lines, onDoubleTap = onEditAt)
+                val tableSourceLine = reveal?.targetLine?.let {
+                    (it - block.startLine).takeIf { rel -> rel in block.lines.indices }
+                }
+                OrgTableView(
+                    block.lines,
+                    onDoubleTap = onEditAt,
+                    highlightSourceLine = tableSourceLine,
+                    highlightProgress = { if (reveal?.active == true) reveal.highlight.value else 0f },
+                    onHighlightPositioned = if (tableSourceLine != null) {
+                        { reveal?.targetCoords = it }
+                    } else {
+                        null
+                    },
+                )
                 Spacer(Modifier.height(12.dp))
             }
         }

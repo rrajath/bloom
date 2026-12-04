@@ -5,8 +5,9 @@ import com.rrajath.grove.org.InlineType
 
 /** One piece of a read-mode paragraph once its image links are pulled out (tech design 7.1). */
 sealed interface ParagraphSegment {
-    /** Text lines rendered as one run; [lines] are already trimmed. */
-    data class Text(val lines: List<String>) : ParagraphSegment
+    /** Text lines rendered as one run; [lines] are already trimmed.
+     *  [lineIndices] (when populated) gives each entry's paragraph-relative source line index. */
+    data class Text(val lines: List<String>, val lineIndices: List<Int> = emptyList()) : ParagraphSegment
 
     /**
      * An inline image. [line] is the paragraph-relative line it came from (for
@@ -31,9 +32,11 @@ sealed interface ParagraphSegment {
 fun splitParagraphAtImages(lines: List<String>, attrWidth: Int? = null): List<ParagraphSegment> {
     val out = mutableListOf<ParagraphSegment>()
     val pending = mutableListOf<String>()
+    val pendingIndices = mutableListOf<Int>()
     fun flush() {
-        if (pending.isNotEmpty()) out += ParagraphSegment.Text(pending.toList())
+        if (pending.isNotEmpty()) out += ParagraphSegment.Text(pending.toList(), pendingIndices.toList())
         pending.clear()
+        pendingIndices.clear()
     }
     var sawContent = false
     lines.forEachIndexed { lineIdx, raw ->
@@ -41,6 +44,7 @@ fun splitParagraphAtImages(lines: List<String>, attrWidth: Int? = null): List<Pa
         val images = imageLinksIn(line)
         if (images.isEmpty()) {
             pending += line
+            pendingIndices += lineIdx
             if (line.isNotEmpty()) sawContent = true
             return@forEachIndexed
         }
@@ -49,6 +53,7 @@ fun splitParagraphAtImages(lines: List<String>, attrWidth: Int? = null): List<Pa
             val before = line.substring(pos, img.range.first).trim()
             if (before.isNotEmpty()) {
                 pending += before
+                pendingIndices += lineIdx
                 sawContent = true
             }
             flush()
@@ -58,7 +63,10 @@ fun splitParagraphAtImages(lines: List<String>, attrWidth: Int? = null): List<Pa
             pos = img.range.last + 1
         }
         val after = line.substring(pos).trim()
-        if (after.isNotEmpty()) pending += after
+        if (after.isNotEmpty()) {
+            pending += after
+            pendingIndices += lineIdx
+        }
     }
     flush()
     return out

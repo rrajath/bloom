@@ -48,12 +48,14 @@ class SearchScreenRobolectricTest {
     private fun content(
         initialQuery: String? = null,
         onOpenNote: (NoteRef) -> Unit = {},
+        onOpenTextMatch: (NoteRef, Int) -> Unit = { ref, _ -> onOpenNote(ref) },
     ) {
         composeRule.setGroveContent {
             SearchScreen(
                 initialQuery = initialQuery,
                 onBack = {},
                 onOpenNote = onOpenNote,
+                onOpenTextMatch = onOpenTextMatch,
                 viewModel = vm,
             )
         }
@@ -147,5 +149,20 @@ class SearchScreenRobolectricTest {
 
         composeRule.onNodeWithTag("search_scope_row").assertDoesNotExist()
         composeRule.onNodeWithText("· Headings", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingATextMatchPassesItsBodyLineIndex() {
+        var opened: Pair<NoteRef, Int>? = null
+        content(
+            initialQuery = "photosynthesis",
+            onOpenTextMatch = { ref, bodyLine -> opened = ref to bodyLine },
+        )
+        waitForRows()
+        composeRule.onNodeWithText("converts light into chemical energy", substring = true).performClick()
+
+        composeRule.waitUntil(timeoutMillis = 3_000) { opened != null }
+        assertEquals("reading-list.org", opened?.first?.fileName)
+        assertEquals(0, opened?.second)
     }
 }

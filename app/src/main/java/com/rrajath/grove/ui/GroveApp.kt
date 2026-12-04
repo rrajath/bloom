@@ -708,6 +708,7 @@ private fun GroveNavigation(
                 val noteId = entry.arguments?.getString("noteId").orEmpty()
                 val isNew = entry.arguments?.getString("isNew") == "true"
                 val clockInOnOpen = entry.arguments?.getString("clockIn") == "true"
+                val revealLine = entry.arguments?.getString("revealLine")?.toIntOrNull()
                 val ref = NoteRef.decode(noteId)
                 if (ref == null) {
                     navController.popBackStack()
@@ -866,6 +867,7 @@ private fun GroveNavigation(
                         ReadNoteScreen(
                             noteRef = ref,
                             clockInOnOpen = clockInOnOpen,
+                            revealBodyLine = revealLine,
                             onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
                             onBack = leaveRead,
                             pendingEdit = pendingEdit,
@@ -1010,6 +1012,9 @@ private fun GroveNavigation(
                     initialNotebook = entry.arguments?.getString("notebook"),
                     onBack = { navController.popBackStack() },
                     onOpenNote = { ref -> navController.navigate(Routes.note(ref.encode())) },
+                    onOpenTextMatch = { ref, bodyLine ->
+                        navController.navigate(Routes.note(ref.encode(), revealLine = bodyLine))
+                    },
                     onOpenOutline = { fileName -> navController.navigate(Routes.outline(fileName, autoOpen = true)) },
                     onShowInNotebook = { ref -> navController.navigate(Routes.outline(ref.fileName, reveal = ref.lineIndex)) },
                     runningClock = liveClock?.clock,

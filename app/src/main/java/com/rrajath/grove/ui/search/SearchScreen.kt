@@ -161,6 +161,8 @@ fun SearchScreen(
     initialQuery: String?,
     onBack: () -> Unit,
     onOpenNote: (NoteRef) -> Unit,
+    /** A body/intro text match row: open that note in Read mode and reveal [bodyLineIndex]. */
+    onOpenTextMatch: (NoteRef, bodyLineIndex: Int) -> Unit = { ref, _ -> onOpenNote(ref) },
     /** A result whose notebook file name matched the query: open that notebook's outline. */
     onOpenOutline: (fileName: String) -> Unit = {},
     /** A heading row's "Reveal" swipe cell: its notebook's outline, scrolled to it. */
@@ -347,6 +349,7 @@ fun SearchScreen(
 
             val rowActions = ResultRowActions(
                 onOpenNote = onOpenNote,
+                onOpenTextMatch = onOpenTextMatch,
                 onShowInNotebook = onShowInNotebook,
                 onOpenStatePicker = { statePickerFor = it },
                 onOpenSchedulePicker = { schedulePickerFor = it },
@@ -990,11 +993,10 @@ private fun GroupedResultsList(
                                 },
                             )
                         }
-                        // Text before the first heading has no note of its own to
-                        // open, so it opens the file.
+                        // Open the heading (or intro note) directly in Read mode, scrolled
+                        // to and highlighting the matched body line.
                         is SearchRow.Text -> TextMatchRow(row.snippet, row.chips, group.fileName, row.lineIndex, matchedTerms) {
-                            if (row.lineIndex == INTRO_LINE_INDEX) onOpenOutline(group.fileName)
-                            else actions.onOpenNote(NoteRef(group.fileName, row.lineIndex))
+                            actions.onOpenTextMatch(NoteRef(group.fileName, row.lineIndex), row.bodyLineIndex)
                         }
                     }
                 }
@@ -1006,6 +1008,7 @@ private fun GroupedResultsList(
 /** What a heading result row's tap and swipe cells do, shared by both result layouts. */
 private class ResultRowActions(
     val onOpenNote: (NoteRef) -> Unit,
+    val onOpenTextMatch: (NoteRef, Int) -> Unit,
     val onShowInNotebook: (NoteRef) -> Unit,
     val onOpenStatePicker: (SearchResult) -> Unit,
     val onOpenSchedulePicker: (SearchResult) -> Unit,

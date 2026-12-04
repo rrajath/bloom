@@ -203,6 +203,8 @@ sealed interface SearchRow {
         val ordinal: Int,
         /** Attachment links in [snippet], drawn as 1j preview chips. */
         val chips: ImmutableList<PreviewChip> = persistentListOf(),
+        /** 0-based line index within the note's body (`bodyOf(h)` or `introBody`), for scroll + reveal highlight. */
+        val bodyLineIndex: Int = 0,
     ) : SearchRow {
         override val key: String get() = "t-$lineIndex-$ordinal"
     }
@@ -946,10 +948,12 @@ class SearchViewModel(
         val groupProbes = groupTerms.map { terms -> terms.map { LineProbe(it, note.inTags(it)) } }
         var ordinal = ordinalFrom
         return note.searchText.substringAfter('\n', "").lineSequence()
+            .mapIndexed { bodyLineIdx, raw -> bodyLineIdx to raw }
             // Most body lines can't match; only those that might get rendered.
-            .filter { raw -> raw.contains("[[") || groupProbes.any { LineProbe.mayMatch(raw, it) } }
-            .map { raw -> renderedWithChips(raw) }
-            .flatMap { (line, chips) ->
+            .filter { (_, raw) -> raw.contains("[[") || groupProbes.any { LineProbe.mayMatch(raw, it) } }
+            .map { (bodyLineIdx, raw) -> bodyLineIdx to renderedWithChips(raw) }
+            .flatMap { (bodyLineIdx, rendered) ->
+                val (line, chips) = rendered
                 // A term found in the note's own tags is already satisfied, so
                 // a line only needs the rest; it highlights what it contains.
                 val lineTerms = groupTerms
@@ -964,11 +968,13 @@ class SearchViewModel(
                         val inWindow = chips
                             .filter { it.range.first >= w.range.first && it.range.last <= w.range.last }
                             .map { it.copy(range = (it.range.first - w.range.first + w.offset)..(it.range.last - w.range.first + w.offset)) }
-                        w.text(line) to inWindow.toImmutableList()
+                        Triple(bodyLineIdx, w.text(line), inWindow.toImmutableList())
                     }
                 }
             }
-            .map { (snippet, chips) -> SearchRow.Text(note.fileName, note.lineIndex, snippet, ordinal++, chips) }
+            .map { (bodyLineIdx, snippet, chips) ->
+                SearchRow.Text(note.fileName, note.lineIndex, snippet, ordinal++, chips, bodyLineIdx)
+            }
             .toList()
     }
 

@@ -415,6 +415,37 @@ class SearchViewModelIntegrationTest {
     }
 
     @Test
+    fun `text match rows carry the exact 0-based body line index for headings and intros`() = runTest {
+        val docText = """
+            #+TITLE: Line offsets
+            Intro line zero
+            Intro line one has needleintro
+
+            * Main heading
+              Body line zero
+
+              - Bullet line two
+              Body line three has needlebody
+        """.trimIndent() + "\n"
+        store.write("lines.org", docText)
+        val expectedHeadingLine = com.rrajath.grove.org.OrgParser.parse(docText)
+            .headlines.first { it.title == "Main heading" }.lineIndex
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = readySearch()
+
+        runQuery(vm, "needlebody")
+        val bodyMatch = vm.state.value.groups.flatMap { it.rows }.single() as SearchRow.Text
+        assertEquals(expectedHeadingLine, bodyMatch.lineIndex)
+        assertEquals(3, bodyMatch.bodyLineIndex)
+
+        runQuery(vm, "needleintro")
+        val introMatch = vm.state.value.groups.flatMap { it.rows }.single() as SearchRow.Text
+        assertEquals(com.rrajath.grove.org.INTRO_LINE_INDEX, introMatch.lineIndex)
+        assertEquals(1, introMatch.bodyLineIndex)
+    }
+
+    @Test
     fun `a negated group excludes matching notes`() = runTest {
         TestVaultSeeder.index(db, store)
         advanceUntilIdle()

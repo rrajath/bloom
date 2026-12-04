@@ -51,6 +51,7 @@ class ReadNoteScreenRobolectricTest {
     private fun content(
         noteRef: NoteRef,
         onOpenNote: (NoteRef) -> Unit = {},
+        revealBodyLine: Int? = null,
     ) {
         composeRule.setGroveContent {
             ReadNoteScreen(
@@ -58,6 +59,7 @@ class ReadNoteScreenRobolectricTest {
                 onBack = {},
                 onOpenNote = onOpenNote,
                 onEdit = {},
+                revealBodyLine = revealBodyLine,
                 viewModel = vm,
             )
         }
@@ -147,5 +149,116 @@ class ReadNoteScreenRobolectricTest {
             composeRule.waitForIdle()
         }
         composeRule.onNodeWithTag("read_note_screen").assertIsDisplayed()
+    }
+
+    @Test
+    fun revealBodyLineScrollsToAndTagsTargetLineInLongNote() {
+        val filler = (0 until 45).joinToString("\n\n") { i -> "Filler paragraph number $i with enough text to push the target offscreen." }
+        val docText = "#+TITLE: Long Note\n\n* Long Body\n$filler\n\nTarget matched line at the bottom.\n"
+        runBlocking { env.store.write("long-reveal.org", docText) }
+        val parsed = OrgParser.parse(docText)
+        val heading = parsed.headlines.single()
+        val targetBodyLine = parsed.bodyOf(heading).indexOfFirst { it.contains("Target matched line") }
+
+        content(NoteRef("long-reveal.org", heading.lineIndex), revealBodyLine = targetBodyLine)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("revealed_body_line").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("revealed_body_line").assertIsDisplayed()
+        composeRule.onNodeWithText("Target matched line at the bottom.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun revealBodyLineAccountsForDedicatedActiveTimestampLine() {
+        val docText = """
+            #+TITLE: Events
+
+            * Team offsite
+              :PROPERTIES:
+              :ID: offsite-1
+              :END:
+              <2099-01-15 Fri>
+              First visible body line.
+              Second visible body line.
+        """.trimIndent() + "\n"
+        runBlocking { env.store.write("events-reveal.org", docText) }
+        val parsed = OrgParser.parse(docText)
+        val heading = parsed.headlines.single()
+        val targetBodyLine = parsed.bodyOf(heading).indexOfFirst { it.contains("Second visible body line") }
+
+        content(NoteRef("events-reveal.org", heading.lineIndex), revealBodyLine = targetBodyLine)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("revealed_body_line").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("revealed_body_line").assertIsDisplayed()
+        composeRule.onNodeWithText("Second visible body line.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun revealBodyLineAutoExpandsCollapsedKeywordBlock() {
+        val docText = """
+            #+TITLE: Keywords
+
+            * Notes
+              Intro paragraph.
+
+              #+CAPTION: Secret keyword target
+        """.trimIndent() + "\n"
+        runBlocking { env.store.write("kw-reveal.org", docText) }
+        val parsed = OrgParser.parse(docText)
+        val heading = parsed.headlines.single()
+        val targetBodyLine = parsed.bodyOf(heading).indexOfFirst { it.contains("Secret keyword target") }
+
+        content(NoteRef("kw-reveal.org", heading.lineIndex), revealBodyLine = targetBodyLine)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("revealed_body_line").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("revealed_body_line").assertIsDisplayed()
+        composeRule.onNodeWithText("Secret keyword target", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun revealBodyLineWorksForIntroNotes() {
+        val docText = """
+            #+TITLE: Intro Reveal
+            First intro line.
+            Matched intro line here.
+
+            * First heading
+              Heading body.
+        """.trimIndent() + "\n"
+        runBlocking { env.store.write("intro-reveal.org", docText) }
+
+        content(NoteRef("intro-reveal.org", com.rrajath.grove.org.INTRO_LINE_INDEX), revealBodyLine = 1)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("revealed_body_line").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("revealed_body_line").assertIsDisplayed()
+        composeRule.onNodeWithText("Matched intro line here.", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun revealBodyLineOutOfBoundsAfterExternalEditDoesNotCrash() {
+        val docText = """
+            #+TITLE: Shortened
+
+            * Short Note
+              Only one line left.
+        """.trimIndent() + "\n"
+        runBlocking { env.store.write("short-reveal.org", docText) }
+        val parsed = OrgParser.parse(docText)
+        val heading = parsed.headlines.single()
+
+        content(NoteRef("short-reveal.org", heading.lineIndex), revealBodyLine = 99)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("read_note_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Only one line left.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("revealed_body_line").assertDoesNotExist()
     }
 }

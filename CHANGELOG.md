@@ -77,6 +77,7 @@ re-uploads the APKs to the existing release instead of failing.
 - A DEADLINE with a pre-warning cookie (`-3d`, `-2h`) sends a "Deadline in N days" notification that far ahead.
 - Planning dates gains a Delay toggle on SCHEDULED and a Warn before toggle on DEADLINE, with h/d/w/m/y units.
 - Separate Settings dropdowns choose Phone's locale or English for .org file timestamps and displayed UI dates.
+- Tapping a search text match scrolls to and briefly highlights that line in Read mode.
 
 ### Changed
 - Notebooks' pull-to-refresh spinner now shows only for a manual pull, not background syncs.

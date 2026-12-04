@@ -50,6 +50,7 @@ sealed class OrgBlock {
         val text: String,
         val checkbox: Char?,
         val line: Int = 0,
+        val endLine: Int = line,
     )
 }
 
@@ -208,7 +209,7 @@ object BlockParser {
                         }
                         val last = items.lastOrNull()
                         if (last != null && isListContinuation(bodyLines[i], last.indent)) {
-                            items[items.size - 1] = last.copy(text = "${last.text} ${bodyLines[i].trim()}")
+                            items[items.size - 1] = last.copy(text = "${last.text} ${bodyLines[i].trim()}", endLine = i)
                             i++
                             continue
                         }
