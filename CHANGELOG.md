@@ -57,6 +57,8 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+## [1.18.0] - 2026-12-04
+
 ### Added
 - Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock. (Thanks @bhwdev)
 - A running clock shows in an ongoing notification, the navigation drawer, and a resizable Clock in/out widget with Cancel.
