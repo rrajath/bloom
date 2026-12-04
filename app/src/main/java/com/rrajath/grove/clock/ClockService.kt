@@ -11,6 +11,7 @@ import com.rrajath.grove.org.clocks
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.vault.AutoArchive
+import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
@@ -118,8 +119,12 @@ class ClockService(
     private val vault: StateFlow<Vault?>,
     private val runningRows: Flow<List<RunningClockRow>>,
     private val settings: SettingsSource,
-    /** Index a saved file: its name, its new text and that text's parse (so the index needn't parse it again). */
-    private val reindex: suspend (fileName: String, text: String, doc: OrgDocument) -> Unit,
+    /**
+     * Index a saved file: its name, its new text, that text's parse and the entry
+     * stat'd after the write (null when the store gave none), so the index needn't
+     * parse or stat it again.
+     */
+    private val reindex: suspend (fileName: String, text: String, doc: OrgDocument, written: FileEntry?) -> Unit,
     scope: CoroutineScope,
     private val now: () -> LocalDateTime = LocalDateTime::now,
     /** Exact clock-in moments for live timers; see [ClockStartSeconds]. */
@@ -416,9 +421,10 @@ class ClockService(
     private suspend fun commit(batch: Batch): List<FileWrite> {
         val writes = batch.writes().map { w ->
             val revisionBefore = batch.vault.revision(w.fileName)
-            batch.vault.save(w.fileName, w.after, w.doc)
-            reindex(w.fileName, w.after, w.doc)
-            w.copy(revisionBefore = revisionBefore, revisionAfter = batch.vault.revision(w.fileName))
+            val written = batch.vault.save(w.fileName, w.after, w.doc)
+            reindex(w.fileName, w.after, w.doc, written)
+            val revisionAfter = written?.let(batch.vault::revisionOf) ?: batch.vault.revision(w.fileName)
+            w.copy(revisionBefore = revisionBefore, revisionAfter = revisionAfter)
         }
         if (writes.isNotEmpty()) _writes.tryEmit(writes)
         return writes

@@ -154,8 +154,10 @@ class Vault(
         }
 
     /** Current revision marker ("mtime:size") of a file, or null if missing. */
-    suspend fun revision(fileName: String): String? =
-        store.stat(fileName)?.let { "${it.lastModified}:${it.size}" }
+    suspend fun revision(fileName: String): String? = store.stat(fileName)?.let(::revisionOf)
+
+    /** [entry]'s revision, as [revision] gives it. */
+    fun revisionOf(entry: FileEntry): String = "${entry.lastModified}:${entry.size}"
 
     /** [fileName]'s device path, or the vault-relative [fileName] itself when the store can't tell. */
     fun absolutePath(fileName: String): String = store.absolutePath(fileName) ?: fileName
@@ -314,7 +316,12 @@ class Vault(
      * evicted; the next read (e.g. Read mode's return-from-editor reload)
      * hits the cache instead of re-parsing the file it just wrote.
      */
-    suspend fun save(fileName: String, content: String, parsed: OrgDocument? = null) {
+    /**
+     * Write [content] to [fileName]. With [parsed] (the content's parse) the parse is
+     * cached under the written revision and the entry stat'd after the write is
+     * returned, so a caller needn't stat again; without it, null.
+     */
+    suspend fun save(fileName: String, content: String, parsed: OrgDocument? = null): FileEntry? {
         // On a case-insensitive store `inbox.org` is an existing `Inbox.org`: write
         // that file under its real name (the line-ending memo and cache key on it).
         var name = store.canonicalName(fileName)
@@ -331,6 +338,7 @@ class Vault(
         } else {
             evictParse(name)
         }
+        return entry
     }
 
     /** Drop every cached parse of [fileName] (any revision). */

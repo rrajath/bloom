@@ -470,6 +470,8 @@ class ClockServiceIntegrationTest {
         assertTrue(result.buffer!!.contains("CLOCK: [2026-10-30 Fri 09:45]"))
         val w = result.writes.single()
         assertTrue(w.revisionBefore != null && w.revisionBefore != w.revisionAfter)
+        // The revision an editor rebases onto is the file's revision on disk now.
+        assertEquals(vaultFlow.value!!.revision("work.org"), w.revisionAfter)
     }
 
     @Test

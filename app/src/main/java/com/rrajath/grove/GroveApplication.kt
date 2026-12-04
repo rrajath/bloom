@@ -487,12 +487,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             vault = vault,
             runningRows = database.indexDao().runningClocks(),
             settings = settingsRepository,
-            reindex = { fileName, text, doc ->
+            reindex = { fileName, text, doc, written ->
                 // Straight into Room, so the notification and widget follow even
                 // before the sync engine attaches. One parse per write: a queued
                 // syncManager.requestReindex would index the same text again, so
                 // only its agenda-widget nudge is kept.
-                reindexNow(fileName, text, parsed = doc)
+                reindexNow(fileName, text, parsed = doc, written = written)
                 widgetRefreshRequests.tryEmit(Unit)
             },
             scope = appScope,
@@ -528,13 +528,21 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    /** Index [fileName] as [text] now; [parsed], when given, is [text]'s parse, so it isn't parsed twice. */
-    suspend fun reindexNow(fileName: String, text: String, parsed: OrgDocument? = null) {
+    /**
+     * Index [fileName] as [text] now. [parsed], when given, is [text]'s parse and
+     * [written] the entry stat'd right after writing it, so neither is redone.
+     */
+    suspend fun reindexNow(
+        fileName: String,
+        text: String,
+        parsed: OrgDocument? = null,
+        written: com.rrajath.grove.vault.FileEntry? = null,
+    ) {
         // Non-.org files (an `agenda.org_archive` archive target) stay out of the index, like a full sync.
         if (!fileName.endsWith(".org")) return
         val store = fileStore.value
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: fileStore null for $fileName") }
-        val stat = store.stat(fileName)
+        val stat = written ?: store.stat(fileName)
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: stat null for $fileName") }
         // stat's name is the real spelling on a case-insensitive store.
         val conflictFileName = database.indexDao().conflictFileNameFor(stat.name)
