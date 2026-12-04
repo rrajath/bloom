@@ -50,25 +50,46 @@ tags:
 - tapOn:
     text: "Archive location"
 
-# "Set archive location" picker (a repurposed RefileSheet) -> pick reading-list.org
-# at its top level, no drill-down needed.
+# "Set archive location" picker (a repurposed RefileSheet) -> filter via the
+# search field (always visible above any soft keyboard on both API 24 and API 36,
+# avoiding hideKeyboard which sends BACK and dismisses the sheet when no keyboard
+# is open) -> pick Inbox at its top level.
 - extendedWaitUntil:
     visible:
       text: "Set archive location"
     timeout: 5000
-- hideKeyboard
 - tapOn:
-    text: "inbox"
+    text: "Search files and headings"
+- inputText: "inbo"
+- hideKeyboard
 - extendedWaitUntil:
     visible:
-      text: "Set as archive location"
+      text: "Inbox"
+    timeout: 5000
+- tapOn:
+    text: "Inbox"
+- extendedWaitUntil:
+    visible:
+      text: ".*inbox ›.*"
     timeout: 5000
 - tapOn:
     text: "Set as archive location"
+- extendedWaitUntil:
+    notVisible:
+      text: "Set archive location"
+    timeout: 5000
 
 # Back out of Settings to the Notebooks screen, then into projects.org.
-- back
-- back
+# Tap the top-bar back arrow instead of hardware back so an auto-focused field
+# on API 24 cannot swallow the first back press to close the keyboard.
+- tapOn:
+    text: "←"
+- extendedWaitUntil:
+    visible:
+      text: "Settings"
+    timeout: 5000
+- tapOn:
+    text: "←"
 - runFlow: ../subflows/open-outline-projects.yaml
 
 # Mark "Tag the release" (a leaf TODO, no children) as DONE via the outline's
