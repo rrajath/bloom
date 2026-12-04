@@ -30,6 +30,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,8 +82,10 @@ val LocalSheetToast = compositionLocalOf<SheetToastState?> { null }
  */
 @Composable
 fun ProvideSheetToast(toast: OutlineToast?, content: @Composable () -> Unit) {
-    val state = remember { SheetToastState() }
-    state.toast = toast
+    // Seed a fresh state (no one reads it yet), then follow [toast] after each
+    // composition: a write during composition would invalidate its readers mid-pass.
+    val state = remember { SheetToastState().also { it.toast = toast } }
+    SideEffect { state.toast = toast }
     CompositionLocalProvider(LocalSheetToast provides state, content = content)
 }
 
