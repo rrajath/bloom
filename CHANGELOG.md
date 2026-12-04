@@ -58,7 +58,7 @@ re-uploads the APKs to the existing release instead of failing.
 ## [Unreleased]
 
 ### Added
-- Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock.
+- Org clocking: clock in, out, or cancel any heading; CLOCK lines match Emacs, and marking done stops the clock. (Thanks @bhwdev)
 - A running clock shows in an ongoing notification, the navigation drawer, and a resizable Clock in/out widget with Cancel.
 - An Agenda swipe can clock in or out, and Settings can switch a task's state on clock in and out.
 - Clocking in while another task's clock runs asks before switching it off.
