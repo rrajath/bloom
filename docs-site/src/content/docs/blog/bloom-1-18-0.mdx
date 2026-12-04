@@ -1,0 +1,170 @@
+---
+title: 'Bloom 1.18.0: Org clocking, Modus themes and search scopes'
+# Noon UTC: a bare date is UTC midnight and renders as the previous day when built west of UTC.
+date: 2026-12-04T12:00:00Z
+authors: rrajath
+tags:
+  - release
+excerpt: "Version 1.18.0 brings Org clocking to your phone: clock in and out anywhere, with a live notification, widget and drawer card. Plus four Modus themes, search scopes and deadline pre-warnings."
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import readClockShot from '../../../assets/blog/bloom-1-18-0/read-clock.png';
+import drawerClockShot from '../../../assets/blog/bloom-1-18-0/drawer-clock.png';
+import modusShot from '../../../assets/blog/bloom-1-18-0/modus-vivendi.png';
+import searchScopesShot from '../../../assets/blog/bloom-1-18-0/search-scopes.png';
+import warnBeforeShot from '../../../assets/blog/bloom-1-18-0/warn-before.png';
+
+1.18.0 is the clocking release. You can now track time on any heading the way Org does, with `CLOCK:` lines written exactly as Emacs writes them, and see the running clock from almost anywhere: a notification, a widget, the navigation drawer, Notebooks, Read mode, Outline and the Agenda. Around that, Bloom gains four Modus themes, search scopes for headings and file names, and notifications for a deadline's pre-warning cookie. A long list of fixes makes writes safer when a sync or another app changes a file at the same moment.
+
+## Clocking
+
+Clocking started as a contribution from [@bhwdev](https://github.com/bhwdev), who wrote the first version: clock in, out and cancel, the running-clock notification, a drawer row and a widget. Thank you, Ben! It grew from there over the rest of this cycle. Clocking is marked **Preview** in Settings while it settles, so expect it to keep changing.
+
+### Clock in, out or cancel any heading
+
+<ThemeShot
+  light={readClockShot}
+  alt='Read mode on "Book Kyoto ryokan" from travel.org. Next to its Dec 2 date chip, a green-tinted clock chip reads 0:26:56 · 1:11 total. The expanded :LOGBOOK: drawer below holds an open CLOCK line started today at 12:56 and a closed one from the day before'
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Open a heading's metadata sheet and tap **Clock in**, and Bloom writes an open `CLOCK:` line into the heading's `:LOGBOOK:` drawer. **Out** closes it with its duration, and **Cancel** removes it without logging anything, taking an emptied drawer with it as Emacs does. The lines match Org byte for byte, and Bloom finds the running clock from open `CLOCK:` lines in your files, so a clock you start in Emacs shows up in Bloom after a sync, and the other way round. Marking a task done stops its clock. Each action shows a snackbar with **Undo** for a few seconds.
+
+You can also clock from other places. In Read mode, tap the clock chip next to a heading's dates to clock in, and tap it again to clock out. An Agenda swipe can be set to **Clock In / Out**, and task reminders gain a **Clock in** button.
+
+### One clock at a time
+
+Only one clock runs at a time, as in Emacs. Clocking in while another task's clock runs asks **Switch active clock?** and shows both tasks before switching. If a clock has been open for 12 hours or more, or several are open at once (say, started in Emacs and never closed), Bloom asks how to resolve each one first: out now, out at a time you pick, cancel it or leave it open. For a clock left open overnight, **Out at…** asks for the day first, then the time.
+
+### The running clock, wherever you look
+
+<ThemeShot
+  light={drawerClockShot}
+  alt='The navigation drawer with a "Clocked in" card at the top: a live 0:26:12 · 1:11 timer, the task "Book Kyoto ryokan", "travel.org · since 12:56 PM", and Clock out and Cancel buttons side by side. Search, Notebooks, saved searches and Agenda follow below'
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+While a clock runs, the navigation drawer and Notebooks show a card with a live timer, the task, its file and start time, and **Clock out** and **Cancel**. The notebook holding the clock, and any collapsed folder above it, shows a live timer pill. Outline and Agenda tint the running task with a ticking timer, idle Agenda tasks show their logged time, and Search and Favorites mark the running task with a timer icon.
+
+### A notification that stays put
+
+An ongoing notification shows the task, this session's timer, and the time logged before it, with **Clock out** and **Cancel**. It sits with your regular notifications instead of the collapsed Silent section, and never makes a sound. Swipe it away while the clock runs and it comes back. On Android 16 it's a Live Update: the timer ticks in a chip on the status bar, and the notification stays pinned and expanded at the top of the shade. The first time you clock in with Live Updates off, Bloom offers to turn them on. If clock notifications are blocked, Bloom says so once, with a shortcut to the app's notification settings.
+
+### Clock in/out widget
+
+A new **Clock in/out** home-screen widget shows the running task with a live timer, **Clock out** and **Cancel**, or "Not clocked in". It resizes both ways: one cell tall it's a single row of icon buttons, and two cells tall the title sits on top with the timer and buttons below.
+
+### Settings › Clocking
+
+Every clocking option lives on a new Settings › Clocking page. You can switch a task's state when you clock in or out, like Emacs' `org-clock-in-switch-to-state` and `org-clock-out-switch-to-state`, and choose where the running clock's card shows: Notebooks, the sidebar, both or neither. On Android 16, the page also shows whether Live Updates are on.
+
+See [Clocking](/features/clocking) for everything else, including where Bloom differs from Emacs.
+
+## Themes
+
+### Four Modus themes
+
+<ThemeShot
+  light={modusShot}
+  alt='The travel.org outline in the Modus Vivendi theme: white text on pure black, with green, cyan and yellow heading stars by level and pink tags. The running "Book Kyoto ryokan" task is tinted green with a 30:35 timer pill, and "Renew passport" shows a red deadline chip, Dec 10 17:00 -3d'
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Bloom now ships the Modus themes, the accessible, high-contrast themes that come with Emacs: **Modus Operandi** and **Modus Operandi Tinted** for light mode, and **Modus Vivendi** and **Modus Vivendi Tinted** for dark. Each one comes with a matching launcher icon, used when **Sync App Icon with Theme** is on. That brings Bloom to 24 themes.
+
+See [Themes & Appearance](/features/themes-appearance).
+
+## Search
+
+### Search scopes
+
+<ThemeShot
+  light={searchScopesShot}
+  alt='Search for "kyoto" with the Search scope row under the field. The Headings pill is selected and Filenames is not. The count reads "2 results · 1 notebook · Headings", and only the headings "Book Kyoto ryokan" and "Kyoto: Day 2" are listed, with no body-text snippets'
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+While the search field is focused, a **Search scope** row under it offers two pills. **Headings** matches heading titles only, ignoring body text and tags, and **Filenames** matches notebook file names only, listing files that open the notebook. Select both to match either, or neither to search everything as before. While a scope is on, the result count names it, and scopes reset each time you open Search. A filter-only query such as `i.TODO` ignores them.
+
+See [Search](/features/search#search-scopes).
+
+### Jump to the matched line
+
+Tapping a text match in the results now opens the heading in Read mode scrolled to the matched line, which briefly highlights so you can spot it.
+
+## Planning dates and reminders
+
+### Deadline pre-warnings
+
+<ThemeShot
+  light={warnBeforeShot}
+  alt='The Dates screen for "Renew passport" on the DEADLINE tab, with a 17:00 time. Warn before is switched on, showing a -3d chip with "Warns you 3 days before the deadline.", a stepper set to 3, and an h / d / w / m / y control with d selected. The preview at the bottom reads DEADLINE: <2026-12-10 Thu 17:00 -3d>'
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+In Org, a DEADLINE can carry a pre-warning cookie, like `DEADLINE: <2026-12-10 Thu 17:00 -3d>`. Bloom now sends a "Deadline in 3 days" notification that far ahead, as well as the one on the deadline itself. Cookies in hours work too (`-2h` reads "Deadline in 2 hours"), and a repeating deadline warns ahead of every occurrence.
+
+To set these without typing org syntax, the Dates screen gains a **Warn before** toggle on the DEADLINE tab and a **Delay** toggle on SCHEDULED. Turn one on, then pick the amount and a unit from hours, days, weeks, months or years. A delay holds a scheduled task off the Agenda and holds back its reminder until it passes. On a repeating date, **Only the first occurrence** writes the double-dash form (`--2d`) that delays just the date in the file.
+
+See [Planning Dates](/features/planning-dates#delay-and-warn-before) and [Reminders](/features/reminders#deadline-pre-warnings).
+
+## Settings
+
+### Date language for files and for the UI
+
+Two separate settings now choose between your phone's language and English for dates. **Timestamp date language** in Settings › Notes controls the day and month names written into `.org` files, such as `SCHEDULED`, `CLOSED`, `CLOCK` and datetree headings. Pick English there if your phone uses another language but you want `<2026-12-04 Fri>` on disk for Emacs. **Date language** in Settings › Look and Feel controls dates shown in Bloom itself, such as Agenda headers, Read mode and the Agenda widget.
+
+### Preview labels
+
+Attachments are no longer marked Preview in Settings. Clocking is, while it's new.
+
+## Notebooks
+
+### Indexing progress
+
+A thin bar under the Notebooks top bar now shows when Bloom is indexing. It slides while Bloom checks for changed files, then fills as each changed file is re-indexed. The pull-to-refresh spinner now only shows when you pull down yourself, not during background syncs.
+
+## Read mode
+
+### Blocks that fit their content
+
+Quote and comment blocks are prose, so they now wrap their text. Code blocks, other `#+BEGIN_…` blocks, drawers and keyword sections keep their lines intact and scroll sideways instead.
+
+### A tip for line numbers
+
+Tips & Tricks gains a tip on selecting whole lines by tapping or dragging along the editor's line numbers, the feature added in 1.17.0.
+
+## Fixes
+
+- Saving a capture no longer deletes a nearby line when the target file changed since the last autosave.
+- Capture, sharing, Search actions and notebook changes no longer drop an edit made to the same file at that moment.
+- Undo no longer overwrites a file that changed since the action; it tells you the file changed instead.
+- Deleting a note after its file synced no longer deletes a different heading; Bloom refuses if the note changed.
+- Agenda, Search and Ledger widget actions no longer change the wrong note after a sync shifts the file.
+- Editing in Outline or Read no longer brings back a notebook that a sync deleted or renamed, and saving one that a sync renamed or deleted while it was open no longer crashes.
+- A notebook deleted on your phone but changed on another device now shows a conflict banner to restore or discard it.
+- Unsaved note edits and capture drafts are written when the app goes to the background, so a killed app keeps them. A capture discarded just after typing is no longer written back by auto-save while closing.
+- Tapping **Reload** on the editor's file-changed banner now always refreshes the text instead of keeping stale edits.
+- Deleting, moving, archiving or refiling a file's last note no longer strips the file's final newline.
+- Notebooks saved with a byte-order mark (Windows Notepad does this) now show their first heading, and keep the mark when saved.
+- Attaching to a heading whose title repeats in the file now adds the links to that heading, not the first one.
+- Discarding a capture aimed at a date tree also removes the empty date headings it created.
+- Event dates no longer hide a heading's properties and ID from Emacs; Bloom writes them below the properties drawer.
+- Reminder notifications and the daily digest now honor SCHEDULED delay cookies (`-Nd`/`--Nd`, `-Nh`/`--Nh`), and a repeating date-only reminder with an hour delay no longer fires hours later on each repeat.
+- Consecutive bare active timestamp lines now all render as date chips in Read mode instead of body text.
+- Agenda swipe left and swipe right actions now match the directions configured in Settings.
+- Swiping the running task in Agenda right after the app starts now clocks it out instead of doing nothing, and switching clocks within the same minute to a heading above in the same file clocks in cleanly.
+- Notices in Agenda, Search and the editor no longer offer an Undo that would revert an earlier action.
+- Widgets and the clock and quick-capture notifications follow a change of system language or text direction.
+- Opening the app no longer flashes the choose-a-folder screen before your notebooks appear.
+- On Android 6 and 7 the launcher icon now has proper padding and shape instead of an oversized, uncropped square ([#131](https://github.com/rrajath/bloom/issues/131)).
+
+## Full changelog
+
+The complete list of changes is in the [1.18.0 release on GitHub](https://github.com/rrajath/bloom/releases/tag/v1.18.0).
