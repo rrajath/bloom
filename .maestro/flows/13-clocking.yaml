@@ -67,10 +67,14 @@ tags:
     text: "Agenda"
 - extendedWaitUntil:
     visible:
-      text: "Swipe left"
+      text: "Mark as Done"
     timeout: 5000
 - tapOn:
-    text: "Swipe left"
+    text: "Mark as Done"
+- extendedWaitUntil:
+    visible:
+      text: "Clock In / Out"
+    timeout: 5000
 - tapOn:
     text: "Clock In / Out"
 - extendedWaitUntil:

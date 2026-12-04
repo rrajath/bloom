@@ -582,13 +582,16 @@ private fun AgendaList(
                 // side offers Add-note alone instead.
                 val clockStart = clockStarts[NoteKey(row.fileName, row.lineIndex)]
                 val isClocking = clockStart != null
-                val (leftPrimary, leftSecondary) = remember(row, state.swipeLeftAction, c, swipeLabels, isClocking) {
+                // SwipeCommitRow names its slots by edge, not gesture: swiping left
+                // drags the card left (offset < 0) to reveal rightAction, and swiping
+                // right drags the card right (offset > 0) to reveal leftAction.
+                val (swipeLeftPrimary, swipeLeftSecondary) = remember(row, state.swipeLeftAction, c, swipeLabels, isClocking) {
                     agendaSwipeActions(
                         state.swipeLeftAction, row, c, swipeLabels, icNote, icNotebook, onOpenDatePicker, onToggleDone,
                         onOpenNoteDialog, onShowInNotebook, isClocking, onToggleClock,
                     )
                 }
-                val (rightPrimary, rightSecondary) = remember(row, state.swipeRightAction, c, swipeLabels, isClocking) {
+                val (swipeRightPrimary, swipeRightSecondary) = remember(row, state.swipeRightAction, c, swipeLabels, isClocking) {
                     agendaSwipeActions(
                         state.swipeRightAction, row, c, swipeLabels, icNote, icNotebook, onOpenDatePicker, onToggleDone,
                         onOpenNoteDialog, onShowInNotebook, isClocking, onToggleClock,
@@ -598,10 +601,10 @@ private fun AgendaList(
                 // previously- and newly-open row's forceClose value actually flips.
                 val forceCloseRow by remember(rowKey) { derivedStateOf { openRowKey != rowKey } }
                 SwipeCommitRow(
-                    leftAction = leftPrimary,
-                    rightAction = rightPrimary,
-                    leftSecondaryAction = leftSecondary,
-                    rightSecondaryAction = rightSecondary,
+                    leftAction = swipeRightPrimary,
+                    rightAction = swipeLeftPrimary,
+                    leftSecondaryAction = swipeRightSecondary,
+                    rightSecondaryAction = swipeLeftSecondary,
                     forceClose = forceCloseRow,
                     onOpenChanged = { open ->
                         if (open) openRowKey = rowKey

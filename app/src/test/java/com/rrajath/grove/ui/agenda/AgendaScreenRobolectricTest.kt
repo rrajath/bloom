@@ -5,10 +5,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.vault.NoteRef
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -79,5 +83,21 @@ class AgendaScreenRobolectricTest {
             composeRule.onAllNodesWithTag("agenda_checkbox", useUnmergedTree = true)
                 .fetchSemanticsNodes().size,
         )
+    }
+
+    @Test
+    fun swipeLeftRevealsConfiguredSwipeLeftAction() {
+        runBlocking { env.settingsRepository.setAgendaSwipeLeftAction(AgendaSwipeAction.CLOCK) }
+        content()
+
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Ship the release").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Ship the release").performTouchInput {
+            swipeLeft(startX = right - 20f, endX = right - 260f)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Clock").assertIsDisplayed()
     }
 }

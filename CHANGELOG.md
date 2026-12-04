@@ -86,6 +86,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Removed the Preview badge from Attachments in Settings and marked Clocking as Preview.
 
 ### Fixed
+- Agenda swipe left and swipe right actions now match the directions configured in Settings.
 - Tapping Reload on the editor's file-changed banner now always refreshes the text instead of keeping stale edits.
 - Widgets and the clock and quick-capture notifications follow a system language or text direction change.
 - Opening the app no longer flashes the choose-a-folder screen before your notebooks appear.
