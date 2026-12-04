@@ -93,10 +93,17 @@ internal fun Modifier.bodyLineRevealAnchor(
     bleedX: Dp = 6.dp,
     bleedY: Dp = 2.dp,
     cornerRadius: Dp = 6.dp,
-): Modifier = composed {
-    if (reveal == null || !isTarget) return@composed this
+): Modifier {
+    // Every Read-mode paragraph, item, block and image carries this; only the
+    // target needs the composed part, so the rest skip `composed` altogether.
+    if (reveal?.targetLine == null || !isTarget) return this
+    return composed { revealWash(reveal, bleedX, bleedY, cornerRadius) }
+}
+
+@Composable
+private fun Modifier.revealWash(reveal: BodyLineRevealState, bleedX: Dp, bleedY: Dp, cornerRadius: Dp): Modifier {
     val accentSoft = MaterialTheme.grove.accentSoft
-    this
+    return this
         .testTag("revealed_body_line")
         .onGloballyPositioned { reveal.targetCoords = it }
         .drawBehind {
