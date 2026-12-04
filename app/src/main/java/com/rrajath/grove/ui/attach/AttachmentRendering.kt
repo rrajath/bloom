@@ -257,29 +257,34 @@ fun ProvideAttachmentRendering(
     val s = store
     val prefs = settings
     val attachConfig = loadedConfig
-    if (s == null || prefs == null || attachConfig == null) return content()
-    val cache = app.attachmentStatusCache
-    // Read at use time, not remember keys: see AttachmentRenderContext.
+    // Always render `content` through the same CompositionLocalProvider slot (passing
+    // null while settings/config are still loading) so the subtree is never torn down
+    // and remounted mid-load when those flows emit.
     val docState = rememberUpdatedState(doc)
     val preferLinesState = rememberUpdatedState(preferLines)
     val openTargetState = rememberUpdatedState(openTarget)
     val openImageState = rememberUpdatedState(openImage)
     val toastState = rememberUpdatedState(toast)
-    val ctx = remember(orgFile, s, cache, attachConfig, prefs.attachImageWidth, prefs.attachImageWidthPx) {
-        AttachmentRenderContext(
-            orgFile = orgFile,
-            docSource = { docState.value },
-            store = s,
-            cache = cache,
-            config = attachConfig,
-            widthMode = prefs.attachImageWidth,
-            fixedWidthPx = prefs.attachImageWidthPx,
-            preferLinesSource = { preferLinesState.value },
-            openTargetSource = { openTargetState.value },
-            openImageSource = { openImageState.value },
-            toastSource = { toastState.value },
-            io = app.dispatchers.io,
-        )
+    val ctx = if (s == null || prefs == null || attachConfig == null) {
+        null
+    } else {
+        val cache = app.attachmentStatusCache
+        remember(orgFile, s, cache, attachConfig, prefs.attachImageWidth, prefs.attachImageWidthPx) {
+            AttachmentRenderContext(
+                orgFile = orgFile,
+                docSource = { docState.value },
+                store = s,
+                cache = cache,
+                config = attachConfig,
+                widthMode = prefs.attachImageWidth,
+                fixedWidthPx = prefs.attachImageWidthPx,
+                preferLinesSource = { preferLinesState.value },
+                openTargetSource = { openTargetState.value },
+                openImageSource = { openImageState.value },
+                toastSource = { toastState.value },
+                io = app.dispatchers.io,
+            )
+        }
     }
     CompositionLocalProvider(LocalAttachmentRender provides ctx, content = content)
 }

@@ -61,7 +61,6 @@ internal fun BodyLineRevealEffect(
 ) {
     LaunchedEffect(reveal) {
         if (reveal.targetLine == null || revealDone) return@LaunchedEffect
-        onRevealDone()
         val ready = withTimeoutOrNull(1_000) {
             snapshotFlow {
                 Triple(reveal.itemCoords, reveal.targetCoords, listState.layoutInfo.viewportSize.height)
@@ -74,11 +73,12 @@ internal fun BodyLineRevealEffect(
         val yInItem = item.localPositionOf(anchor, Offset.Zero).y
         val scrollOffset = (yInItem - viewportHeight / 4f).roundToInt().coerceAtLeast(0)
         if (scrollOffset > 0) {
-            listState.animateScrollToItem(0, scrollOffset)
+            listState.scrollToItem(0, scrollOffset)
         }
         reveal.active = true
         reveal.highlight.playRevealHighlight()
         reveal.active = false
+        onRevealDone()
     }
 }
 
