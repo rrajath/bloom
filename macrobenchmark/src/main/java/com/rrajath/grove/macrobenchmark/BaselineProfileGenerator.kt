@@ -21,11 +21,15 @@ import org.junit.runner.RunWith
 /**
  * Generates the baseline profile that ships in the APK, recording every
  * class/method each journey touches so ART can AOT-compile them ahead of first
- * run. Both tests' rules are merged into one profile.
+ * run.
  *
  * Run: `./gradlew :app:generateBaselineProfile` (needs a connected API 33+
  * device or emulator). Output lands in `app/src/release/generated/baselineProfiles/`:
  * commit it, and regenerate before each release (`scripts/release.sh` refuses to tag without it).
+ * All three tests' rules are merged into one profile.
+ *
+ * The clock journeys use the clocked synthetic vault (`grove_test_clock`), as
+ * `ClockScrollBenchmark` does.
  *
  * Dailies has no journey: it is behind the Roam toggle, which only debug
  * builds honour, so release code never reaches it.
@@ -80,6 +84,39 @@ class BaselineProfileGenerator {
         agendaJourney()
     }
 
+    /**
+     * The clock surfaces with one clock running (the clocked synthetic vault, card
+     * placement at its default of Both): the Notebooks banner and row pill, the
+     * Outline's running row, Read mode's clock chip, then the drawer's clock card
+     * on the way to Agenda's clocked rows. These now draw on everyday screens
+     * whenever a clock runs, so their code belongs in the profile.
+     */
+    @Test
+    fun clockJourneys() = rule.collect(
+        packageName = BenchmarkVault.TARGET_PACKAGE,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        startActivityAndWait { it.withSeededVault(CLOCK_VAULT_SIZE, clock = true) }
+        device.awaitNotebooks()
+        // The banner's own tag sits on a plain Column, which UiAutomator can't see;
+        // its title is the clocked heading's.
+        device.awaitSelector(By.text(CLOCKED_HEADING), "Notebooks clock banner")
+
+        device.awaitSelector(By.desc(BIG_OUTLINE_ROW), "Big Outline notebook").click()
+        device.awaitObject(BenchmarkVault.OUTLINE_LIST, "Outline list")
+        device.awaitSelector(By.text(CLOCKED_HEADING), "Clocked heading").click()
+        device.awaitObject(BenchmarkVault.READ_NOTE_SCROLL, "Read note")
+        device.awaitObject(READ_CLOCK_CHIP, "Read clock chip")
+        device.findObject(By.res(BenchmarkVault.READ_NOTE_SCROLL)).fling(Direction.DOWN)
+        device.waitForIdle()
+        device.backTo(BenchmarkVault.READ_NOTE_SCROLL, BenchmarkVault.OUTLINE_LIST, "Outline list")
+        device.pressBack()
+        device.awaitNotebooks()
+
+        agendaJourney(awaitInDrawer = DRAWER_CLOCK_CARD)
+    }
+
     /** projects.org: bulk-select a heading, move it up and back, whole-file view, Read mode. */
     private fun MacrobenchmarkScope.outlineJourney() {
         device.awaitSelector(By.desc(PROJECTS_ROW), "projects notebook").click()
@@ -131,15 +168,17 @@ class BaselineProfileGenerator {
         device.awaitNotebooks()
     }
 
-    /** Agenda from the drawer. */
-    private fun MacrobenchmarkScope.agendaJourney() {
+    /** Agenda from the drawer; [awaitInDrawer], when set, is a tag to see drawn in the open drawer first. */
+    private fun MacrobenchmarkScope.agendaJourney(awaitInDrawer: String? = null) {
         // The drawer item exists as soon as the open animation starts; a tap while it
         // is still sliding in doesn't navigate. Tap once its bounds settle, and retry.
         for (attempt in 1..MAX_DRAWER_ATTEMPTS) {
             if (!device.hasObject(By.text("Agenda"))) {
                 device.awaitSelector(By.text("☰"), "Drawer button").click()
             }
-            awaitSettled(By.text("Agenda"), "Agenda drawer item").click()
+            val agendaItem = awaitSettled(By.text("Agenda"), "Agenda drawer item")
+            if (awaitInDrawer != null) device.awaitObject(awaitInDrawer, awaitInDrawer)
+            agendaItem.click()
             if (device.wait(Until.hasObject(By.res(BenchmarkVault.AGENDA_LIST)), DRAWER_NAV_MS)) break
         }
         // waitForIdle can return mid drawer-close/nav transition; a Back sent
@@ -169,6 +208,12 @@ class BaselineProfileGenerator {
         const val DRAWER_NAV_MS = 5_000L
         const val MAX_SETTLE_POLLS = 20
         const val SETTLE_POLL_MS = 100L
+
+        const val CLOCK_VAULT_SIZE = 60
+        const val CLOCKED_HEADING = "Clocked heading"
+        const val READ_CLOCK_CHIP = "read_clock_chip"
+        const val DRAWER_CLOCK_CARD = "drawer_clock_card"
+        val BIG_OUTLINE_ROW: Pattern = Pattern.compile("(?i)big[ -]outline(\\.org)?")
 
         /** The row reads its `#+TITLE:` ("Projects") once indexed, the file name before. */
         val PROJECTS_ROW: Pattern = Pattern.compile("(?i)projects(\\.org)?")
