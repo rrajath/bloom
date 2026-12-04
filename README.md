@@ -86,7 +86,12 @@ Bloom edits plain `.org` files in a folder you choose. There is no account, no p
 ```
 
 CI runs the unit tests on every push and the Compose UI tests nightly. Maestro
-end-to-end flows live in `.maestro/`.
+end-to-end flows live in `.maestro/`. To run the unit, Robolectric, and
+Roborazzi suites automatically before `git push`, enable the tracked hook once:
+
+```bash
+git config core.hooksPath .githooks
+```
 
 #### Performance benchmarks
 
