@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -118,7 +120,10 @@ fun GroveModalBottomSheet(
         scrimColor = scrimColor,
         dragHandle = dragHandle,
     ) {
-        Box {
+        // ModalBottomSheet renders in its own Dialog window, so it does not
+        // inherit MainActivity's root testTagsAsResourceId = true. Set it here
+        // so Maestro / UiAutomator can target tags inside any bottom sheet.
+        Box(Modifier.semantics { testTagsAsResourceId = true }) {
             Column(Modifier.fillMaxWidth(), content = content)
             GroveToast(
                 toast = activeToast,

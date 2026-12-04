@@ -190,9 +190,9 @@ class AppViewModelIntegrationTest {
         Shadows.shadowOf(app.contentResolver).registerInputStream(uri, json.byteInputStream())
 
         vm.importSettings(uri)
-        settleUntil { settingsRepository.settings.first().shareTargetFile == "imported-target.org" }
+        settleUntil { settingsRepository.current().shareTargetFile == "imported-target.org" }
 
-        assertEquals("imported-target.org", settingsRepository.settings.first().shareTargetFile)
+        assertEquals("imported-target.org", settingsRepository.current().shareTargetFile)
         assertTrue("precondition: value actually changed", before != "imported-target.org")
     }
 
@@ -467,7 +467,6 @@ class AppViewModelIntegrationTest {
     @Test
     fun `consumeSharedContent routes the pending share once and clears it`() = runTest {
         settingsRepository.setVaultTreeUri("content://vault/tree")
-        settleUntil { settingsRepository.settings.first().vaultTreeUri != null }
         val vm = appVm()
         pendingShare.value = SharedPayload(text = "Shared while open")
 

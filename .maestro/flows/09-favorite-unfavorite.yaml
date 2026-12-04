@@ -4,8 +4,8 @@
 #   "Write the store listing" -> Fav -> toast -> swipe again, the panel now
 #   reads "Unfav" -> Unfav -> toast.
 # Part B -- Read mode's metadata bottom sheet:
-#   open "Backlog" in Read mode -> the "☰" menu -> "★ Favorite" -> the sheet's
-#   own label flips in place to "★ Favorited" -> tap again to unfavorite, label
+#   open "Backlog" in Read mode -> the "☰" menu -> "Favorite" -> the sheet's
+#   own label flips in place to "Favorited" -> tap again to unfavorite, label
 #   flips back.
 #
 # UNVERIFIED ON-DEVICE -- the element-anchored `swipe` step is confirmed
@@ -73,17 +73,17 @@ tags:
     text: "☰"
 - extendedWaitUntil:
     visible:
-      text: "★ Favorite"
+      text: "Favorite"
     timeout: 5000
 - tapOn:
-    text: "★ Favorite"
+    text: "Favorite"
 - extendedWaitUntil:
     visible:
-      text: "★ Unfavorite"
+      text: "Favorited"
     timeout: 5000
 - tapOn:
-    text: "★ Unfavorite"
+    text: "Favorited"
 - extendedWaitUntil:
     visible:
-      text: "★ Favorite"
+      text: "Favorite"
     timeout: 5000

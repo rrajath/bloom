@@ -92,7 +92,7 @@ object ShareIntake {
      */
     suspend fun consumeShare(deps: Deps, payload: SharedPayload) {
         val context = deps.context
-        val settings = deps.settings.settings.first()
+        val settings = deps.settings.current()
         if (settings.vaultTreeUri == null && TestVaultHook.root.value == null) {
             deps.notify(context.getString(R.string.share_no_vault, context.getString(R.string.app_name)))
             return

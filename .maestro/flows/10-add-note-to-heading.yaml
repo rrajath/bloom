@@ -3,7 +3,7 @@
 #
 # Part A -- Outline right-swipe panel: "Tag the release" -> Note -> type ->
 #   Add -> toast.
-# Part B -- Read mode's metadata bottom sheet: "Backlog" -> "☰" -> "+ Add
+# Part B -- Read mode's metadata bottom sheet: "Backlog" -> "☰" -> "Add
 #   note" -> type -> Add -> expand :LOGBOOK: -> note text. Same dialog (NoteDialog), same
 #   DocumentViewModel.addNote() under both entry points.
 #
@@ -70,7 +70,7 @@ tags:
     timeout: 5000
 - back    
 
-# Part B: metadata sheet's "+ Add note".
+# Part B: metadata sheet's "Add note".
 - tapOn:
     text: "Backlog"
 - extendedWaitUntil:
@@ -81,10 +81,10 @@ tags:
     text: "☰"
 - extendedWaitUntil:
     visible:
-      text: "+ Add note"
+      text: "Add note"
     timeout: 5000
 - tapOn:
-    text: "+ Add note"
+    text: "Add note"
 - extendedWaitUntil:
     visible:
       text: "Add note"

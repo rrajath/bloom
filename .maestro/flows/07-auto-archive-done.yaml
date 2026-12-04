@@ -43,10 +43,10 @@ tags:
     direction: DOWN
 - tapOn:
     text: 'Auto-archive done items\?'
-- extendedWaitUntil:
-    visible:
+- scrollUntilVisible:
+    element:
       text: "Archive location"
-    timeout: 5000
+    direction: DOWN
 - tapOn:
     text: "Archive location"
 
