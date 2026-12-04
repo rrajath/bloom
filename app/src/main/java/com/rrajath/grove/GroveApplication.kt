@@ -26,6 +26,7 @@ import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.LocalDates
+import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.reminders.ExactAlarmAccessWatcher
@@ -486,12 +487,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             vault = vault,
             runningRows = database.indexDao().runningClocks(),
             settings = settingsRepository,
-            reindex = { fileName, text ->
+            reindex = { fileName, text, doc ->
                 // Straight into Room, so the notification and widget follow even
                 // before the sync engine attaches. One parse per write: a queued
                 // syncManager.requestReindex would index the same text again, so
                 // only its agenda-widget nudge is kept.
-                reindexNow(fileName, text)
+                reindexNow(fileName, text, parsed = doc)
                 widgetRefreshRequests.tryEmit(Unit)
             },
             scope = appScope,
@@ -527,7 +528,8 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    suspend fun reindexNow(fileName: String, text: String) {
+    /** Index [fileName] as [text] now; [parsed], when given, is [text]'s parse, so it isn't parsed twice. */
+    suspend fun reindexNow(fileName: String, text: String, parsed: OrgDocument? = null) {
         // Non-.org files (an `agenda.org_archive` archive target) stay out of the index, like a full sync.
         if (!fileName.endsWith(".org")) return
         val store = fileStore.value
@@ -542,6 +544,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             text = text,
             lastModified = stat.lastModified,
             conflictFileName = conflictFileName,
+            parsed = parsed,
         )
     }
 

@@ -36,7 +36,7 @@ object TestClockService {
         vault = vault,
         runningRows = db.indexDao().runningClocks(),
         settings = settings,
-        reindex = reindex@{ fileName, text ->
+        reindex = reindex@{ fileName, text, doc ->
             onReindex(fileName)
             val stat = store.stat(fileName) ?: return@reindex
             RoomNoteIndex(db, { keywords }).indexNotebook(
@@ -45,6 +45,7 @@ object TestClockService {
                 text = text,
                 lastModified = stat.lastModified,
                 conflictFileName = null,
+                parsed = doc,
             )
         },
         scope = scope,

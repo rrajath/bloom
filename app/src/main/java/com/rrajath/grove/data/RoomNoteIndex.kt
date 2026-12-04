@@ -53,8 +53,23 @@ class RoomNoteIndex(
         text: String,
         lastModified: Long,
         conflictFileName: String?,
+    ) = indexNotebook(fileName, revision, text, lastModified, conflictFileName, parsed = null)
+
+    /**
+     * [indexNotebook] reusing [parsed] when the caller already holds [text]'s
+     * parse (a clock action does), so the write path parses once. A parse of
+     * other text or with other keywords is ignored and [text] parsed afresh.
+     */
+    suspend fun indexNotebook(
+        fileName: String,
+        revision: String,
+        text: String,
+        lastModified: Long,
+        conflictFileName: String?,
+        parsed: OrgDocument?,
     ) {
-        val doc = OrgParser.parse(text, keywords())
+        val kw = keywords()
+        val doc = parsed?.takeIf { it.keywords == kw && it.text == text } ?: OrgParser.parse(text, kw)
         val inheritedTagsAll = doc.inheritedTagsAll()
         // Skip the clock scan/summary pass for the (common) file with no CLOCK lines at all.
         val hasClockLine = text.contains("CLOCK:")

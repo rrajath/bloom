@@ -108,7 +108,7 @@ class PathRun(
         vault = MutableStateFlow(vault),
         runningRows = flowOf(emptyList()),
         settings = FakeSettingsRepository(settings),
-        reindex = { _, _ -> },
+        reindex = { _, _, _ -> },
         scope = scope,
         now = { NOW },
     )
