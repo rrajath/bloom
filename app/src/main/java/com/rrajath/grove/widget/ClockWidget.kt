@@ -90,7 +90,7 @@ class ClockWidget : GlanceAppWidget() {
 
         provideContent {
             val settings by app.settingsRepository.settings.collectAsState(initial = initialSettings)
-            val clocks by remember { dao.runningClocks().map { rows -> rows.toRunningClocks() } }
+            val clocks by remember { app.runningClockRows.map { rows -> rows.toRunningClocks() } }
                 .collectAsState(initial = initialClocks)
             // Light/Dark/System like the Agenda widget: System follows the phone's night mode.
             val systemIsDark by app.systemNightMode.collectAsState()

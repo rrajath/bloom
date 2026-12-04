@@ -10,7 +10,10 @@ import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 import java.time.LocalDateTime
 
 /**
@@ -34,7 +37,9 @@ object TestClockService {
         startSeconds: ClockStartSeconds = ClockStartSeconds(),
     ): ClockService = ClockService(
         vault = vault,
-        runningRows = db.indexDao().runningClocks(),
+        // Wired as GroveApplication does: one shared observer, fresh reads for decisions.
+        runningRows = db.indexDao().runningClocks().shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1),
+        readRunningRows = { db.indexDao().runningClocks().first() },
         settings = settings,
         reindex = reindex@{ fileName, text, doc, written ->
             onReindex(fileName)

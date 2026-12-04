@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.LocalDateTime
@@ -117,7 +116,8 @@ sealed interface ClockResult {
  */
 class ClockService(
     private val vault: StateFlow<Vault?>,
-    private val runningRows: Flow<List<RunningClockRow>>,
+    /** The index's open-clock rows, observed: [running] and its pruning follow it. */
+    runningRows: Flow<List<RunningClockRow>>,
     private val settings: SettingsSource,
     /**
      * Index a saved file: its name, its new text, that text's parse and the entry
@@ -129,6 +129,11 @@ class ClockService(
     private val now: () -> LocalDateTime = LocalDateTime::now,
     /** Exact clock-in moments for live timers; see [ClockStartSeconds]. */
     val startSeconds: ClockStartSeconds = ClockStartSeconds(),
+    /**
+     * The open-clock rows read from the index now, for a decision. [runningRows]
+     * may be a shared flow replaying an older emission, so this is a fresh query.
+     */
+    private val readRunningRows: suspend () -> List<RunningClockRow> = { runningRows.first() },
 ) {
     private val _writes = MutableSharedFlow<List<FileWrite>>(extraBufferCapacity = 16)
 
@@ -141,20 +146,18 @@ class ClockService(
 
     /** Open clocks, newest start first; the first is "the" running clock. */
     val running: StateFlow<List<RunningClock>> = runningRows
-        .map { rows -> rows.toRunningClocks() }
+        .map { rows ->
+            // Forget start seconds kept for clocks no longer open (one collector
+            // over the rows, not a second one just for this).
+            rows.toRunningClocks().also { clocks -> startSeconds.prune(clocks.map { it.id }, now()) }
+        }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /**
      * Open clocks read from the index now. For a decision made right after a
      * cold start, when [running] may still hold its `emptyList()` seed.
      */
-    suspend fun openClocks(): List<RunningClock> = runningRows.first().toRunningClocks()
-
-    init {
-        scope.launch {
-            runningRows.collect { rows -> startSeconds.prune(rows.toRunningClocks().map { it.id }, now()) }
-        }
-    }
+    suspend fun openClocks(): List<RunningClock> = readRunningRows().toRunningClocks()
 
     /**
      * Clock in on the heading at [lineIndex] of [fileName]. [base] stands in for
@@ -180,7 +183,7 @@ class ClockService(
         // target's own open clock is matched by its start, not its indexed
         // line, which a stale index may have wrong.
         val own = doc.clocks(target).filter { it.isRunning }.mapTo(HashSet()) { it.start }
-        val others = runningRows.first().toRunningClocks()
+        val others = readRunningRows().toRunningClocks()
             .filterNot { it.fileName == fileName && it.start in own }
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(others, fixes, switchConfirmed, at)?.let { return@locked it }
@@ -274,7 +277,7 @@ class ClockService(
         }.withOccurrences()
         val bufferStarts = buffer.headlines.flatMapTo(HashSet()) { h -> buffer.clocks(h).filter { it.isRunning }.map { it.start } }
         val batch = Batch(vault, null)
-        val onDisk = runningRows.first().toRunningClocks()
+        val onDisk = readRunningRows().toRunningClocks()
             .filterNot { it.fileName == fileName && it.start in bufferStarts }
             .filter { batch.locate(it.id, it.lineIndex) != null }
         gate(inBuffer + onDisk, fixes, switchConfirmed, at)?.let { return@locked it }

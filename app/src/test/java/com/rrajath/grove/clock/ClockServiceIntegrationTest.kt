@@ -1,6 +1,7 @@
 package com.rrajath.grove.clock
 
 import com.rrajath.grove.data.GroveDatabase
+import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.clockedMinutes
@@ -111,6 +112,21 @@ class ClockServiceIntegrationTest {
         val home = doc("home.org")
         assertEquals(LocalDateTime.parse("2026-10-30T10:15"), home.runningClock(home.headlines[0])?.start)
         assertEquals(listOf("Gamma"), service.running.value.map { it.title })
+    }
+
+    @Test
+    fun `a decision reads open clocks fresh, not the shared observer's last emission`() = runTest {
+        indexed()
+        assertTrue(service.openClocks().isEmpty())
+        // A clock synced in from Emacs lands in the index; nothing has run the
+        // shared observer's re-query yet.
+        store.write("home.org", "* TODO Gamma\n:LOGBOOK:\nCLOCK: [2026-10-30 Fri 08:00]\n:END:\nBody.\n")
+        val stat = store.stat("home.org")!!
+        RoomNoteIndex(db, { keywords }).indexNotebook(
+            "home.org", "${stat.lastModified}:${stat.size}", store.read("home.org"), stat.lastModified, null,
+        )
+
+        assertEquals(listOf("Gamma"), service.openClocks().map { it.title })
     }
 
     @Test

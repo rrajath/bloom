@@ -22,6 +22,7 @@ import com.rrajath.grove.clock.toRunningClocks
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
+import com.rrajath.grove.data.RunningClockRow
 import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.icon.NotificationAppearance
 import com.rrajath.grove.org.DateLocales
@@ -69,6 +70,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
@@ -481,11 +483,21 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         fileIndexedEvents.tryEmit(fileName)
     }
 
+    /**
+     * The index's open-clock rows, one Room observer shared by [clockService],
+     * [clockSurfaces] and live Clock widgets, so each index write re-runs the
+     * query once rather than once per collector. Decisions read the DAO fresh.
+     */
+    val runningClockRows: SharedFlow<List<RunningClockRow>> by lazy {
+        database.indexDao().runningClocks().shareIn(appScope, SharingStarted.WhileSubscribed(), replay = 1)
+    }
+
     /** The one running clock (see `clock` package); every clock edit goes through it. */
     val clockService: ClockService by lazy {
         ClockService(
             vault = vault,
-            runningRows = database.indexDao().runningClocks(),
+            runningRows = runningClockRows,
+            readRunningRows = { database.indexDao().runningClocks().first() },
             settings = settingsRepository,
             reindex = { fileName, text, doc, written ->
                 // Straight into Room, so the notification and widget follow even
@@ -559,7 +571,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     /** The clock notification and widget, following the index's open clocks (see `clock` package). */
     val clockSurfaces: ClockSurfaces by lazy {
         ClockSurfaces(
-            running = database.indexDao().runningClocks().map { rows -> rows.toRunningClocks() },
+            running = runningClockRows.map { rows -> rows.toRunningClocks() },
             notificationEnabled = settingsRepository.settings.map { it.clockNotification },
             openDoc = { fileName ->
                 val v = vault.value ?: withTimeoutOrNull(5_000) { vault.filterNotNull().first() }
