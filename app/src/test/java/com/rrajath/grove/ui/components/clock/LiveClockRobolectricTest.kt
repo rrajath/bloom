@@ -2,6 +2,8 @@ package com.rrajath.grove.ui.components.clock
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
@@ -33,17 +35,26 @@ class LiveClockRobolectricTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val start = LocalDateTime.now().minusMinutes(5).withSecond(0).withNano(0)
+    private val start = LocalDateTime.of(2026, 6, 15, 10, 0, 0)
+    private val now = LocalDateTime.of(2026, 6, 15, 10, 5, 23)
     private val live = LiveClock(RunningClock(ClockId("work/tasks.org", start), 3, "Write *the* report", "TODO"), 100)
 
     private var opened = 0
     private var out = 0
     private var canceled = 0
 
+    private fun setClockContent(content: @Composable () -> Unit) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalClockNow provides now) {
+                GroveTheme(content = content)
+            }
+        }
+    }
+
     @Test
     fun `sidebar card shows the heading and file, and each control calls back`() {
-        composeRule.setContent {
-            GroveTheme { SidebarClockCard(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ }) }
+        setClockContent {
+            SidebarClockCard(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ })
         }
         composeRule.onNodeWithText("CLOCKED IN").assertIsDisplayed()
         // Inline markup is stripped; the file shows by its last path segment.
@@ -58,10 +69,8 @@ class LiveClockRobolectricTest {
 
     @Test
     fun `sidebar card's Clock out and Cancel are labeled and equally wide`() {
-        composeRule.setContent {
-            GroveTheme {
-                Box(Modifier.width(280.dp)) { SidebarClockCard(live, onOpen = {}, onClockOut = {}, onCancel = {}) }
-            }
+        setClockContent {
+            Box(Modifier.width(280.dp)) { SidebarClockCard(live, onOpen = {}, onClockOut = {}, onCancel = {}) }
         }
         val outBounds = composeRule.onNodeWithTag("drawer_clock_out").getUnclippedBoundsInRoot()
         val cancelBounds = composeRule.onNodeWithTag("drawer_clock_cancel").getUnclippedBoundsInRoot()
@@ -72,8 +81,8 @@ class LiveClockRobolectricTest {
 
     @Test
     fun `banner shows the session and total, and each control calls back`() {
-        composeRule.setContent {
-            GroveTheme { NotebooksClockBanner(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ }) }
+        setClockContent {
+            NotebooksClockBanner(live, onOpen = { opened++ }, onClockOut = { out++ }, onCancel = { canceled++ })
         }
         // 5 minutes in, on top of 1:40 closed.
         composeRule.onNodeWithText("· 1:45", substring = true).assertIsDisplayed()
@@ -88,9 +97,9 @@ class LiveClockRobolectricTest {
 
     @Test
     fun `pill shows the short session`() {
-        composeRule.setContent { GroveTheme { LiveClockPill(start) } }
+        setClockContent { LiveClockPill(start) }
         composeRule.onNodeWithContentDescription("Clock running").assertIsDisplayed()
-        composeRule.onNodeWithText("05:", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("05:23").assertIsDisplayed()
     }
 
     @Test
