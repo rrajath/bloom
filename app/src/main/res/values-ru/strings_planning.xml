@@ -1,3 +1,104 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="planning_tab_active">Активные</string>
+    <string name="planning_cleared_note">Очищено. Нажмите на день, чтобы снова его задать.</string>
+    <string name="planning_help_active">Нажмите и удерживайте, затем проведите, чтобы выбрать диапазон · нажмите на день, чтобы добавить метку времени, даже если она уже есть · удалите её с помощью × ниже</string>
+    <string name="planning_help_single">Только один день. Нажатие на другой день переносит его; повторное нажатие очищает.</string>
+    <string name="planning_mixed_dates">У выбранных заметок разные даты %1$s.</string>
+    <string name="planning_remove_from_all">Удалить из всех</string>
+    <string name="planning_removed_from_all_note">Удаляем %1$s из каждой выбранной заметки.</string>
+    <plurals name="planning_timestamp_count">
+        <item quantity="one">%d метка времени</item>
+        <item quantity="few">%d метки времени</item>
+        <item quantity="many">%d меток времени</item>
+        <item quantity="other">%d timestamps</item>
+    </plurals>
+    <string name="planning_apply_dates">Применить даты</string>
+    <string name="planning_preset_today">Сегодня</string>
+    <string name="planning_preset_tomorrow">Завтра</string>
+    <string name="planning_preset_this_weekend">Эти выходные</string>
+    <string name="planning_preset_next_week">Следующая неделя</string>
+    <string name="planning_time">Время</string>
+    <string name="planning_all_day">Весь день</string>
+    <string name="planning_time_to">до</string>
+    <string name="planning_repeat">Повтор</string>
+    <string name="planning_delay">Задержка</string>
+    <string name="planning_warning">Предупредить за</string>
+    <string name="planning_delay_hint">Откладывается на %1$s после этой даты.</string>
+    <string name="planning_delay_hint_first_only">На %1$s откладывается только эта дата; последующие повторы — нет.</string>
+    <string name="planning_warning_hint">Предупредит вас за %1$s до дедлайна.</string>
+    <string name="planning_delay_first_only">Только первый раз</string>
+    <string name="planning_unit_chip_day">День</string>
+    <string name="planning_unit_chip_week">Неделя</string>
+    <string name="planning_unit_chip_month">Месяц</string>
+    <string name="planning_unit_chip_year">Год</string>
+    <string name="planning_repeat_sentence">Интервал повтора: %1$s, а если я опоздаю — %2$s.</string>
+    <string name="planning_unit_day">день</string>
+    <string name="planning_unit_week">неделя</string>
+    <string name="planning_unit_month">месяц</string>
+    <string name="planning_unit_year">год</string>
+    <string name="planning_unit_hour">час</string>
+    <plurals name="planning_units_day">
+        <item quantity="one">%d день</item>
+        <item quantity="few">%d дня</item>
+        <item quantity="many">%d дней</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="planning_units_week">
+        <item quantity="one">%d неделя</item>
+        <item quantity="few">%d недели</item>
+        <item quantity="many">%d недель</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <plurals name="planning_units_month">
+        <item quantity="one">%d месяц</item>
+        <item quantity="few">%d месяца</item>
+        <item quantity="many">%d месяцев</item>
+        <item quantity="other">%d months</item>
+    </plurals>
+    <plurals name="planning_units_year">
+        <item quantity="one">%d год</item>
+        <item quantity="few">%d года</item>
+        <item quantity="many">%d лет</item>
+        <item quantity="other">%d years</item>
+    </plurals>
+    <plurals name="planning_units_hour">
+        <item quantity="one">%d час</item>
+        <item quantity="few">%d часа</item>
+        <item quantity="many">%d часов</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="planning_one_day">один день</string>
+    <string name="planning_one_week">одна неделя</string>
+    <string name="planning_one_month">один месяц</string>
+    <string name="planning_one_year">один год</string>
+    <string name="planning_one_hour">один час</string>
+    <string name="planning_repeat_kind_cumulative">сохранить исходный ритм</string>
+    <string name="planning_repeat_kind_catch_up">пропустить пропущенное</string>
+    <string name="planning_repeat_kind_future">считать от завершения</string>
+    <string name="planning_repeat_hint_cumulative">Сдвиг — ровно %1$s, поэтому, если вы опоздали, новая дата может оказаться в прошлом.</string>
+    <string name="planning_repeat_hint_catch_up">Сдвиг вперёд — %1$s за раз, пока дата не окажется после сегодняшнего дня. Пропущенные повторы отбрасываются.</string>
+    <string name="planning_repeat_hint_future">К дню, когда вы фактически отметите её DONE, прибавляется %1$s.</string>
+    <string name="planning_relative_today">сегодня</string>
+    <string name="planning_relative_tomorrow">завтра</string>
+    <string name="planning_relative_yesterday">вчера</string>
+    <plurals name="planning_relative_in_days">
+        <item quantity="one">через %d день</item>
+        <item quantity="few">через %d дня</item>
+        <item quantity="many">через %d дней</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <plurals name="planning_relative_days_ago">
+        <item quantity="one">%d день назад</item>
+        <item quantity="few">%d дня назад</item>
+        <item quantity="many">%d дней назад</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+    <string name="planning_echo_every">повтор: %1$s %2$s</string>
+    <string name="planning_shorthand_not_understood">Не понято, попробуйте «%1$s», «%2$s», «%3$s»</string>
+    <string name="planning_insert_active_help">Вставляет активную метку времени в позицию курсора; она может появиться в повестке.</string>
+    <string name="planning_insert_inactive_help">Вставляет неактивную метку времени в позицию курсора; это обычная запись даты и времени, которая не появится в повестке.</string>
+    <string name="planning_make_inactive">Сделать её неактивной меткой времени?</string>
+    <string name="planning_make_active">Сделать её активной меткой времени?</string>
+    <string name="planning_apply_date">Применить дату</string>
+</resources>
