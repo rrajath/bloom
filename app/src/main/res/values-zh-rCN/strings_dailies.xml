@@ -1,3 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="dailies_previous_month">上个月</string>
+    <string name="dailies_next_month">下个月</string>
+    <string name="dailies_unsaved_tap_to_save">有未保存的更改，点按保存</string>
+    <string name="dailies_saved">已保存</string>
+    <string name="dailies_today">今天</string>
+    <string name="dailies_no_sync_folder">未配置同步文件夹</string>
+    <string name="dailies_unsaved_title">保存更改？</string>
+    <string name="dailies_unsaved_body">此日记有未保存的更改。</string>
+    <string name="dailies_empty_state">这里还没有内容。点按即可开始书写并创建 %1$s。长按日历图标可为其他日期创建笔记。</string>
+</resources>

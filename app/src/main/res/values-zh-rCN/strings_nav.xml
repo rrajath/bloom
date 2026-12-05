@@ -1,3 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="nav_search">搜索</string>
+    <string name="nav_notebooks">笔记本</string>
+    <string name="nav_agenda">日程</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_dailies">日记</string>
+    <string name="nav_section_searches">已保存的搜索</string>
+    <string name="nav_section_favorites">收藏</string>
+    <string name="nav_rename_search_title">重命名搜索</string>
+    <string name="nav_rename_favorite_title">重命名收藏</string>
+    <string name="nav_rename_name_hint">名称</string>
+    <string name="nav_vault_no_folder">未选择文件夹</string>
+    <string name="nav_vault_storage_root">(存储根目录)</string>
+    <string name="nav_open_file_not_in_vault">“%1$s”不在你的 %2$s 笔记库文件夹中。</string>
+    <string name="nav_open_file_failed">无法在 %1$s 中打开该文件。</string>
+    <string name="nav_whole_file_unsaved">此文件有未保存的更改。</string>
+    <string name="nav_capture_saved_file">已保存“%1$s”</string>
+    <string name="nav_capture_visit_file">查看文件</string>
+    <string name="onboarding_tagline">在手机上轻松使用 org-mode 笔记。</string>
+    <string name="onboarding_recommended">推荐</string>
+    <string name="onboarding_syncthing_title">使用 Syncthing 同步</string>
+    <string name="onboarding_step_install">在手机和电脑上安装 Syncthing</string>
+    <string name="onboarding_step_share">在两台设备之间共享你的 org 文件夹</string>
+    <string name="onboarding_step_point">在下方将 %1$s 指向该文件夹即可自动同步</string>
+    <string name="onboarding_choose_folder">选择本地文件夹</string>
+    <string name="onboarding_later">稍后设置</string>
+    <string name="nav_clocked_in">计时中</string>
+    <string name="nav_clock_out">结束计时</string>
+    <string name="nav_clock_cancel">取消</string>
+    <string name="nav_clock_file_since">%1$s · 始于 %2$s</string>
+</resources>

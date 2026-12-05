@@ -1,3 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <plurals name="count_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d 条笔记</item>
+    </plurals>
+    <plurals name="count_headings">
+        <item quantity="one">%d heading</item>
+        <item quantity="other">%d 个标题</item>
+    </plurals>
+    <plurals name="count_files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d 个文件</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d 个文件夹</item>
+    </plurals>
+    <plurals name="count_backlinks">
+        <item quantity="one">%d backlink</item>
+        <item quantity="other">%d 条反向链接</item>
+    </plurals>
+    <plurals name="count_references">
+        <item quantity="one">%d reference</item>
+        <item quantity="other">%d 处引用</item>
+    </plurals>
+    <string name="action_rename">重命名</string>
+    <string name="action_delete">删除</string>
+    <string name="action_move_up">上移</string>
+    <string name="action_move_down">下移</string>
+    <string name="action_save">保存</string>
+    <string name="action_create">创建</string>
+    <string name="action_discard">丢弃</string>
+    <string name="action_ok">确定</string>
+    <string name="mode_read">阅读</string>
+    <string name="mode_edit">编辑</string>
+    <string name="mode_read_state">阅读模式</string>
+    <string name="mode_edit_state">编辑模式</string>
+    <string name="metadata_fab_open">打开元数据</string>
+    <string name="location_open_failed">无法打开 %1$s</string>
+    <string name="location_notebook_exists">已存在同名笔记本</string>
+    <string name="snack_marked_done_refiled">已标记为完成，并移至 %1$s</string>
+    <string name="swipe_done">完成</string>
+    <string name="swipe_reveal">定位</string>
+    <string name="action_close">关闭</string>
+    <string name="action_clear">清除</string>
+    <string name="action_done">完成</string>
+    <string name="action_undo">撤销</string>
+    <string name="snack_marked_done">已标记为完成</string>
+    <string name="snack_marked_done_next">已标记为完成，下次：%1$s</string>
+    <string name="directory_vault_root">(笔记库根目录)</string>
+    <string name="scroll_to_top">滚动到顶部</string>
+    <string name="scroll_to_bottom">滚动到底部</string>
+    <string name="monogram_change_color">更改图标颜色</string>
+    <string name="monogram_color_header">颜色</string>
+    <string name="tag_error_empty">请输入标签。</string>
+    <string name="tag_error_spaces">标签不能包含空格。</string>
+    <string name="tag_error_colons">标签不能包含冒号。</string>
+</resources>
