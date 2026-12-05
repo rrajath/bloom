@@ -1,0 +1,15 @@
+---
+// Wraps Starlight's default Head to include the NeatStats page-view script
+// only on the docs index (/features/), blog index (/blog/), and blog post pages.
+import Default from '@astrojs/starlight/components/Head.astro';
+
+const pathname = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isDocsIndex = pathname === '/features';
+const isBlogIndex = pathname === '/blog';
+// Match blog post routes under /blog/, excluding paginated list, tag, and author pages.
+const isBlogPost = /^\/blog\/(?!(\d+|tags\/.+|authors\/.+)$).+$/.test(pathname);
+const includeNeatStats = isDocsIndex || isBlogIndex || isBlogPost;
+---
+
+<Default />
+{includeNeatStats && <script is:inline src="https://neatstats.net/view.js"></script>}

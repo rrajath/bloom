@@ -51,6 +51,7 @@ export default defineConfig({
         { tag: 'link', attrs: { rel: 'stylesheet', href: FONTS_LINK } },
       ],
       components: {
+        Head: './src/components/starlight-overrides/Head.astro',
         PageTitle: './src/components/starlight-overrides/PageTitle.astro',
         ThemeProvider: './src/components/starlight-overrides/ThemeProvider.astro',
         ThemeSelect: './src/components/starlight-overrides/ThemeSelect.astro',

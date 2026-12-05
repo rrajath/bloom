@@ -28,6 +28,7 @@ const { title, description } = Astro.props;
       rel="stylesheet"
     />
     <script is:inline set:html={THEME_BOOT_SCRIPT} />
+    <script is:inline src="https://neatstats.net/view.js"></script>
   </head>
   <body>
     <slot />
