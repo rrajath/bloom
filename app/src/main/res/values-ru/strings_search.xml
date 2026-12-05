@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_default_scheduled_today">Запланировано на сегодня</string>
+    <string name="search_default_all_todo">Все TODO</string>
+    <string name="search_default_this_week">На этой неделе</string>
+    <string name="search_result_summary">%1$s · %2$s</string>
+    <string name="search_scope_label">Область поиска:</string>
+    <string name="search_scope_headings">Заголовки</string>
+    <string name="search_scope_filenames">Имена файлов</string>
+    <string name="search_scope_both">Заголовки, имена файлов</string>
+    <string name="search_result_summary_with_scope">%1$s · %2$s</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d результат</item>
+        <item quantity="few">%d результата</item>
+        <item quantity="many">%d результатов</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <plurals name="search_notebook_count">
+        <item quantity="one">%d блокнот</item>
+        <item quantity="few">%d блокнота</item>
+        <item quantity="many">%d блокнотов</item>
+        <item quantity="other">%d notebooks</item>
+    </plurals>
+    <string name="search_save_name_hint">Назвать этот поиск</string>
+    <string name="search_save_as">Сохранить как «%1$s»</string>
+    <string name="search_overwrite_title">Перезаписать «%1$s»?</string>
+    <string name="search_overwrite_body">Сохранённый запрос будет заменён текущим поиском.</string>
+    <string name="search_overwrite_confirm">Перезаписать</string>
+    <string name="search_advanced">Дополнительно</string>
+    <string name="search_operators">Операторы</string>
+    <string name="search_op_and_token">пробел / AND</string>
+    <string name="search_op_and">AND: должны совпасть все термины</string>
+    <string name="search_op_or">любая сторона может совпасть (связывает слабее AND); без учёта регистра</string>
+    <string name="search_op_group">группируйте термины; вложенность любой глубины</string>
+    <string name="search_op_not">NOT: исключает, а не требует; .( … ) инвертирует группу</string>
+    <string name="search_op_quote">заключите значение или фразу в кавычки: b.\"My Notebook\", \"phone call\"</string>
+    <string name="search_op_sort">сортировать по PROP (b, t, s, d, e, c, cr, p, st); .o.PROP меняет направление</string>
+    <string name="search_op_tag">тег в любом месте заголовка / только в этом заголовке</string>
+    <string name="search_op_state">ключевое слово TODO (i.none = без ключевого слова)</string>
+    <string name="search_op_state_type">тип ключевого слова: it.todo, it.done, it.none</string>
+    <string name="search_op_notebook">ограничить одним блокнотом</string>
+    <string name="search_op_id">ID или CUSTOM_ID начинается с PREFIX (id.none = ни то, ни другое)</string>
+    <string name="search_op_priority">приоритет (p. учитывает приоритет по умолчанию) / задан в заголовке</string>
+    <string name="search_op_day">в DAY или раньше: today, tom, 3d, -1w, 1y… (s.today включает просроченные)</string>
+    <string name="search_op_closed_event">закрыто / событие в DAY (a. = e.)</string>
+    <string name="search_op_compare">сравнение: eq, ne, lt, le, gt, ge (s.eq.today, c.ge.-1w)</string>
+    <string name="search_op_moment">момент времени, время тоже сравнивается: e.ge.now, d.2h, c.ge.-3h</string>
+    <string name="search_op_overdue_none">до сегодня / такой даты нет (s.overdue, d.none)</string>
+    <string name="search_no_results_title">Ничего не найдено</string>
+    <string name="search_no_results_body">Ослабьте условия в фильтрах.</string>
+    <string name="search_open_filters">Открыть фильтры</string>
+    <string name="search_section_quick_start">Быстрый старт</string>
+    <string name="search_section_saved">Сохранённые поиски</string>
+    <plurals name="search_quick_overdue_meta">
+        <item quantity="one">%d просрочена по дате</item>
+        <item quantity="few">%d просрочены по дате</item>
+        <item quantity="many">%d просрочено по дате</item>
+        <item quantity="other">%d past their date</item>
+    </plurals>
+    <plurals name="search_quick_today_meta">
+        <item quantity="one">%d запланирована или со сроком</item>
+        <item quantity="few">%d запланированы или со сроком</item>
+        <item quantity="many">%d запланировано или со сроком</item>
+        <item quantity="other">%d scheduled or due</item>
+    </plurals>
+    <plurals name="search_quick_open_meta">
+        <item quantity="one">%d элемент TODO</item>
+        <item quantity="few">%d элемента TODO</item>
+        <item quantity="many">%d элементов TODO</item>
+        <item quantity="other">%d TODO items</item>
+    </plurals>
+    <plurals name="search_quick_unscheduled_meta">
+        <item quantity="one">%d без даты</item>
+        <item quantity="few">%d без даты</item>
+        <item quantity="many">%d без даты</item>
+        <item quantity="other">%d without a date</item>
+    </plurals>
+    <string name="search_rename_title">Переименовать поиск</string>
+    <string name="search_rename_hint">Название</string>
+    <string name="search_swipe_state">Состояние</string>
+    <string name="search_swipe_schedule">Запланировать</string>
+    <string name="search_file_match">совпадение по файлу</string>
+    <plurals name="search_match_count">
+        <item quantity="one">%d совпадение</item>
+        <item quantity="few">%d совпадения</item>
+        <item quantity="many">%d совпадений</item>
+        <item quantity="other">%d matches</item>
+    </plurals>
+    <string name="search_notebook_name_match">Совпадение по имени блокнота</string>
+    <string name="search_notebook_level_match">Совпадение на уровне блокнота</string>
+</resources>

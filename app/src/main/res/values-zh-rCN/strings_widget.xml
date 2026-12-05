@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="widget_description">一键速记到你的 org 笔记</string>
+    <string name="ledger_widget_description">日程清单：按天分组展示已逾期和即将到来的任务</string>
+    <string name="clock_widget_label">开始 / 结束计时</string>
+    <string name="clock_widget_description">运行中的 org 计时器，支持结束计时或取消计时</string>
+    <string name="widget_capture_label">速记</string>
+    <string name="widget_capture_channel">速记快捷方式</string>
+    <string name="widget_capture_notification_text">快速记录</string>
+    <string name="widget_view_agenda">日程</string>
+    <string name="widget_view_caret">▾</string>
+    <string name="widget_view_picker_title">在小组件中显示</string>
+    <string name="widget_view_change">切换小组件视图</string>
+    <string name="widget_view_current">当前视图</string>
+    <string name="widget_open_agenda">在 %1$s 中打开日程</string>
+    <string name="widget_no_results">暂无结果</string>
+    <string name="widget_load_more" tools:ignore="PluralsCandidate">还有 %1$d 项</string>
+    <string name="widget_more_separator">·</string>
+    <string name="widget_view_all">查看全部</string>
+    <plurals name="widget_view_agenda_window">
+        <item quantity="one">Overdue + next %1$d day</item>
+        <item quantity="other">已逾期 + 未来 %1$d 天</item>
+    </plurals>
+    <plurals name="widget_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d 条结果</item>
+    </plurals>
+    <string name="widget_agenda_subtitle">%1$s · %2$s</string>
+    <plurals name="widget_agenda_today_count">
+        <item quantity="one">%1$d today</item>
+        <item quantity="other">今日 %1$d 项</item>
+    </plurals>
+    <plurals name="widget_agenda_window_count">
+        <item quantity="one">%1$d in %2$d day</item>
+        <item quantity="other">%2$d 天内 %1$d 项</item>
+    </plurals>
+    <string name="widget_day_today">今天 · %1$s</string>
+    <string name="widget_day_tomorrow">明天 · %1$s</string>
+    <string name="widget_quick_add_placeholder">要做什么？</string>
+    <string name="widget_quick_add_date_today">今天</string>
+    <string name="widget_quick_add_date_tomorrow">明天</string>
+    <string name="widget_quick_add_date_weekend">本周末</string>
+    <string name="widget_quick_add_date_next_week">下周</string>
+    <string name="widget_quick_add_date_none">无日期</string>
+    <string name="widget_quick_add_date_custom">自定义日期…</string>
+    <string name="widget_quick_add_priority">优先级</string>
+    <string name="widget_quick_add_new_task">新建任务</string>
+    <string name="widget_quick_add_added">已添加到 %1$s</string>
+    <string name="widget_quick_add_heading_missing">找不到标题“%1$s”，已添加到 %2$s 底部</string>
+    <string name="widget_clock_not_clocked_in">未计时</string>
+    <string name="widget_clock_out">结束计时</string>
+    <string name="widget_clock_cancel">取消</string>
+    <string name="widget_clock_cancel_description">取消计时</string>
+    <string name="clock_notification_channel">计时器</string>
+    <string name="clock_notification_since">计时中 · 始于 %1$s</string>
+    <string name="clock_notification_logged_since">已记录 %1$s · 始于 %2$s</string>
+    <plurals name="clock_notification_others">
+        <item quantity="one">%1$s · %2$d other open clock</item>
+        <item quantity="other">%1$s · 另有 %2$d 个计时器运行中</item>
+    </plurals>
+    <string name="clock_notification_clock_out">结束计时</string>
+</resources>

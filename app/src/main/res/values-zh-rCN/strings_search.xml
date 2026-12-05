@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_default_scheduled_today">今日排期</string>
+    <string name="search_default_all_todo">所有 TODO</string>
+    <string name="search_default_this_week">本周</string>
+    <string name="search_result_summary">%1$s · %2$s</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d 条结果</item>
+    </plurals>
+    <plurals name="search_notebook_count">
+        <item quantity="one">%d notebook</item>
+        <item quantity="other">%d 个笔记本</item>
+    </plurals>
+    <string name="search_save_name_hint">为此搜索命名</string>
+    <string name="search_save_as">保存为“%1$s”</string>
+    <string name="search_overwrite_title">覆盖“%1$s”？</string>
+    <string name="search_overwrite_body">这将用当前搜索替换已保存的查询条件。</string>
+    <string name="search_overwrite_confirm">覆盖</string>
+    <string name="search_advanced">高级</string>
+    <string name="search_operators">运算符</string>
+    <string name="search_op_and_token">空格 / AND</string>
+    <string name="search_op_and">AND：所有条件都必须匹配</string>
+    <string name="search_op_or">满足任一侧即可（优先级低于 AND）；不区分大小写</string>
+    <string name="search_op_group">将条件分组；可按需多层嵌套</string>
+    <string name="search_op_not">NOT：排除匹配而非必须包含；.( … ) 对整组取反</string>
+    <string name="search_op_quote">用引号括起值或短语：b.\"My Notebook\", \"phone call\"</string>
+    <string name="search_op_sort">按 PROP 排序（b, t, s, d, e, c, cr, p, st）；.o.PROP 为倒序</string>
+    <string name="search_op_tag">标题任意层级包含的标签 / 仅当前标题上的标签</string>
+    <string name="search_op_state">TODO 关键词（i.none = 无关键词）</string>
+    <string name="search_op_state_type">关键词类型：it.todo, it.done, it.none</string>
+    <string name="search_op_notebook">限定在单个笔记本内</string>
+    <string name="search_op_id">ID 或 CUSTOM_ID 以 PREFIX 开头（id.none = 两者皆无）</string>
+    <string name="search_op_priority">优先级（p. 计入默认优先级）/ 仅标题上设置的优先级</string>
+    <string name="search_op_day">在 DAY 当天或之前：today, tom, 3d, -1w, 1y…（s.today 包含已逾期）</string>
+    <string name="search_op_closed_event">关闭日期 / 事件日期在 DAY（a. = e.）</string>
+    <string name="search_op_compare">比较：eq, ne, lt, le, gt, ge（s.eq.today, c.ge.-1w）</string>
+    <string name="search_op_moment">具体时刻，也可比较时间：e.ge.now, d.2h, c.ge.-3h</string>
+    <string name="search_op_overdue_none">早于今天 / 无该日期（s.overdue, d.none）</string>
+    <string name="search_no_results_title">没有匹配结果</string>
+    <string name="search_no_results_body">请放宽筛选器中的部分条件。</string>
+    <string name="search_open_filters">打开筛选器</string>
+    <string name="search_section_quick_start">快速开始</string>
+    <string name="search_section_saved">已保存的搜索</string>
+    <plurals name="search_quick_overdue_meta">
+        <item quantity="one">%d past its date</item>
+        <item quantity="other">%d 项已过日期</item>
+    </plurals>
+    <plurals name="search_quick_today_meta">
+        <item quantity="one">%d scheduled or due</item>
+        <item quantity="other">%d 项已排期或到期</item>
+    </plurals>
+    <plurals name="search_quick_open_meta">
+        <item quantity="one">%d TODO item</item>
+        <item quantity="other">%d 个 TODO 项</item>
+    </plurals>
+    <plurals name="search_quick_unscheduled_meta">
+        <item quantity="one">%d without a date</item>
+        <item quantity="other">%d 项未设日期</item>
+    </plurals>
+    <string name="search_rename_title">重命名搜索</string>
+    <string name="search_rename_hint">名称</string>
+    <string name="search_swipe_state">状态</string>
+    <string name="search_swipe_schedule">排期</string>
+    <string name="search_file_match">文件名匹配</string>
+    <plurals name="search_match_count">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d 处匹配</item>
+    </plurals>
+    <string name="search_notebook_name_match">笔记本名称匹配</string>
+    <string name="search_notebook_level_match">笔记本层级匹配</string>
+</resources>
