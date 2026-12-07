@@ -101,6 +101,7 @@ import com.rrajath.grove.capture.DatetreeType
 import com.rrajath.grove.capture.FilenamePattern
 import com.rrajath.grove.capture.ExpandedTemplate
 import com.rrajath.grove.capture.PlaceholderExpander
+import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.TargetLocation
@@ -161,6 +162,7 @@ import com.rrajath.grove.ui.editor.isInPreface
 import com.rrajath.grove.ui.editor.wordAtCursor
 import com.rrajath.grove.ui.util.asString
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -232,6 +234,16 @@ fun CaptureEditorScreen(
     roamSuggestionsEnabled: Boolean = false,
     /** Opens an inline image from the Read preview in the full-screen viewer. */
     onOpenImage: ((path: String, name: String) -> Unit)? = null,
+    /**
+     * Content shared into the app, when the share sheet opened this capture: fills
+     * `%shared_text` / `%shared_url`. Null for every other capture.
+     */
+    share: SharedPayload? = null,
+    /**
+     * Each emission writes the draft now, as leaving the app does: the share flow
+     * flushes an open editor before a new share replaces it.
+     */
+    flushRequests: Flow<Unit>? = null,
     viewModel: CaptureViewModel = viewModel(factory = CaptureViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -313,8 +325,7 @@ fun CaptureEditorScreen(
     }
     val ids = provisionalIds
 
-    val context = remember(template, promptValues, ids) {
-        val share = app.pendingShare.value
+    val context = remember(template, promptValues, ids, share) {
         val body = if (template.kind == TemplateKind.ROAM_NODE) template.newFileTemplate else template.template
         // Only read the clipboard when the template actually uses %clipboard.
         // Android 13+ shows a system toast on every clipboard read, so reading
@@ -346,10 +357,6 @@ fun CaptureEditorScreen(
     // The file :ID: a new Roam node is saved with, for what needs it before Save
     // (attachment dirs, the Read-mode preview): the provisional one until confirmed.
     val roamFileId = confirmedIdSwaps?.get(context.id) ?: context.id
-    // The share payload is one-shot: consumed by this capture.
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose { app.pendingShare.value = null }
-    }
     // A Roam draft never shows the file-level :PROPERTIES: drawer: the :ID: is
     // added by the view model on save, and any other properties the template's
     // drawer carries are held here and put back on top of the draft on save.
@@ -439,9 +446,16 @@ fun CaptureEditorScreen(
     // into it.
     // A var so re-leveling the untouched draft to the target's depth (below)
     // moves the baseline with it and doesn't count as an edit.
+    // A draft filled in from a share is content the user chose to keep, not a
+    // blank form: its baseline is empty, so Back, the idle autosave and leaving
+    // the app save it even when nothing was typed.
     var initialText by remember(expanded, roamAppendState) {
         mutableStateOf(
-            (roamAppendState as? RoamAppendState.ExistingFile)?.let { roamBodySplit(expanded.text).second } ?: expanded.text
+            if (share != null) {
+                ""
+            } else {
+                (roamAppendState as? RoamAppendState.ExistingFile)?.let { roamBodySplit(expanded.text).second } ?: expanded.text
+            }
         )
     }
     val textState = remember(expanded, roamAppendState) {
@@ -808,6 +822,12 @@ fun CaptureEditorScreen(
     val activity = LocalActivity.current as? LifecycleOwner
     if (activity != null) {
         LifecycleEventEffect(Lifecycle.Event.ON_STOP, lifecycleOwner = activity) {
+            if (!discarded && savedEvent == null && draftText != lastAutoSavedText) saveNow()
+        }
+    }
+
+    LaunchedEffect(flushRequests) {
+        flushRequests?.collect {
             if (!discarded && savedEvent == null && draftText != lastAutoSavedText) saveNow()
         }
     }

@@ -74,7 +74,13 @@ class ShareIntakeSaveToTemplateTest {
             store.read("bookmarks.org"),
         )
         assertEquals(notesOriginal, store.read("notes.org"))
-        assertEquals(ShareIntake.SavedEntry("bookmarks.org", 2, "[[https://example.com/a][A good read]]", null), saved)
+        assertEquals(
+            ShareIntake.SavedEntry(
+                "bookmarks.org", 2, "[[https://example.com/a][A good read]]", null,
+                entryText = "* [[https://example.com/a][A good read]] :link:",
+            ),
+            saved,
+        )
         assertEquals(listOf("bookmarks.org"), sync.reindexCalls.map { it.fileName })
     }
 

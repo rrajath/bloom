@@ -10,6 +10,10 @@ import android.os.Bundle
 data class SharedPayload(
     val text: String = "",
     val url: String = "",
+    /** The sharing app's subject (often the page title); already part of [text]. Display only. */
+    val subject: String = "",
+    /** The shared text minus [url] and [subject] (often a selected quote); already part of [text]. Display only. */
+    val body: String = "",
 ) {
     val isEmpty: Boolean get() = text.isEmpty() && url.isEmpty()
 
@@ -21,6 +25,8 @@ data class SharedPayload(
     fun toBundle(): Bundle = Bundle().apply {
         putString(KEY_TEXT, text)
         putString(KEY_URL, url)
+        putString(KEY_SUBJECT, subject)
+        putString(KEY_BODY, body)
     }
 
     companion object {
@@ -29,12 +35,19 @@ data class SharedPayload(
 
         private const val KEY_TEXT = "text"
         private const val KEY_URL = "url"
+        private const val KEY_SUBJECT = "subject"
+        private const val KEY_BODY = "body"
 
         private val URL = Regex("""https?://\S+""")
 
         /** The payload [toBundle] wrote, or null when [bundle] is null. */
         fun fromBundle(bundle: Bundle?): SharedPayload? = bundle?.let {
-            SharedPayload(text = it.getString(KEY_TEXT).orEmpty(), url = it.getString(KEY_URL).orEmpty())
+            SharedPayload(
+                text = it.getString(KEY_TEXT).orEmpty(),
+                url = it.getString(KEY_URL).orEmpty(),
+                subject = it.getString(KEY_SUBJECT).orEmpty(),
+                body = it.getString(KEY_BODY).orEmpty(),
+            )
         }
 
         /**
@@ -54,9 +67,10 @@ data class SharedPayload(
             val raw = sharedText.orEmpty().trim()
             val url = URL.find(raw)?.value.orEmpty()
             val remaining = raw.replace(url, "").trim()
-            val text = listOfNotNull(subject?.trim()?.takeIf { it.isNotEmpty() }, remaining.takeIf { it.isNotEmpty() })
+            val subjectText = subject?.trim().orEmpty()
+            val text = listOfNotNull(subjectText.takeIf { it.isNotEmpty() }, remaining.takeIf { it.isNotEmpty() })
                 .joinToString(": ")
-            return SharedPayload(text = text, url = url)
+            return SharedPayload(text = text, url = url, subject = subjectText, body = remaining)
         }
     }
 }

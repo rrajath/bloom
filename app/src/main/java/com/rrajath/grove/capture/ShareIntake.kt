@@ -91,8 +91,17 @@ object ShareIntake {
         manager?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
     }
 
-    /** Where a one-tap template save put its entry, so "Open in Editor" can find it again. */
-    data class SavedEntry(val fileName: String, val lineIndex: Int, val title: String, val id: String?)
+    /**
+     * Where a one-tap template save put its entry, so "Open in Editor" can find
+     * it again, and the [entryText] it wrote, for the confirmation's preview.
+     */
+    data class SavedEntry(
+        val fileName: String,
+        val lineIndex: Int,
+        val title: String,
+        val id: String?,
+        val entryText: String = "",
+    )
 
     /**
      * The share sheet's one-tap save: expands [template] (one that
@@ -142,6 +151,7 @@ object ShareIntake {
             lineIndex = heading?.lineIndex ?: insertion.insertedAtLine,
             title = heading?.title.orEmpty(),
             id = heading?.id,
+            entryText = expanded.text,
         )
     }
 
@@ -153,10 +163,8 @@ object ShareIntake {
      * Routes [payload] straight to the configured file or heading (PRD §10):
      * fetches a URL's page title, composes the note, inserts it at the top or
      * bottom of the target (Settings § Sharing), syncs, and reports the
-     * result. Not tied to any particular scope: [com.rrajath.grove.ui.AppViewModel.consumeSharedContent]
-     * runs this on `viewModelScope` for shares that arrive while the app is on
-     * screen; [ShareReceiverActivity] runs it on [GroveApplication.appScope] so
-     * the share never has to bring the app's UI to the foreground at all.
+     * result. [ShareReceiverActivity]'s sheet runs it on [GroveApplication.appScope]
+     * whenever the user leaves the sheet, so finishing the activity can't cancel it.
      */
     suspend fun consumeShare(deps: Deps, payload: SharedPayload) {
         val context = deps.context

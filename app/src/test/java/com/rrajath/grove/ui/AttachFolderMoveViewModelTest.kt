@@ -3,7 +3,6 @@ package com.rrajath.grove.ui
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.GroveApplication
-import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.search.SearchRepository
@@ -68,7 +67,6 @@ class AttachFolderMoveViewModelTest {
             database = db,
             sync = sync,
             vaultFlow = vaultFlow,
-            pendingShare = MutableStateFlow<SharedPayload?>(null),
             dispatchers = mainDispatcherRule.appDispatchers,
             app = app,
             attachStore = { JvmFileStore(tmp.root, skipAttachShards = true) },

@@ -25,6 +25,9 @@ object DeepLinks {
 
     fun capture(): String = "$SCHEME://${Routes.capture()}"
 
+    /** Settings › Capture templates, opened from the share sheet's no-templates card. */
+    fun captureTemplatesSettings(): String = "$SCHEME://${Routes.SETTINGS_CAPTURE_TEMPLATES}"
+
     /** [templateId] is a template id or a name slug (`templateSlug`). */
     fun captureTemplate(templateId: String): String = "$SCHEME://${Routes.capture(templateId)}"
 

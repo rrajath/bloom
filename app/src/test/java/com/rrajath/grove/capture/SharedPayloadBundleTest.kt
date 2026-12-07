@@ -32,7 +32,9 @@ class SharedPayloadBundleTest {
 
     @Test
     fun `payload survives a parcelled bundle`() {
-        val payload = SharedPayload(text = "Article Title: a note", url = "https://example.com/a?b=1")
+        val payload = SharedPayload(
+            text = "Article Title: a note", url = "https://example.com/a?b=1", subject = "Article Title", body = "a note",
+        )
         val outer = Bundle().apply { putBundle(SharedPayload.EXTRA, payload.toBundle()) }
 
         val restored = SharedPayload.fromBundle(parcelRoundTrip(outer).getBundle(SharedPayload.EXTRA))
@@ -62,7 +64,7 @@ class SharedPayloadBundleTest {
         val payload = SharedPayload.fromSendIntent(intent)!!
         intent.putExtra(SharedPayload.EXTRA, payload.toBundle())
 
-        assertEquals(SharedPayload(text = "Title", url = "https://example.com/a"), payload)
+        assertEquals(SharedPayload(text = "Title", url = "https://example.com/a", subject = "Title"), payload)
         assertEquals(payload, SharedPayload.fromBundle(intent.getBundleExtra(SharedPayload.EXTRA)))
     }
 

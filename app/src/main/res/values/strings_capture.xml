@@ -176,6 +176,28 @@
     <string name="share_saved_to">Saved to %1$s</string>
     <!-- %1$s = missing heading title, %2$s = notebook name. -->
     <string name="share_heading_not_found">Heading \"%1$s\" not found. Saved to %2$s</string>
+    <!-- Toast after "Don't Save" on the share sheet. -->
+    <string name="share_discarded">Share discarded</string>
+
+    <!-- Share sheet shown over the sharing app (Saving to Bloom). -->
+    <!-- Button at the top of the sheet: close it and write nothing. -->
+    <string name="share_sheet_dont_save">Don\'t Save</string>
+    <!-- %1$s = app name. -->
+    <string name="share_sheet_title">Saving to %1$s</string>
+    <!-- %1$s = default destination, e.g. "inbox › Links". -->
+    <string name="share_sheet_hint">Tap anywhere or swipe down to save to %1$s</string>
+    <string name="share_sheet_templates_label">Or save with capture template</string>
+    <!-- Shared quote's source line: %1$s = page title, %2$s = domain. -->
+    <string name="share_sheet_quote_source">%1$s · %2$s</string>
+    <!-- Card shown instead of template tiles when no template uses a shared placeholder. -->
+    <string name="share_sheet_no_templates_title">No URL capture templates</string>
+    <!-- %1$s = the %shared_url placeholder, shown in code style. -->
+    <string name="share_sheet_no_templates_body">Add %1$s to a template in Settings to route links directly.</string>
+    <!-- Confirmation after a one-tap template save. %1$s = template name. -->
+    <string name="share_sheet_saved_title">Saved to %1$s</string>
+    <string name="share_sheet_open_in_editor">Open in Editor</string>
+    <string name="share_sheet_done">Done</string>
+    <string name="share_sheet_saved_hint">Tap anywhere or swipe down to close</string>
 
     <!-- File and folder name errors under name fields (capture targets, new/rename notebook, Roam directory). -->
     <string name="filename_error_enter_filename">Enter a filename</string>

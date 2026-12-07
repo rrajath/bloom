@@ -22,6 +22,14 @@ class SharedPayloadTest {
     }
 
     @Test
+    fun `subject and quote stay apart for the share sheet while text joins them`() {
+        val p = SharedPayload.from("Article Title", "\"A quoted line\" https://example.com/article")
+        assertEquals("Article Title", p.subject)
+        assertEquals("\"A quoted line\"", p.body)
+        assertEquals("Article Title: \"A quoted line\"", p.text)
+    }
+
+    @Test
     fun `plain text share has no url`() {
         val p = SharedPayload.from(null, "just a thought")
         assertEquals("", p.url)

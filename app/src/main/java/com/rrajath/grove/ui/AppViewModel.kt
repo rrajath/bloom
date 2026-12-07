@@ -9,7 +9,6 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
-import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.clock.FileWrite
@@ -19,7 +18,6 @@ import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.ui.components.clock.LiveClock
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.vault.OutlineSnack
-import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
@@ -83,7 +81,6 @@ class AppViewModel(
     private val database: GroveDatabase,
     private val sync: SyncTrigger,
     private val vaultFlow: StateFlow<Vault?>,
-    private val pendingShare: MutableStateFlow<SharedPayload?>,
     private val dispatchers: AppDispatchers,
     // Kept for the handful of Android Context APIs with no JVM stub: Toast,
     // asset streams, contentResolver, and getString.
@@ -92,16 +89,6 @@ class AppViewModel(
     private val templatesRepository: com.rrajath.grove.capture.TemplatesRepository = app.templatesRepository,
     // The vault's store, for the attachment folder move offer; injectable for tests.
     private val attachStore: () -> com.rrajath.grove.vault.FileStore? = { app.fileStore.value },
-    // What consumeSharedContent routes a share through; tests swap the ID, title and toast hooks.
-    private val shareIntake: ShareIntake.Deps = ShareIntake.Deps(
-        settings = settingsRepository,
-        vault = vaultFlow,
-        sync = sync,
-        context = app,
-        newOrgId = { app.orgIdAllocator.next() },
-        fetchTitle = { url -> com.rrajath.grove.capture.PageTitleFetcher.fetch(url, app) },
-        notify = ShareIntake.toaster(app),
-    ),
     // Backup folder tree URI to its automatic-backup document URI (null when absent); injectable for tests.
     private val findAutoBackup: suspend (String) -> String? = { app.autoBackupWriter.find(it) },
     // AutoBackupManager.flush(force) and repairIfMissing(); injectable so tests stay off the app's DataStore.
@@ -543,18 +530,6 @@ class AppViewModel(
 
     fun setFetchSharedLinkTitles(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setFetchSharedLinkTitles(enabled) }
-
-    /**
-     * Route content shared into Grove (PRD §10) straight to the configured file:
-     * a URL becomes a heading linking the fetched page title; long text becomes
-     * an empty heading with the text as the body; short text becomes a heading.
-     * Inserted at the top or bottom of the target file or heading (created if missing).
-     */
-    fun consumeSharedContent() {
-        val payload = pendingShare.value ?: return
-        pendingShare.value = null
-        viewModelScope.launch { ShareIntake.consumeShare(shareIntake, payload) }
-    }
 
     private suspend fun toast(
         message: String,
@@ -1116,7 +1091,6 @@ class AppViewModel(
                     app.database,
                     app.syncManager,
                     app.vault,
-                    app.pendingShare,
                     app.dispatchers,
                     app,
                     app.clockService,

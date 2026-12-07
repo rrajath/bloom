@@ -12,7 +12,6 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.rrajath.grove.attach.AttachmentImageLoader
 import com.rrajath.grove.attach.onConfigChange
-import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.ShortcutSyncer
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.clock.ClockSurfaces
@@ -172,12 +171,6 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             dispatchers = dispatchers,
         )
     }
-
-    /**
-     * Content shared into the app (PRD §10). Observed by the UI so it can be
-     * routed into the configured file even when the app was already running.
-     */
-    val pendingShare = kotlinx.coroutines.flow.MutableStateFlow<SharedPayload?>(null)
 
     val database: GroveDatabase by lazy { GroveDatabase.build(this) }
 

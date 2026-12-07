@@ -82,7 +82,7 @@ fun nameHashPaletteKey(name: String): String =
     MONOGRAM_PALETTE_KEYS[nameHash(name) % MONOGRAM_PALETTE_KEYS.size]
 
 /** A rounded-rect dashed stroke drawn inside the node's bounds, matching CSS `1px dashed`. */
-private fun Modifier.dashedBorder(color: Color, cornerRadius: Dp, strokeWidth: Dp = 0.75.dp): Modifier =
+internal fun Modifier.dashedBorder(color: Color, cornerRadius: Dp, strokeWidth: Dp = 0.75.dp): Modifier =
     drawWithContent {
         drawContent()
         val w = strokeWidth.toPx()

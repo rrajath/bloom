@@ -96,10 +96,11 @@
         </activity>
 
         <!--
-          Share sheet target: text and URLs route into capture (PRD §10),
-          silently, without bringing Grove's UI to the foreground. Theme.NoDisplay
-          means this window is never actually shown, which requires finishing
-          before the activity would need to draw — see ShareReceiverActivity.
+          Share sheet target: text and URLs open a bottom sheet over the sharing
+          app (save to the default, a capture template, or nothing). Same
+          one-shot-task pattern as RescheduleActivity below: empty taskAffinity,
+          transparent window, excluded from recents, so finishing returns to the
+          sharing app and Grove's own task is never touched.
         -->
         <activity
             android:name=".capture.ShareReceiverActivity"
@@ -107,7 +108,8 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay">
+            android:theme="@style/Theme.Grove.Transparent"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

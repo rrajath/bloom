@@ -2,10 +2,18 @@ package com.rrajath.grove.ui.capture
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.capture.ShareTemplateRules
 import com.rrajath.grove.capture.SharedPayload
+import com.rrajath.grove.org.OrgDocument
+import com.rrajath.grove.org.OrgHeadline
+import com.rrajath.grove.ui.vault.NoteRef
+import com.rrajath.grove.ui.vault.relocateHeadline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +74,13 @@ class ShareSheetViewModel(
 
     /** Starts at the restored state, never at [ShareSheetState.Open] for a claimed share. */
     val ui: StateFlow<ShareSheetUi> = _ui.asStateFlow()
+
+    /**
+     * Counts the shares this sheet has shown (bumped by [onNewShare]), so each
+     * share's Capture Editor gets a view model of its own: one share's draft
+     * bookkeeping must never touch the next share's capture.
+     */
+    val generation: Int get() = handle[KEY_GENERATION] ?: 0
 
     private var resolved: Boolean
         get() = handle[KEY_RESOLVED] ?: false
@@ -129,6 +144,7 @@ class ShareSheetViewModel(
      */
     fun onNewShare(payload: SharedPayload) {
         leave()
+        handle[KEY_GENERATION] = generation + 1
         handle[SharedPayload.EXTRA] = payload.toBundle()
         resolved = false
         _ui.value = ShareSheetUi(payload, ShareSheetState.Open)
@@ -155,6 +171,7 @@ class ShareSheetViewModel(
         handle[KEY_SAVED_LINE] = saved?.lineIndex
         handle[KEY_SAVED_TITLE] = saved?.title
         handle[KEY_SAVED_ID] = saved?.id
+        handle[KEY_SAVED_TEXT] = saved?.entryText
     }
 
     private fun restoreSaved(): ShareIntake.SavedEntry? {
@@ -164,6 +181,7 @@ class ShareSheetViewModel(
             lineIndex = handle[KEY_SAVED_LINE] ?: 0,
             title = handle[KEY_SAVED_TITLE] ?: "",
             id = handle[KEY_SAVED_ID],
+            entryText = handle[KEY_SAVED_TEXT] ?: "",
         )
     }
 
@@ -181,19 +199,55 @@ class ShareSheetViewModel(
         }
     }
 
-    private companion object {
-        const val KEY_STATE = "share_sheet_state"
-        const val KEY_TEMPLATE_ID = "share_sheet_template_id"
-        const val KEY_TEMPLATE_NAME = "share_sheet_template_name"
-        const val KEY_RESOLVED = "share_sheet_resolved"
-        const val KEY_SAVED_FILE = "share_sheet_saved_file"
-        const val KEY_SAVED_LINE = "share_sheet_saved_line"
-        const val KEY_SAVED_TITLE = "share_sheet_saved_title"
-        const val KEY_SAVED_ID = "share_sheet_saved_id"
+    companion object {
+        /** Production wiring: writes on [GroveApplication.appScope], through [ShareIntake]. */
+        val Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+                val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as GroveApplication
+                return ShareSheetViewModel(
+                    handle = extras.createSavedStateHandle(),
+                    writeScope = app.appScope,
+                    saveToDefault = { ShareIntake.consumeShare(app, it) },
+                    saveToTemplate = { template, payload ->
+                        ShareIntake.saveToTemplate(ShareIntake.Deps.forApp(app), template, payload)
+                    },
+                ) as T
+            }
+        }
 
-        const val STATE_OPEN = "open"
-        const val STATE_SAVED_TEMPLATE = "saved_template"
-        const val STATE_IN_EDITOR = "in_editor"
-        const val STATE_CLOSED = "closed"
+        private const val KEY_STATE = "share_sheet_state"
+        private const val KEY_TEMPLATE_ID = "share_sheet_template_id"
+        private const val KEY_TEMPLATE_NAME = "share_sheet_template_name"
+        private const val KEY_RESOLVED = "share_sheet_resolved"
+        private const val KEY_GENERATION = "share_sheet_generation"
+        private const val KEY_SAVED_FILE = "share_sheet_saved_file"
+        private const val KEY_SAVED_LINE = "share_sheet_saved_line"
+        private const val KEY_SAVED_TITLE = "share_sheet_saved_title"
+        private const val KEY_SAVED_ID = "share_sheet_saved_id"
+        private const val KEY_SAVED_TEXT = "share_sheet_saved_text"
+
+        private const val STATE_OPEN = "open"
+        private const val STATE_SAVED_TEMPLATE = "saved_template"
+        private const val STATE_IN_EDITOR = "in_editor"
+        private const val STATE_CLOSED = "closed"
     }
+}
+
+/**
+ * The heading a one-tap save wrote, found again in [doc] as the file is now: by
+ * its `:ID:` when it has one, else by title at its saved line or, when that line
+ * now holds something else (a sync added a heading above it), the one heading
+ * with that title. Null when it is gone or ambiguous.
+ */
+internal fun locateSavedEntry(doc: OrgDocument, saved: ShareIntake.SavedEntry): OrgHeadline? =
+    saved.id?.let { doc.findById(it) } ?: doc.relocateHeadline(saved.lineIndex, saved.title)
+
+/**
+ * The note "Open in Editor" opens for [saved]: its heading where [doc] has it
+ * now ([locateSavedEntry]), else the saved position as a best effort.
+ */
+internal fun savedEntryNoteRef(doc: OrgDocument?, saved: ShareIntake.SavedEntry): NoteRef {
+    val found = doc?.let { locateSavedEntry(it, saved) }
+    return NoteRef(saved.fileName, found?.lineIndex ?: saved.lineIndex, found?.id ?: saved.id)
 }

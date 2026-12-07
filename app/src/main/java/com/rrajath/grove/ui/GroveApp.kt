@@ -266,13 +266,6 @@ private fun GroveNavigation(
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
             as com.rrajath.grove.GroveApplication
 
-    // Shared-into-Grove content is appended to the configured file directly
-    // (PRD §10); observed so it works even when the app was already running.
-    val pendingShare by app.pendingShare.collectAsStateWithLifecycle()
-    LaunchedEffect(pendingShare) {
-        if (pendingShare != null) viewModel.consumeSharedContent()
-    }
-
     // Launcher shortcuts, the capture widget, and the persistent capture
     // notification all launch bloom:// VIEW intents; NavHost doesn't consume
     // the hosting Activity's intent on its own, so route it through here on
@@ -1089,7 +1082,7 @@ private fun GroveNavigation(
                     onSetIgnoreList = viewModel::setIgnoreList,
                 )
             }
-            settingsScreen(Routes.SETTINGS_CAPTURE_TEMPLATES) {
+            settingsScreen(Routes.SETTINGS_CAPTURE_TEMPLATES, deepLink = true) {
                 SettingsCaptureTemplatesScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
@@ -1465,9 +1458,12 @@ private fun GroveNavigation(
  */
 private fun NavGraphBuilder.settingsScreen(
     route: String,
+    /** Also reachable as `bloom://<route>`, for a page opened from outside the NavHost (the share sheet). */
+    deepLink: Boolean = false,
     content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
 ) {
-    screen(Routes.settingsPagePattern(route)) { entry ->
+    val pattern = Routes.settingsPagePattern(route)
+    screen(pattern, deepLinks = if (deepLink) DeepLinks.navDeepLinks(pattern) else emptyList()) { entry ->
         CompositionLocalProvider(LocalSettingsHighlight provides entry.arguments?.getString("highlight")) {
             content(entry)
         }

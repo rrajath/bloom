@@ -25,7 +25,7 @@ data class QuickAddTarget(val fileName: String, val headingPath: List<String>) {
 
         /**
          * Settings § Sharing's "Shared content target", resolved exactly like
-         * [com.rrajath.grove.ui.AppViewModel.consumeSharedContent] does for a
+         * [com.rrajath.grove.capture.ShareIntake.consumeShare] does for a
          * shared link/text.
          */
         private fun resolveShareTargetFile(settings: GroveSettings): String {
