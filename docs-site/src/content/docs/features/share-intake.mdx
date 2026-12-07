@@ -19,12 +19,29 @@ Bloom registers as a target in the Android share sheet, so you can capture a lin
 
 ## How it works
 
-Sharing to Bloom opens the [Capture picker](/features/capture) with the shared content already available to templates:
+Sharing to Bloom opens a sheet over the app you shared from. You stay in that app: when the sheet closes, you're right back where you were.
 
-- The first shared **URL** becomes `%shared_url`; Bloom also fetches the page title in the background so a template can reference it (unless [Fetch link titles](#fetch-link-titles) is off)
+The sheet shows where the share will go (your [Shared content target](#shared-content-target)) and a preview: the link's title and domain, or the shared passage as a quote with its source below it. From there:
+
+- **Save to the default**: tap anywhere outside the templates, swipe the sheet down, press Back, or switch away. Any way of leaving the sheet saves the share, so nothing is lost by accident.
+- **Don't Save**: the button at the top discards the share. Nothing is written.
+- **Pick a capture template**: the row of templates at the bottom lists every [capture template](/features/capture-templates) that uses `%shared_url` or `%shared_text`. Templates that don't use them never appear here.
+
+If none of your templates use those placeholders, the sheet shows a card that explains how to add one. Tapping it saves the share to the default and opens Settings › Capture templates.
+
+### One tap or the editor
+
+What happens when you pick a template depends on whether it needs anything from you:
+
+- A template with no prompts (`%^{...}`), no `%?` or `%cursor`, and that isn't a Roam node saves **in one tap**. The sheet confirms "Saved to" followed by the template name and shows the entry, with **Open in Editor** (jumps into Bloom on that entry, even if the file changed since) and **Done**.
+- Any other template opens the **Capture Editor** right over the sharing app, prefilled with the shared content. Save or discard returns you to the sharing app. The prefilled draft counts as content: leaving the editor without typing still keeps it.
+
+In both cases the shared content fills the template's placeholders:
+
+- The first shared **URL** becomes `%shared_url`
 - Any remaining shared **text** becomes `%shared_text`
 
-Pick a template as normal; whichever placeholders it uses pull in the shared content automatically.
+Sharing something new while the sheet or editor is still open first saves what was there (to the default, or the editor's draft to its template), then shows the new share.
 
 ## Shared content target
 
@@ -51,5 +68,6 @@ Turn it off to keep sharing fully offline: Bloom makes no request. The link is s
 
 ## Related
 
-- [Capture](/features/capture): the picker that opens when you share into Bloom
+- [Capture templates](/features/capture-templates): build the templates the share sheet lists
+- [Capture](/features/capture): the Capture Editor that opens for templates that need input
 - [Placeholders](/features/placeholders): `%shared_url` and `%shared_text` token reference

@@ -57,6 +57,9 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Added
+- Sharing to Bloom opens a sheet: save to your default, pick a capture template, or don't save.
+
 ## [1.18.0] - 2026-12-04
 
 ### Added
