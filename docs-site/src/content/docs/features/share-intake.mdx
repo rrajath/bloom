@@ -6,6 +6,10 @@ description: Send a link or text into Bloom from any other app via the Android s
 import ThemeShot from '../../../components/ThemeShot.astro';
 import settingsSharingLight from '../assets/light/settings-sharing.png';
 import settingsSharingDark from '../assets/dark/settings-sharing.png';
+import shareSheetLight from '../assets/light/share-sheet.png';
+import shareSheetDark from '../assets/dark/share-sheet.png';
+import shareSheetSavedLight from '../assets/light/share-sheet-saved.png';
+import shareSheetSavedDark from '../assets/dark/share-sheet-saved.png';
 
 Bloom registers as a target in the Android share sheet, so you can capture a link or selection from a browser, another app, or anywhere else without switching to Bloom first and starting a capture manually.
 
@@ -21,6 +25,14 @@ Bloom registers as a target in the Android share sheet, so you can capture a lin
 
 Sharing to Bloom opens a sheet over the app you shared from. You stay in that app: when the sheet closes, you're right back where you were.
 
+<ThemeShot
+  light={shareSheetLight}
+  dark={shareSheetDark}
+  alt="The share sheet over a browser page: Saving to Bloom with the inbox target, the shared link's title and domain, and Read Later and Literature capture templates below"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
 The sheet shows where the share will go (your [Shared content target](#shared-content-target)) and a preview: the link's title and domain, or the shared passage as a quote with its source below it. From there:
 
 - **Save to the default**: tap anywhere outside the templates, swipe the sheet down, press Back, or switch away. Any way of leaving the sheet saves the share, so nothing is lost by accident.
@@ -35,6 +47,14 @@ What happens when you pick a template depends on whether it needs anything from 
 
 - A template with no prompts (`%^{...}`), no `%?` or `%cursor`, and that isn't a Roam node saves **in one tap**. The sheet confirms "Saved to" followed by the template name and shows the entry, with **Open in Editor** (jumps into Bloom on that entry, even if the file changed since) and **Done**.
 - Any other template opens the **Capture Editor** right over the sharing app, prefilled with the shared content. Save or discard returns you to the sharing app. The prefilled draft counts as content: leaving the editor without typing still keeps it.
+
+<ThemeShot
+  light={shareSheetSavedLight}
+  dark={shareSheetSavedDark}
+  alt="The share sheet after a one-tap save: Saved to Read Later in reading-list.org, the saved entry, and Open in Editor and Done buttons"
+  widths={[340, 680]}
+  sizes="340px"
+/>
 
 In both cases the shared content fills the template's placeholders:
 
