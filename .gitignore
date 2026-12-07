@@ -32,6 +32,8 @@ internal-docs/
 .mcp.json
 .serena
 /CLAUDE.md
+openspec/
+.agents/
 
 # Working docs for the android-dev-workflow skill (plans, audits, learnings).
 internal/
