@@ -1,6 +1,5 @@
 package com.rrajath.grove.capture
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.rrajath.grove.GroveApplication
@@ -16,21 +15,19 @@ import kotlinx.coroutines.launch
  * rather than any activity-scoped scope (same reasoning as
  * [com.rrajath.grove.ui.reminders.RescheduleActivity]'s write), so finishing here
  * immediately can't cancel a page-title fetch or file write still in flight.
+ *
+ * The parsed payload is also stored on the intent as [SharedPayload.EXTRA], so
+ * a `SavedStateHandle` created for this activity starts with it and the share
+ * survives process death rather than living in application memory.
  */
 class ShareReceiverActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as GroveApplication
-        val payload = intent
-            ?.takeIf { it.action == Intent.ACTION_SEND && it.type?.startsWith("text/") == true }
-            ?.let {
-                SharedPayload.from(
-                    subject = it.getStringExtra(Intent.EXTRA_SUBJECT),
-                    sharedText = it.getStringExtra(Intent.EXTRA_TEXT),
-                )
-            }
-        if (payload != null && !payload.isEmpty) {
+        val payload = SharedPayload.fromSendIntent(intent)
+        if (payload != null) {
+            intent.putExtra(SharedPayload.EXTRA, payload.toBundle())
             app.appScope.launch { ShareIntake.consumeShare(app, payload) }
         }
         finish()

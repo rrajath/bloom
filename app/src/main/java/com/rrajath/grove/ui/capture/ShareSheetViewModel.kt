@@ -1,0 +1,160 @@
+package com.rrajath.grove.ui.capture
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.ShareTemplateRules
+import com.rrajath.grove.capture.SharedPayload
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** Where the share sheet is in its life (design decision 2). */
+sealed interface ShareSheetState {
+    /** The sheet is showing and nothing has claimed the share yet. */
+    data object Open : ShareSheetState
+
+    /** A one-tap template took the share; the sheet shows "Saved to <name>". */
+    data class SavedTemplate(val templateId: String, val templateName: String) : ShareSheetState
+
+    /** A template that needs input took the share; the Capture Editor is showing. */
+    data class InEditor(val templateId: String) : ShareSheetState
+
+    /** Nothing left to show: the activity finishes. */
+    data object Closed : ShareSheetState
+}
+
+data class ShareSheetUi(val payload: SharedPayload, val state: ShareSheetState)
+
+/**
+ * Owns one share from arrival to resolution. The payload, the state and a single
+ * `resolved` flag live in [handle], so the share survives process death and a
+ * restored sheet never offers a share that was already claimed.
+ *
+ * The share is resolved exactly once, and `resolved` alone decides that: the
+ * first of [leave] (saves it to the default destination), "Don't Save"
+ * ([discard]) or a template tap ([onTemplateTapped]) claims it, and every later
+ * call finds it claimed. The state only says what to show. Every write runs on
+ * [writeScope] (the application scope in production), so finishing the
+ * activity can never cancel one in flight. All entry points are called on the
+ * main thread, which is what makes the check-and-set of `resolved` atomic.
+ */
+class ShareSheetViewModel(
+    private val handle: SavedStateHandle,
+    private val writeScope: CoroutineScope,
+    /** Saves to the Settings › Sharing default ([com.rrajath.grove.capture.ShareIntake.consumeShare]). */
+    private val saveToDefault: suspend (SharedPayload) -> Unit,
+    /** Expands and inserts a template that needs no input (the one-tap save). */
+    private val saveToTemplate: suspend (CaptureTemplate, SharedPayload) -> Unit,
+) : ViewModel() {
+
+    private val _ui = MutableStateFlow(ShareSheetUi(restorePayload(), restoreState()))
+
+    /** Starts at the restored state, never at [ShareSheetState.Open] for a claimed share. */
+    val ui: StateFlow<ShareSheetUi> = _ui.asStateFlow()
+
+    private var resolved: Boolean
+        get() = handle[KEY_RESOLVED] ?: false
+        set(value) {
+            handle[KEY_RESOLVED] = value
+        }
+
+    /**
+     * The user left the sheet any way other than "Don't Save" or a template:
+     * dismissed it, pressed Back, or the activity stopped. From
+     * [ShareSheetState.Open] the share goes to the default destination; from
+     * the "Saved to" confirmation the sheet just closes. The editor handles its
+     * own leaving, so this does nothing there.
+     */
+    fun leave() {
+        if (_ui.value.state is ShareSheetState.InEditor) return
+        if (!resolved) {
+            resolved = true
+            val payload = _ui.value.payload
+            writeScope.launch { saveToDefault(payload) }
+        }
+        if (_ui.value.state != ShareSheetState.Closed) setState(ShareSheetState.Closed)
+    }
+
+    /** "Don't Save": close the sheet and write nothing. */
+    fun discard() {
+        if (resolved) return
+        resolved = true
+        setState(ShareSheetState.Closed)
+    }
+
+    /**
+     * A template tile was tapped: the share now belongs to [template]. One that
+     * needs input opens the editor; any other saves at once and shows the
+     * confirmation.
+     */
+    fun onTemplateTapped(template: CaptureTemplate) {
+        if (resolved) return
+        resolved = true
+        if (ShareTemplateRules.needsInput(template)) {
+            setState(ShareSheetState.InEditor(template.id))
+        } else {
+            val payload = _ui.value.payload
+            setState(ShareSheetState.SavedTemplate(template.id, template.name))
+            writeScope.launch { saveToTemplate(template, payload) }
+        }
+    }
+
+    /**
+     * A new share arrived while this one was showing (`onNewIntent`): an open
+     * sheet is resolved as if left, then the sheet shows [payload]. A share
+     * already claimed by a template needs nothing more. The host saves an open
+     * editor's draft before calling this.
+     */
+    fun onNewShare(payload: SharedPayload) {
+        leave()
+        handle[SharedPayload.EXTRA] = payload.toBundle()
+        resolved = false
+        _ui.value = ShareSheetUi(payload, ShareSheetState.Open)
+        saveState(ShareSheetState.Open)
+    }
+
+    private fun setState(state: ShareSheetState) {
+        _ui.value = _ui.value.copy(state = state)
+        saveState(state)
+    }
+
+    private fun saveState(state: ShareSheetState) {
+        handle[KEY_STATE] = when (state) {
+            ShareSheetState.Open -> STATE_OPEN
+            is ShareSheetState.SavedTemplate -> STATE_SAVED_TEMPLATE
+            is ShareSheetState.InEditor -> STATE_IN_EDITOR
+            ShareSheetState.Closed -> STATE_CLOSED
+        }
+        handle[KEY_TEMPLATE_ID] = (state as? ShareSheetState.SavedTemplate)?.templateId
+            ?: (state as? ShareSheetState.InEditor)?.templateId
+        handle[KEY_TEMPLATE_NAME] = (state as? ShareSheetState.SavedTemplate)?.templateName
+    }
+
+    private fun restorePayload(): SharedPayload =
+        SharedPayload.fromBundle(handle[SharedPayload.EXTRA]) ?: SharedPayload()
+
+    private fun restoreState(): ShareSheetState {
+        val templateId = handle.get<String>(KEY_TEMPLATE_ID).orEmpty()
+        return when (handle.get<String>(KEY_STATE)) {
+            STATE_SAVED_TEMPLATE -> ShareSheetState.SavedTemplate(templateId, handle[KEY_TEMPLATE_NAME] ?: "")
+            STATE_IN_EDITOR -> ShareSheetState.InEditor(templateId)
+            STATE_CLOSED -> ShareSheetState.Closed
+            else -> ShareSheetState.Open
+        }
+    }
+
+    private companion object {
+        const val KEY_STATE = "share_sheet_state"
+        const val KEY_TEMPLATE_ID = "share_sheet_template_id"
+        const val KEY_TEMPLATE_NAME = "share_sheet_template_name"
+        const val KEY_RESOLVED = "share_sheet_resolved"
+
+        const val STATE_OPEN = "open"
+        const val STATE_SAVED_TEMPLATE = "saved_template"
+        const val STATE_IN_EDITOR = "in_editor"
+        const val STATE_CLOSED = "closed"
+    }
+}
