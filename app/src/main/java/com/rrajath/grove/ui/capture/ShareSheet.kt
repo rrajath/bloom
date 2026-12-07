@@ -296,6 +296,7 @@ private fun TemplateDock(templates: List<CaptureTemplate>, actions: ShareSheetAc
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        itemVerticalAlignment = Alignment.Top,
         maxItemsInEachRow = 4,
     ) {
         templates.forEach { template ->
@@ -325,13 +326,16 @@ private fun TemplateDock(templates: List<CaptureTemplate>, actions: ShareSheetAc
                     lineHeight = 1.2.em,
                     color = c.ink2,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = TEMPLATE_NAME_MAX_LINES,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
     }
 }
+
+/** Long template names wrap onto up to this many lines before ellipsizing (spec: share-intake). */
+internal const val TEMPLATE_NAME_MAX_LINES = 3
 
 @Composable
 private fun NoTemplatesCard(onClick: () -> Unit) {

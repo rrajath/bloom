@@ -139,6 +139,21 @@ class ShareSheetScreenshotTest(private val variant: Variant) {
     @Test
     fun share_sheet_six_templates() = capture("share_sheet_six_templates", open(url, six))
 
+    /** A two-line name and a name past three lines (ellipsized on the third), top-aligned with a short one. */
+    @Test
+    fun share_sheet_long_names() = capture(
+        "share_sheet_long_names",
+        open(
+            url,
+            listOf(
+                template("idea", "Idea", "green", file = "ideas.org"),
+                template("read", "Reading list for later", "amber"),
+                template("long", "A template name so long that it cannot fit in three lines on a tile", "blue"),
+                template("quote", "Quote", "accent"),
+            ),
+        ),
+    )
+
     @Test
     fun share_sheet_saved() = capture(
         "share_sheet_saved",
