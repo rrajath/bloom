@@ -59,6 +59,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.rrajath.grove.R
 import com.rrajath.grove.ui.components.GroveDropdownMenu
+import com.rrajath.grove.ui.screens.ai.AiCaptureAction
+import com.rrajath.grove.ui.screens.ai.AiCaptureSheet
+import com.rrajath.grove.ui.screens.ai.rememberAiCapture
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material3.DropdownMenuItem
@@ -233,6 +236,8 @@ fun ReadNoteScreen(
     onPendingPersisted: () -> Unit = {},
     /** Tapping the unsaved-changes indicator: write [pendingEdit] to disk now. */
     onSavePending: () -> Unit = {},
+    /** Open the AI model settings (top-bar AI capture entry). */
+    onOpenAiSettings: () -> Unit = {},
     /**
      * Opened from a reminder's Clock in while another clock runs: clock in on
      * the heading once it shows, so the switch dialog asks about the other clock.
@@ -247,6 +252,7 @@ fun ReadNoteScreen(
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
+    val aiCapture = rememberAiCapture()
     val state by viewModel.state.collectAsStateWithLifecycle()
     var revealDone by rememberSaveable(noteRef, revealBodyLine) { mutableStateOf(false) }
     // The heading shown, followed through edits that move it (a clock switch that
@@ -369,6 +375,7 @@ fun ReadNoteScreen(
                     }
                 },
                 actions = {
+                    AiCaptureAction(aiCapture)
                     ReadEditToggle(isEditing = false, onToggle = { onEdit(null) })
                 },
                 subtitle = {
@@ -541,6 +548,15 @@ fun ReadNoteScreen(
                 .align(Alignment.BottomCenter)
                 .padding(padding)
                 .padding(bottom = 16.dp),
+        )
+        AiCaptureSheet(
+            controller = aiCapture,
+            targetFile = noteRef.fileName,
+            onOpenSettings = onOpenAiSettings,
+            // A note's pending edit is a subtree; appending a top-level TODO at
+            // the file end cannot be overwritten by a later subtree save. Reload
+            // so the new heading shows up in read mode.
+            afterWrite = { viewModel.load(noteRef.fileName) },
         )
         }
     }

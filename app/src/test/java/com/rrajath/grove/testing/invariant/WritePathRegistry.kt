@@ -94,6 +94,14 @@ object WritePathRegistry {
             tests = listOf("ActivityWritersTest"),
         ),
         WriteSite(
+            "ui/screens/ai/DecomposeViewModel.kt", calls = 2,
+            tests = listOf("DecomposeEngineTest", "InboxAppenderTest"),
+        ),
+        WriteSite(
+            "ui/screens/ai/QuickCaptureViewModel.kt", calls = 2,
+            tests = listOf("QuickCaptureEngineTest", "InboxAppenderTest"),
+        ),
+        WriteSite(
             "ui/search/SearchViewModel.kt", calls = 4,
             harness = listOf("state: next keyword", "state: mark done"),
             tests = listOf("SearchViewModelIntegrationTest"),
