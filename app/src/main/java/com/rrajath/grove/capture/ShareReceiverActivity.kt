@@ -135,7 +135,8 @@ class ShareReceiverActivity : ComponentActivity() {
 
         // No vault: no sheet. Leaving runs the default save, which reports that a
         // sync folder is needed and writes nothing.
-        val noVault = settings.vaultTreeUri == null && TestVaultHook.root.value == null
+        val testVaultRoot by TestVaultHook.root.collectAsStateWithLifecycle()
+        val noVault = settings.vaultTreeUri == null && testVaultRoot == null
         LaunchedEffect(noVault) { if (noVault) viewModel.leave() }
 
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
