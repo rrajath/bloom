@@ -68,6 +68,8 @@ class ShareSheetViewModelTest {
         template = body,
     )
 
+    private val savedEntry = ShareIntake.SavedEntry("bookmarks.org", 0, "Saved", null)
+
     private val oneTap = template("bookmark", "* [[%shared_url][%shared_text]] :link:")
     private val needsInput = template("lit", "* %shared_url\n%?")
 
@@ -75,7 +77,7 @@ class ShareSheetViewModelTest {
         handle = SavedStateHandle(mapOf(SharedPayload.EXTRA to payload.toBundle())),
         writeScope = this,
         saveToDefault = { ShareIntake.consumeShare(deps, it) },
-        saveToTemplate = { t, p -> templateSaves += t.id to p },
+        saveToTemplate = { t, p -> templateSaves += t.id to p; savedEntry },
     )
 
     private suspend fun notes() = store.read("notes.org")!!
@@ -162,7 +164,7 @@ class ShareSheetViewModelTest {
         awaitWrites()
 
         assertEquals(listOf("bookmark" to linkA), templateSaves)
-        assertEquals(ShareSheetState.SavedTemplate("bookmark", "Template bookmark"), vm.ui.value.state)
+        assertEquals(ShareSheetState.SavedTemplate("bookmark", "Template bookmark", savedEntry), vm.ui.value.state)
     }
 
     @Test

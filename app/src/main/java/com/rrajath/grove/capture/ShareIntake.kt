@@ -6,11 +6,14 @@ import com.rrajath.grove.R
 import com.rrajath.grove.org.NotePlacement
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgMutations
+import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.sync.SyncTrigger
+import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
@@ -63,6 +66,10 @@ object ShareIntake {
         val fetchTitle: suspend (url: String) -> String?,
         val notify: suspend (message: String) -> Unit,
         val now: () -> LocalDateTime = LocalDateTime::now,
+        /** The clipboard's text; only called for a template that uses `%clipboard` (reading it shows a system toast). */
+        val readClipboard: suspend () -> String = { "" },
+        /** Where whole-document parsing and splicing run. */
+        val cpu: CoroutineDispatcher = Dispatchers.Default,
     ) {
         companion object {
             fun forApp(app: GroveApplication) = Deps(
@@ -73,8 +80,69 @@ object ShareIntake {
                 newOrgId = { app.orgIdAllocator.next() },
                 fetchTitle = { url -> PageTitleFetcher.fetch(url, app) },
                 notify = toaster(app),
+                readClipboard = { clipboardText(app) },
             )
         }
+    }
+
+    /** The primary clip's text, read on the main thread; empty when there is none. */
+    private suspend fun clipboardText(context: Context): String = withContext(Dispatchers.Main) {
+        val manager = context.getSystemService(android.content.ClipboardManager::class.java)
+        manager?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+    }
+
+    /** Where a one-tap template save put its entry, so "Open in Editor" can find it again. */
+    data class SavedEntry(val fileName: String, val lineIndex: Int, val title: String, val id: String?)
+
+    /**
+     * The share sheet's one-tap save: expands [template] (one that
+     * [ShareTemplateRules.needsInput] says needs no input) with [payload] and
+     * inserts it into the template's target through [CaptureWriter], the
+     * Capture Editor's own insert step. No page title is fetched. The
+     * clipboard is read only when the template uses `%clipboard`. Returns
+     * where the entry landed, or null when it couldn't be saved (the user is
+     * told why through [Deps.notify]).
+     */
+    suspend fun saveToTemplate(deps: Deps, template: CaptureTemplate, payload: SharedPayload): SavedEntry? {
+        val context = deps.context
+        val settings = deps.settings.current()
+        if (settings.vaultTreeUri == null && TestVaultHook.root.value == null) {
+            deps.notify(context.getString(R.string.share_no_vault, context.getString(R.string.app_name)))
+            return null
+        }
+        val vault = deps.vault.filterNotNull().first()
+        val ids = List(template.captureIdCount()) { deps.newOrgId() }
+        val captureContext = CaptureContext(
+            now = deps.now(),
+            clipboard = if (template.template.contains("%clipboard")) deps.readClipboard() else "",
+            sharedText = payload.text,
+            sharedUrl = payload.url,
+            id = ids.firstOrNull().orEmpty(),
+            extraIds = ids.drop(1),
+        )
+        val expanded = CaptureInserter.withHeadingStars(
+            PlaceholderExpander.expand(template.template, captureContext),
+            template.location,
+        )
+        val bodyOnly = CaptureInserter.isBodyOnly(expanded.text, template.location)
+        val insertion = try {
+            CaptureWriter.upsert(
+                vault, template, expanded.text, captureContext.now.toLocalDate(), bodyOnly, previous = null, deps.cpu,
+            )
+        } catch (e: CaptureInserter.CaptureTargetNotFound) {
+            deps.notify(e.text.resolve(context))
+            return null
+        }
+        deps.sync.requestReindex(template.targetFile, insertion.newText, "shared note")
+        // The entry's own heading, or for a body-only capture the heading it went into.
+        val doc = OrgParser.parse(insertion.newText)
+        val heading = doc.headlines.lastOrNull { it.lineIndex <= insertion.insertedAtLine }
+        return SavedEntry(
+            fileName = template.targetFile,
+            lineIndex = heading?.lineIndex ?: insertion.insertedAtLine,
+            title = heading?.title.orEmpty(),
+            id = heading?.id,
+        )
     }
 
     /** Production wiring: [consumeShare] against the live [GroveApplication]. */

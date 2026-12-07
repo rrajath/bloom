@@ -27,6 +27,7 @@ import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureContext
 import com.rrajath.grove.capture.CaptureInserter
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.CaptureWriter
 import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.RoamNodeCreator
 import com.rrajath.grove.capture.RoamNodeResult
@@ -494,23 +495,11 @@ class CaptureViewModel(
         // desynchronizes the IME from the text field and swallows keystrokes.
         // The vault lock spans read to save, so a reminder, widget, clock or
         // Agenda write to the same file can't land in between and be dropped.
-        val result = vault.withWriteLock { withContext(dispatchers.default) {
-            if (vault.open(template.targetFile) == null) {
-                vault.createNotebook(template.targetFile)
-            }
-            val currentText = vault.open(template.targetFile)?.text ?: ""
-            // Strip our own previous draft first so re-inserting replaces it in
-            // place rather than leaving a stale duplicate behind.
-            val baseText = draftInsertion?.let { CaptureInserter.removeInsertion(currentText, it) }
-                ?: currentText
-            CaptureInserter.insert(
-                docText = baseText,
-                location = template.location,
-                entry = entryText,
-                today = LocalDate.from(context.now),
-                bodyOnly = bodyOnly,
-            ).also { vault.save(template.targetFile, it.newText) }
-        } }
+        // Our own previous draft is stripped first so re-inserting replaces it
+        // in place rather than leaving a stale duplicate behind.
+        val result = CaptureWriter.upsert(
+            vault, template, entryText, LocalDate.from(context.now), bodyOnly, draftInsertion, dispatchers.default,
+        )
         draftInsertion = result
         return template.targetFile to result.newText
     }

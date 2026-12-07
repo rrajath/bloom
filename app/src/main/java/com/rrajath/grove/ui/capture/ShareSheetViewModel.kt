@@ -3,12 +3,14 @@ package com.rrajath.grove.ui.capture
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.capture.ShareTemplateRules
 import com.rrajath.grove.capture.SharedPayload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Where the share sheet is in its life (design decision 2). */
@@ -16,8 +18,15 @@ sealed interface ShareSheetState {
     /** The sheet is showing and nothing has claimed the share yet. */
     data object Open : ShareSheetState
 
-    /** A one-tap template took the share; the sheet shows "Saved to <name>". */
-    data class SavedTemplate(val templateId: String, val templateName: String) : ShareSheetState
+    /**
+     * A one-tap template took the share; the sheet shows "Saved to <name>".
+     * [saved] is where the entry landed, null until the write finishes.
+     */
+    data class SavedTemplate(
+        val templateId: String,
+        val templateName: String,
+        val saved: ShareIntake.SavedEntry? = null,
+    ) : ShareSheetState
 
     /** A template that needs input took the share; the Capture Editor is showing. */
     data class InEditor(val templateId: String) : ShareSheetState
@@ -46,8 +55,11 @@ class ShareSheetViewModel(
     private val writeScope: CoroutineScope,
     /** Saves to the Settings › Sharing default ([com.rrajath.grove.capture.ShareIntake.consumeShare]). */
     private val saveToDefault: suspend (SharedPayload) -> Unit,
-    /** Expands and inserts a template that needs no input (the one-tap save). */
-    private val saveToTemplate: suspend (CaptureTemplate, SharedPayload) -> Unit,
+    /**
+     * Expands and inserts a template that needs no input (the one-tap save,
+     * [ShareIntake.saveToTemplate]); null when it couldn't be saved.
+     */
+    private val saveToTemplate: suspend (CaptureTemplate, SharedPayload) -> ShareIntake.SavedEntry?,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ShareSheetUi(restorePayload(), restoreState()))
@@ -97,8 +109,15 @@ class ShareSheetViewModel(
             setState(ShareSheetState.InEditor(template.id))
         } else {
             val payload = _ui.value.payload
-            setState(ShareSheetState.SavedTemplate(template.id, template.name))
-            writeScope.launch { saveToTemplate(template, payload) }
+            val claimed = ShareSheetState.SavedTemplate(template.id, template.name)
+            setState(claimed)
+            writeScope.launch {
+                val saved = saveToTemplate(template, payload)
+                // Only if the sheet still shows this confirmation (a new share may have replaced it).
+                // A failed save was already reported to the user; the sheet just closes.
+                val next = if (saved != null) claimed.copy(saved = saved) else ShareSheetState.Closed
+                if (_ui.value.state == claimed) setState(next)
+            }
         }
     }
 
@@ -117,7 +136,7 @@ class ShareSheetViewModel(
     }
 
     private fun setState(state: ShareSheetState) {
-        _ui.value = _ui.value.copy(state = state)
+        _ui.update { it.copy(state = state) }
         saveState(state)
     }
 
@@ -131,6 +150,21 @@ class ShareSheetViewModel(
         handle[KEY_TEMPLATE_ID] = (state as? ShareSheetState.SavedTemplate)?.templateId
             ?: (state as? ShareSheetState.InEditor)?.templateId
         handle[KEY_TEMPLATE_NAME] = (state as? ShareSheetState.SavedTemplate)?.templateName
+        val saved = (state as? ShareSheetState.SavedTemplate)?.saved
+        handle[KEY_SAVED_FILE] = saved?.fileName
+        handle[KEY_SAVED_LINE] = saved?.lineIndex
+        handle[KEY_SAVED_TITLE] = saved?.title
+        handle[KEY_SAVED_ID] = saved?.id
+    }
+
+    private fun restoreSaved(): ShareIntake.SavedEntry? {
+        val file = handle.get<String>(KEY_SAVED_FILE) ?: return null
+        return ShareIntake.SavedEntry(
+            fileName = file,
+            lineIndex = handle[KEY_SAVED_LINE] ?: 0,
+            title = handle[KEY_SAVED_TITLE] ?: "",
+            id = handle[KEY_SAVED_ID],
+        )
     }
 
     private fun restorePayload(): SharedPayload =
@@ -139,7 +173,8 @@ class ShareSheetViewModel(
     private fun restoreState(): ShareSheetState {
         val templateId = handle.get<String>(KEY_TEMPLATE_ID).orEmpty()
         return when (handle.get<String>(KEY_STATE)) {
-            STATE_SAVED_TEMPLATE -> ShareSheetState.SavedTemplate(templateId, handle[KEY_TEMPLATE_NAME] ?: "")
+            STATE_SAVED_TEMPLATE ->
+                ShareSheetState.SavedTemplate(templateId, handle[KEY_TEMPLATE_NAME] ?: "", restoreSaved())
             STATE_IN_EDITOR -> ShareSheetState.InEditor(templateId)
             STATE_CLOSED -> ShareSheetState.Closed
             else -> ShareSheetState.Open
@@ -151,6 +186,10 @@ class ShareSheetViewModel(
         const val KEY_TEMPLATE_ID = "share_sheet_template_id"
         const val KEY_TEMPLATE_NAME = "share_sheet_template_name"
         const val KEY_RESOLVED = "share_sheet_resolved"
+        const val KEY_SAVED_FILE = "share_sheet_saved_file"
+        const val KEY_SAVED_LINE = "share_sheet_saved_line"
+        const val KEY_SAVED_TITLE = "share_sheet_saved_title"
+        const val KEY_SAVED_ID = "share_sheet_saved_id"
 
         const val STATE_OPEN = "open"
         const val STATE_SAVED_TEMPLATE = "saved_template"

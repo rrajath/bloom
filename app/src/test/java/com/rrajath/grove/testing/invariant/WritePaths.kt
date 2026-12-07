@@ -4,6 +4,8 @@ import com.rrajath.grove.attach.appendAttachmentLinksToFile
 import com.rrajath.grove.attach.fileOwner
 import com.rrajath.grove.attach.ownerOf
 import com.rrajath.grove.capture.CaptureInserter
+import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.CaptureWriter
 import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.clock.ClockService
@@ -363,6 +365,15 @@ object WritePaths {
                 OrgMutations.NewNoteOptions(createdAt = PathRun.NOW),
             )
             saveExpecting(placed.text, Expect.Insertion(target.lineIndex + 1 until subtree(target).last + 1))
+        },
+        WritePath("share: one-tap template", perHeading = false) {
+            // The share sheet's one-tap save: CaptureWriter, the Capture Editor's insert step.
+            val template = CaptureTemplate(
+                id = "bookmark", name = "Bookmark", targetFile = PathRun.FILE,
+                location = TargetLocation.BottomOfFile, template = "* Shared",
+            )
+            CaptureWriter.upsert(vault, template, "* Shared", PathRun.TODAY, bodyOnly = false, previous = null, Dispatchers.Unconfined)
+            expect(PathRun.FILE, Expect.Insertion(endOfFile))
         },
         WritePath("share: top of the file", perHeading = false) {
             val placed = ShareIntake.place(

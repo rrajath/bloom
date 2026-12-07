@@ -6,6 +6,8 @@ import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureContext
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.ShareIntake
+import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.clock.ClockId
@@ -69,7 +71,8 @@ import java.time.LocalDateTime
  * builds on the pre-race text and one of the two changes is silently lost.
  *
  * Pairs (from the testing plan): editor save vs reminder Complete, clock-out vs
- * capture, Ledger widget mark-done vs an Outline edit.
+ * capture, Ledger widget mark-done vs an Outline edit, and the share sheet's
+ * one-tap template save vs a default-destination share.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -256,6 +259,64 @@ class ConcurrentWritersTest {
 
         assertTrue("clock-out failed: $result", result is ClockResult.Done)
         assertClockClosedAndCaptured(disk())
+    }
+
+    // ---- Share sheet one-tap template save vs default-destination share --------
+
+    private fun shareDeps() = ShareIntake.Deps(
+        settings = FakeSettingsRepository(
+            GroveSettings(
+                vaultTreeUri = "content://vault/tree",
+                shareTargetFile = "work",
+                fetchSharedLinkTitles = false,
+                addIdToNewNotes = false,
+                addCreatedToNewNotes = false,
+            ),
+        ),
+        vault = vaultFlow,
+        sync = sync,
+        context = app,
+        newOrgId = { "share-id" },
+        fetchTitle = { null },
+        notify = {},
+        now = { now },
+        cpu = mainDispatcherRule.dispatcher,
+    )
+
+    private val bookmarkTemplate = CaptureTemplate(
+        id = "bookmark",
+        name = "Bookmark",
+        targetFile = "work.org",
+        location = TargetLocation.BottomOfFile,
+        template = "* Bookmarked %shared_text",
+    )
+
+    private fun assertBothShares(text: String) {
+        assertTrue("template save lost:\n$text", text.contains("* Bookmarked Template share\n"))
+        assertTrue("default share lost:\n$text", text.contains("* Default share\n"))
+        assertTrue("original content lost:\n$text", text.startsWith("* TODO Alpha\nAlpha body.\n* TODO Beta\n"))
+    }
+
+    @Test
+    fun `a default share that arrives during a one-tap template save lands after it`() = runTest {
+        raceWrites(
+            store, "work.org",
+            first = { ShareIntake.saveToTemplate(shareDeps(), bookmarkTemplate, SharedPayload(text = "Template share")) },
+            second = { ShareIntake.consumeShare(shareDeps(), SharedPayload(text = "Default share")) },
+        )
+
+        assertBothShares(disk())
+    }
+
+    @Test
+    fun `a one-tap template save that arrives during a default share lands after it`() = runTest {
+        raceWrites(
+            store, "work.org",
+            first = { ShareIntake.consumeShare(shareDeps(), SharedPayload(text = "Default share")) },
+            second = { ShareIntake.saveToTemplate(shareDeps(), bookmarkTemplate, SharedPayload(text = "Template share")) },
+        )
+
+        assertBothShares(disk())
     }
 
     // ---- Ledger widget mark-done vs Outline edit ---------------------------------

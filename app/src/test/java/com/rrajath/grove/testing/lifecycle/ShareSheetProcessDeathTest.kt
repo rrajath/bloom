@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Parcel
 import androidx.lifecycle.SavedStateHandle
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.ui.capture.ShareSheetState
@@ -33,6 +34,7 @@ class ShareSheetProcessDeathTest {
 
     private val payload = SharedPayload(text = "Article: note", url = "https://example.com/a")
     private val defaultWrites = mutableListOf<SharedPayload>()
+    private val savedEntry = ShareIntake.SavedEntry("bookmarks.org", 3, "Article", "entry-id")
 
     private fun template(id: String, body: String) = CaptureTemplate(
         id = id,
@@ -46,7 +48,7 @@ class ShareSheetProcessDeathTest {
         handle = handle,
         writeScope = this,
         saveToDefault = { defaultWrites += it },
-        saveToTemplate = { _, _ -> },
+        saveToTemplate = { _, _ -> savedEntry },
     )
 
     /** The intent extras the activity starts with: what a SavedStateHandle defaults to. */
@@ -83,11 +85,13 @@ class ShareSheetProcessDeathTest {
     fun `a one-tap save restores its confirmation`() = runTest {
         val handle = SavedStateHandle.createHandle(null, launchExtras())
         viewModel(handle).onTemplateTapped(template("bookmark", "* [[%shared_url][%shared_text]]"))
+        advanceUntilIdle()
 
         val restored = viewModel(processDeath(handle))
 
+        // Where the entry landed survives too, so "Open in Editor" still works.
         assertEquals(
-            ShareSheetUi(payload, ShareSheetState.SavedTemplate("bookmark", "Template bookmark")),
+            ShareSheetUi(payload, ShareSheetState.SavedTemplate("bookmark", "Template bookmark", savedEntry)),
             restored.ui.first(),
         )
     }

@@ -36,6 +36,18 @@ object WritePathRegistry {
             exempt = "deleteDir/moveDir on attachment directories only; they hold no .org files",
         ),
         WriteSite(
+            "capture/CaptureWriter.kt", calls = 2,
+            harness = listOf(
+                "capture: under a heading, first child", "capture: under a heading, last child",
+                "capture: into a heading's body", "capture: top of the file", "capture: bottom of the file",
+                "capture: datetree", "share: one-tap template",
+            ),
+            tests = listOf(
+                "CaptureViewModelIntegrationTest", "ShareIntakeSaveToTemplateTest", "ConcurrentWritersTest",
+                "ExternalWriterTest", "CaptureProcessDeathTest",
+            ),
+        ),
+        WriteSite(
             "capture/RoamNodeSuggest.kt", calls = 3,
             harness = listOf("roam: append to an existing node"),
             tests = listOf("RoamNodeSuggestTest"),
@@ -69,7 +81,7 @@ object WritePathRegistry {
             tests = listOf("AgendaViewModelIntegrationTest"),
         ),
         WriteSite(
-            "ui/capture/CaptureViewModel.kt", calls = 14,
+            "ui/capture/CaptureViewModel.kt", calls = 12,
             harness = listOf(
                 "capture: under a heading, first child", "capture: under a heading, last child",
                 "capture: into a heading's body", "capture: top of the file", "capture: bottom of the file",
