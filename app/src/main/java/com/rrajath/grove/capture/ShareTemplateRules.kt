@@ -1,0 +1,30 @@
+// i18n: capture placeholders are org-capture syntax, never translate
+package com.rrajath.grove.capture
+
+/**
+ * Which capture templates the share sheet offers, and whether tapping one can
+ * save straight away or has to open the Capture Editor. Pure, so the rules are
+ * unit-testable; tokenized by [PlaceholderExpander.tokens] so they can never
+ * disagree with what expansion actually substitutes.
+ */
+object ShareTemplateRules {
+
+    private val SHARED_KEYS = setOf("%shared_url", "%shared_text")
+    private val INPUT_KEYS = setOf(PlaceholderExpander.PROMPT_TOKEN, "%?", "%cursor")
+
+    /** The text a capture expands: a Roam node's new-file template, else the template body. */
+    private fun body(template: CaptureTemplate): String =
+        if (template.kind == TemplateKind.ROAM_NODE) template.newFileTemplate else template.template
+
+    /** True when the template uses `%shared_url` or `%shared_text`, so the share sheet lists it. */
+    fun isShareCapable(template: CaptureTemplate): Boolean =
+        PlaceholderExpander.tokens(body(template)).any { it in SHARED_KEYS }
+
+    /**
+     * True when the template can't be completed without the user: a Roam node
+     * (it needs a title), or a body with a `%^{prompt}`, `%?` or `%cursor`.
+     */
+    fun needsInput(template: CaptureTemplate): Boolean =
+        template.kind == TemplateKind.ROAM_NODE ||
+            PlaceholderExpander.tokens(body(template)).any { it in INPUT_KEYS }
+}

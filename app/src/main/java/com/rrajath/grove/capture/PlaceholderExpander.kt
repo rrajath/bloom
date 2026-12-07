@@ -60,6 +60,35 @@ object PlaceholderExpander {
 
     private val ID_KEYS = setOf("%(id)", "%id")
 
+    /** The token [tokens] reports for any `%^{prompt}` placeholder. */
+    const val PROMPT_TOKEN = "%^{}"
+
+    /**
+     * The placeholders in [template], in order, tokenized exactly like [expand]
+     * (so `%idea` reads as `%id` and text inside a prompt label is not a token).
+     * Every prompt is reported as [PROMPT_TOKEN].
+     */
+    fun tokens(template: String): List<String> {
+        val found = mutableListOf<String>()
+        var i = 0
+        while (i < template.length) {
+            if (template[i] != '%') {
+                i++
+                continue
+            }
+            val promptMatch = PROMPT.matchAt(template, i)
+            if (promptMatch != null) {
+                found += PROMPT_TOKEN
+                i += promptMatch.value.length
+                continue
+            }
+            val key = SIMPLE_KEYS.firstOrNull { template.startsWith(it, i) }
+            if (key != null) found += key
+            i += key?.length ?: 1
+        }
+        return found
+    }
+
     /** Prompts the UI must collect (in order, deduplicated) before expanding. */
     fun prompts(template: String): List<String> =
         PROMPT.findAll(template).map { it.groupValues[1] }.distinct().toList()
