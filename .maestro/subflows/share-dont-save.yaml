@@ -1,0 +1,13 @@
+# Share sheet is open: tap Don't Save (writes nothing).
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      id: "share_dont_save"
+    timeout: 15000
+- tapOn:
+    id: "share_dont_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "share_sheet"
+    timeout: 10000

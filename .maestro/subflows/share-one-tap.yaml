@@ -1,0 +1,19 @@
+# Share sheet is open: tap the one-tap template, see the confirmation, tap Done.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      id: "share_template_maestro-share-one-tap"
+    timeout: 15000
+- tapOn:
+    id: "share_template_maestro-share-one-tap"
+- extendedWaitUntil:
+    visible:
+      id: "share_saved"
+    timeout: 10000
+- tapOn:
+    id: "share_done"
+- extendedWaitUntil:
+    notVisible:
+      id: "share_sheet"
+    timeout: 10000

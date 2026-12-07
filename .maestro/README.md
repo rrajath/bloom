@@ -21,7 +21,7 @@ flows verified against a Pixel_9a AVD (API 35, AOSP keyboard) on 2026-09-07.
 | `flows/13-clocking.yaml` | Clock in from the metadata sheet, switch clocks from an Agenda swipe (after binding Swipe left to Clock In / Out), clock out from the drawer's clock card. Unverified on-device |
 | `flows/attachments/01-dir-inheritance.yaml` | A child heading's image resolves through its parent's `:DIR:`, the attach sheet names the parent as the folder's source, and changing the parent's `:DIR:` moves the child's file too. Seeded by `grove_test_seed_set: attachments` (`debug/DebugTestAttachments`, which generates the image); `grove_test_cleanup` wipes the vault afterwards |
 | `scripts/ignore-list-settings.sh` | Settings § Notebooks' "Ignore list" row: the `.orgzlyignore` one-shot import (no file / empty file / imported with dedup) plus adding a pattern by hand and confirming it takes effect — see below |
-| `scripts/14-share-intake.sh` | M6: send an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, assert the shared text lands in `inbox.org` and appears in Outline after relaunch |
+| `scripts/14-share-intake.sh` | M6: share over the browser and drive the share sheet: swipe down saves to `inbox.org`, Don't Save writes nothing, a one-tap template saves to its file, an editor template's Save writes its file and returns to the browser; then the swiped share appears in Outline |
 | `scripts/15-external-file-change.sh` | M6: open a note in Edit mode, push an external change to `reading-list.org` with `adb push`, save to trigger `stale_file_banner`, tap Reload, assert the external edit is loaded |
 | `scripts/16-reminder-clock-in.sh` | M6: push a timed TODO for the next minute (device clock), sync to arm `AlarmManager`, wait for `ReminderAlarmReceiver`, tap "Clock in" in the notification shade, assert `CLOCK:` on disk and `drawer_clock_card` in Bloom |
 
@@ -139,7 +139,7 @@ Known fragile points, same spirit as flows 07-12's caveats:
 
 Three shell-driven Maestro journeys cover device-only seams that no lower layer can exercise (each uses `testTag` selectors rather than English copy so translations don't break them, and shares `scripts/lib-emulator.sh`, which refuses physical devices):
 
-- **`scripts/14-share-intake.sh`**: sends an `ACTION_SEND` intent to `ShareReceiverActivity` while Bloom is backgrounded, then relaunches and verifies the shared text landed in `inbox.org` and shows in Outline.
+- **`scripts/14-share-intake.sh`**: opens a page in the browser and sends `ACTION_SEND` intents to `ShareReceiverActivity`, driving the sheet over the browser four ways: swipe down (saved to `inbox.org`), Don't Save (nothing written), a one-tap template (saved to its file), and an editor template (Save writes its file and focus returns to the browser). Writes are asserted on the files on disk. Launching with `grove_test_seed_share_templates` seeds the two fixture templates (`DebugTestVault.ShareTemplates`).
 - **`scripts/15-external-file-change.sh`**: opens a note in Edit mode (`read_edit_toggle` / `edit_note_field`), pushes an external edit to `reading-list.org` via `adb push`, taps Save (`edit_note_save`) to trigger `stale_file_banner`, taps Reload (`stale_file_reload`), and asserts the external edit is loaded.
 - **`scripts/16-reminder-clock-in.sh`**: pushes a timed TODO for the next device-clock minute, triggers sync to arm `AlarmManager`, waits for `ReminderAlarmReceiver`, taps "Clock in" in the notification shade, and asserts both `CLOCK:` on disk and `drawer_clock_card` in Bloom.
 

@@ -1,0 +1,15 @@
+# Fresh launch with the seeded debug vault plus the share-sheet fixture
+# templates (DebugTestVault.ShareTemplates: one one-tap, one editor template).
+# Lands on the Notebooks screen.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- launchApp:
+    clearState: true
+    arguments:
+      grove_test_direct_vault: true
+      grove_test_seed: true
+      grove_test_seed_share_templates: true
+- extendedWaitUntil:
+    visible:
+      id: "notebooks_capture"
+    timeout: 15000

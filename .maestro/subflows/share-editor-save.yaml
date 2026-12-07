@@ -1,0 +1,23 @@
+# Share sheet is open: tap the template that needs input, which opens the
+# Capture Editor in the share activity; type into it and save.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      id: "share_template_maestro-share-editor"
+    timeout: 15000
+- tapOn:
+    id: "share_template_maestro-share-editor"
+- extendedWaitUntil:
+    visible:
+      id: "capture_body_field"
+    timeout: 10000
+- tapOn:
+    id: "capture_body_field"
+- inputText: "Typed in the editor"
+- tapOn:
+    id: "capture_save"
+- extendedWaitUntil:
+    notVisible:
+      id: "capture_body_field"
+    timeout: 10000

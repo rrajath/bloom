@@ -4,12 +4,16 @@ package com.rrajath.grove.debug
 import android.content.Context
 import android.content.Intent
 import com.rrajath.grove.BuildConfig
+import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.vault.TestVaultHook
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 
 /**
  * Test-only activation of the directory-vault hook, driven by extras on
@@ -58,6 +62,36 @@ object DebugTestVault {
      */
     const val EXTRA_CLOCK = "grove_test_clock"
 
+    /**
+     * Boolean extra: upsert [ShareTemplates] (one share template that saves in
+     * one tap, one that opens the Capture Editor) for the share-sheet journey.
+     */
+    const val EXTRA_SEED_SHARE_TEMPLATES = "grove_test_seed_share_templates"
+
+    /** Fixture templates for `.maestro/scripts/14-share-intake.sh`; ids are what the journey taps. */
+    object ShareTemplates {
+        const val ONE_TAP_ID = "maestro-share-one-tap"
+        const val EDITOR_ID = "maestro-share-editor"
+        const val TARGET_FILE = "reading-list.org"
+
+        val all = listOf(
+            CaptureTemplate(
+                id = ONE_TAP_ID,
+                name = "Read Later",
+                targetFile = TARGET_FILE,
+                location = TargetLocation.BottomOfFile,
+                template = "* %shared_text",
+            ),
+            CaptureTemplate(
+                id = EDITOR_ID,
+                name = "Literature",
+                targetFile = TARGET_FILE,
+                location = TargetLocation.BottomOfFile,
+                template = "* %shared_text\n%?",
+            ),
+        )
+    }
+
     private const val LARGE_OUTLINE_HEADINGS = 500
 
     /** Body lines under the clocked heading, so Read mode has something to scroll. */
@@ -101,7 +135,14 @@ object DebugTestVault {
             intent.getStringExtra(EXTRA_SEED_SET) == DebugTestAttachments.SET_NAME -> DebugTestAttachments.seedVault(root)
             intent.getBooleanExtra(EXTRA_SEED, false) -> seed(context, root)
         }
+        if (intent.getBooleanExtra(EXTRA_SEED_SHARE_TEMPLATES, false)) seedShareTemplates(context)
         TestVaultHook.useDirectory(root)
+    }
+
+    /** Upsert [ShareTemplates]; blocking so the templates exist before the journey shares. */
+    private fun seedShareTemplates(context: Context) {
+        val repo = (context.applicationContext as GroveApplication).templatesRepository
+        runBlocking { ShareTemplates.all.forEach { repo.upsert(it) } }
     }
 
     /** Wipe [root] and rewrite it from the debug/benchmark APK's bundled `.org` fixtures. */

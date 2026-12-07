@@ -19,7 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -119,7 +122,7 @@ class ShareReceiverActivity : ComponentActivity() {
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
     @Composable
     private fun ShareFlow(app: GroveApplication, settings: GroveSettings) {
         val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -147,7 +150,8 @@ class ShareReceiverActivity : ComponentActivity() {
 
         when (val state = ui.state) {
             is ShareSheetState.InEditor -> key(viewModel.generation) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.grove.bg)) {
+                // Expose testTags as resource-ids (as MainActivity does) so Maestro can drive the editor here.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.grove.bg).semantics { testTagsAsResourceId = true }) {
                     CaptureEditorScreen(
                         templateId = state.templateId,
                         onClose = ::finish,

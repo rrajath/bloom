@@ -1,0 +1,15 @@
+# Share sheet is open over another app: swipe it down (leave = save to default).
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- extendedWaitUntil:
+    visible:
+      id: "share_template_maestro-share-one-tap"
+    timeout: 15000
+- swipe:
+    start: 50%, 45%
+    end: 50%, 98%
+    duration: 300
+- extendedWaitUntil:
+    notVisible:
+      id: "share_sheet"
+    timeout: 10000
