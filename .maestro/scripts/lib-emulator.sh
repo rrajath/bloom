@@ -8,7 +8,9 @@
 
 die() { echo "error: $*" >&2; exit 1; }
 
-PKG="com.rrajath.grove.debug"
+# MAESTRO_PKG=com.rrajath.grove.perf runs a journey against the minified
+# Performance build that scripts/release-smoke.sh installs (it keeps the test hooks).
+PKG="${MAESTRO_PKG:-com.rrajath.grove.debug}"
 VAULT="/storage/emulated/0/Android/data/$PKG/files/testvault"
 
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
@@ -48,5 +50,5 @@ run_maestro() {
     mkdir -p "$MAESTRO_OUT_DIR/$name"
     extra+=(--debug-output "$MAESTRO_OUT_DIR/$name" --flatten-debug-output)
   fi
-  maestro --device "$SERIAL" test "${extra[@]}" "$flow"
+  maestro --device "$SERIAL" test -e APP_ID="$PKG" "${extra[@]}" "$flow"
 }
