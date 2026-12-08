@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +18,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
@@ -73,6 +74,9 @@ internal fun pillColors(entry: CalendarEntry, c: GroveColors): PillColors = when
     else -> PillColors(c.violet, c.violetSoft, c.violet)
 }
 
+/** Whether [pillTime] gives [entry] a time line, without formatting it. */
+internal fun hasPillTime(entry: CalendarEntry): Boolean = entry.start != null || entry.allDayLabel != AllDayLabel.None
+
 /**
  * The time a pill shows under its title: `9:00–10:30`, a bare start, or a
  * multi-day range's start (first day) or end (last day). Null when untimed.
@@ -93,15 +97,25 @@ internal fun pillTime(entry: CalendarEntry, is24Hour: Boolean): String? {
 /** What TalkBack reads for one entry: its kind and title, then its time, done state and repeat mark. */
 @Composable
 internal fun calendarEntryDescription(entry: CalendarEntry, time: String?): String {
-    val title = remember(entry.title) { orgInlinePlainText(entry.title) }
+    val res = LocalResources.current
+    return remember(entry, time, res) { calendarEntryDescription(res, entry, time) }
+}
+
+/**
+ * [calendarEntryDescription] outside composition, for a description built
+ * lazily inside a `semantics` block: a Month page has hundreds of entries, and
+ * building every one's text on each composition stalled page turns.
+ */
+internal fun calendarEntryDescription(res: Resources, entry: CalendarEntry, time: String?): String {
+    val title = orgInlinePlainText(entry.title)
     var text = when (entry.kind) {
-        CalendarKind.SCHEDULED -> stringResource(R.string.agenda_calendar_entry_scheduled, title)
-        CalendarKind.DEADLINE -> stringResource(R.string.agenda_calendar_entry_deadline, title)
-        CalendarKind.ACTIVE -> stringResource(R.string.agenda_calendar_entry_active, title)
+        CalendarKind.SCHEDULED -> res.getString(R.string.agenda_calendar_entry_scheduled, title)
+        CalendarKind.DEADLINE -> res.getString(R.string.agenda_calendar_entry_deadline, title)
+        CalendarKind.ACTIVE -> res.getString(R.string.agenda_calendar_entry_active, title)
     }
-    if (time != null) text = stringResource(R.string.agenda_calendar_entry_with_time, text, time)
-    if (entry.isDone) text = stringResource(R.string.agenda_calendar_entry_done, text)
-    if (entry.isRepeat) text = stringResource(R.string.agenda_calendar_entry_repeat, text)
+    if (time != null) text = res.getString(R.string.agenda_calendar_entry_with_time, text, time)
+    if (entry.isDone) text = res.getString(R.string.agenda_calendar_entry_done, text)
+    if (entry.isRepeat) text = res.getString(R.string.agenda_calendar_entry_repeat, text)
     return text
 }
 

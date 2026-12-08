@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -79,13 +80,21 @@ internal object CalendarGridMetrics {
  * ([moreHeight] plus a gap) whenever some are left out. Zero means not even
  * one pill fits next to that line; the cell then shows its entry count.
  */
-internal fun fitCount(heights: List<Float>, available: Float, gap: Float, moreHeight: Float): Int {
+internal fun fitCount(heights: List<Float>, available: Float, gap: Float, moreHeight: Float): Int =
+    fitCount(heights.size, available, gap, moreHeight) { heights[it] }
+
+/**
+ * [fitCount] over [count] pills whose heights are asked for in order and only
+ * until the cell is full: a busy day can hold dozens of entries, but only the
+ * first few can ever fit, so the rest are never measured.
+ */
+internal inline fun fitCount(count: Int, available: Float, gap: Float, moreHeight: Float, height: (Int) -> Float): Int {
     var used = 0f
     var best = 0
-    for (n in 1..heights.size) {
-        used += heights[n - 1] + if (n > 1) gap else 0f
+    for (n in 1..count) {
+        used += height(n - 1) + if (n > 1) gap else 0f
         if (used > available) break
-        val needed = if (n == heights.size) used else used + gap + moreHeight
+        val needed = if (n == count) used else used + gap + moreHeight
         if (needed <= available) best = n
     }
     return best
@@ -205,8 +214,7 @@ private fun DayCell(
 ) {
     val c = MaterialTheme.grove
     val density = LocalDensity.current
-    val times = remember(entries, is24Hour) { entries.map { pillTime(it, is24Hour) } }
-    val shown = remember(entries, times, cellHeight, cellWidth, lines, maxLines, showTime) {
+    val shown = remember(entries, cellHeight, cellWidth, lines, maxLines, showTime) {
         with(density) {
             val m = CalendarGridMetrics
             val available = cellHeight.toPx() - m.CELL_PADDING_TOP.toPx() - m.CELL_PADDING_BOTTOM.toPx() -
@@ -215,25 +223,20 @@ private fun DayCell(
                 cellWidth - m.CELL_PADDING_HORIZONTAL * 2 - CalendarPillMetrics.DEADLINE_RAIL -
                     CalendarPillMetrics.PADDING_HORIZONTAL * 2
                 ).roundToPx()
-            val heights = entries.mapIndexed { i, e ->
+            fitCount(entries.size, available, m.PILL_GAP.toPx(), lines.more) { i ->
+                val e = entries[i]
                 val titleLines = lines.titleLines(orgInlinePlainText(e.title), textWidth, maxLines)
-                lines.pill(titleLines, showTime && times[i] != null)
+                lines.pill(titleLines, showTime && hasPillTime(e))
             }
-            fitCount(heights, available, m.PILL_GAP.toPx(), lines.more)
         }
     }
     val countOnly = shown == 0 && entries.isNotEmpty()
 
     val dateText = remember(day) { LocalDates.format(day, "yMMMMEEEEd", "EEEE, MMMM d, yyyy") }
     val dateDescription = if (isToday) stringResource(R.string.agenda_calendar_cell_today, dateText) else dateText
-    val entryDescriptions = entries.mapIndexed { i, e -> calendarEntryDescription(e, times[i]) }
-    val description = buildList {
-        add(
-            if (entries.isEmpty()) dateDescription
-            else pluralStringResource(R.plurals.agenda_calendar_cell_items, entries.size, dateDescription, entries.size),
-        )
-        addAll(entryDescriptions)
-    }.joinToString(", ") // i18n: list separator between already-localized parts.
+    val header = if (entries.isEmpty()) dateDescription
+    else pluralStringResource(R.plurals.agenda_calendar_cell_items, entries.size, dateDescription, entries.size)
+    val res = LocalResources.current
 
     Column(
         modifier
@@ -243,7 +246,12 @@ private fun DayCell(
             .clickable(role = Role.Button) { onOpenDay(day) }
             .semantics {
                 testTag = "calendar_cell_$day"
-                contentDescription = description
+                // Built here, not in composition: semantics only run when accessibility (or a
+                // test) asks, and a busy Month page has hundreds of entries to describe.
+                contentDescription = buildList {
+                    add(header)
+                    entries.forEach { e -> add(calendarEntryDescription(res, e, pillTime(e, is24Hour))) }
+                }.joinToString(", ") // i18n: list separator between already-localized parts.
             }
             .clipToBounds()
             .padding(
@@ -292,8 +300,12 @@ private fun DayCell(
                 Modifier.wrapContentHeight(Alignment.Top, unbounded = true),
                 verticalArrangement = Arrangement.spacedBy(CalendarGridMetrics.PILL_GAP),
             ) {
+                // Only the shown pills' times are formatted; TalkBack's are built in semantics.
+                val times = remember(entries, shown, showTime, is24Hour) {
+                    List(shown) { if (showTime) pillTime(entries[it], is24Hour) else null }
+                }
                 for (i in 0 until shown) {
-                    CalendarPill(entries[i], times[i].takeIf { showTime }, maxLines, describe = false)
+                    CalendarPill(entries[i], times[i], maxLines, describe = false)
                 }
                 if (shown < entries.size) {
                     Text(
