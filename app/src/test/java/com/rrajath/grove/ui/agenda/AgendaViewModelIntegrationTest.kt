@@ -162,6 +162,35 @@ class AgendaViewModelIntegrationTest {
     }
 
     @Test
+    fun `todayCount stays Today's count across a tab switch with the calendar's done setting on`() = runTest {
+        store.write("today.org", """
+            * TODO Water the plants
+            SCHEDULED: ${orgDate(today)}
+            * DONE Feed the cat
+            SCHEDULED: ${orgDate(today)}
+        """.trimIndent() + "\n")
+        TestVaultSeeder.index(db, store)
+        settingsRepository.setAgendaCalendarShowDone(true)
+        settingsRepository.settings.first { it.agendaCalendarShowDone }
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        val onToday = vm.state.value.todayCount
+
+        vm.setTab(AgendaTab.CALENDAR)
+        advanceUntilIdle()
+        assertEquals(AgendaTab.CALENDAR, vm.state.value.tab)
+        assertEquals("the calendar's done setting must not leak into the header", onToday, vm.state.value.todayCount)
+        // The Calendar tab skips the list work entirely.
+        assertTrue(vm.state.value.groups.isEmpty())
+        assertTrue(vm.state.value.overdue.isEmpty())
+
+        vm.setTab(AgendaTab.UPCOMING)
+        advanceUntilIdle()
+        assertEquals(onToday, vm.state.value.todayCount)
+    }
+
+    @Test
     fun `markDone writes a done keyword to the file and requests a sync`() = runTest {
         TestVaultSeeder.index(db, store)
         advanceUntilIdle()

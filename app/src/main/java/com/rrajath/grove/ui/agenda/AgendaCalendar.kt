@@ -42,7 +42,6 @@ import com.rrajath.grove.settings.AgendaCalendarView
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarRange
-import com.rrajath.grove.ui.components.systemFirstDayOfWeek
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -60,17 +59,17 @@ private val CLOCK = DateTimeFormatter.ofPattern("H:mm")
 
 @Composable
 internal fun AgendaCalendar(
-    state: AgendaUiState,
+    state: CalendarUiState,
     onCalendar: (LocalDate, AgendaCalendarView) -> Unit,
     onOpenNote: (NoteRef) -> Unit,
 ) {
     val c = MaterialTheme.grove
-    val today = LocalDate.now()
+    val today = state.today
     val anchor = state.anchor
-    val view = state.calendarView
+    val view = state.view
     val locale = orgLocale()
-    val firstDay = remember(state.weekStart, locale) { CalendarRange.firstDay(state.weekStart, systemFirstDayOfWeek()) }
-    val range = remember(anchor, view, firstDay) { CalendarRange(view, anchor, firstDay) }
+    val range = state.range
+    val firstDay = range.firstDay
     val weeks = range.weeks
     val title = if (view == AgendaCalendarView.MONTH) {
         remember(anchor) { LocalDates.format(YearMonth.from(anchor), "yMMMM", "MMMM yyyy") }
@@ -118,8 +117,8 @@ internal fun AgendaCalendar(
                         week.forEach { day ->
                             val cell = Modifier.weight(1f).fillMaxHeight()
                             DayCell(
-                                day, state.calendar[day] ?: persistentListOf(), day == today, range.isInRange(day), available, expanded,
-                                state.calendarShowTimes, cell, onOpenNote,
+                                day, state.entries[day] ?: persistentListOf(), day == today, range.isInRange(day), available, expanded,
+                                true, cell, onOpenNote,
                             )
                         }
                     }

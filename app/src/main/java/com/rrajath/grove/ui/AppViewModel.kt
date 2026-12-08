@@ -26,6 +26,7 @@ import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.reminders.ExactAlarmPrompt
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.search.SearchRepository
+import com.rrajath.grove.settings.AgendaCalendarWeekColumns
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.ClockCardPlacement
 import com.rrajath.grove.settings.FontSizePreference
@@ -819,8 +820,8 @@ class AppViewModel(
     fun setUiDateLocale(locale: DateLocalePreference) =
         viewModelScope.launch { settingsRepository.setUiDateLocale(locale) }
 
-    fun setAgendaCalendarShowTimes(show: Boolean) =
-        viewModelScope.launch { settingsRepository.setAgendaCalendarShowTimes(show) }
+    fun setAgendaCalendarWeekColumns(columns: AgendaCalendarWeekColumns) =
+        viewModelScope.launch { settingsRepository.setAgendaCalendarWeekColumns(columns) }
 
     fun setAgendaCalendarShowDone(show: Boolean) =
         viewModelScope.launch { settingsRepository.setAgendaCalendarShowDone(show) }

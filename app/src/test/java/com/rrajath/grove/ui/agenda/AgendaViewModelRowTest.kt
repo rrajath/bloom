@@ -340,4 +340,47 @@ class AgendaViewModelRowTest {
 
         assertEquals(listOf("⚑ Jun 8 · 3d late"), row.meta.map { it.text.english() })
     }
+
+    // --- clock format (12h / 24h) ---
+
+    private fun <T> inEnglish(block: () -> T): T {
+        val previous = com.rrajath.grove.org.DateLocales.uiOverride
+        com.rrajath.grove.org.DateLocales.uiOverride = java.util.Locale.US
+        return try {
+            block()
+        } finally {
+            com.rrajath.grove.org.DateLocales.uiOverride = previous
+        }
+    }
+
+    private fun timeChip(row: AgendaRow): String =
+        row.meta.single { it.tone == AgendaMetaTone.NORMAL && it.icon == AgendaMetaIcon.NONE }.text.english()
+
+    @Test
+    fun `a timed scheduled row follows the device clock format`() = inEnglish {
+        val m = plain(scheduled = "<2025-06-11 Wed 14:05-15:30>")
+        assertEquals("14:05–15:30", timeChip(AgendaViewModel.row(m, today, showDate = false, p = GroveSettings(), is24Hour = true)))
+        assertEquals("2:05 PM–3:30 PM", timeChip(AgendaViewModel.row(m, today, showDate = false, p = GroveSettings(), is24Hour = false)))
+    }
+
+    @Test
+    fun `an event row's time range follows the device clock format`() = inEnglish {
+        val ts = OrgTimestamp.parse("<2025-06-11 Wed 09:00-10:30>")!!
+        val m = note("Standup", emptyList(), emptyList(), keyword = null)
+        val twelve = AgendaViewModel.row(m, today, showDate = false, p = GroveSettings(), activeTs = ts, eventDay = today, is24Hour = false)
+        val twentyFour = AgendaViewModel.row(m, today, showDate = false, p = GroveSettings(), activeTs = ts, eventDay = today, is24Hour = true)
+        assertEquals("9:00 AM–10:30 AM", timeChip(twelve))
+        assertEquals("09:00–10:30", timeChip(twentyFour))
+    }
+
+    @Test
+    fun `a repeat preview row's time follows the device clock format`() = inEnglish {
+        val ts = OrgTimestamp.parse("<2025-06-18 Wed 18:00 +1w>")!!
+        val m = plain(scheduled = "<2025-06-11 Wed 18:00 +1w>")
+        val row = AgendaViewModel.row(
+            m, today, showDate = false, p = GroveSettings(),
+            placement = RowPlacement.Repeat(PlanningKind.SCHEDULED, ts), is24Hour = false,
+        )
+        assertEquals("6:00 PM", timeChip(row))
+    }
 }

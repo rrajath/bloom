@@ -243,6 +243,14 @@ object SettingSpecs {
     val AgendaWeekStart = s(
         "agenda.weekStart", SettingsPageId.AGENDA, R.string.settings_agenda_week_start, R.string.settings_agenda_week_start_hint, CHOICE,
     )
+    val AgendaCalendarWeekColumns = s(
+        "agenda.calendarWeekColumns", SettingsPageId.AGENDA,
+        R.string.settings_agenda_calendar_week_columns, R.string.settings_agenda_calendar_week_columns_hint, CHOICE,
+    )
+    val AgendaCalendarShowDone = s(
+        "agenda.calendarShowDone", SettingsPageId.AGENDA,
+        R.string.settings_agenda_calendar_show_done, R.string.settings_agenda_calendar_show_done_hint, TOGGLE,
+    )
 
     // Clocking
     val ClockingInState = s(
@@ -409,7 +417,7 @@ object SettingSpecs {
         NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
-        AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart,
+        AgendaSwipeLeft, AgendaSwipeRight, AgendaDeadlineWarning, AgendaWeekStart, AgendaCalendarWeekColumns, AgendaCalendarShowDone,
         ClockingInState, ClockingOutState, ClockingOutWhenDone, ClockingDiscardZero, ClockingNotification,
         ClockingLiveUpdates, ClockingCardPlacement,
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,

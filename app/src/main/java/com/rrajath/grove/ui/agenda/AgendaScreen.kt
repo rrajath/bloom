@@ -146,6 +146,7 @@ fun AgendaScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snack by viewModel.snack.collectAsStateWithLifecycle()
     val clockStarts by viewModel.clockStarts.collectAsStateWithLifecycle()
+    DateTicker(viewModel::onClockChanged)
     // One scroll position per tab: sharing a single state carried Today's
     // offset over to Upcoming. Picked by state.tab, which flips in the same
     // emission as the list contents, so a tab never renders with the other's offset.
@@ -224,8 +225,11 @@ fun AgendaScreen(
                         )
                     },
             ) {
-                if (state.tab == AgendaTab.CALENDAR) AgendaCalendar(state, viewModel::setCalendar, onOpenNote)
-                else AgendaList(
+                if (state.tab == AgendaTab.CALENDAR) {
+                    // Collected only on this tab: the calendar is never projected while Today or Upcoming shows.
+                    val calendar by viewModel.calendarState.collectAsStateWithLifecycle()
+                    calendar?.let { AgendaCalendar(it, viewModel::setCalendar, onOpenNote) }
+                } else AgendaList(
                     listState = listState,
                     state = state,
                     onOpenNote = onOpenNote,
@@ -248,8 +252,9 @@ fun AgendaScreen(
                         info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 5
                     }
                 }
-                LaunchedEffect(nearBottom, state.groups.size) {
-                    if (nearBottom) viewModel.loadMoreDays()
+                // Only Upcoming pages out: Today has no window, and the Calendar has no list.
+                LaunchedEffect(nearBottom, state.groups.size, state.tab) {
+                    if (nearBottom && state.tab == AgendaTab.UPCOMING) viewModel.loadMoreDays()
                 }
 
                 GroveUndoSnackbar(

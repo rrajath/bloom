@@ -79,7 +79,6 @@ private data class CalendarPrefs(
     val transparency: Float,
     val fontSize: FontSizePreference,
     val weekStart: WeekStart,
-    val showTimes: Boolean,
     val showDone: Boolean,
 ) {
     constructor(s: GroveSettings) : this(
@@ -87,7 +86,6 @@ private data class CalendarPrefs(
         s.agendaWidgetTransparency,
         s.agendaWidgetFontSize,
         s.weekStart,
-        s.agendaCalendarShowTimes,
         s.agendaCalendarShowDone,
     )
 }
@@ -171,7 +169,7 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
                                 val cell = GlanceModifier.defaultWeight().fillMaxHeight()
                                 DayColumn(
                                     cell, context, colors, scale, day, day == today, range.isInRange(day), rows[day].orEmpty(),
-                                    available, expanded, settings.agendaCalendarShowTimes,
+                                    available, expanded, true,
                                 )
                             }
                         }

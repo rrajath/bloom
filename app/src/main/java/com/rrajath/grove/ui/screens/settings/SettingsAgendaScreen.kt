@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.org.uiDateLocale
+import com.rrajath.grove.settings.AgendaCalendarWeekColumns
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.WeekStart
@@ -45,7 +46,7 @@ fun SettingsAgendaScreen(
     onSetAgendaSwipeRightAction: (AgendaSwipeAction) -> Unit,
     onSetAgendaDeadlineWarningDays: (Int) -> Unit,
     onSetWeekStart: (WeekStart) -> Unit,
-    onSetAgendaCalendarShowTimes: (Boolean) -> Unit,
+    onSetAgendaCalendarWeekColumns: (AgendaCalendarWeekColumns) -> Unit,
     onSetAgendaCalendarShowDone: (Boolean) -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -144,16 +145,30 @@ fun SettingsAgendaScreen(
                 )
             }
             RowDivider()
-            ToggleRow(
-                label = stringResource(R.string.settings_agenda_calendar_show_times),
-                description = stringResource(R.string.settings_agenda_calendar_show_times_hint),
-                checked = settings.agendaCalendarShowTimes,
-                onToggle = onSetAgendaCalendarShowTimes,
-            )
+            Column(
+                Modifier.settingAnchor(SettingSpecs.AgendaCalendarWeekColumns).padding(horizontal = 15.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    SettingSpecs.AgendaCalendarWeekColumns.labelText(),
+                    fontFamily = PlexSans, fontWeight = FontWeight.Medium,
+                    fontSize = 14.5.sp, color = c.ink,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+                Text(
+                    SettingSpecs.AgendaCalendarWeekColumns.descriptionText().orEmpty(),
+                    fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+                DropdownPicker(
+                    options = AgendaCalendarWeekColumns.entries.map { stringResource(it.labelRes) },
+                    selectedIndex = AgendaCalendarWeekColumns.entries.indexOf(settings.agendaCalendarWeekColumns),
+                    onSelect = { onSetAgendaCalendarWeekColumns(AgendaCalendarWeekColumns.entries[it]) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             RowDivider()
             ToggleRow(
-                label = stringResource(R.string.settings_agenda_calendar_show_done),
-                description = stringResource(R.string.settings_agenda_calendar_show_done_hint),
+                spec = SettingSpecs.AgendaCalendarShowDone,
                 checked = settings.agendaCalendarShowDone,
                 onToggle = onSetAgendaCalendarShowDone,
             )

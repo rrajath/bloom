@@ -167,7 +167,8 @@ data class SettingsExport(
     val agendaShowTags: Boolean = true,
     val agendaShowFile: Boolean = false,
     val agendaShowTimestamps: Boolean = false,
-    val agendaCalendarShowTimes: Boolean = true,
+    val agendaCalendarView: String = AgendaCalendarView.MONTH.storageKey,
+    val agendaCalendarWeekColumns: String = AgendaCalendarWeekColumns.FIVE.storageKey,
     val agendaCalendarShowDone: Boolean = false,
     val agendaDeadlineWarningDays: Int = GroveSettings.DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
     val weekStart: String = WeekStart.SYSTEM.storageKey,
@@ -276,7 +277,8 @@ data class SettingsExport(
         agendaShowTags = agendaShowTags,
         agendaShowFile = agendaShowFile,
         agendaShowTimestamps = agendaShowTimestamps,
-        agendaCalendarShowTimes = agendaCalendarShowTimes,
+        agendaCalendarView = AgendaCalendarView.fromStorage(agendaCalendarView),
+        agendaCalendarWeekColumns = AgendaCalendarWeekColumns.fromStorage(agendaCalendarWeekColumns),
         agendaCalendarShowDone = agendaCalendarShowDone,
         agendaDeadlineWarningDays = agendaDeadlineWarningDays.coerceIn(0, GroveSettings.MAX_AGENDA_DEADLINE_WARNING_DAYS),
         weekStart = WeekStart.fromStorage(weekStart),
@@ -368,7 +370,10 @@ data class SettingsExport(
         // A v20 export's showClockOnNotebooks imports as both (true) or sidebar (false).
         // v22: added orgDateLocale (Settings § Notes) and uiDateLocale (Settings § Look and Feel).
         // Additive: older exports omit them and import as System default (phone's locale).
-        const val CURRENT_VERSION = 22
+        // v23: added the Agenda Calendar tab fields (agendaCalendarView/agendaCalendarWeekColumns/
+        // agendaCalendarShowDone). Additive: older exports omit them and import as Month,
+        // 5 columns and done hidden; an unknown enum value also imports as its default.
+        const val CURRENT_VERSION = 23
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -427,7 +432,8 @@ data class SettingsExport(
             agendaShowTags = s.agendaShowTags,
             agendaShowFile = s.agendaShowFile,
             agendaShowTimestamps = s.agendaShowTimestamps,
-            agendaCalendarShowTimes = s.agendaCalendarShowTimes,
+            agendaCalendarView = s.agendaCalendarView.storageKey,
+            agendaCalendarWeekColumns = s.agendaCalendarWeekColumns.storageKey,
             agendaCalendarShowDone = s.agendaCalendarShowDone,
             agendaDeadlineWarningDays = s.agendaDeadlineWarningDays,
             weekStart = s.weekStart.storageKey,

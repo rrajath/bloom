@@ -178,4 +178,21 @@ class PreferencesTest {
             assertEquals(dow, WeekStart.weekdays(first)[WeekStart.leadingBlanks(dow, first)])
         }
     }
+
+    @Test
+    fun `calendar defaults are Month, five week columns and done hidden`() {
+        val s = GroveSettings()
+        assertEquals(AgendaCalendarView.MONTH, s.agendaCalendarView)
+        assertEquals(AgendaCalendarWeekColumns.FIVE, s.agendaCalendarWeekColumns)
+        assertEquals(false, s.agendaCalendarShowDone)
+    }
+
+    @Test
+    fun `calendar enums round-trip through their storage keys and fall back to the default`() {
+        for (v in AgendaCalendarView.entries) assertEquals(v, AgendaCalendarView.fromStorage(v.storageKey))
+        for (c in AgendaCalendarWeekColumns.entries) assertEquals(c, AgendaCalendarWeekColumns.fromStorage(c.storageKey))
+        assertEquals(AgendaCalendarView.MONTH, AgendaCalendarView.fromStorage(null))
+        assertEquals(AgendaCalendarWeekColumns.FIVE, AgendaCalendarWeekColumns.fromStorage("six"))
+        assertEquals(listOf(5, 7), AgendaCalendarWeekColumns.entries.map { it.count })
+    }
 }

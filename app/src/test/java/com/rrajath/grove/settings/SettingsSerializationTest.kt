@@ -628,4 +628,47 @@ class SettingsSerializationTest {
         assertEquals(DateLocalePreference.SYSTEM, unknown.orgDateLocale)
         assertEquals(DateLocalePreference.SYSTEM, unknown.uiDateLocale)
     }
+
+    @Test
+    fun `the calendar view, week columns and done toggle survive an export then import`() {
+        val custom = GroveSettings(
+            agendaCalendarView = AgendaCalendarView.WEEK,
+            agendaCalendarWeekColumns = AgendaCalendarWeekColumns.SEVEN,
+            agendaCalendarShowDone = true,
+        )
+        val json = SettingsSerialization.export(custom)
+        assertTrue(json.contains("\"version\": 23"))
+        val restored = SettingsSerialization.import(json, GroveSettings())
+        assertEquals(AgendaCalendarView.WEEK, restored.agendaCalendarView)
+        assertEquals(AgendaCalendarWeekColumns.SEVEN, restored.agendaCalendarWeekColumns)
+        assertEquals(true, restored.agendaCalendarShowDone)
+    }
+
+    @Test
+    fun `a v22 backup without the calendar fields imports them at their defaults`() {
+        // A v22 export as 1.16 wrote it: no agendaCalendar* keys at all.
+        val v22 = """{"version": 22, "themeMode": "dark", "agendaShowTags": false, "weekStart": "monday"}"""
+        val base = GroveSettings(
+            agendaCalendarView = AgendaCalendarView.TWO_WEEKS,
+            agendaCalendarWeekColumns = AgendaCalendarWeekColumns.SEVEN,
+            agendaCalendarShowDone = true,
+        )
+        val restored = SettingsSerialization.import(v22, base)
+        assertEquals(AgendaCalendarView.MONTH, restored.agendaCalendarView)
+        assertEquals(AgendaCalendarWeekColumns.FIVE, restored.agendaCalendarWeekColumns)
+        assertEquals(false, restored.agendaCalendarShowDone)
+        // The rest of the backup still applied.
+        assertEquals(false, restored.agendaShowTags)
+        assertEquals(WeekStart.MONDAY, restored.weekStart)
+    }
+
+    @Test
+    fun `unknown calendar enum values import as their defaults`() {
+        val restored = SettingsSerialization.import(
+            """{"agendaCalendarView":"year","agendaCalendarWeekColumns":"nine"}""",
+            GroveSettings(agendaCalendarView = AgendaCalendarView.WEEK),
+        )
+        assertEquals(AgendaCalendarView.MONTH, restored.agendaCalendarView)
+        assertEquals(AgendaCalendarWeekColumns.FIVE, restored.agendaCalendarWeekColumns)
+    }
 }

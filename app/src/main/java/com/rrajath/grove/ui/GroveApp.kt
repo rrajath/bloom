@@ -1152,7 +1152,7 @@ private fun GroveNavigation(
                     onSetAgendaSwipeRightAction = viewModel::setAgendaSwipeRightAction,
                     onSetAgendaDeadlineWarningDays = viewModel::setAgendaDeadlineWarningDays,
                     onSetWeekStart = viewModel::setWeekStart,
-                    onSetAgendaCalendarShowTimes = viewModel::setAgendaCalendarShowTimes,
+                    onSetAgendaCalendarWeekColumns = viewModel::setAgendaCalendarWeekColumns,
                     onSetAgendaCalendarShowDone = viewModel::setAgendaCalendarShowDone,
                 )
             }

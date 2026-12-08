@@ -90,6 +90,21 @@ class SettingsSearchRobolectricTest {
     }
 
     @Test
+    fun columnsFindsTheWeekViewColumnsSettingAndOpensIt() {
+        showHub()
+        search("columns")
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.AgendaCalendarWeekColumns.id}").performClick()
+        assertEquals(SettingSpecs.AgendaCalendarWeekColumns, opened)
+    }
+
+    @Test
+    fun plannedDatesFindsTheCalendarDoneToggle() {
+        showHub()
+        search("planned dates")
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.AgendaCalendarShowDone.id}").assertExists()
+    }
+
+    @Test
     fun noMatchesSaysSo() {
         showHub()
         search("zzqx")

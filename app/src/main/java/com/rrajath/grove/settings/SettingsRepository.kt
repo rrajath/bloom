@@ -301,11 +301,11 @@ data class GroveSettings(
      * alongside whatever DEADLINE indicators a row already always shows.
      */
     val agendaShowTimestamps: Boolean = false,
-    /** Agenda Calendar tab span; remembered from the tab's own view button, not exported. */
+    /** Agenda Calendar tab span, picked with the tab's Week / 2 Weeks / Month control. */
     val agendaCalendarView: AgendaCalendarView = AgendaCalendarView.MONTH,
-    /** Agenda Calendar tab: show each event's start time under its title. */
-    val agendaCalendarShowTimes: Boolean = true,
-    /** Agenda Calendar tab: also list completed tasks, instead of only open ones. */
+    /** Agenda Calendar tab, Week view: 5 columns with a horizontal scroll, or all 7. */
+    val agendaCalendarWeekColumns: AgendaCalendarWeekColumns = AgendaCalendarWeekColumns.FIVE,
+    /** Agenda Calendar tab: also place done headings on their planned dates. */
     val agendaCalendarShowDone: Boolean = false,
     /**
      * How many days before a DEADLINE the Agenda's Today tab starts listing it
@@ -536,7 +536,7 @@ class SettingsRepository(
         val agendaShowFile = booleanPreferencesKey("agenda_show_file")
         val agendaShowTimestamps = booleanPreferencesKey("agenda_show_timestamps")
         val agendaCalendarView = stringPreferencesKey("agenda_calendar_view")
-        val agendaCalendarShowTimes = booleanPreferencesKey("agenda_calendar_show_times")
+        val agendaCalendarWeekColumns = stringPreferencesKey("agenda_calendar_week_columns")
         val agendaCalendarShowDone = booleanPreferencesKey("agenda_calendar_show_done")
         val agendaDeadlineWarningDays = intPreferencesKey("agenda_deadline_warning_days")
         val weekStart = stringPreferencesKey("week_start")
@@ -686,7 +686,7 @@ class SettingsRepository(
             agendaShowFile = prefs[Keys.agendaShowFile] ?: false,
             agendaShowTimestamps = prefs[Keys.agendaShowTimestamps] ?: false,
             agendaCalendarView = AgendaCalendarView.fromStorage(prefs[Keys.agendaCalendarView]),
-            agendaCalendarShowTimes = prefs[Keys.agendaCalendarShowTimes] ?: true,
+            agendaCalendarWeekColumns = AgendaCalendarWeekColumns.fromStorage(prefs[Keys.agendaCalendarWeekColumns]),
             agendaCalendarShowDone = prefs[Keys.agendaCalendarShowDone] ?: false,
             agendaDeadlineWarningDays = prefs[Keys.agendaDeadlineWarningDays]
                 ?: GroveSettings.DEFAULT_AGENDA_DEADLINE_WARNING_DAYS,
@@ -836,7 +836,8 @@ class SettingsRepository(
             p[Keys.agendaShowTags] = s.agendaShowTags
             p[Keys.agendaShowFile] = s.agendaShowFile
             p[Keys.agendaShowTimestamps] = s.agendaShowTimestamps
-            p[Keys.agendaCalendarShowTimes] = s.agendaCalendarShowTimes
+            p[Keys.agendaCalendarView] = s.agendaCalendarView.storageKey
+            p[Keys.agendaCalendarWeekColumns] = s.agendaCalendarWeekColumns.storageKey
             p[Keys.agendaCalendarShowDone] = s.agendaCalendarShowDone
             p[Keys.agendaDeadlineWarningDays] = s.agendaDeadlineWarningDays
             p[Keys.weekStart] = s.weekStart.storageKey
@@ -1242,8 +1243,8 @@ class SettingsRepository(
         editSettings { it[Keys.agendaCalendarView] = view.storageKey }
     }
 
-    suspend fun setAgendaCalendarShowTimes(show: Boolean) {
-        editSettings { it[Keys.agendaCalendarShowTimes] = show }
+    suspend fun setAgendaCalendarWeekColumns(columns: AgendaCalendarWeekColumns) {
+        editSettings { it[Keys.agendaCalendarWeekColumns] = columns.storageKey }
     }
 
     suspend fun setAgendaCalendarShowDone(show: Boolean) {

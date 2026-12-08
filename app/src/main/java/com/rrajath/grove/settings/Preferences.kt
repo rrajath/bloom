@@ -436,6 +436,19 @@ enum class AgendaCalendarView(val storageKey: String, @StringRes val labelRes: I
 }
 
 /**
+ * How many day columns the Calendar tab's Week view fits on screen: 5 with a
+ * horizontal scroll to the rest, or all 7. Windows 600dp and wider always use 7.
+ */
+enum class AgendaCalendarWeekColumns(val storageKey: String, val count: Int, @StringRes val labelRes: Int) {
+    FIVE("five", 5, R.string.settings_agenda_week_columns_five),
+    SEVEN("seven", 7, R.string.settings_agenda_week_columns_seven);
+
+    companion object {
+        fun fromStorage(raw: String?): AgendaCalendarWeekColumns = entries.firstOrNull { it.storageKey == raw } ?: FIVE
+    }
+}
+
+/**
  * Agenda levers § "Show": which TODO states reach the list.
  *
  * The middle chips are the vault's own active (todo-type) keywords rather than

@@ -1,8 +1,14 @@
 package com.rrajath.grove.ui.agenda
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.R
 import com.rrajath.grove.attach.AttachmentFollow
@@ -28,23 +34,18 @@ import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.AgendaCalendarView
-import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
-import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
-import com.rrajath.grove.ui.agenda.calendar.CalendarRange
 import com.rrajath.grove.ui.components.systemFirstDayOfWeek
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsRepository
-import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
 import com.rrajath.grove.ui.vault.OutlineSnack
-import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.relocateHeadline
 import com.rrajath.grove.vault.restoreUnchanged
 import com.rrajath.grove.vault.UndoFile
@@ -63,9 +64,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,7 +79,6 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** Which theme color one meta chip on an agenda row renders in. */
 enum class AgendaMetaTone { NORMAL, MUTED, DANGER, TAG, EVENT }
@@ -169,7 +172,11 @@ val AgendaRow.hasDoneAffordance: Boolean get() = keyword != null || repeaterKind
 @Immutable
 data class AgendaGroup(val key: String, val label: UiText, val count: Int, val rows: ImmutableList<AgendaRow>)
 
-/** The Today/Upcoming/Calendar segmented control. Navigational, so it is not persisted. */
+/**
+ * The Today/Upcoming/Calendar segmented control. Navigational, so it is not a
+ * setting: it lives in the ViewModel's saved state, surviving process death but
+ * not a cold start.
+ */
 enum class AgendaTab { TODAY, UPCOMING, CALENDAR }
 
 data class AgendaUiState(
@@ -192,12 +199,6 @@ data class AgendaUiState(
     val showTimestamps: Boolean = false,
     val swipeLeftAction: AgendaSwipeAction = AgendaSwipeAction.MARK_DONE,
     val swipeRightAction: AgendaSwipeAction = AgendaSwipeAction.SET_SCHEDULED,
-    val anchor: LocalDate = LocalDate.now(),
-    val calendarView: AgendaCalendarView = AgendaCalendarView.MONTH,
-    val weekStart: WeekStart = WeekStart.SYSTEM,
-    val calendarShowTimes: Boolean = true,
-    /** Entries per day of the calendar grid; filled only while the Calendar tab is showing. */
-    val calendar: ImmutableMap<LocalDate, ImmutableList<CalendarEntry>> = persistentMapOf(),
 ) {
     val overdueCount: Int get() = overdue.size
     val isEmpty: Boolean get() = overdue.isEmpty() && groups.isEmpty()
@@ -216,10 +217,6 @@ private data class AgendaPrefs(
     val showTags: Boolean,
     val showFile: Boolean,
     val showTimestamps: Boolean,
-    val calendarView: AgendaCalendarView,
-    val calendarShowTimes: Boolean,
-    val calendarShowDone: Boolean,
-    val weekStart: WeekStart,
     val swipeLeft: AgendaSwipeAction,
     val swipeRight: AgendaSwipeAction,
     val deadlineWarningDays: Int,
@@ -233,10 +230,6 @@ private data class AgendaPrefs(
         s.agendaShowTags,
         s.agendaShowFile,
         s.agendaShowTimestamps,
-        s.agendaCalendarView,
-        s.agendaCalendarShowTimes,
-        s.agendaCalendarShowDone,
-        s.weekStart,
         s.agendaSwipeLeftAction,
         s.agendaSwipeRightAction,
         s.agendaDeadlineWarningDays,
@@ -268,10 +261,60 @@ class AgendaViewModel(
     private val dispatchers: AppDispatchers,
     private val clockService: ClockService,
     private val attachFollow: AttachmentFollow = AttachmentFollow.None,
+    /** Holds the selected tab and the calendar's visible date across process death. */
+    private val handle: SavedStateHandle = SavedStateHandle(),
+    /** The current date; replaced in tests to cross midnight. */
+    private val clock: () -> LocalDate = LocalDate::now,
+    /** The device's 12/24-hour setting, read on each rebuild. */
+    private val is24Hour: () -> Boolean = { true },
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AgendaUiState())
+    // Restored before the first emission, so a process-death return opens on
+    // the tab it left rather than flashing Today first.
+    private val _state = MutableStateFlow(AgendaUiState(tab = savedTab()))
     val state: StateFlow<AgendaUiState> = _state
+
+    /**
+     * The planned-notes index, shared by the list Agenda and the calendar.
+     * Each emission is numbered, so the calendar's cache keys on a counter
+     * instead of comparing thousands of notes.
+     */
+    private var notesEmissions = 0L
+    private val notes = database.indexDao().plannedNotes()
+        .map { rows -> NotesSnapshot(++notesEmissions, rows.map { it.toNoteMeta() }) }
+        .flowOn(dispatchers.default)
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    /** Today's date; moved by [onClockChanged] (midnight, time and timezone changes, resume). */
+    private val today = MutableStateFlow(clock())
+    private var lastIs24Hour = is24Hour()
+
+    private val calendarBuilder = CalendarStateBuilder()
+
+    /** How many calendar ranges were projected rather than served from the cache; for tests. */
+    internal val calendarProjections: Int get() = calendarBuilder.projections
+
+    /** How many calendar states were built, cache hits included; for tests. */
+    internal val calendarBuilds: Int get() = calendarBuilder.builds
+
+    /**
+     * The Calendar tab's state, apart from the list Agenda's: paging never
+     * rebuilds Today/Upcoming, and their levers never rebuild this. Null until
+     * the first notes and settings arrive. Only computed while collected.
+     */
+    val calendarState: StateFlow<CalendarUiState?> = combine(
+        notes,
+        keywordsFlow,
+        settingsRepository.settings.map { CalendarPrefs(it) }.distinctUntilChanged(),
+        handle.getStateFlow<String?>(KEY_ANCHOR, null),
+        today,
+    ) { snapshot, kw, calendarPrefs, savedAnchor, today ->
+        // No saved date means "follow today": a cold start, or a rollover before the user paged.
+        val anchor = savedAnchor?.let(LocalDate::parse) ?: today
+        calendarBuilder.build(snapshot, kw, calendarPrefs, anchor, today, systemFirstDayOfWeek())
+    }
+        .flowOn(dispatchers.default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Each open clock's start, by index key: the running row's ticking badge. */
     val clockStarts: StateFlow<ImmutableMap<NoteKey, LocalDateTime>> = clockService.running
@@ -294,11 +337,14 @@ class AgendaViewModel(
     @Volatile
     private var keywords: OrgKeywords = OrgKeywords.DEFAULT
 
-    // Session-only view state; the levers themselves persist via settings.
-    private var tab = AgendaTab.TODAY
+    // View state; the levers themselves persist via settings. The tab is in
+    // saved state (process death keeps it), the panels are session-only.
+    private val tab: AgendaTab get() = savedTab()
     private var leversOpen = false
     private var overdueOpen = false
-    private var anchor = LocalDate.now()
+
+    private fun savedTab(): AgendaTab =
+        handle.get<String>(KEY_TAB)?.let { name -> AgendaTab.entries.firstOrNull { it.name == name } } ?: AgendaTab.TODAY
 
     @Volatile
     private var loadingMore = false
@@ -326,7 +372,7 @@ class AgendaViewModel(
             combine(
                 settingsRepository.settings.distinctUntilChangedBy { AgendaPrefs(it) },
                 keywordsFlow,
-                database.indexDao().plannedNotes().map { rows -> rows.map { it.toNoteMeta() } },
+                notes.map { it.notes },
             ) { settings, kw, notes -> Triple(settings, kw, notes) }
                 .collect { (settings, kw, notes) ->
                     prefs = settings
@@ -340,13 +386,29 @@ class AgendaViewModel(
     // --- view state ---
 
     fun setTab(next: AgendaTab) {
-        tab = next
+        handle[KEY_TAB] = next.name
         recompute()
     }
 
+    /** Moves the calendar to [anchor] and, when it changed, persists [view]. Neither rebuilds the list Agenda. */
     fun setCalendar(anchor: LocalDate, view: AgendaCalendarView) {
-        this.anchor = anchor
-        if (view != prefs.agendaCalendarView) persist { it.setAgendaCalendarView(view) } else recompute()
+        handle[KEY_ANCHOR] = anchor.toString()
+        // Read the stored view, not [prefs]: the list Agenda's copy skips calendar-only setting changes.
+        persist { if (it.current().agendaCalendarView != view) it.setAgendaCalendarView(view) }
+    }
+
+    /**
+     * The date ticker: called on midnight, time and timezone broadcasts and on
+     * every resume. Moves [today] (the calendar's highlight and repeats follow)
+     * and rebuilds the list when the date or the 12/24-hour setting changed.
+     */
+    fun onClockChanged() {
+        val now = clock()
+        val h24 = is24Hour()
+        val changed = now != today.value || h24 != lastIs24Hour
+        today.value = now
+        lastIs24Hour = h24
+        if (changed) recompute()
     }
 
     fun toggleLevers() {
@@ -380,7 +442,7 @@ class AgendaViewModel(
 
     /** Grows the future-day window on scroll; overdue and today never repage. */
     fun loadMoreDays() {
-        if (loadingMore || windowDays >= MAX_WINDOW_DAYS) return
+        if (tab != AgendaTab.UPCOMING || loadingMore || windowDays >= MAX_WINDOW_DAYS) return
         loadingMore = true
         windowDays = (windowDays + PAGE_SIZE).coerceAtMost(MAX_WINDOW_DAYS)
         viewModelScope.launch(dispatchers.default) {
@@ -395,38 +457,78 @@ class AgendaViewModel(
 
     // --- list construction ---
 
+    /**
+     * A persisted keyword filter can outlive the keyword itself (the user
+     * edited todoKeywords); fall back rather than showing an empty list with
+     * no chip selected.
+     */
+    private fun resolveFilter(raw: AgendaStateFilter, active: List<String>): AgendaStateFilter =
+        raw.takeUnless { it is AgendaStateFilter.Keyword && it.name !in active } ?: AgendaStateFilter.Open
+
+    /** What Today lists under [filter]: its own planned rows, carried-over rows, and today's events. */
+    private class TodaySlice(val visible: List<NoteMeta>, val plannable: List<NoteMeta>, today: LocalDate) {
+        val planned = AgendaBuckets.plannedToday(plannable, today)
+
+        // Past SCHEDULED, deadline not missed: rolls onto today after today's own rows.
+        val carried = AgendaBuckets.carriedOver(plannable, today)
+        val events = AgendaBuckets.activeEventsOn(visible, today)
+        val count get() = planned.size + carried.size + events.size
+    }
+
+    private fun todaySlice(filter: AgendaStateFilter, today: LocalDate): TodaySlice {
+        val visible = matched.filter { AgendaBuckets.keep(it, filter) }
+        // A SCHEDULED delay cookie keeps the plan off the agenda for now; the
+        // heading's events and deadline prewarning still count.
+        return TodaySlice(visible, visible.filterNot { AgendaBuckets.delayed(it, today) }, today)
+    }
+
     private fun buildState(): AgendaUiState {
-        val today = LocalDate.now()
+        val today = clock()
         val p = prefs
         val active = keywords.active
+        val is24 = is24Hour()
+        val headerDay = today.dayOfWeek.getDisplayName(TextStyle.FULL, uiDateLocale())
+        val headerDate = today.format(HEADER_DATE)
+        val todayFilter = resolveFilter(p.agendaStateFilterToday, active)
+
+        // The Calendar tab draws from calendarState; the list Agenda only owes
+        // it the header, whose count is always Today's under Today's own
+        // filter, so it never jumps when switching tabs.
+        if (tab == AgendaTab.CALENDAR) {
+            return AgendaUiState(
+                headerDay = headerDay,
+                headerDate = headerDate,
+                todayCount = todaySlice(todayFilter, today).count,
+                tab = tab,
+                leversOpen = leversOpen,
+                overdueOpen = overdueOpen,
+                grouping = p.agendaGroupingToday,
+                stateFilter = todayFilter,
+                activeKeywords = active.toImmutableList(),
+                showTags = p.agendaShowTags,
+                showFile = p.agendaShowFile,
+                showTimestamps = p.agendaShowTimestamps,
+                swipeLeftAction = p.agendaSwipeLeftAction,
+                swipeRightAction = p.agendaSwipeRightAction,
+            )
+        }
+
         val isTodayTab = tab == AgendaTab.TODAY
         // Each tab keeps its own grouping and state filter (Settings § Agenda
         // levers), so changing one on Today never re-buckets or re-filters
         // Upcoming, and vice versa.
         val grouping = if (isTodayTab) p.agendaGroupingToday else p.agendaGroupingUpcoming
-        val rawFilter = when {
-            tab == AgendaTab.CALENDAR -> if (p.agendaCalendarShowDone) AgendaStateFilter.All else AgendaStateFilter.Open
-            isTodayTab -> p.agendaStateFilterToday
-            else -> p.agendaStateFilterUpcoming
-        }
-        // A persisted keyword filter can outlive the keyword itself (the user
-        // edited todoKeywords); fall back rather than showing an empty list
-        // with no chip selected.
-        val filter = rawFilter
-            .takeUnless { it is AgendaStateFilter.Keyword && it.name !in active }
-            ?: AgendaStateFilter.Open
-        val visible = matched.filter { AgendaBuckets.keep(it, filter) }
-        // A SCHEDULED delay cookie keeps the plan off the agenda for now; the
-        // heading's events and deadline prewarning still count.
-        val plannable = visible.filterNot { AgendaBuckets.delayed(it, today) }
+        val filter = if (isTodayTab) todayFilter else resolveFilter(p.agendaStateFilterUpcoming, active)
+        val slice = todaySlice(filter, today)
+        val visible = slice.visible
+        val plannable = slice.plannable
 
-        val todayItems = AgendaBuckets.plannedToday(plannable, today)
-        // Past SCHEDULED, deadline not missed: rolls onto today after today's own rows.
-        val carriedItems = AgendaBuckets.carriedOver(plannable, today)
+        val todayItems = slice.planned
+        val carriedItems = slice.carried
         val overdueItems = AgendaBuckets.overdue(plannable, today)
         val futureItems = AgendaBuckets.upcoming(plannable, today, windowDays)
         // Events (bare active timestamps) dated today, for the Today tab and the count.
-        val todayEvents = AgendaBuckets.activeEventsOn(visible, today)
+        val todayEvents = slice.events
         // Deadlines coming up, minus headings already on today's list or in
         // the overdue card: one row per heading per day.
         val onTodayKeys = (todayItems + carriedItems + overdueItems + todayEvents.map { it.first })
@@ -447,30 +549,34 @@ class AgendaViewModel(
                     DUE_SOON_KEY,
                     UiText.res(R.string.agenda_section_due_soon),
                     dueSoonItems.size,
-                    dueSoonItems.map { row(it, today, showDate = false, p = p, placement = RowPlacement.DueSoon) }
+                    dueSoonItems.map { row(it, today, showDate = false, p = p, placement = RowPlacement.DueSoon, is24Hour = is24) }
                         .toImmutableList(),
                 ),
             )
         } else {
             emptyList()
         }
-      val groups = if (tab == AgendaTab.CALENDAR) emptyList<AgendaGroup>() else dueSoonGroup + if (grouping == AgendaGrouping.DATE) {
-            dateGroups(visible, plannable, if (isTodayTab) todayItems else list, carriedItems, today, isTodayTab, windowDays, p)
+        val groups = dueSoonGroup + if (grouping == AgendaGrouping.DATE) {
+            dateGroups(visible, plannable, if (isTodayTab) todayItems else list, carriedItems, today, isTodayTab, windowDays, p, is24)
         } else {
             AgendaBuckets.group(list, today, grouping, isTodayTab)
                 .map { b ->
-                    AgendaGroup(b.key, b.label, b.notes.size, b.notes.map { row(it, today, showDate, p) }.toImmutableList())
+                    AgendaGroup(
+                        b.key, b.label, b.notes.size,
+                        b.notes.map { row(it, today, showDate, p, is24Hour = is24) }.toImmutableList(),
+                    )
                 }
         }
 
         return AgendaUiState(
-            headerDay = today.dayOfWeek.getDisplayName(TextStyle.FULL, uiDateLocale()),
-            headerDate = today.format(HEADER_DATE),
-            todayCount = todayItems.size + carriedItems.size + todayEvents.size,
+            headerDay = headerDay,
+            headerDate = headerDate,
+            // Always Today's count under Today's filter, whichever tab is showing.
+            todayCount = if (isTodayTab) slice.count else todaySlice(todayFilter, today).count,
             tab = tab,
             leversOpen = leversOpen,
             overdueOpen = overdueOpen,
-            overdue = overdueItems.map { row(it, today, showDate = true, p = p) }.toImmutableList(),
+            overdue = overdueItems.map { row(it, today, showDate = true, p = p, is24Hour = is24) }.toImmutableList(),
             groups = groups.toImmutableList(),
             grouping = grouping,
             stateFilter = filter,
@@ -480,18 +586,6 @@ class AgendaViewModel(
             showTimestamps = p.agendaShowTimestamps,
             swipeLeftAction = p.agendaSwipeLeftAction,
             swipeRightAction = p.agendaSwipeRightAction,
-            anchor = anchor,
-            calendarView = p.agendaCalendarView,
-            weekStart = p.weekStart,
-            calendarShowTimes = p.agendaCalendarShowTimes,
-            calendar = if (tab == AgendaTab.CALENDAR) {
-                val range = CalendarRange(p.agendaCalendarView, anchor, CalendarRange.firstDay(p.weekStart, systemFirstDayOfWeek()))
-                CalendarProjection.entries(matched, range.days, today, showDone = p.agendaCalendarShowDone)
-                    .mapValues { (_, entries) -> entries.toImmutableList() }
-                    .toImmutableMap()
-            } else {
-                persistentMapOf()
-            },
         )
     }
 
@@ -538,6 +632,7 @@ class AgendaViewModel(
         isTodayTab: Boolean,
         windowDays: Int,
         p: GroveSettings,
+        is24: Boolean,
     ): List<AgendaGroup> {
         fun bucket(
             key: String,
@@ -551,10 +646,12 @@ class AgendaViewModel(
             ) + trailing.map { DayEntry.Planned(it) }
             val rows = sorted.map { e ->
                 when (e) {
-                    is DayEntry.Planned -> row(e.meta, today, showDate = false, p = p)
-                    is DayEntry.Event -> row(e.meta, today, showDate = false, p = p, activeTs = e.ts, eventDay = day)
-                    is DayEntry.Repeat ->
-                        row(e.meta, today, showDate = false, p = p, placement = RowPlacement.Repeat(e.kind, e.ts))
+                    is DayEntry.Planned -> row(e.meta, today, showDate = false, p = p, is24Hour = is24)
+                    is DayEntry.Event ->
+                        row(e.meta, today, showDate = false, p = p, activeTs = e.ts, eventDay = day, is24Hour = is24)
+                    is DayEntry.Repeat -> row(
+                        e.meta, today, showDate = false, p = p, placement = RowPlacement.Repeat(e.kind, e.ts), is24Hour = is24,
+                    )
                 }
             }
             return AgendaGroup(key, label, rows.size, rows.toImmutableList())
@@ -852,12 +949,22 @@ class AgendaViewModel(
     }
 
     companion object {
-        val Factory = factory {
-            AgendaViewModel(
-                it.settingsRepository, it.keywords, it.database, it.vault, it.syncManager, it.dispatchers, it.clockService,
-                attachFollow = it.attachmentFollow,
-            )
+        val Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <V : ViewModel> create(modelClass: Class<V>, extras: CreationExtras): V {
+                val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as GroveApplication
+                return AgendaViewModel(
+                    app.settingsRepository, app.keywords, app.database, app.vault, app.syncManager, app.dispatchers,
+                    app.clockService,
+                    attachFollow = app.attachmentFollow,
+                    handle = extras.createSavedStateHandle(),
+                    is24Hour = { DateFormat.is24HourFormat(app) },
+                ) as V
+            }
         }
+
+        private const val KEY_TAB = "agenda.tab"
+        private const val KEY_ANCHOR = "agenda.calendarAnchor"
 
         /** Today's prewarned-deadline section, shown above the day's own rows. */
         const val DUE_SOON_KEY = "due-soon"
@@ -873,7 +980,6 @@ class AgendaViewModel(
         private const val MAX_WINDOW_DAYS = 366
 
         private val HEADER_DATE: DateTimeFormatter get() = LocalDates.formatter("MMMMd", "MMMM d")
-        private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
         /**
          * Builds one agenda row from a matched [NoteMeta]. Pure (no instance
@@ -902,7 +1008,12 @@ class AgendaViewModel(
             activeTs: OrgTimestamp? = null,
             eventDay: LocalDate? = null,
             placement: RowPlacement? = null,
+            /** The device's clock format: `14:05` or `2:05 PM`. */
+            is24Hour: Boolean = true,
         ): AgendaRow {
+            val clock = LocalDates.clock(is24Hour)
+            fun OrgTimestamp.timeRange(start: LocalTime): String =
+                start.format(clock) + (endTime?.let { "–${it.format(clock)}" } ?: "")
             val scheduledTs = m.scheduledTs
             val deadlineTs = m.deadlineTs
             val allActive = m.activeTimestamps.toImmutableList()
@@ -923,10 +1034,7 @@ class AgendaViewModel(
                             ),
                         )
                     }
-                    activeTs.time?.let { start ->
-                        val range = start.format(CLOCK) + (activeTs.endTime?.let { "–${it.format(CLOCK)}" } ?: "")
-                        add(AgendaMeta(range, AgendaMetaTone.NORMAL))
-                    }
+                    activeTs.time?.let { start -> add(AgendaMeta(activeTs.timeRange(start), AgendaMetaTone.NORMAL)) }
                     activeTs.repeater?.let { add(AgendaMeta("↻ $it", AgendaMetaTone.MUTED)) }
                     if (p.agendaShowTags) {
                         m.inheritedTags.takeIf { it.isNotEmpty() }
@@ -951,9 +1059,7 @@ class AgendaViewModel(
             }
 
             fun MutableList<AgendaMeta>.addTimeRange(ts: OrgTimestamp) {
-                ts.time?.let { start ->
-                    add(AgendaMeta(start.format(CLOCK) + (ts.endTime?.let { "–${it.format(CLOCK)}" } ?: ""), AgendaMetaTone.NORMAL))
-                }
+                ts.time?.let { start -> add(AgendaMeta(ts.timeRange(start), AgendaMetaTone.NORMAL)) }
             }
 
             fun MutableList<AgendaMeta>.addTagsAndFile() {
@@ -1053,10 +1159,7 @@ class AgendaViewModel(
                     }
                     deadlineOnly -> add(AgendaMeta(flagged(UiText.res(R.string.agenda_meta_due)), AgendaMetaTone.DANGER))
                 }
-                anchor?.time?.let { start ->
-                    val range = start.format(CLOCK) + (anchor.endTime?.let { "–${it.format(CLOCK)}" } ?: "")
-                    add(AgendaMeta(range, AgendaMetaTone.NORMAL))
-                }
+                anchor?.time?.let { start -> add(AgendaMeta(anchor.timeRange(start), AgendaMetaTone.NORMAL)) }
                 if (carried && deadlineTs != null) {
                     // How close the real promise is: "⚑ due" today, else "⚑ Nov 26 · in 3d".
                     val left = ChronoUnit.DAYS.between(today, deadlineTs.date)

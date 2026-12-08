@@ -63,6 +63,9 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 - Shares saved to your default become a titled page link, a highlight in a quote block, or a text note.
 
+### Fixed
+- Agenda rows now show times in your phone's 12-hour or 24-hour format.
+
 ## [1.18.0] - 2026-12-04
 
 ### Added
