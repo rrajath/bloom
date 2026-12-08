@@ -173,6 +173,12 @@ object NewAnchors {
 
     /** The Search screen's scope row (Headings / Filenames pills). */
     const val SEARCH_SCOPES = "search.scopes"
+
+    /** The Agenda row in the navigation drawer. */
+    const val DRAWER_AGENDA = "drawer.agenda"
+
+    /** The Calendar segment of the Agenda's Today | Upcoming | Calendar tabs. */
+    const val AGENDA_TAB_CALENDAR = "agenda.tab.calendar"
 }
 
 /**
@@ -765,5 +771,19 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.tipsItem("writing", "line-number-select"),
         ),
         destination = NewAnchors.tipsItem("writing", "line-number-select"),
+    ),
+    NewFeature(
+        // The Agenda gained a Calendar tab (Month, 2 Weeks and Week views, plus a
+        // Day Detail sheet). Leaving the tab after visiting it retires the dot.
+        // `since` is the versionCode of the release that ships it: bump it to
+        // match `gradle.properties` versionName when cutting the release.
+        id = "agenda-calendar-tab",
+        since = 11900,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_AGENDA,
+            NewAnchors.AGENDA_TAB_CALENDAR,
+        ),
+        destination = NewAnchors.AGENDA_TAB_CALENDAR,
     ),
 )

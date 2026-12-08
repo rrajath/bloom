@@ -191,7 +191,12 @@ fun GroveDrawerContent(
             if (roamFeaturesEnabled) {
                 DailiesDrawerRow(todayShortLabel = todayShortLabel) { onNavigate(Routes.dailies()) }
             }
-            DrawerItem(icon = agendaIcon(), label = stringResource(R.string.nav_agenda), active = false) { onNavigate(Routes.AGENDA) }
+            DrawerItem(
+                icon = agendaIcon(),
+                label = stringResource(R.string.nav_agenda),
+                active = false,
+                badge = { NewDot(NewAnchors.DRAWER_AGENDA) },
+            ) { onNavigate(Routes.AGENDA) }
             DrawerItem(
                 icon = settingsIcon(),
                 label = stringResource(R.string.nav_settings),

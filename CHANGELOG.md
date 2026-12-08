@@ -59,6 +59,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Added
 - Sharing to Bloom opens a sheet: save to your default, pick a capture template, or don't save.
+- Agenda gained a Calendar tab: Month, 2-week and week time-grid views, with a day sheet to open or complete items.
 
 ### Changed
 - Shares saved to your default become a titled page link, a highlight in a quote block, or a text note.

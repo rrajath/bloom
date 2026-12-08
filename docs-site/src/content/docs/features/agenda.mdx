@@ -19,10 +19,11 @@ Agenda pulls every SCHEDULED and DEADLINE item across your whole vault into a si
   sizes="340px"
 />
 
-## Today / Upcoming tabs
+## Today, Upcoming and Calendar tabs
 
 - **Today**: everything scheduled or due today, plus an **Overdue** card for tasks whose deadline has passed. A task whose SCHEDULED date has passed (but whose deadline hasn't) stays on Today in its own **Carried over** section, below today's own items, with a "3d ago" chip. Events only ever appear on their own day, never in the Overdue card
 - **Upcoming**: an infinite-scroll timeline of future days, grouped under day headers like "Tuesday, Jul 28 · Today"
+- **Calendar**: Month, 2-week and week views of your dates; see [Calendar tab](#calendar-tab)
 
 A recurring task (`SCHEDULED: <2026-10-21 Wed +1w>`) also shows on each of its future repeats in Upcoming, the way the Emacs agenda previews them. The date written in the file stays the one that counts: if it has passed, the task stays on Today (or in the Overdue card, for a missed deadline), and marking any of its rows done advances the task itself. A repeating DEADLINE previews the same way, and a heading never shows twice on one day. Done tasks don't preview, and previews appear only under the Date grouping.
 
@@ -41,6 +42,22 @@ Org-mode treats the two planning dates differently: SCHEDULED is when you plan t
 A task whose SCHEDULED date has passed is not overdue: it rolls onto Today's **Carried over** section like the Emacs agenda's `Sched. 3x:` lines (oldest first; under Priority, Tag, or File grouping it stays mixed into those groups), with a blue "3d ago" chip and, when it has a deadline still ahead, how far off that is ("⚑ Nov 26 · in 3d").
 
 To reschedule a missed deadline, swipe its row and pick a new date, or mark it done.
+
+## Calendar tab
+
+The third tab, **Calendar**, lays your dates out on a calendar so you can see the shape of a week or month at a glance. The toolbar has previous and next arrows around the range title, a **Today** button (highlighted while today is off screen), and a **Week | 2 Weeks | Month** switch that Bloom remembers. Swipe the calendar sideways to page, or use the arrows.
+
+- **Month** shows six weeks in a grid, with one line per item. When a day holds more than fits, the cell ends with "+N more".
+- **2 Weeks** shows two rows with taller cells: each item gets two lines plus its time.
+- **Week** is a 24-hour time grid. Items with a time sit at their hour, and items with a time range fill their duration. Untimed items go in the **All day** tray at the top, and a line marks the current time. By default five days fit on screen and you scroll sideways for the rest; choose 7 under Settings → Agenda → Week view columns. Tablets and wide windows always show seven.
+
+Each item is a small pill colored by kind: blue for SCHEDULED, red with a thicker edge for DEADLINE, violet for an event (a bare active `<date>` timestamp). The first column follows Settings → Agenda → Start of week.
+
+The calendar works like a paper calendar, not like the Today tab. A heading appears only on the dates written on it: its SCHEDULED date, its DEADLINE date, and each event date. A task with both dates shows on both days. Nothing carries over and nothing is overdue: a missed task stays on the day it was planned. Delay cookies (`-2d`) are ignored. A repeating date also shows on its future repeats from today on, but not on the repeats you already missed. A range that spans several days shows on every day it covers.
+
+Done tasks are hidden. Turn on Settings → Agenda → **Show done tasks on their planned dates** to see them, struck through, on the dates they were planned for.
+
+Tap a day, a day header in Week view, or "+N more" to open that day's **day sheet**: the day's items as Agenda rows. Tap a row to open the note, or tick its checkbox to mark it done. Changes, including edits that sync in from another device, show up in the open sheet right away. In Week view, tapping an item opens its note directly.
 
 ## Row anatomy
 

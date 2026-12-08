@@ -63,6 +63,8 @@ import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.settings.AgendaCalendarView
 import com.rrajath.grove.ui.agenda.calendar.CalendarRange
 import com.rrajath.grove.ui.components.WeekdayHeaderRow
+import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
+import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -102,6 +104,8 @@ internal fun AgendaCalendar(
     val week = state.view == AgendaCalendarView.WEEK
     // 5-column Week scrolls its day columns sideways, so a drag can't also page.
     val swipePages = !week || weekColumns == 7
+    // Leaving the tab after a visit retires the Calendar NEW dot everywhere.
+    MarkNewFeatureSeen(NewAnchors.AGENDA_TAB_CALENDAR)
     Column(Modifier.fillMaxSize()) {
         CalendarToolbar(state, onCalendar)
         if (!week) WeekdayHeaderRow(state.range.firstDay, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
@@ -262,6 +266,7 @@ private fun ViewSegments(view: AgendaCalendarView, onSelect: (AgendaCalendarView
                         role = Role.Tab
                         selected = active
                     }
+                    .testTag("calendar_view_${option.name.lowercase()}")
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {

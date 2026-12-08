@@ -137,13 +137,14 @@ Known fragile points, same spirit as flows 07-12's caveats:
 
 ### Targeted journeys (M6): `scripts/run-targeted-journeys.sh`
 
-Three shell-driven Maestro journeys cover device-only seams that no lower layer can exercise (each uses `testTag` selectors rather than English copy so translations don't break them, and shares `scripts/lib-emulator.sh`, which refuses physical devices):
+Four shell-driven Maestro journeys cover device-only seams that no lower layer can exercise (each uses `testTag` selectors rather than English copy so translations don't break them, and shares `scripts/lib-emulator.sh`, which refuses physical devices):
 
 - **`scripts/14-share-intake.sh`**: opens a page in the browser and sends `ACTION_SEND` intents to `ShareReceiverActivity`, driving the sheet over the browser four ways: swipe down (saved to `inbox.org`), Don't Save (nothing written), a one-tap template (saved to its file), and an editor template (Save writes its file and focus returns to the browser). Writes are asserted on the files on disk. Launching with `grove_test_seed_share_templates` seeds the two fixture templates (`DebugTestVault.ShareTemplates`).
 - **`scripts/15-external-file-change.sh`**: opens a note in Edit mode (`read_edit_toggle` / `edit_note_field`), pushes an external edit to `reading-list.org` via `adb push`, taps Save (`edit_note_save`) to trigger `stale_file_banner`, taps Reload (`stale_file_reload`), and asserts the external edit is loaded.
 - **`scripts/16-reminder-clock-in.sh`**: pushes a timed TODO for the next device-clock minute, triggers sync to arm `AlarmManager`, waits for `ReminderAlarmReceiver`, taps "Clock in" in the notification shade, and asserts both `CLOCK:` on disk and `drawer_clock_card` in Bloom.
+- **`scripts/17-calendar.sh`**: the calendar places headings only on their written dates, so the script reads the emulator's date, `pm clear`s the app, pushes `calendar.org` with a TODO scheduled for today, and launches without the fixture seed. `subflows/calendar-month-day-sheet-toggle.yaml` opens Agenda › Calendar (`agenda_tab_calendar`), picks Month (`calendar_view_month`), taps today's cell (`calendar_cell_<date>`), ticks the row in the Day Detail sheet (`agenda_checkbox`) and waits for `calendar_day_sheet_empty`. The script then asserts `* DONE Calendar journey task` in the file on disk.
 
-Run all three on a single emulator:
+Run all four on a single emulator:
 
 ```bash
 ./gradlew :app:installDebug

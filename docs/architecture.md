@@ -132,9 +132,24 @@ Three Emacs agenda rules sit on top of that model without breaking "one row per 
 
 The "Show" lever is `Open` · one chip per configured todo-type keyword · `Everything`. The middle chips come from `GroveApplication.keywords`, so the filter follows whatever `todoKeywords` is set to rather than assuming `NEXT`/`WAITING`; `Open` is state-agnostic (anything not done-type, headings with no keyword included). A persisted keyword filter whose keyword has since been removed from the config falls back to `Open` rather than silently matching nothing.
 
-The levers (grouping, state filter, tags/source-file on rows) persist in `SettingsRepository` so they survive a cold start; the Today/Upcoming tab is navigational and resets each visit.
+The levers (grouping, state filter, tags/source-file on rows) persist in `SettingsRepository` so they survive a cold start; the Today/Upcoming/Calendar tab is navigational: it lives in the ViewModel's `SavedStateHandle` (with the calendar's anchor date), so it survives process death but a fresh visit or cold start opens Today.
 
 Agenda is also a mutation surface, not just a view: the row checkbox toggles done for a task (`OrgMutations.markDone` / `reopen`) or advances the date for a keyword-less repeating event (`OrgMutations.advanceRepeatingPlanning` / `advanceActiveTimestamp`, via `AgendaViewModel.advanceRepeater`), and swipe gestures write planning dates. The undo snapshot is a *list* of pre-mutation file texts, since a refile can touch two files. The overdue card has no bulk reschedule: it holds only missed deadlines, and moving a promise to someone else is a per-task decision. See [tasks-and-events.md](tasks-and-events.md) for the full matrix of which headings get this affordance and what it does.
+
+### Calendar tab (`ui/agenda/calendar/` + `ui/agenda/Calendar*.kt`)
+
+The Calendar tab deliberately does **not** reuse `AgendaBuckets`. The list Agenda's rules (carry-over, overdue, delay cookies, previews only after today) answer "what should I work on"; the calendar answers "what is written on this date", like a paper calendar. So it has its own pure engine in `ui/agenda/calendar/`, with no Compose or Android imports:
+
+- `CalendarRange`: the visible days for Month (always 6 rows, so cell height never jumps while paging), 2 Weeks, or Week, and `shift` by one page. The first day comes from Settings › Agenda › Start of week, resolved with the same `systemFirstDayOfWeek()` the Settings screen uses.
+- `CalendarProjection.entries(...)`: places each heading on its stored SCHEDULED, DEADLINE and active-timestamp dates (delay cookies ignored, no carry-over), plus forward repeat occurrences from today on (none between the stored date and today; done headings never repeat). Multi-day ranges become all-day entries labelled with their start or end time. An ACTIVE entry is dropped when the same heading already has a SCHEDULED or DEADLINE entry that day. Notes are pre-filtered once per range with `OrgTimestamp.occursBetween`, then grouped by day. `OrgTimestamp.hourStartsOn` expands hour repeaters (`+4h`).
+- `CalendarEntry.ORDER`: the one comparator (timed by start, then untimed DEADLINE < SCHEDULED < ACTIVE, then title, then line) used by grids, the all-day tray and the sheet.
+- `WeekLayout.lay`: interval clustering plus greedy lane assignment for the Week time grid, at most 3 lanes and a "+N" overflow block. RTL mirroring happens at draw time.
+
+`widget/WidgetCalendar.kt` (the parked calendar widgets) reads the same engine.
+
+**State.** `AgendaViewModel.calendarState` is a separate flow from the list Agenda's `buildState()`: `combine(notes, keywords, calendarPrefs, anchor, today)` on the default dispatcher, collected only while the Calendar tab shows. `calendarPrefs` is a `distinctUntilChanged` projection of the four settings that matter (view, start of week, show done, week columns), so changing a Today/Upcoming lever never re-projects the calendar, and paging never rebuilds Today/Upcoming. `CalendarStateBuilder` keeps an LRU of 12 projected ranges keyed by `(view, range, today, showDone, notesVersion)`, where `notesVersion` is an emission counter rather than list equality; it also projects the neighbouring pages so a swipe lands on ready data. `today` is a `MutableStateFlow` moved by `DateTicker` (date, time and timezone broadcasts, plus a check on resume), so repeats roll forward at midnight. While the Calendar tab shows, `buildState()` skips its overdue, upcoming and grouping work.
+
+**Day Detail sheet.** The UI holds only `sheetDay: LocalDate?`; rows are re-derived from `calendarState` on every emission and built by `row()` with `RowPlacement.CalendarDay` (the entry's own time, a deadline marker only on the deadline day, no carried or late chips). A toggle goes through the same vault write path as the list Agenda, so an external edit or a toggle updates the open sheet without reopening it.
 
 ## Home-screen widgets (`widget/`)
 

@@ -1,0 +1,51 @@
+# Journey 17's UI half (driven by scripts/17-calendar.sh, which pushes
+# calendar.org with a TODO scheduled for ${TODAY} before this launch).
+#
+# Notebooks -> drawer -> Agenda -> Calendar tab -> Month -> tap today's cell ->
+# the Day Detail sheet lists the heading -> tick its checkbox -> the row leaves
+# the sheet (done items are hidden by default) and the empty state shows.
+appId: ${APP_ID || 'com.rrajath.grove.debug'}
+---
+- runFlow: launch-direct-vault.yaml
+
+- tapOn:
+    text: "☰"
+- tapOn:
+    text: "Agenda"
+- extendedWaitUntil:
+    visible:
+      id: "agenda_tab_calendar"
+    timeout: 10000
+- tapOn:
+    id: "agenda_tab_calendar"
+- extendedWaitUntil:
+    visible:
+      id: "calendar_title"
+    timeout: 10000
+- tapOn:
+    id: "calendar_view_month"
+
+# Today's cell carries the pill for the pushed heading.
+- extendedWaitUntil:
+    visible:
+      id: "calendar_cell_${TODAY}"
+    timeout: 10000
+- tapOn:
+    id: "calendar_cell_${TODAY}"
+
+- extendedWaitUntil:
+    visible:
+      id: "calendar_day_sheet"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      text: "Calendar journey task"
+    timeout: 10000
+- tapOn:
+    id: "agenda_checkbox"
+
+# The sheet re-derives from live state: the done row leaves and the day is clear.
+- extendedWaitUntil:
+    visible:
+      id: "calendar_day_sheet_empty"
+    timeout: 10000

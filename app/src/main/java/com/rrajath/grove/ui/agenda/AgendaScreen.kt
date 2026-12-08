@@ -92,6 +92,8 @@ import com.rrajath.grove.ui.components.clock.LiveClockPill
 import com.rrajath.grove.ui.components.clock.RunningClockMark
 import com.rrajath.grove.ui.components.notebookIcon
 import com.rrajath.grove.ui.components.orgInlineStartsRtl
+import com.rrajath.grove.ui.newbadge.NewAnchors
+import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.screens.NoteDialog
 import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.PlexMono
@@ -414,11 +416,16 @@ private fun AgendaTabs(
                     .padding(horizontal = 4.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label,
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp, color = if (active) c.ink else c.ink3,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        label,
+                        fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp, color = if (active) c.ink else c.ink3,
+                    )
+                    if (value == AgendaTab.CALENDAR) {
+                        NewDot(NewAnchors.AGENDA_TAB_CALENDAR, Modifier.padding(start = 4.dp))
+                    }
+                }
             }
         }
     }

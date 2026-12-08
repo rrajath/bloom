@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Shared emulator selection & helpers for M6 targeted Maestro journey scripts.
-# Sourced by .maestro/scripts/14-*.sh, 15-*.sh, 16-*.sh.
+# Sourced by .maestro/scripts/14-*.sh through 17-*.sh.
 #
 # Targets emulators only (`emulator-*`). Never touches a connected physical
 # device even if it is the only one attached. Set MAESTRO_SERIAL=emulator-NNNN

@@ -62,6 +62,23 @@ class NewBadgeStateTest {
     }
 
     @Test
+    fun `the Calendar tab dot shows on an update and clears once the tab is visited`() {
+        // An install updating from 1.18.0 sees the dot on the menu, the drawer's
+        // Agenda row and the Calendar segment.
+        val before = NewBadgeState.from(settings(baseline = 11800))
+        assertTrue(before.isNew(NewAnchors.TOPBAR_MENU))
+        assertTrue(before.isNew(NewAnchors.DRAWER_AGENDA))
+        assertTrue(before.isNew(NewAnchors.AGENDA_TAB_CALENDAR))
+
+        // Leaving the Calendar tab body reports what it reached; storing that retires every dot.
+        val reached = before.featuresReachedAt(NewAnchors.AGENDA_TAB_CALENDAR)
+        assertEquals(listOf("agenda-calendar-tab"), reached)
+        val after = NewBadgeState.from(settings(baseline = 11800, seen = reached.toSet()))
+        assertFalse(after.isNew(NewAnchors.DRAWER_AGENDA))
+        assertFalse(after.isNew(NewAnchors.AGENDA_TAB_CALENDAR))
+    }
+
+    @Test
     fun `the shipped registry stays internally consistent`() {
         NEW_FEATURES.forEach { f ->
             assertTrue(
