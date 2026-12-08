@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -100,7 +101,12 @@ internal fun CalendarDaySheet(
         }
         if (state.rows.isEmpty()) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 26.dp).testTag("calendar_day_sheet_empty"),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 26.dp)
+                    // One node: TalkBack reads the two lines together, and UI automation can find it.
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("calendar_day_sheet_empty"),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {

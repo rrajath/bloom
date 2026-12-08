@@ -63,6 +63,13 @@ object DebugTestVault {
     const val EXTRA_CLOCK = "grove_test_clock"
 
     /**
+     * Int extra: when > 0, seed a synthetic vault of that many dated headings
+     * for the calendar macrobenchmark, spread over about six months either side
+     * of today (see [seedCalendar]). Takes precedence over [EXTRA_VAULT_SIZE].
+     */
+    const val EXTRA_CALENDAR_HEADINGS = "grove_test_calendar_headings"
+
+    /**
      * Boolean extra: upsert [ShareTemplates] (one share template that saves in
      * one tap, one that opens the Capture Editor) for the share-sheet journey.
      */
@@ -93,6 +100,12 @@ object DebugTestVault {
     }
 
     private const val LARGE_OUTLINE_HEADINGS = 500
+
+    /** Headings per generated file in the calendar benchmark vault. */
+    private const val CALENDAR_HEADINGS_PER_FILE = 50
+
+    /** The calendar vault's dates fall within this many days either side of today. */
+    private const val CALENDAR_SPREAD_DAYS = 183L
 
     /** Body lines under the clocked heading, so Read mode has something to scroll. */
     private const val CLOCKED_BODY_LINES = 150
@@ -129,8 +142,10 @@ object DebugTestVault {
 
         val root = File(context.getExternalFilesDir(null), VAULT_DIR).apply { mkdirs() }
         val size = intent.getIntExtra(EXTRA_VAULT_SIZE, 0)
+        val calendarHeadings = intent.getIntExtra(EXTRA_CALENDAR_HEADINGS, 0)
         when {
             intent.getBooleanExtra(EXTRA_CLEANUP, false) -> DebugTestAttachments.wipe(root)
+            calendarHeadings > 0 -> seedCalendar(root, calendarHeadings)
             size > 0 -> seedLarge(root, size, intent.getBooleanExtra(EXTRA_CLOCK, false))
             intent.getStringExtra(EXTRA_SEED_SET) == DebugTestAttachments.SET_NAME -> DebugTestAttachments.seedVault(root)
             intent.getBooleanExtra(EXTRA_SEED, false) -> seed(context, root)
@@ -201,6 +216,43 @@ object DebugTestVault {
             File(root, "notebook-%03d.org".format(i + 1)).writeText(
                 "#+TITLE: Notebook ${i + 1}\n\n* Item A\n  Note body.\n* Item B\n$task",
             )
+        }
+        markSeeded(root, signature)
+    }
+
+    /**
+     * Wipe [root] and write [headings] dated headings, [CALENDAR_HEADINGS_PER_FILE]
+     * per file, for the calendar benchmark. Dates spread deterministically over
+     * today ± [CALENDAR_SPREAD_DAYS] and mix every kind the calendar projects:
+     * timed and untimed SCHEDULED, DEADLINE, weekly repeaters, timed events,
+     * multi-day ranges and done tasks. Reseeds daily, since repeats project from today.
+     */
+    private fun seedCalendar(root: File, headings: Int) {
+        val today = LocalDate.now()
+        val signature = "calendar:$headings:$today"
+        if (isSeeded(root, signature)) return
+        wipe(root)
+        val files = (headings + CALENDAR_HEADINGS_PER_FILE - 1) / CALENDAR_HEADINGS_PER_FILE
+        repeat(files) { f ->
+            val text = buildString {
+                append("#+TITLE: Calendar ${f + 1}\n\n")
+                val first = f * CALENDAR_HEADINGS_PER_FILE
+                for (i in first until minOf(headings, first + CALENDAR_HEADINGS_PER_FILE)) {
+                    val day = today.plusDays(((i * 37L) % (2 * CALENDAR_SPREAD_DAYS + 1)) - CALENDAR_SPREAD_DAYS)
+                    val hour = 8 + i % 10
+                    val timed = "<${DAY.format(day)} %02d:00-%02d:30>".format(hour, hour + 1)
+                    when (i % 10) {
+                        0, 1 -> append("* TODO Scheduled ${i + 1}\nSCHEDULED: ${active(day)}\n")
+                        2, 3 -> append("* TODO Timed ${i + 1}\nSCHEDULED: $timed\n")
+                        4, 5 -> append("* TODO Deadline ${i + 1}\nDEADLINE: ${active(day)}\n")
+                        6 -> append("* TODO Weekly ${i + 1}\nSCHEDULED: <${DAY.format(day)} +1w>\n")
+                        7 -> append("* Event ${i + 1}\n$timed\n")
+                        8 -> append("* Trip ${i + 1}\n${active(day)}--${active(day.plusDays(2))}\n")
+                        else -> append("* DONE Finished ${i + 1}\nSCHEDULED: ${active(day)}\n")
+                    }
+                }
+            }
+            File(root, "calendar-%03d.org".format(f + 1)).writeText(text)
         }
         markSeeded(root, signature)
     }

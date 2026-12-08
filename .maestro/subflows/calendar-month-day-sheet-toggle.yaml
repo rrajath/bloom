@@ -35,7 +35,7 @@ appId: ${APP_ID || 'com.rrajath.grove.debug'}
 
 - extendedWaitUntil:
     visible:
-      id: "calendar_day_sheet"
+      id: "calendar_day_sheet_rows"
     timeout: 10000
 - extendedWaitUntil:
     visible:

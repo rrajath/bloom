@@ -13,6 +13,7 @@ import com.rrajath.grove.macrobenchmark.BenchmarkVault.awaitObject
 import com.rrajath.grove.macrobenchmark.BenchmarkVault.awaitSelector
 import com.rrajath.grove.macrobenchmark.BenchmarkVault.backTo
 import com.rrajath.grove.macrobenchmark.BenchmarkVault.withSeededVault
+import java.time.LocalDate
 import java.util.regex.Pattern
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +69,8 @@ class BaselineProfileGenerator {
 
     /**
      * The everyday screens past launch: Outline bulk select and its structure
-     * commands, the whole-file view, Read mode, Search, and Agenda.
+     * commands, the whole-file view, Read mode, Search, and Agenda with its
+     * Calendar tab (Month paging, a day sheet, the Week time grid).
      */
     @Test
     fun journeys() = rule.collect(
@@ -81,7 +83,7 @@ class BaselineProfileGenerator {
 
         outlineJourney()
         searchJourney()
-        agendaJourney()
+        agendaJourney(calendar = true)
     }
 
     /**
@@ -168,8 +170,11 @@ class BaselineProfileGenerator {
         device.awaitNotebooks()
     }
 
-    /** Agenda from the drawer; [awaitInDrawer], when set, is a tag to see drawn in the open drawer first. */
-    private fun MacrobenchmarkScope.agendaJourney(awaitInDrawer: String? = null) {
+    /**
+     * Agenda from the drawer; [awaitInDrawer], when set, is a tag to see drawn in the
+     * open drawer first. With [calendar], also visit the Calendar tab before leaving.
+     */
+    private fun MacrobenchmarkScope.agendaJourney(awaitInDrawer: String? = null, calendar: Boolean = false) {
         // The drawer item exists as soon as the open animation starts; a tap while it
         // is still sliding in doesn't navigate. Tap once its bounds settle, and retry.
         for (attempt in 1..MAX_DRAWER_ATTEMPTS) {
@@ -185,8 +190,35 @@ class BaselineProfileGenerator {
         // before Agenda is on screen lands on Notebooks and exits the app.
         device.awaitObject(BenchmarkVault.AGENDA_LIST, "Agenda list")
         device.waitForIdle()
+        if (calendar) calendarJourney()
         device.pressBack()
         device.awaitNotebooks()
+    }
+
+    /** Calendar tab: Month, today's day sheet, one page forward, then the Week time grid. */
+    private fun MacrobenchmarkScope.calendarJourney() {
+        // A tap while the drawer is still closing can be dropped; retry until the toolbar shows.
+        for (attempt in 1..MAX_DRAWER_ATTEMPTS) {
+            device.awaitSelector(By.res(BenchmarkVault.AGENDA_TAB_CALENDAR), "Calendar tab").click()
+            if (device.wait(Until.hasObject(By.res(BenchmarkVault.CALENDAR_VIEW_MONTH)), DRAWER_NAV_MS)) break
+        }
+        device.awaitSelector(By.res(BenchmarkVault.CALENDAR_VIEW_MONTH), "Month segment").click()
+        device.waitForIdle()
+        // Today's cell by its ISO-date tag: unique, unlike a pattern that can match a
+        // neighbouring page the pager is composing or disposing. The instrumentation
+        // runs on the device, so its date is the app's.
+        awaitSettled(By.res("calendar_cell_${LocalDate.now()}"), "Today's calendar cell").click()
+        device.awaitSelector(By.res(CALENDAR_DAY_SHEET), "Day sheet")
+        device.waitForIdle()
+        device.pressBack()
+        device.wait(Until.gone(By.res(CALENDAR_DAY_SHEET)), DRAWER_NAV_MS)
+        val pager = device.awaitSelector(By.res(BenchmarkVault.CALENDAR_PAGER), "Calendar pager")
+        pager.setGestureMargin(device.displayWidth / 5)
+        pager.swipe(Direction.LEFT, 0.8f)
+        device.waitForIdle()
+        device.awaitSelector(By.res(CALENDAR_VIEW_WEEK), "Week segment").click()
+        device.awaitObject(CALENDAR_WEEK_GRID, "Week time grid")
+        device.waitForIdle()
     }
 
     /** Wait for [selector], then until its on-screen bounds stop moving (an animation ended). */
@@ -217,5 +249,10 @@ class BaselineProfileGenerator {
 
         /** The row reads its `#+TITLE:` ("Projects") once indexed, the file name before. */
         val PROJECTS_ROW: Pattern = Pattern.compile("(?i)projects(\\.org)?")
+
+        /** The day sheet's rows list, or its empty state on a clear day. */
+        val CALENDAR_DAY_SHEET: Pattern = Pattern.compile("calendar_day_sheet_(rows|empty)")
+        const val CALENDAR_VIEW_WEEK = "calendar_view_week"
+        const val CALENDAR_WEEK_GRID = "calendar_week_scroll"
     }
 }

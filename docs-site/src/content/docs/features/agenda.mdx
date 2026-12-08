@@ -6,6 +6,10 @@ description: A day-by-day view of scheduled and overdue tasks, with swipe-to-com
 import ThemeShot from '../../../components/ThemeShot.astro';
 import agendaLight from '../assets/light/agenda.png';
 import agendaDark from '../assets/dark/agenda.png';
+import agendaCalendarLight from '../assets/light/agenda-calendar.png';
+import agendaCalendarDark from '../assets/dark/agenda-calendar.png';
+import agendaCalendarWeekLight from '../assets/light/agenda-calendar-week.png';
+import agendaCalendarWeekDark from '../assets/dark/agenda-calendar-week.png';
 import settingsAgendaLight from '../assets/light/settings-agenda.png';
 import settingsAgendaDark from '../assets/dark/settings-agenda.png';
 
@@ -47,9 +51,25 @@ To reschedule a missed deadline, swipe its row and pick a new date, or mark it d
 
 The third tab, **Calendar**, lays your dates out on a calendar so you can see the shape of a week or month at a glance. The toolbar has previous and next arrows around the range title, a **Today** button (highlighted while today is off screen), and a **Week | 2 Weeks | Month** switch that Bloom remembers. Swipe the calendar sideways to page, or use the arrows.
 
+<ThemeShot
+  light={agendaCalendarLight}
+  dark={agendaCalendarDark}
+  alt="Agenda Calendar tab in Month view for December 2026: a six-week grid with colored pills on each day, today (the 8th) circled, and a '+2 more' line on December 4"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
 - **Month** shows six weeks in a grid, with one line per item. When a day holds more than fits, the cell ends with "+N more".
 - **2 Weeks** shows two rows with taller cells: each item gets two lines plus its time.
 - **Week** is a 24-hour time grid. Items with a time sit at their hour, and items with a time range fill their duration. Untimed items go in the **All day** tray at the top, and a line marks the current time. By default five days fit on screen and you scroll sideways for the rest; choose 7 under Settings → Agenda → Week view columns. Tablets and wide windows always show seven.
+
+<ThemeShot
+  light={agendaCalendarWeekLight}
+  dark={agendaCalendarWeekDark}
+  alt="Agenda Calendar tab in Week view for Dec 6 to Dec 12: five day columns with an All day tray holding deadlines and tasks, and a 'Team offsite' block filling Thursday from 9 AM"
+  widths={[340, 680]}
+  sizes="340px"
+/>
 
 Each item is a small pill colored by kind: blue for SCHEDULED, red with a thicker edge for DEADLINE, violet for an event (a bare active `<date>` timestamp). The first column follows Settings → Agenda → Start of week.
 

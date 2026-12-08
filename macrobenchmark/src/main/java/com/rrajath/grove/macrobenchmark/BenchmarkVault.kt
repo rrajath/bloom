@@ -22,6 +22,8 @@ import androidx.test.uiautomator.Until
  *                                notebooks plus one large outline, for scroll tests
  *  - `grove_test_clock`        — with a vault size: add scheduled, clocked TODOs
  *                                and one running clock (the clock perf gate)
+ *  - `grove_test_calendar_headings` — instead, N dated headings spread over
+ *                                today ± 6 months (the calendar benchmark)
  */
 object BenchmarkVault {
 
@@ -36,12 +38,17 @@ object BenchmarkVault {
     const val EXTRA_SEED = "grove_test_seed"
     const val EXTRA_VAULT_SIZE = "grove_test_vault_size"
     const val EXTRA_CLOCK = "grove_test_clock"
+    const val EXTRA_CALENDAR_HEADINGS = "grove_test_calendar_headings"
 
     /** testTag → resource-id (MainActivity sets testTagsAsResourceId = true). */
     const val NOTEBOOKS_LIST = "notebooks_list"
     const val NOTEBOOK_ROW = "notebook_row"
     const val OUTLINE_LIST = "outline_list"
     const val AGENDA_LIST = "agenda_list"
+    const val AGENDA_TAB_CALENDAR = "agenda_tab_calendar"
+    const val CALENDAR_VIEW_MONTH = "calendar_view_month"
+    const val CALENDAR_PAGER = "calendar_pager"
+    const val CALENDAR_TITLE = "calendar_title"
     const val READ_FILE_SCROLL = "read_file_scroll"
     const val READ_NOTE_SCROLL = "read_note_scroll"
     const val SEARCH_FIELD = "search_field"

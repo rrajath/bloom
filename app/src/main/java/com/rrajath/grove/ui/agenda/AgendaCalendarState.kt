@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import android.os.Trace
 import androidx.compose.runtime.Immutable
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.search.NoteMeta
@@ -138,11 +139,23 @@ internal class CalendarStateBuilder(private val capacity: Int = 12) {
         val key = Key(range.view, range.start, range.end, today, showDone, notes.version)
         return cache.getOrPut(key) {
             projections++
-            CalendarProjection.entries(
-                notes.notes, range.days, today, showDone,
-                // The Week time grid draws every start of an hour repeater; the grids draw one pill a day.
-                allHourStarts = range.view == AgendaCalendarView.WEEK,
-            ).mapValues { (_, list) -> list.toImmutableList() }.toImmutableMap()
+            // Named per view so the calendar macrobenchmark can hold Month to its 16ms budget.
+            Trace.beginSection(projectionSection(range.view))
+            try {
+                CalendarProjection.entries(
+                    notes.notes, range.days, today, showDone,
+                    // The Week time grid draws every start of an hour repeater; the grids draw one pill a day.
+                    allHourStarts = range.view == AgendaCalendarView.WEEK,
+                ).mapValues { (_, list) -> list.toImmutableList() }.toImmutableMap()
+            } finally {
+                Trace.endSection()
+            }
         }
     }
 }
+
+/**
+ * The system trace section around one range projection, e.g. `CalendarProjection:MONTH`.
+ * `macrobenchmark/CalendarBenchmark` reads it with a `TraceSectionMetric`; keep the two in step.
+ */
+internal fun projectionSection(view: AgendaCalendarView): String = "CalendarProjection:${view.name}" // i18n: systrace section name, never shown
