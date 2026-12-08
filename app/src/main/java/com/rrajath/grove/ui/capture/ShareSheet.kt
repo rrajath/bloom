@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -88,7 +90,7 @@ data class ShareSheetModel(
 /** Everything the sheet can ask its host to do. */
 class ShareSheetActions(
     val onDontSave: () -> Unit,
-    /** Tap on the sheet's empty hero space: leave it, as dismissing does. */
+    /** Tap on any of the open sheet's blank space: leave it, as dismissing does. */
     val onLeave: () -> Unit,
     val onTemplate: (CaptureTemplate) -> Unit,
     val onNoTemplates: () -> Unit,
@@ -126,7 +128,12 @@ fun ShareSheetContent(model: ShareSheetModel, actions: ShareSheetActions, modifi
 private fun OpenSheet(model: ShareSheetModel, actions: ShareSheetActions) {
     val c = MaterialTheme.grove
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 550.dp),
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 550.dp)
+            // "Tap anywhere": a tap on any blank part of the sheet leaves it, as dismissing does.
+            // Controls (Don't Save, template tiles) consume their own taps first.
+            .pointerInput(actions.onLeave) { detectTapGestures(onTap = { actions.onLeave() }) },
         // Top bar, hero, dock: equal gaps around the hero centre it in the space left over.
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -300,7 +307,11 @@ private fun TemplateDock(templates: List<CaptureTemplate>, actions: ShareSheetAc
         modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
     )
     FlowRow(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp)
+            // A near miss between tiles does nothing rather than leaving (and saving) the sheet.
+            .pointerInput(Unit) { detectTapGestures { } },
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         itemVerticalAlignment = Alignment.Top,
