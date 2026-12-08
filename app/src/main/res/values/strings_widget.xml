@@ -6,6 +6,14 @@
     <!-- Widget picker name of the Clock widget (AndroidManifest ClockWidgetReceiver). -->
     <string name="clock_widget_label">Clock in/out</string>
     <string name="clock_widget_description">The running org clock, with buttons to clock out or cancel</string>
+    <!-- Calendar widgets (widget/WidgetCalendar.kt, res/xml/calendar_*_widget_info.xml). Their receivers
+         are not registered in the manifest yet; the labels return with the calendar widgets change. -->
+    <string name="calendar_week_widget_label" tools:ignore="UnusedResources">Calendar week</string>
+    <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Calendar two weeks</string>
+    <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Calendar month</string>
+    <string name="calendar_week_widget_description">This week\'s events from your agenda.</string>
+    <string name="calendar_two_weeks_widget_description">The next two weeks of events from your agenda.</string>
+    <string name="calendar_month_widget_description">This month\'s events from your agenda.</string>
 
     <!-- Capture widget (widget/CaptureWidget.kt): the label on the one-tap capture pill. -->
     <string name="widget_capture_label">Capture</string>
