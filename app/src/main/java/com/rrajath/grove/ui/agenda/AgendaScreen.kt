@@ -43,6 +43,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
@@ -270,7 +273,12 @@ fun AgendaScreen(
                     if (nearBottom && state.tab == AgendaTab.UPCOMING) viewModel.loadMoreDays()
                 }
 
-                if (onCalendarTab) {
+                // The sheet is its own dialog window, drawn above every destination. While a
+                // note it opened sits on top (or a predictive back previews this screen), the
+                // entry is only STARTED: hide the sheet then, or it covers the note and swallows
+                // the back gesture. sheetDay is kept, so the sheet returns once this is on top again.
+                val entryState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+                if (onCalendarTab && entryState.isAtLeast(Lifecycle.State.RESUMED)) {
                     viewModel.daySheet.collectAsStateWithLifecycle().value?.let { sheet ->
                         CalendarDaySheet(
                             state = sheet,

@@ -1,11 +1,16 @@
 package com.rrajath.grove.ui.agenda
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.TestVaultSeeder
@@ -69,8 +74,18 @@ class CalendarDaySheetTest {
     /** What a real sync does after a write: re-index the vault so the planned-notes flow emits. */
     private fun reindex() = runBlocking { TestVaultSeeder.index(env.database, env.store) }
 
+    /** The Agenda's nav entry: RESUMED while it is the top destination, STARTED while a note sits on top. */
+    private val entry = object : LifecycleOwner {
+        val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+        override val lifecycle: Lifecycle get() = registry
+    }
+
     private fun openSheetOn(day: String) {
-        composeRule.setGroveContent { AgendaScreen(onBack = {}, onOpenNote = {}, viewModel = vm) }
+        composeRule.setGroveContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides entry) {
+                AgendaScreen(onBack = {}, onOpenNote = {}, viewModel = vm)
+            }
+        }
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag("agenda_tab_calendar").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag("agenda_tab_calendar").performClick()
         composeRule.waitUntilRealTime(10_000) { composeRule.onAllNodesWithTag("calendar_cell_$day").fetchSemanticsNodes().isNotEmpty() }
@@ -113,6 +128,27 @@ class CalendarDaySheetTest {
             composeRule.onAllNodesWithTag("calendar_day_sheet_empty", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(LocalDate.of(2026, 12, 4), vm.sheetDay.value)
+    }
+
+    /**
+     * Regression: opening a row navigated to the note but left the sheet's dialog
+     * window up, so a predictive-back gesture redrew it on top of the note and it
+     * swallowed the back. The sheet hides while a note covers the Agenda and comes
+     * back, on the same day, when the Agenda is the top destination again.
+     */
+    @Test
+    fun theSheetHidesWhileANoteIsOnTopAndReturnsOnBack() {
+        openSheetOn("2026-12-04")
+        awaitRow("Ship the release")
+
+        composeRule.runOnUiThread { entry.registry.currentState = Lifecycle.State.STARTED }
+        composeRule.waitUntilRealTime(10_000) {
+            composeRule.onAllNodesWithTag("calendar_day_sheet_rows", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+        }
+        assertEquals(LocalDate.of(2026, 12, 4), vm.sheetDay.value)
+
+        composeRule.runOnUiThread { entry.registry.currentState = Lifecycle.State.RESUMED }
+        awaitRow("Ship the release")
     }
 
     @Test
