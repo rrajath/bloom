@@ -819,6 +819,12 @@ class AppViewModel(
     fun setUiDateLocale(locale: DateLocalePreference) =
         viewModelScope.launch { settingsRepository.setUiDateLocale(locale) }
 
+    fun setAgendaCalendarShowTimes(show: Boolean) =
+        viewModelScope.launch { settingsRepository.setAgendaCalendarShowTimes(show) }
+
+    fun setAgendaCalendarShowDone(show: Boolean) =
+        viewModelScope.launch { settingsRepository.setAgendaCalendarShowDone(show) }
+
     fun setAgendaWidgetDaysAhead(days: Int) =
         viewModelScope.launch { settingsRepository.setAgendaWidgetDaysAhead(days) }
 
