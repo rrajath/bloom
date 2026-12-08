@@ -28,6 +28,10 @@ import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.org.uiDateLocale
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.AgendaCalendarView
+import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
+import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
+import com.rrajath.grove.ui.agenda.calendar.CalendarRange
+import com.rrajath.grove.ui.components.systemFirstDayOfWeek
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.settings.AgendaSwipeAction
@@ -192,8 +196,8 @@ data class AgendaUiState(
     val calendarView: AgendaCalendarView = AgendaCalendarView.MONTH,
     val weekStart: WeekStart = WeekStart.SYSTEM,
     val calendarShowTimes: Boolean = true,
-    /** Rows per day of the calendar grid; filled only while the Calendar tab is showing. */
-    val calendar: ImmutableMap<LocalDate, ImmutableList<AgendaRow>> = persistentMapOf(),
+    /** Entries per day of the calendar grid; filled only while the Calendar tab is showing. */
+    val calendar: ImmutableMap<LocalDate, ImmutableList<CalendarEntry>> = persistentMapOf(),
 ) {
     val overdueCount: Int get() = overdue.size
     val isEmpty: Boolean get() = overdue.isEmpty() && groups.isEmpty()
@@ -296,10 +300,6 @@ class AgendaViewModel(
     private var overdueOpen = false
     private var anchor = LocalDate.now()
 
-    // Replaced whenever the index, settings or keywords change, so cached ranges never go stale.
-    @Volatile
-    private var calendarBuckets = AgendaCalendarBuckets()
-
     @Volatile
     private var loadingMore = false
 
@@ -332,7 +332,6 @@ class AgendaViewModel(
                     prefs = settings
                     keywords = kw
                     matched = notes
-                    calendarBuckets = AgendaCalendarBuckets()
                     _state.value = buildState()
                 }
         }
@@ -397,7 +396,6 @@ class AgendaViewModel(
     // --- list construction ---
 
     private fun buildState(): AgendaUiState {
-        val buckets = calendarBuckets
         val today = LocalDate.now()
         val p = prefs
         val active = keywords.active
@@ -487,7 +485,10 @@ class AgendaViewModel(
             weekStart = p.weekStart,
             calendarShowTimes = p.agendaCalendarShowTimes,
             calendar = if (tab == AgendaTab.CALENDAR) {
-                buckets.byDay(visible, plannable, p.agendaCalendarView.weeks(anchor, p.weekStart.firstDay()).flatten().filterNotNull(), today, p)
+                val range = CalendarRange(p.agendaCalendarView, anchor, CalendarRange.firstDay(p.weekStart, systemFirstDayOfWeek()))
+                CalendarProjection.entries(matched, range.days, today, showDone = p.agendaCalendarShowDone)
+                    .mapValues { (_, entries) -> entries.toImmutableList() }
+                    .toImmutableMap()
             } else {
                 persistentMapOf()
             },

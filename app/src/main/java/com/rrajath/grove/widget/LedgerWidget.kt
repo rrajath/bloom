@@ -749,8 +749,10 @@ internal fun stateChipColors(colors: GroveColors, keyword: String, isDone: Boole
     else -> colors.synTodo to colors.amberSoft
 }
 
-internal fun noteUri(row: AgendaRow) = run {
-    val noteId = Routes.encode(NoteRef(row.fileName, row.lineIndex).encode())
+internal fun noteUri(row: AgendaRow) = noteUri(row.fileName, row.lineIndex)
+
+internal fun noteUri(fileName: String, lineIndex: Int) = run {
+    val noteId = Routes.encode(NoteRef(fileName, lineIndex).encode())
     DeepLinks.note(noteId, mode = "read", isNew = false).toUri()
 }
 

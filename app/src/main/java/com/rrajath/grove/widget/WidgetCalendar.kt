@@ -25,7 +25,6 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
-import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
@@ -45,19 +44,15 @@ import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.orgLocale
 import com.rrajath.grove.settings.AgendaCalendarView
-import com.rrajath.grove.settings.AgendaStateFilter
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemeSelection
 import com.rrajath.grove.settings.WeekStart
-import com.rrajath.grove.ui.agenda.AgendaBuckets
-import com.rrajath.grove.ui.agenda.AgendaCalendarBuckets
-import com.rrajath.grove.ui.agenda.AgendaRow
-import com.rrajath.grove.ui.agenda.firstDay
-import com.rrajath.grove.ui.agenda.fitCount
-import com.rrajath.grove.ui.agenda.startTime
-import com.rrajath.grove.ui.agenda.weeks
+import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
+import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
+import com.rrajath.grove.ui.agenda.calendar.CalendarRange
 import com.rrajath.grove.ui.components.orgInlinePlainText
+import com.rrajath.grove.ui.components.systemFirstDayOfWeek
 import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.groveColorsFor
@@ -76,6 +71,7 @@ private val CLOCK = DateTimeFormatter.ofPattern("H:mm")
 /** Height above the grid (padding, title, weekday row) and the day number in each cell, in dp. */
 private const val CHROME_HEIGHT = 56f
 private const val DAY_NUMBER_HEIGHT = 26f
+private const val MORE_LINE_HEIGHT = 12f
 
 /** The settings this widget reads, so an unrelated write doesn't redraw it (mirrors `WidgetPrefs`). */
 private data class CalendarPrefs(
@@ -114,16 +110,14 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
 
             val colors = groveColorsFor(settings.themeSelection.resolve(systemIsDark, systemDarkThemeSupported))
             val today = LocalDate.now()
-            val firstDay = remember(settings.weekStart) { settings.weekStart.firstDay() }
-            val weeks = remember(view, firstDay, today) { view.weeks(today, firstDay) }
-            val days = remember(weeks) { weeks.flatten().filterNotNull() }
+            val firstDay = remember(settings.weekStart) { CalendarRange.firstDay(settings.weekStart, systemFirstDayOfWeek()) }
+            val range = remember(view, firstDay, today) { CalendarRange(view, today, firstDay) }
+            val weeks = range.weeks
+            val days = range.days
             val showDone = settings.agendaCalendarShowDone
-            val rows = remember(notes, days, showDone) {
+            val rows = remember(notes, range, today, showDone) {
                 try {
-                    val filter = if (showDone) AgendaStateFilter.All else AgendaStateFilter.Open
-                    val visible = notes.map { it.toNoteMeta() }.filter { AgendaBuckets.keep(it, filter) }
-                    val plannable = visible.filterNot { AgendaBuckets.delayed(it, today) }
-                    AgendaCalendarBuckets().byDay(visible, plannable, days, today, settings)
+                    CalendarProjection.entries(notes.map { it.toNoteMeta() }, days, today, showDone)
                 } catch (e: Exception) {
                     Log.e(TAG, "failed to build calendar week; showing no events", e)
                     emptyMap()
@@ -175,14 +169,10 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
                         Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                             week.forEach { day ->
                                 val cell = GlanceModifier.defaultWeight().fillMaxHeight()
-                                if (day == null) {
-                                    Spacer(cell)
-                                } else {
-                                    DayColumn(
-                                        cell, context, colors, scale, day, day == today, rows[day].orEmpty(),
-                                        available, expanded, settings.agendaCalendarShowTimes,
-                                    )
-                                }
+                                DayColumn(
+                                    cell, context, colors, scale, day, day == today, range.isInRange(day), rows[day].orEmpty(),
+                                    available, expanded, settings.agendaCalendarShowTimes,
+                                )
                             }
                         }
                     }
@@ -212,7 +202,8 @@ private fun DayColumn(
     scale: Float,
     day: LocalDate,
     isToday: Boolean,
-    rows: List<AgendaRow>,
+    inRange: Boolean,
+    rows: List<CalendarEntry>,
     available: Float,
     expanded: Boolean,
     showTimes: Boolean,
@@ -229,7 +220,7 @@ private fun DayColumn(
                 Text(
                     day.dayOfMonth.toString(),
                     style = TextStyle(
-                        color = ColorProvider(if (isToday) colors.accentInk else colors.ink),
+                        color = ColorProvider(if (isToday) colors.accentInk else if (inRange) colors.ink else colors.ink3),
                         fontSize = (11f * scale).sp,
                         fontWeight = FontWeight.Medium,
                     ),
@@ -247,9 +238,9 @@ private fun DayColumn(
 }
 
 @Composable
-private fun EventChip(context: Context, colors: GroveColors, scale: Float, row: AgendaRow, expanded: Boolean, showTimes: Boolean) {
-    val time = if (showTimes) row.startTime()?.format(CLOCK) else null
-    val open = Intent(Intent.ACTION_VIEW, noteUri(row)).setClass(context, MainActivity::class.java)
+private fun EventChip(context: Context, colors: GroveColors, scale: Float, row: CalendarEntry, expanded: Boolean, showTimes: Boolean) {
+    val time = if (showTimes) row.start?.format(CLOCK) else null
+    val open = Intent(Intent.ACTION_VIEW, noteUri(row.fileName, row.lineIndex)).setClass(context, MainActivity::class.java)
     Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 2.dp)) {
         // The stripe is the outer box's left padding showing through; the card sits on top of it.
         Box(
@@ -290,4 +281,13 @@ private fun EventChip(context: Context, colors: GroveColors, scale: Float, row: 
             }
         }
     }
+}
+
+/** Pills that fit in [available] dp of a day cell, leaving room for the "+N" line when some don't. */
+private fun fitCount(rows: List<CalendarEntry>, available: Float, expanded: Boolean, showTimes: Boolean): Int {
+    val heights = rows.map { (if (expanded) 24f else 12f) + (if (showTimes && it.start != null) 10f else 0f) + 6f }
+    var used = heights.sum()
+    var n = rows.size
+    while (n > 0 && used + (if (n < rows.size) MORE_LINE_HEIGHT else 0f) > available) used -= heights[--n]
+    return n
 }

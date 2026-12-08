@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,12 +40,14 @@ import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.orgLocale
 import com.rrajath.grove.settings.AgendaCalendarView
 import com.rrajath.grove.settings.WeekStart
+import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
+import com.rrajath.grove.ui.agenda.calendar.CalendarRange
+import com.rrajath.grove.ui.components.systemFirstDayOfWeek
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.NoteRef
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
@@ -68,14 +69,14 @@ internal fun AgendaCalendar(
     val anchor = state.anchor
     val view = state.calendarView
     val locale = orgLocale()
-    val firstDay = remember(state.weekStart, locale) { state.weekStart.firstDay() }
-    val weeks = remember(anchor, view, firstDay) { view.weeks(anchor, firstDay) }
+    val firstDay = remember(state.weekStart, locale) { CalendarRange.firstDay(state.weekStart, systemFirstDayOfWeek()) }
+    val range = remember(anchor, view, firstDay) { CalendarRange(view, anchor, firstDay) }
+    val weeks = range.weeks
     val title = if (view == AgendaCalendarView.MONTH) {
         remember(anchor) { LocalDates.format(YearMonth.from(anchor), "yMMMM", "MMMM yyyy") }
     } else {
         val (first, last) = remember(weeks) {
-            val days = weeks.flatten().filterNotNull()
-            LocalDates.format(days.first(), "MMMd", "MMM d") to LocalDates.format(days.last(), "MMMd", "MMM d")
+            LocalDates.format(range.start, "MMMd", "MMM d") to LocalDates.format(range.end, "MMMd", "MMM d")
         }
         stringResource(R.string.agenda_calendar_range, first, last)
     }
@@ -97,8 +98,8 @@ internal fun AgendaCalendar(
                 onCalendar(anchor, AgendaCalendarView.entries[(view.ordinal + 1) % AgendaCalendarView.entries.size])
             }
             BarButton(stringResource(R.string.agenda_day_today), 12.5.sp) { onCalendar(today, view) }
-            BarButton("‹") { onCalendar(view.shift(anchor, -1), view) }
-            BarButton("›") { onCalendar(view.shift(anchor, 1), view) }
+            BarButton("‹") { onCalendar(CalendarRange.shift(anchor, view, -1), view) }
+            BarButton("›") { onCalendar(CalendarRange.shift(anchor, view, 1), view) }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             WeekStart.weekdays(firstDay).forEach { weekday ->
@@ -116,13 +117,10 @@ internal fun AgendaCalendar(
                     Row(Modifier.fillMaxWidth().weight(1f)) {
                         week.forEach { day ->
                             val cell = Modifier.weight(1f).fillMaxHeight()
-                            if (day == null) {
-                                Spacer(cell)
-                            } else {
-                                DayCell(
-                                    day, state.calendar[day] ?: persistentListOf(), day == today, available, expanded, state.calendarShowTimes, cell, onOpenNote,
-                                )
-                            }
+                            DayCell(
+                                day, state.calendar[day] ?: persistentListOf(), day == today, range.isInRange(day), available, expanded,
+                                state.calendarShowTimes, cell, onOpenNote,
+                            )
                         }
                     }
                 }
@@ -150,8 +148,9 @@ private fun BarButton(label: String, fontSize: TextUnit = 18.sp, onClick: () -> 
 @Composable
 private fun DayCell(
     day: LocalDate,
-    rows: ImmutableList<AgendaRow>,
+    rows: ImmutableList<CalendarEntry>,
     isToday: Boolean,
+    inRange: Boolean,
     available: Float,
     expanded: Boolean,
     showTimes: Boolean,
@@ -173,7 +172,7 @@ private fun DayCell(
                 Text(
                     day.dayOfMonth.toString(),
                     fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 11.sp,
-                    color = if (isToday) c.accentInk else c.ink,
+                    color = if (isToday) c.accentInk else if (inRange) c.ink else c.ink3,
                 )
             }
             rows.take(shown).forEach { EventLine(it, expanded, showTimes, onOpenNote) }
@@ -185,10 +184,10 @@ private fun DayCell(
 }
 
 @Composable
-private fun EventLine(row: AgendaRow, expanded: Boolean, showTimes: Boolean, onOpenNote: (NoteRef) -> Unit) {
+private fun EventLine(row: CalendarEntry, expanded: Boolean, showTimes: Boolean, onOpenNote: (NoteRef) -> Unit) {
     val c = MaterialTheme.grove
     val stripe = if (row.isDone) c.line2 else c.accent
-    val time = remember(row, showTimes) { row.startTime()?.takeIf { showTimes }?.format(CLOCK) }
+    val time = remember(row, showTimes) { row.start?.takeIf { showTimes }?.format(CLOCK) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -212,10 +211,8 @@ private fun EventLine(row: AgendaRow, expanded: Boolean, showTimes: Boolean, onO
     }
 }
 
-internal fun AgendaRow.startTime(): LocalTime? = activeTs?.time ?: (scheduledTs ?: deadlineTs)?.time
-
-internal fun fitCount(rows: List<AgendaRow>, available: Float, expanded: Boolean, showTimes: Boolean): Int {
-    val heights = rows.map { (if (expanded) 24f else 12f) + (if (showTimes && it.startTime() != null) 10f else 0f) + 6f }
+private fun fitCount(rows: List<CalendarEntry>, available: Float, expanded: Boolean, showTimes: Boolean): Int {
+    val heights = rows.map { (if (expanded) 24f else 12f) + (if (showTimes && it.start != null) 10f else 0f) + 6f }
     var used = heights.sum()
     var n = rows.size
     while (n > 0 && used + (if (n < rows.size) MORE_LINE_HEIGHT else 0f) > available) used -= heights[--n]

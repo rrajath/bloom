@@ -527,6 +527,40 @@ private fun OrgTimestamp.hourOccurrenceOn(hours: Long, day: LocalDate): LocalDat
     return day.takeIf { start.plusMinutes(k * stepMinutes).toLocalDate() == day }
 }
 
+/** The most starts [hourStartsOn] returns for one day: `+1h` starts every hour. */
+const val MAX_HOUR_STARTS_PER_DAY = 24
+
+/**
+ * The start times on [day] of an hour repeater (`+Nh`): every
+ * `date time + k * N hours` (k >= 0) that falls on [day], in order and at most
+ * [MAX_HOUR_STARTS_PER_DAY]. Empty for a stamp without an hour repeater, a
+ * zero interval, or a day before the stored start. A stamp without a time
+ * starts at midnight, like [hourOccurrenceOn].
+ */
+fun OrgTimestamp.hourStartsOn(day: LocalDate): List<LocalTime> {
+    val hours = repeater?.takeIf { it.unit == 'h' }?.value ?: 0
+    // One expression, one return: an early `return emptyList()` would only breed equivalent mutants.
+    val count = if (hours <= 0) 0 else hourStartCount(hours * 60L, day)
+    val stepMinutes = hours * 60L
+    val first = firstHourStartOn(stepMinutes, day)
+    return List(count) { first.plusMinutes(it * stepMinutes).toLocalTime() }
+}
+
+/** The first `date time + k * step` (k >= 0) at or after midnight of [day]; may fall on a later day. */
+private fun OrgTimestamp.firstHourStartOn(stepMinutes: Long, day: LocalDate): LocalDateTime {
+    val start = LocalDateTime.of(date, time ?: LocalTime.MIDNIGHT)
+    if (stepMinutes <= 0) return start
+    val k = ((ChronoUnit.MINUTES.between(start, day.atStartOfDay()) + stepMinutes - 1) / stepMinutes).coerceAtLeast(0)
+    return start.plusMinutes(k * stepMinutes)
+}
+
+/** How many hourly starts fall on [day], at most [MAX_HOUR_STARTS_PER_DAY]. */
+private fun OrgTimestamp.hourStartCount(stepMinutes: Long, day: LocalDate): Int {
+    val first = firstHourStartOn(stepMinutes, day)
+    val minutesLeft = ChronoUnit.MINUTES.between(first, day.plusDays(1).atStartOfDay()).coerceAtLeast(0)
+    return minOf(MAX_HOUR_STARTS_PER_DAY.toLong(), (minutesLeft + stepMinutes - 1) / stepMinutes).toInt()
+}
+
 /**
  * Hour repeaters shift the full date-time, so crossing midnight moves the date:
  * `+` adds one interval to the old start, `++` adds intervals until the start is
