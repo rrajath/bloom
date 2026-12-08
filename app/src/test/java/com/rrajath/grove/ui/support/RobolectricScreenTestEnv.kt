@@ -120,7 +120,10 @@ class RobolectricScreenTestEnv(
         templatesRepository = templatesRepository,
     )
 
-    fun agendaViewModel() = AgendaViewModel(
+    fun agendaViewModel(
+        clock: () -> java.time.LocalDate = java.time.LocalDate::now,
+        handle: androidx.lifecycle.SavedStateHandle = androidx.lifecycle.SavedStateHandle(),
+    ) = AgendaViewModel(
         settingsRepository = settingsRepository,
         keywordsFlow = keywords,
         database = database,
@@ -128,6 +131,8 @@ class RobolectricScreenTestEnv(
         sync = sync,
         dispatchers = dispatchers,
         clockService = clockService,
+        handle = handle,
+        clock = clock,
     )
 
     fun captureViewModel() = CaptureViewModel(

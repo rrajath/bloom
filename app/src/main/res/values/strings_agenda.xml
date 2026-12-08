@@ -21,11 +21,58 @@
     <string name="agenda_tab_today">Today</string>
     <string name="agenda_tab_upcoming">Upcoming</string>
     <string name="agenda_tab_calendar">Calendar</string>
-    <!-- Calendar tab span, cycled by the button next to the date range. -->
+    <!-- Calendar tab span: the Week | 2 Weeks | Month segmented control under the date range. -->
     <string name="agenda_calendar_month">Month</string>
     <string name="agenda_calendar_week">Week</string>
-    <string name="agenda_calendar_two_weeks">2 weeks</string>
+    <string name="agenda_calendar_two_weeks">2 Weeks</string>
+    <!-- Calendar toolbar title for the Week and 2 Weeks views: first and last visible day. Example: "Dec 6 – Dec 12". -->
     <string name="agenda_calendar_range">%1$s – %2$s</string>
+    <!-- Calendar toolbar button that jumps back to the range holding today. -->
+    <string name="agenda_calendar_today">Today</string>
+    <!-- Accessibility label of the Calendar's Today button. -->
+    <string name="agenda_calendar_today_description">Go to today</string>
+    <!-- Accessibility labels of the Calendar toolbar's previous and next buttons, one pair per view. -->
+    <string name="agenda_calendar_previous_month">Previous month</string>
+    <string name="agenda_calendar_next_month">Next month</string>
+    <string name="agenda_calendar_previous_two_weeks">Previous 2 weeks</string>
+    <string name="agenda_calendar_next_two_weeks">Next 2 weeks</string>
+    <string name="agenda_calendar_previous_week">Previous week</string>
+    <string name="agenda_calendar_next_week">Next week</string>
+    <!-- Agenda header title while the Calendar tab is selected. -->
+    <string name="agenda_header_calendar">Calendar</string>
+    <!-- Agenda header sub-line on the Calendar tab: how many entries the visible range holds. -->
+    <plurals name="agenda_header_calendar_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <!-- Agenda header sub-line on Today and Upcoming: today's date, then how many items are planned today. Example: "July 29 · 6 scheduled". -->
+    <plurals name="agenda_header_scheduled">
+        <item quantity="one">%1$s · %2$d scheduled</item>
+        <item quantity="other">%1$s · %2$d scheduled</item>
+    </plurals>
+    <!-- Calendar day cell: how many more entries the day has than fit in the cell. Tapping it opens the day. -->
+    <plurals name="agenda_calendar_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+    <!-- Accessibility: a calendar entry, by the date that placed it. %1$s is the heading title. -->
+    <string name="agenda_calendar_entry_scheduled">Scheduled: %1$s</string>
+    <string name="agenda_calendar_entry_deadline">Deadline: %1$s</string>
+    <!-- A bare active timestamp in the heading's body, an event. -->
+    <string name="agenda_calendar_entry_active">Event: %1$s</string>
+    <!-- Accessibility: a calendar entry followed by its time. Example: "Scheduled: Standup, 9:00 AM". -->
+    <string name="agenda_calendar_entry_with_time">%1$s, %2$s</string>
+    <!-- Accessibility: a calendar entry whose heading is done. -->
+    <string name="agenda_calendar_entry_done">%1$s, done</string>
+    <!-- Accessibility: a calendar entry that is a later occurrence of a repeating date. -->
+    <string name="agenda_calendar_entry_repeat">%1$s, repeats</string>
+    <!-- Accessibility: a calendar day cell that is today. %1$s is the full date. -->
+    <string name="agenda_calendar_cell_today">%1$s, today</string>
+    <!-- Accessibility: a calendar day cell, its date and how many entries it holds. -->
+    <plurals name="agenda_calendar_cell_items">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
     <!-- Settings § Agenda: the Calendar tab. -->
     <!-- How many day columns the Calendar tab's Week view fits on screen at once. -->
     <string name="settings_agenda_calendar_week_columns">Week view columns</string>

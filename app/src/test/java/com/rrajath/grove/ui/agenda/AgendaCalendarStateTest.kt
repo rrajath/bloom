@@ -166,21 +166,22 @@ class AgendaCalendarStateTest {
         advanceUntilIdle()
         val month = seen.last()
         assertEquals(AgendaCalendarView.MONTH, month.view)
-        assertEquals(1, vm.calendarProjections)
+        // The visible range and its two neighbors, so a swiped-in page already has its pills.
+        assertEquals(3, vm.calendarProjections)
 
         vm.setCalendar(month.anchor, AgendaCalendarView.WEEK)
         advanceUntilIdle()
         settingsRepository.settings.first { it.agendaCalendarView == AgendaCalendarView.WEEK }
         advanceUntilIdle()
         assertEquals(AgendaCalendarView.WEEK, seen.last().view)
-        assertEquals(2, vm.calendarProjections)
+        assertEquals(6, vm.calendarProjections)
 
         vm.setCalendar(month.anchor, AgendaCalendarView.MONTH)
         advanceUntilIdle()
         settingsRepository.settings.first { it.agendaCalendarView == AgendaCalendarView.MONTH }
         advanceUntilIdle()
         assertEquals(AgendaCalendarView.MONTH, seen.last().view)
-        assertEquals("the month came from the cache", 2, vm.calendarProjections)
+        assertEquals("the month and its neighbors came from the cache", 6, vm.calendarProjections)
         assertSame(month.entries, seen.last().entries)
     }
 
@@ -195,7 +196,13 @@ class AgendaCalendarStateTest {
         advanceUntilIdle()
 
         assertEquals(LocalDate.of(2026, 12, 20), seen.last().anchor)
-        assertEquals(1, vm.calendarProjections)
+        assertEquals(3, vm.calendarProjections)
+
+        // Paging a month on reuses December and January; only February is new.
+        vm.setCalendar(LocalDate.of(2027, 1, 20), AgendaCalendarView.MONTH)
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2027, 1, 20), seen.last().anchor)
+        assertEquals(4, vm.calendarProjections)
     }
 
     @Test

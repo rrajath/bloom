@@ -398,6 +398,24 @@ class AgendaViewModel(
     }
 
     /**
+     * The day the Day Detail sheet is open on, or null when it is closed. Only
+     * the date is kept: the sheet re-derives its rows from [calendarState] on
+     * every emission, so it never shows a stale copy.
+     */
+    val sheetDay: StateFlow<LocalDate?> = handle.getStateFlow<String?>(KEY_SHEET_DAY, null)
+        .map { it?.let(LocalDate::parse) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, handle.get<String>(KEY_SHEET_DAY)?.let(LocalDate::parse))
+
+    /** Opens the Day Detail sheet on [day]: a Month or 2-Week cell, a "+N more", a Week day header. */
+    fun openDaySheet(day: LocalDate) {
+        handle[KEY_SHEET_DAY] = day.toString()
+    }
+
+    fun closeDaySheet() {
+        handle[KEY_SHEET_DAY] = null
+    }
+
+    /**
      * The date ticker: called on midnight, time and timezone broadcasts and on
      * every resume. Moves [today] (the calendar's highlight and repeats follow)
      * and rebuilds the list when the date or the 12/24-hour setting changed.
@@ -965,6 +983,7 @@ class AgendaViewModel(
 
         private const val KEY_TAB = "agenda.tab"
         private const val KEY_ANCHOR = "agenda.calendarAnchor"
+        private const val KEY_SHEET_DAY = "agenda.calendarSheetDay"
 
         /** Today's prewarned-deadline section, shown above the day's own rows. */
         const val DUE_SOON_KEY = "due-soon"

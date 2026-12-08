@@ -3,9 +3,12 @@ package com.rrajath.grove.ui.agenda
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.testing.TestGroveApplication
@@ -99,5 +102,46 @@ class AgendaScreenRobolectricTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Clock").assertIsDisplayed()
+    }
+
+    @Test
+    fun calendarTabShowsTheCalendarAndHidesTheLevers() {
+        content()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithText("Ship the release").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("⇅").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("agenda_tab_calendar").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("calendar_title").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(AgendaTab.CALENDAR, vm.state.value.tab)
+        assertEquals(0, composeRule.onAllNodesWithText("⇅").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("calendar_pager").assertIsDisplayed()
+    }
+
+    @Test
+    fun swipeFromUpcomingDoesNotEnterTheCalendar() {
+        content()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            composeRule.onAllNodesWithTag("agenda_tab_upcoming").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("agenda_tab_upcoming").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { vm.state.value.tab == AgendaTab.UPCOMING }
+
+        // Toward the Calendar side, on the body's empty lower area (rows claim their own drags).
+        composeRule.onNodeWithTag("agenda_body").performTouchInput {
+            swipe(
+                start = androidx.compose.ui.geometry.Offset(right - 20f, bottom - 40f),
+                end = androidx.compose.ui.geometry.Offset(left + 20f, bottom - 40f),
+                durationMillis = 200,
+            )
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(AgendaTab.UPCOMING, vm.state.value.tab)
+        assertEquals(0, composeRule.onAllNodesWithTag("calendar_title").fetchSemanticsNodes().size)
     }
 }

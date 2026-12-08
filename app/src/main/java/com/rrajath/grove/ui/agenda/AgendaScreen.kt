@@ -61,6 +61,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -170,12 +171,18 @@ fun AgendaScreen(
 
     Scaffold(containerColor = c.bg) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            val onCalendarTab = state.tab == AgendaTab.CALENDAR
+            // Collected only on this tab: the calendar is never projected while Today or Upcoming shows.
+            val calendar = if (onCalendarTab) viewModel.calendarState.collectAsStateWithLifecycle().value else null
             AgendaHeader(
-                day = state.headerDay,
-                date = state.headerDate,
-                todayCount = state.todayCount,
+                title = if (onCalendarTab) stringResource(R.string.agenda_header_calendar) else state.headerDay,
+                subtitle = if (onCalendarTab) {
+                    calendar?.let { pluralStringResource(R.plurals.agenda_header_calendar_items, it.inRangeCount, it.inRangeCount) }.orEmpty()
+                } else {
+                    pluralStringResource(R.plurals.agenda_header_scheduled, state.todayCount, state.headerDate, state.todayCount)
+                },
                 leversOpen = state.leversOpen,
-                showLevers = state.tab != AgendaTab.CALENDAR,
+                showLevers = !onCalendarTab,
                 onBack = onBack,
                 onToggleLevers = viewModel::toggleLevers,
             )
@@ -201,34 +208,35 @@ fun AgendaScreen(
             // A horizontal swipe on the list's empty space flips Today ↔ Upcoming. Swipeable
             // rows claim their own drags first (their draggable consumes past touch slop,
             // which cancels this detector), and a vertical scroll cancels it the same way.
+            // Calendar is reached only through the tab bar: its own grid pages sideways.
             val currentTab by rememberUpdatedState(state.tab)
             Box(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        val threshold = TAB_SWIPE_THRESHOLD.toPx()
-                        var total = 0f
-                        detectHorizontalDragGestures(
-                            onDragStart = { total = 0f },
-                            onHorizontalDrag = { change, dx -> change.consume(); total += dx },
-                            onDragEnd = {
-                                val next = when {
-                                    total <= -threshold && currentTab == AgendaTab.TODAY -> AgendaTab.UPCOMING
-                                    total >= threshold && currentTab == AgendaTab.UPCOMING -> AgendaTab.TODAY
-                                    total <= -threshold && currentTab == AgendaTab.UPCOMING -> AgendaTab.CALENDAR
-                                    total >= threshold && currentTab == AgendaTab.CALENDAR -> AgendaTab.UPCOMING
-                                    else -> null
-                                }
-                                next?.let(viewModel::setTab)
-                            },
-                        )
-                    },
+                    .testTag("agenda_body")
+                    .then(
+                        if (onCalendarTab) Modifier
+                        else Modifier.pointerInput(Unit) {
+                            val threshold = TAB_SWIPE_THRESHOLD.toPx()
+                            var total = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { total = 0f },
+                                onHorizontalDrag = { change, dx -> change.consume(); total += dx },
+                                onDragEnd = {
+                                    val next = when {
+                                        total <= -threshold && currentTab == AgendaTab.TODAY -> AgendaTab.UPCOMING
+                                        total >= threshold && currentTab == AgendaTab.UPCOMING -> AgendaTab.TODAY
+                                        else -> null
+                                    }
+                                    next?.let(viewModel::setTab)
+                                },
+                            )
+                        },
+                    ),
             ) {
-                if (state.tab == AgendaTab.CALENDAR) {
-                    // Collected only on this tab: the calendar is never projected while Today or Upcoming shows.
-                    val calendar by viewModel.calendarState.collectAsStateWithLifecycle()
-                    calendar?.let { AgendaCalendar(it, viewModel::setCalendar, onOpenNote) }
+                if (onCalendarTab) {
+                    calendar?.let { AgendaCalendar(it, viewModel::setCalendar, viewModel::openDaySheet) }
                 } else AgendaList(
                     listState = listState,
                     state = state,
@@ -297,12 +305,14 @@ fun AgendaScreen(
 
 // ---------------------------------------------------------------- header
 
-/** Back arrow, the day headline ("Wednesday" / "July 29 · 6 scheduled"), and the ⇅ levers toggle. */
+/**
+ * Back arrow, the headline ("Wednesday" / "July 29 · 6 scheduled", or on the
+ * Calendar tab "Calendar" / "12 items"), and the ⇅ levers toggle.
+ */
 @Composable
 private fun AgendaHeader(
-    day: String,
-    date: String,
-    todayCount: Int,
+    title: String,
+    subtitle: String,
     leversOpen: Boolean,
     showLevers: Boolean,
     onBack: () -> Unit,
@@ -322,12 +332,12 @@ private fun AgendaHeader(
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                day,
+                title,
                 fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
                 fontSize = 21.sp, letterSpacing = (-0.21).sp, color = c.ink,
             )
             Text(
-                "$date · $todayCount scheduled",
+                subtitle,
                 fontFamily = PlexMono, fontSize = 12.5.sp, color = c.ink2,
                 modifier = Modifier.padding(top = 1.dp),
             )
@@ -349,7 +359,7 @@ private fun AgendaHeader(
 }
 
 /**
- * Today/Upcoming switch. Distinct from the shared `SegmentedControl`: the
+ * Today/Upcoming/Calendar switch. Distinct from the shared `SegmentedControl`: the
  * prototype's agenda tabs raise the active option on a `surface` card rather
  * than filling it with `accent`.
  *
@@ -384,6 +394,8 @@ private fun AgendaTabs(
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (active) c.surface3 else Color.Transparent)
                     .clickable { onSelect(value) }
+                    .semantics { selected = active }
+                    .testTag("agenda_tab_${value.name.lowercase()}")
                     .padding(horizontal = 4.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +31,18 @@ import com.rrajath.grove.attach.LocalAttachment
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.settings.AgendaCalendarView
+import com.rrajath.grove.settings.AgendaCalendarWeekColumns
 import com.rrajath.grove.settings.ThemePreference
+import com.rrajath.grove.ui.agenda.AgendaCalendar
+import com.rrajath.grove.ui.agenda.CalendarPill
+import com.rrajath.grove.ui.agenda.CalendarUiState
+import com.rrajath.grove.ui.agenda.calendar.AllDayLabel
+import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
+import com.rrajath.grove.ui.agenda.calendar.CalendarKind
+import com.rrajath.grove.ui.agenda.calendar.CalendarRange
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.attach.AttachmentChip
 import com.rrajath.grove.ui.components.BrandMark
@@ -62,7 +74,10 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /**
  * Component-level Roborazzi screenshot tests covering the reusable primitives
@@ -400,5 +415,75 @@ class ComponentScreenshotTest(
                 }
             }
         }
+    }
+
+    // ---------------------------------------------------------------- Agenda calendar
+
+    private fun calEntry(
+        line: Int,
+        title: String,
+        kind: CalendarKind,
+        start: LocalTime? = null,
+        end: LocalTime? = null,
+        done: Boolean = false,
+        repeat: Boolean = false,
+        allDay: AllDayLabel = AllDayLabel.None,
+    ) = CalendarEntry("cal.org", line, title, kind, done, repeat, start, end, allDay)
+
+    /** A December 2026 the mockup's Variation B could show: every kind, a busy today, a link title, a multi-day range, RTL. */
+    private fun calendarEntries(): Map<LocalDate, List<CalendarEntry>> = mapOf(
+        LocalDate.of(2026, 11, 30) to listOf(calEntry(1, "November errand", CalendarKind.SCHEDULED)),
+        LocalDate.of(2026, 12, 1) to listOf(calEntry(2, "Standup", CalendarKind.SCHEDULED, LocalTime.of(9, 0))),
+        LocalDate.of(2026, 12, 2) to listOf(calEntry(3, "Design review", CalendarKind.ACTIVE, LocalTime.of(14, 0), LocalTime.of(15, 0))),
+        LocalDate.of(2026, 12, 4) to listOf(
+            calEntry(4, "[[https://example.com][Vendor sync]]", CalendarKind.ACTIVE, LocalTime.of(10, 0)),
+            calEntry(5, "Pay rent", CalendarKind.DEADLINE),
+            calEntry(6, "Ship the release", CalendarKind.SCHEDULED),
+        ),
+        LocalDate.of(2026, 12, 8) to listOf(calEntry(7, "Gym", CalendarKind.SCHEDULED, done = true)),
+        LocalDate.of(2026, 12, 9) to listOf(
+            calEntry(8, "Write report", CalendarKind.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(10, 30)),
+            calEntry(9, "Team call", CalendarKind.ACTIVE, LocalTime.of(11, 0)),
+            calEntry(10, "Renew passport", CalendarKind.DEADLINE),
+            calEntry(11, "Groceries", CalendarKind.SCHEDULED),
+            calEntry(12, "Water plants", CalendarKind.SCHEDULED, repeat = true),
+        ),
+        LocalDate.of(2026, 12, 15) to listOf(calEntry(13, "Book flights", CalendarKind.SCHEDULED, repeat = true)),
+        LocalDate.of(2026, 12, 17) to listOf(calEntry(14, "פגישת צוות", CalendarKind.ACTIVE, LocalTime.of(13, 0))),
+        LocalDate.of(2026, 12, 21) to listOf(calEntry(15, "Conference", CalendarKind.ACTIVE, allDay = AllDayLabel.StartOnly(LocalTime.of(9, 0)))),
+        LocalDate.of(2026, 12, 22) to listOf(calEntry(15, "Conference", CalendarKind.ACTIVE)),
+        LocalDate.of(2026, 12, 23) to listOf(calEntry(15, "Conference", CalendarKind.ACTIVE, allDay = AllDayLabel.EndOnly(LocalTime.of(12, 0)))),
+    )
+
+    private fun calendarState(view: AgendaCalendarView): CalendarUiState {
+        val today = LocalDate.of(2026, 12, 9)
+        val range = CalendarRange(view, today, DayOfWeek.SUNDAY)
+        val entries = calendarEntries().filterKeys { it in range }
+            .mapValues { (_, list) -> list.sortedWith(CalendarEntry.ORDER).toImmutableList() }
+            .toImmutableMap()
+        return CalendarUiState(range, today, AgendaCalendarWeekColumns.FIVE, showDone = true, entries = entries)
+    }
+
+    @Test
+    fun calendar_pills() = capture("calendar_pills") {
+        Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
+            CalendarPill(calEntry(1, "Standup", CalendarKind.SCHEDULED, LocalTime.of(9, 0)), "9:00", maxLines = 1)
+            CalendarPill(calEntry(2, "Pay rent", CalendarKind.DEADLINE), null, maxLines = 1)
+            CalendarPill(calEntry(3, "Design review", CalendarKind.ACTIVE, LocalTime.of(14, 0)), "14:00–15:00", maxLines = 2)
+            CalendarPill(calEntry(4, "Gym", CalendarKind.SCHEDULED, done = true), null, maxLines = 1)
+            CalendarPill(calEntry(5, "A long scheduled title that has to ellipsize", CalendarKind.SCHEDULED), null, maxLines = 1)
+            CalendarPill(calEntry(6, "A long title wrapping onto a second line in 2 Weeks", CalendarKind.DEADLINE), "17:00", maxLines = 2)
+            CalendarPill(calEntry(7, "פגישת צוות", CalendarKind.ACTIVE), null, maxLines = 1)
+        }
+    }
+
+    @Test
+    fun calendar_tab_month() = capture("calendar_tab_month") {
+        Box(Modifier.height(640.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.MONTH), { _, _ -> }, {}) }
+    }
+
+    @Test
+    fun calendar_tab_two_weeks() = capture("calendar_tab_two_weeks") {
+        Box(Modifier.height(460.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.TWO_WEEKS), { _, _ -> }, {}) }
     }
 }
