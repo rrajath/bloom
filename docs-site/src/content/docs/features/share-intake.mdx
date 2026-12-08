@@ -63,6 +63,40 @@ In both cases the shared content fills the template's placeholders:
 
 Sharing something new while the sheet or editor is still open first saves what was there (to the default, or the editor's draft to its template), then shows the new share.
 
+## What gets saved
+
+When a share goes to the [Shared content target](#shared-content-target), Bloom writes one heading whose shape depends on what you shared.
+
+**A page.** The heading is an org link to the page, labeled with its title:
+
+```org
+* [[https://example.com/article][How Gardens Grow]]
+```
+
+The title comes from the subject the sharing app sends. If there's no subject, a single line of text next to the URL counts as the title. When neither gives a usable title, Bloom looks one up (see [Fetch link titles](#fetch-link-titles)) and otherwise uses the URL itself.
+
+**A highlight.** When you share selected text from a page, the heading links to the page and the passage goes into a quote block below it:
+
+```org
+* [[https://example.com/article#:~:text=soil][How Gardens Grow]]
+#+begin_quote
+Good soil holds water without drowning the roots.
+#+end_quote
+```
+
+**Text without a link.** The heading is the subject if the app sent one, otherwise the first line. A short single line becomes the heading on its own. A long one is cut to its first eight words, and the full text goes below as the body:
+
+```org
+* Remember to water the tomatoes before...
+Remember to water the tomatoes before the heat wave arrives on Thursday afternoon.
+```
+
+Body lines that org would read as a heading or a block marker (`* `, `#+`) get a leading comma, org's own escape, so a shared passage can never break your file's outline.
+
+A subject that is only the site's name, like "YouTube" or "Reddit", doesn't count as a title. Short links count too: `youtu.be` is YouTube and `redd.it` is Reddit, so a `youtu.be` link that arrives titled only "YouTube" gets the video's own title when fetching is on.
+
+Templates are unchanged: they still receive the URL as `%shared_url` and the rest as `%shared_text`.
+
 ## Shared content target
 
 Settings → Sharing → **Shared content target** sets where shared content lands, so shares end up somewhere predictable even before you've built out a dedicated share-specific template.
@@ -84,7 +118,7 @@ The row's description spells out where the next share will land.
 
 Settings → Sharing → **Fetch link titles** (on by default) controls whether Bloom looks up a shared link's web page to use its title as the note heading. Some sites only reveal their title after running a script, so for those Bloom loads the page in a hidden browser with JavaScript enabled.
 
-Turn it off to keep sharing fully offline: Bloom makes no request. The link is still labeled with any title the sharing app includes (most browsers send one), otherwise with the URL itself.
+Turn it off to keep sharing fully offline: Bloom makes no request. The link is still labeled with any title the sharing app includes (most browsers send one), otherwise with the URL itself. Bloom only fetches when the share has no usable title, so a page shared with its title makes no request either way.
 
 ## Related
 
