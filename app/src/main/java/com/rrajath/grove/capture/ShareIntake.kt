@@ -22,35 +22,96 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 
 /**
- * Decides how content shared into Grove becomes an org note (PRD §10):
- * - a URL → a heading linking the page title to the URL,
- * - long text → an empty heading with the text as the body,
- * - short text → the text itself as the heading.
- * Pure so the rule is unit-testable; the network title lookup happens elsewhere.
+ * Decides how content shared into Grove becomes an org note (PRD §10), by its [ShareShape]:
+ * - a page → a heading linking the page title to the URL,
+ * - a highlighted passage → that heading plus the passage in a quote block,
+ * - text with no URL → a heading from the subject, the first line, the whole short
+ *   line, or the first few words, with any remaining text as plain body lines.
+ * Pure so the rules are unit-testable; the network title lookup happens elsewhere.
  */
 object ShareIntake {
-    /** Text at or below this length reads fine as a heading; longer text becomes a body. */
-    const val TEXT_HEADING_LIMIT = 40
+    /** A single line of text at or below this length is the heading itself; a longer one is cut. */
+    const val TEXT_HEADING_LIMIT = 80
+
+    /** How many words of a long single line make its heading. */
+    private const val TEXT_HEADING_WORDS = 8
+
+    // i18n: org syntax written to the file, never translate
+    private const val BEGIN_QUOTE = "#+begin_quote"
+
+    // i18n: org syntax written to the file, never translate
+    private const val END_QUOTE = "#+end_quote"
+
+    private val WHITESPACE = Regex("""\s+""")
+
+    // Lines org would read as a heading or a block/keyword line; see [escapeBodyLine].
+    private val HEADING_LINE = Regex("""^\*+\s""")
+    private val KEYWORD_LINE = Regex("""^([ \t]*)#\+""")
 
     data class Note(val heading: String, val body: String?)
 
     /**
-     * Build the note for [payload]. [resolvedTitle] is the page title fetched for
-     * a URL (null if the fetch failed or the payload isn't a URL).
+     * The link description the sharing app already gave [shape], or null when it
+     * is blank, only the site's brand, or a bot-check placeholder, in which case
+     * the page title is worth fetching.
      */
-    fun composeNote(payload: SharedPayload, resolvedTitle: String?): Note = when {
-        payload.url.isNotEmpty() -> {
-            val description = (resolvedTitle?.takeIf { it.isNotBlank() }
-                ?: payload.text.takeIf { it.isNotBlank() }
-                ?: payload.url)
+    fun usableTitle(shape: ShareShape.Link): String? =
+        shape.title?.trim()?.takeUnless { it.isEmpty() || PageTitleFetcher.isPlaceholderTitle(it, shape.url) }
+
+    /**
+     * Build the note for [shape]. [fetchedTitle] is the page title fetched for a
+     * link (null when none was fetched or the fetch failed).
+     */
+    fun composeNote(shape: ShareShape, fetchedTitle: String?): Note = when (shape) {
+        is ShareShape.Link -> {
+            val description = (fetchedTitle?.takeIf { it.isNotBlank() } ?: usableTitle(shape) ?: shape.url)
+                .oneLine()
                 // Square brackets would break the [[url][desc]] link syntax.
                 .replace('[', '(').replace(']', ')')
-                .trim()
-            Note(heading = "[[${payload.url}][$description]]", body = null)
+            val body = shape.passage?.let { passage ->
+                (listOf(BEGIN_QUOTE) + passage.lines().map(::escapeBodyLine) + END_QUOTE).joinToString("\n")
+            }
+            Note(heading = "[[${shape.url}][$description]]", body = body)
         }
-        payload.text.length > TEXT_HEADING_LIMIT -> Note(heading = "", body = payload.text)
-        else -> Note(heading = payload.text, body = null)
+        is ShareShape.Text -> textNote(shape)
     }
+
+    /** The spec's heading order for text with no URL: subject, first line, whole short line, first words. */
+    private fun textNote(shape: ShareShape.Text): Note {
+        val text = shape.text
+        val lines = text.lines()
+        return when {
+            shape.subject != null -> Note(shape.subject.oneLine(), bodyOf(lines))
+            lines.size > 1 -> Note(lines.first().trim(), bodyOf(lines.drop(1)))
+            text.length <= TEXT_HEADING_LIMIT -> Note(text, body = null)
+            else -> {
+                val words = text.split(WHITESPACE).take(TEXT_HEADING_WORDS).joinToString(" ")
+                // i18n: ellipsis marking a cut heading, part of the org text written to the file
+                Note(words.take(TEXT_HEADING_LIMIT).trimEnd() + "...", bodyOf(lines))
+            }
+        }
+    }
+
+    /** [lines] as escaped body text, without leading or trailing blank lines; null when nothing is left. */
+    private fun bodyOf(lines: List<String>): String? = lines
+        .dropWhile { it.isBlank() }
+        .dropLastWhile { it.isBlank() }
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString("\n", transform = ::escapeBodyLine)
+
+    /**
+     * [line] with a leading comma when org would otherwise read it as a heading
+     * (`* `, `** `, ...) or a `#+` line that could end the surrounding block.
+     * This is org's own escape (`org-escape-code-in-region`), which export undoes;
+     * for a `#+` line the comma goes after any indentation, as org puts it.
+     */
+    internal fun escapeBodyLine(line: String): String = when {
+        HEADING_LINE.containsMatchIn(line) -> ",$line"
+        else -> KEYWORD_LINE.replaceFirst(line, "$1,#+")
+    }
+
+    /** Headings are one line: any line breaks become single spaces. */
+    private fun String.oneLine(): String = lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
     /**
      * Everything [consumeShare] needs from the app, so tests can pass fakes.
@@ -161,9 +222,9 @@ object ShareIntake {
 
     /**
      * Routes [payload] straight to the configured file or heading (PRD §10):
-     * fetches a URL's page title, composes the note, inserts it at the top or
-     * bottom of the target (Settings § Sharing), syncs, and reports the
-     * result. [ShareReceiverActivity]'s sheet runs it on [GroveApplication.appScope]
+     * fetches a link's page title when the sharing app gave none, composes the
+     * note, inserts it at the top or bottom of the target (Settings § Sharing),
+     * syncs, and reports the result. [ShareReceiverActivity]'s sheet runs it on [GroveApplication.appScope]
      * whenever the user leaves the sheet, so finishing the activity can't cancel it.
      */
     suspend fun consumeShare(deps: Deps, payload: SharedPayload) {
@@ -175,12 +236,14 @@ object ShareIntake {
         }
         // On a cold start the vault may still be initializing; await it.
         val vault = deps.vault.filterNotNull().first()
-        // Off → no network at all. composeNote then describes the link with whatever
-        // text the sharing app sent (often the page title, via EXTRA_SUBJECT), else the URL.
-        val resolvedTitle = if (payload.url.isNotEmpty() && settings.fetchSharedLinkTitles) {
-            deps.fetchTitle(payload.url)
+        // The sharing app's subject (or a title carried in the text) needs no network. Fetch
+        // only when that is missing or brand-only, and never with "Fetch link titles" off;
+        // composeNote then falls back to the URL.
+        val shape = payload.shape()
+        val fetchedTitle = if (shape is ShareShape.Link && usableTitle(shape) == null && settings.fetchSharedLinkTitles) {
+            deps.fetchTitle(shape.url)
         } else null
-        val note = composeNote(payload, resolvedTitle)
+        val note = composeNote(shape, fetchedTitle)
         val target = settings.shareTargetFile.trim().ifBlank { GroveSettings.DEFAULT_SHARE_TARGET }
         val fileName = if (target.endsWith(".org")) target else "$target.org"
         val headingPath = settings.shareTargetHeadingPath.split('/').filter { it.isNotEmpty() }

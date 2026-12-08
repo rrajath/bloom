@@ -94,23 +94,79 @@ class ShareIntakeConsumeShareTest {
         assertEquals(listOf(context.getString(R.string.share_saved_to, "fresh")), messages)
     }
 
-    @Test
-    fun `a URL heading uses the fetched page title`() = runTest {
-        ShareIntake.consumeShare(deps(configured), SharedPayload(text = "Sent text", url = "https://example.com"))
+    private val original = "#+TITLE: Notes\n* Inbox\n** Old\n* Later\n"
 
-        assertEquals(listOf("https://example.com"), fetchedUrls)
-        assertTrue(store.read("notes.org").contains("* [[https://example.com][Fetched title]]"))
+    /** Shares through the same entry point as the share sheet, then returns what was appended to notes.org. */
+    private suspend fun shareAndReadAppended(settings: GroveSettings, subject: String?, sharedText: String): String {
+        ShareIntake.consumeShare(deps(settings), SharedPayload.from(subject, sharedText))
+        val text = store.read("notes.org")
+        assertTrue(text, text.startsWith(original))
+        return text.removePrefix(original)
     }
 
     @Test
-    fun `with title fetching off there is no lookup and the shared text describes the link`() = runTest {
-        ShareIntake.consumeShare(
-            deps(configured.copy(fetchSharedLinkTitles = false)),
-            SharedPayload(text = "Sent text", url = "https://example.com"),
-        )
+    fun `a subject is the link description with no title fetch`() = runTest {
+        val appended = shareAndReadAppended(configured, "Article Title", "https://example.com/a")
 
-        assertTrue(fetchedUrls.isEmpty())
-        assertTrue(store.read("notes.org").contains("* [[https://example.com][Sent text]]"))
+        assertEquals(emptyList<String>(), fetchedUrls)
+        assertEquals("* [[https://example.com/a][Article Title]]\n", appended)
+    }
+
+    @Test
+    fun `with no subject the page title is fetched once`() = runTest {
+        val appended = shareAndReadAppended(configured, null, "https://example.com/a")
+
+        assertEquals(listOf("https://example.com/a"), fetchedUrls)
+        assertEquals("* [[https://example.com/a][Fetched title]]\n", appended)
+    }
+
+    @Test
+    fun `a brand-only subject on a short link is fetched once`() = runTest {
+        val appended = shareAndReadAppended(configured, "YouTube", "https://youtu.be/abc")
+
+        assertEquals(listOf("https://youtu.be/abc"), fetchedUrls)
+        assertEquals("* [[https://youtu.be/abc][Fetched title]]\n", appended)
+    }
+
+    @Test
+    fun `a title carried in the text needs no fetch`() = runTest {
+        val appended = shareAndReadAppended(configured, null, "Article Title\nhttps://example.com/a")
+
+        assertEquals(emptyList<String>(), fetchedUrls)
+        assertEquals("* [[https://example.com/a][Article Title]]\n", appended)
+    }
+
+    @Test
+    fun `with title fetching off there is no fetch and the url describes a bare link`() = runTest {
+        val appended = shareAndReadAppended(configured.copy(fetchSharedLinkTitles = false), null, "https://example.com/a")
+
+        assertEquals(emptyList<String>(), fetchedUrls)
+        assertEquals("* [[https://example.com/a][https://example.com/a]]\n", appended)
+    }
+
+    @Test
+    fun `a failed fetch falls back to the url`() = runTest {
+        ShareIntake.consumeShare(deps(configured, title = null), SharedPayload.from(null, "https://example.com/a"))
+
+        assertEquals(listOf("https://example.com/a"), fetchedUrls)
+        assertEquals(original + "* [[https://example.com/a][https://example.com/a]]\n", store.read("notes.org"))
+    }
+
+    @Test
+    fun `a highlight lands as the link heading plus a quote block`() = runTest {
+        val url = "https://example.com/a#:~:text=The%20passage"
+        val appended = shareAndReadAppended(configured, "Article Title", "\"The passage\"\n$url")
+
+        assertEquals(emptyList<String>(), fetchedUrls)
+        assertEquals("* [[$url][Article Title]]\n#+begin_quote\nThe passage\n#+end_quote\n", appended)
+    }
+
+    @Test
+    fun `multi-line text lands as a heading with plain body lines`() = runTest {
+        val appended = shareAndReadAppended(configured, null, "Call Sam\nabout the lease")
+
+        assertEquals(emptyList<String>(), fetchedUrls)
+        assertEquals("* Call Sam\nabout the lease\n", appended)
     }
 
     @Test

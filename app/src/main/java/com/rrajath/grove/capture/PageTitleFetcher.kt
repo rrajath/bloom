@@ -39,6 +39,16 @@ object PageTitleFetcher {
     // sits one label further left, e.g. "bbc.co.uk" -> "bbc", not "co".
     private val GENERIC_DOMAIN_LABELS = setOf("co", "com", "org", "net", "gov", "edu", "ac", "mil", "info")
 
+    // Short-link hosts stand for another site's brand: a "YouTube" subject on a youtu.be link
+    // is brand-only, and the label heuristic alone would give "youtu" (or "a" for a.co).
+    private val SHORT_LINK_BRANDS = mapOf(
+        "youtu.be" to "youtube",
+        "redd.it" to "reddit",
+        "instagr.am" to "instagram",
+        "amzn.to" to "amazon",
+        "a.co" to "amazon",
+    )
+
     private val TITLE_SEGMENT_SPLIT = Regex("[-|:·•/»—–]")
     private val NON_ALNUM = Regex("[^a-z0-9]+")
 
@@ -96,7 +106,9 @@ object PageTitleFetcher {
 
     internal fun brandTokenFromUrl(url: String): String? {
         val host = runCatching { URL(url).host }.getOrNull()?.lowercase() ?: return null
-        val labels = host.removePrefix("www.").split(".").filter { it.isNotEmpty() }
+        val bareHost = host.removePrefix("www.")
+        SHORT_LINK_BRANDS[bareHost]?.let { return it }
+        val labels = bareHost.split(".").filter { it.isNotEmpty() }
         if (labels.size < 2) return labels.firstOrNull()
         var idx = labels.size - 2
         if (labels[idx] in GENERIC_DOMAIN_LABELS && idx - 1 >= 0) idx -= 1

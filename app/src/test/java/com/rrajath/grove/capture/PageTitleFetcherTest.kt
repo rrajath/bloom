@@ -78,10 +78,27 @@ class PageTitleFetcherTest {
     }
 
     @Test
-    fun `placeholder check must use the post-redirect url, not a shortener's`() {
-        // youtu.be redirects to youtube.com before serving anything; checking against the
-        // shortener's own host ("youtu") misses that "YouTube" is youtube.com's shell title.
-        assertFalse(placeholder("YouTube", "https://youtu.be/dQw4w9WgXcQ"))
-        assertTrue(placeholder("YouTube", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+    fun `short link hosts give the brand of the site they stand for`() {
+        assertEquals("youtube", brand("https://youtu.be/dQw4w9WgXcQ"))
+        assertEquals("reddit", brand("https://redd.it/abc"))
+        assertEquals("instagram", brand("https://instagr.am/p/xyz"))
+        assertEquals("amazon", brand("https://amzn.to/xyz"))
+        assertEquals("amazon", brand("https://a.co/d/xyz"))
+        assertEquals("amazon", brand("https://www.a.co/d/xyz"))
+    }
+
+    @Test
+    fun `brand-only subject on a short link is a placeholder`() {
+        assertTrue(placeholder("YouTube", "https://youtu.be/x"))
+        assertTrue(placeholder("Amazon", "https://amzn.to/xyz"))
+        assertTrue(placeholder("Reddit", "https://redd.it/abc"))
+        assertTrue(placeholder("Instagram", "https://instagr.am/p/xyz"))
+        assertFalse(placeholder("Ask me anything about sourdough", "https://redd.it/abc"))
+    }
+
+    @Test
+    fun `a host that only ends like a short link keeps the label heuristic`() {
+        assertEquals("ma", brand("https://ma.co/x"))
+        assertEquals("notyoutu", brand("https://notyoutu.be/x"))
     }
 }

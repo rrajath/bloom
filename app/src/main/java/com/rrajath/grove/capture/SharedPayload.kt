@@ -18,6 +18,26 @@ data class SharedPayload(
     val isEmpty: Boolean get() = text.isEmpty() && url.isEmpty()
 
     /**
+     * Classifies this payload (see [ShareShape]). Derived from the stored fields
+     * only, so a payload restored with [fromBundle] needs nothing new. For a URL
+     * share, the text other than the URL is a highlighted passage unless it
+     * repeats the subject, or there is no subject, the URL has no `#:~:text=`
+     * fragment, and the text is one line: then it is the page title.
+     */
+    fun shape(): ShareShape {
+        val subjectText = subject.normalizeLineEndings().trim().ifEmpty { null }
+        // [text] is [body] alone when there is no subject; covers payloads built without a body.
+        val rest = body.ifEmpty { if (subjectText == null) text else "" }.normalizeLineEndings().trim()
+        if (url.isEmpty()) return ShareShape.Text(subject = subjectText, text = rest)
+        return when {
+            rest.isEmpty() || rest == subjectText -> ShareShape.Link(url, title = subjectText, passage = null)
+            subjectText == null && TEXT_FRAGMENT !in url && '\n' !in rest ->
+                ShareShape.Link(url, title = rest, passage = null)
+            else -> ShareShape.Link(url, title = subjectText, passage = rest.unquoted())
+        }
+    }
+
+    /**
      * This payload as a [Bundle], so it can travel as an intent extra ([EXTRA])
      * and live in a `SavedStateHandle`, surviving process death instead of
      * sitting in application memory.
@@ -39,6 +59,21 @@ data class SharedPayload(
         private const val KEY_BODY = "body"
 
         private val URL = Regex("""https?://\S+""")
+
+        /** A URL text fragment: browsers add it to a highlight share so the link scrolls to the passage. */
+        private const val TEXT_FRAGMENT = "#:~:text="
+
+        /** Opening and closing marks a browser may wrap a highlighted passage in. */
+        private val QUOTE_PAIRS = listOf('"' to '"', '“' to '”', '‘' to '’')
+
+        private fun String.normalizeLineEndings(): String = replace("\r\n", "\n").replace('\r', '\n')
+
+        /** This text without one pair of wrapping quote marks, when it has them. */
+        private fun String.unquoted(): String {
+            if (length < 2) return this
+            val wrapped = QUOTE_PAIRS.any { (open, close) -> first() == open && last() == close }
+            return if (wrapped) substring(1, length - 1).trim() else this
+        }
 
         /** The payload [toBundle] wrote, or null when [bundle] is null. */
         fun fromBundle(bundle: Bundle?): SharedPayload? = bundle?.let {
