@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.ShareShape
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.ui.components.BrandMark
@@ -165,8 +166,14 @@ private fun OpenSheet(model: ShareSheetModel, actions: ShareSheetActions) {
 private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
     val c = MaterialTheme.grove
     val payload = model.payload
-    // A URL shared with text beyond its subject (a selected passage), or plain text, is a quote.
-    val quote = if (payload.url.isEmpty()) payload.text else payload.body
+    // The same split the default-destination entry uses: a link's highlighted passage, or a
+    // text share's text, is a quote; a title carried in the text is the link's title, not a quote.
+    val shape = payload.shape()
+    val title = (shape as? ShareShape.Link)?.title.orEmpty()
+    val quote = when (shape) {
+        is ShareShape.Link -> shape.passage.orEmpty()
+        is ShareShape.Text -> shape.text
+    }
     val markSize = if (quote.isNotEmpty()) 62.dp else 66.dp
     val markRadius = if (quote.isNotEmpty()) 17f else 18f
     Column(
@@ -202,10 +209,10 @@ private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
         Spacer(Modifier.height(16.dp))
         val domain = domainOf(payload.url)
         if (quote.isNotEmpty()) {
-            QuoteCard(quote, source = if (payload.url.isEmpty()) emptyList() else listOf(payload.subject, domain).filter { it.isNotEmpty() })
+            QuoteCard(quote, source = if (payload.url.isEmpty()) emptyList() else listOf(title, domain).filter { it.isNotEmpty() })
         } else {
             Text(
-                payload.subject.ifEmpty { payload.url },
+                title.ifEmpty { payload.subject.ifEmpty { payload.url } },
                 fontFamily = PlexSans,
                 fontSize = 13.5.sp,
                 lineHeight = 1.4.em,

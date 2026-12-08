@@ -36,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Plates for the share sheet (mockup `internal/share-sheet/index.html`): its
- * open states (a URL, a URL with a quote, no share templates, a full template
+ * open states (a URL, a URL with a quote, a URL whose title came in the text, no share templates, a full template
  * dock) and the one-tap saved confirmation, in Bloom and Grove themes and RTL.
  *
  * Record goldens:  `./gradlew :app:recordRoborazziDebug`
@@ -80,6 +80,9 @@ class ShareSheetScreenshotTest(private val variant: Variant) {
         subject = "The Zettelkasten method",
         body = "Writing is not the outcome of thinking; it is the medium in which thinking takes place.",
     )
+
+    /** A browser that puts the page title in the text instead of the subject: a link preview, not a quote. */
+    private val titleInText = SharedPayload.from(null, "How to take smart notes\nhttps://example.com/smart-notes")
 
     private fun template(id: String, name: String, color: String?, file: String = "reading.org") = CaptureTemplate(
         id = id,
@@ -132,6 +135,9 @@ class ShareSheetScreenshotTest(private val variant: Variant) {
 
     @Test
     fun share_sheet_url_with_quote() = capture("share_sheet_url_with_quote", open(quote, three))
+
+    @Test
+    fun share_sheet_url_title_in_text() = capture("share_sheet_url_title_in_text", open(titleInText, three))
 
     @Test
     fun share_sheet_no_templates() = capture("share_sheet_no_templates", open(url, emptyList()))
