@@ -162,6 +162,15 @@ class ShareIntakeConsumeShareTest {
     }
 
     @Test
+    fun `a chrome highlight with a preview-line subject fetches the page title`() = runTest {
+        val url = "https://en.wikipedia.org/wiki/Compost#:~:text=The%20passage"
+        val appended = shareAndReadAppended(configured, "Including link: https://en.wikipedia.org/", "\"The passage\"\n$url")
+
+        assertEquals(listOf(url), fetchedUrls)
+        assertEquals("* [[$url][Fetched title]]\n#+begin_quote\nThe passage\n#+end_quote\n", appended)
+    }
+
+    @Test
     fun `multi-line text lands as a heading with plain body lines`() = runTest {
         val appended = shareAndReadAppended(configured, null, "Call Sam\nabout the lease")
 

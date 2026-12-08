@@ -23,17 +23,21 @@ data class SharedPayload(
      * share, the text other than the URL is a highlighted passage unless it
      * repeats the subject, or there is no subject, the URL has no `#:~:text=`
      * fragment, and the text is one line: then it is the page title.
+     * A subject that contains a web address counts as no subject.
      */
     fun shape(): ShareShape {
         val subjectText = subject.normalizeLineEndings().trim().ifEmpty { null }
         // [text] is [body] alone when there is no subject; covers payloads built without a body.
         val rest = body.ifEmpty { if (subjectText == null) text else "" }.normalizeLineEndings().trim()
         if (url.isEmpty()) return ShareShape.Text(subject = subjectText, text = rest)
+        // A subject with a web address is the sharing app's preview line (Chrome's
+        // "Including link: https://...", in any language), not a title: treat it as none.
+        val title = subjectText?.takeUnless { WEB_ADDRESS.containsMatchIn(it) }
         return when {
-            rest.isEmpty() || rest == subjectText -> ShareShape.Link(url, title = subjectText, passage = null)
-            subjectText == null && TEXT_FRAGMENT !in url && '\n' !in rest ->
+            rest.isEmpty() || rest == title -> ShareShape.Link(url, title = title, passage = null)
+            title == null && TEXT_FRAGMENT !in url && '\n' !in rest ->
                 ShareShape.Link(url, title = rest, passage = null)
-            else -> ShareShape.Link(url, title = subjectText, passage = rest.unquoted())
+            else -> ShareShape.Link(url, title = title, passage = rest.unquoted())
         }
     }
 
@@ -62,6 +66,7 @@ data class SharedPayload(
 
         /** A URL text fragment: browsers add it to a highlight share so the link scrolls to the passage. */
         private const val TEXT_FRAGMENT = "#:~:text="
+        private val WEB_ADDRESS = Regex("https?://", RegexOption.IGNORE_CASE)
 
         /** Opening and closing marks a browser may wrap a highlighted passage in. */
         private val QUOTE_PAIRS = listOf('"' to '"', '“' to '”', '‘' to '’')

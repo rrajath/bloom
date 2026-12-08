@@ -93,7 +93,7 @@ Remember to water the tomatoes before the heat wave arrives on Thursday afternoo
 
 Body lines that org would read as a heading or a block marker (`* `, `#+`) get a leading comma, org's own escape, so a shared passage can never break your file's outline.
 
-A subject that is only the site's name, like "YouTube" or "Reddit", doesn't count as a title. Short links count too: `youtu.be` is YouTube and `redd.it` is Reddit, so a `youtu.be` link that arrives titled only "YouTube" gets the video's own title when fetching is on.
+A subject that is only the site's name, like "YouTube" or "Reddit", doesn't count as a title. Neither does a subject that contains a web address: Chrome sends "Including link: …" with a highlight, so Bloom uses the page title instead. Short links count too: `youtu.be` is YouTube and `redd.it` is Reddit, so a `youtu.be` link that arrives titled only "YouTube" gets the video's own title when fetching is on.
 
 Templates are unchanged: they still receive the URL as `%shared_url` and the rest as `%shared_text`.
 

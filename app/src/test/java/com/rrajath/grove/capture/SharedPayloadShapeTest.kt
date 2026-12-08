@@ -35,6 +35,29 @@ class SharedPayloadShapeTest {
             expected = ShareShape.Link("https://example.com/a#:~:text=The%20passage", title = null, passage = "The passage"),
         ),
         Case(
+            // Seen on device: Chrome sends its share-sheet preview line, not the page title.
+            "Chrome highlight whose subject is a preview line with a web address",
+            subject = "Including link: https://en.wikipedia.org/",
+            sharedText = "\"The passage\"\nhttps://en.wikipedia.org/wiki/Compost#:~:text=The%20passage",
+            expected = ShareShape.Link(
+                "https://en.wikipedia.org/wiki/Compost#:~:text=The%20passage",
+                title = null,
+                passage = "The passage",
+            ),
+        ),
+        Case(
+            "A subject with a web address is no subject, so single-line text is the title",
+            subject = "See HTTP://example.com",
+            sharedText = "Article Title\nhttps://example.com/a",
+            expected = ShareShape.Link("https://example.com/a", title = "Article Title", passage = null),
+        ),
+        Case(
+            "A subject that only mentions a domain is still a title",
+            subject = "Why example.com went down",
+            sharedText = "https://example.com/a",
+            expected = ShareShape.Link("https://example.com/a", title = "Why example.com went down", passage = null),
+        ),
+        Case(
             "Highlight in curly quotes with CRLF line endings",
             subject = "Article Title",
             sharedText = "“Line one\r\nline two”\r\nhttps://example.com/a#:~:text=Line",
