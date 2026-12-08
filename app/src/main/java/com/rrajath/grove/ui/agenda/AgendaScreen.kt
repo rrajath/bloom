@@ -157,6 +157,12 @@ fun AgendaScreen(
     var datePickerRequest by remember { mutableStateOf<DatePickerRequest?>(null) }
     var noteDialogFor by remember { mutableStateOf<AgendaRow?>(null) }
 
+    // The checkbox: a task toggles done, a keyword-less repeating row advances its date.
+    val toggleRow: (AgendaRow) -> Unit = { row ->
+        if (row.keyword != null) viewModel.toggleDone(row.fileName, row.lineIndex, row.title)
+        else viewModel.advanceRepeater(row)
+    }
+
     val openDatePicker: (AgendaRow, PlanningKind) -> Unit = { row, target ->
         datePickerRequest = DatePickerRequest(
             fileName = row.fileName,
@@ -236,15 +242,12 @@ fun AgendaScreen(
                     ),
             ) {
                 if (onCalendarTab) {
-                    calendar?.let { AgendaCalendar(it, viewModel::setCalendar, viewModel::openDaySheet) }
+                    calendar?.let { AgendaCalendar(it, viewModel::setCalendar, viewModel::openDaySheet, onOpenNote) }
                 } else AgendaList(
                     listState = listState,
                     state = state,
                     onOpenNote = onOpenNote,
-                    onToggleDone = { row ->
-                        if (row.keyword != null) viewModel.toggleDone(row.fileName, row.lineIndex, row.title)
-                        else viewModel.advanceRepeater(row)
-                    },
+                    onToggleDone = toggleRow,
                     onToggleOverdue = viewModel::toggleOverdue,
                     onOpenDatePicker = openDatePicker,
                     onOpenNoteDialog = { row -> noteDialogFor = row },
@@ -263,6 +266,18 @@ fun AgendaScreen(
                 // Only Upcoming pages out: Today has no window, and the Calendar has no list.
                 LaunchedEffect(nearBottom, state.groups.size, state.tab) {
                     if (nearBottom && state.tab == AgendaTab.UPCOMING) viewModel.loadMoreDays()
+                }
+
+                if (onCalendarTab) {
+                    viewModel.daySheet.collectAsStateWithLifecycle().value?.let { sheet ->
+                        CalendarDaySheet(
+                            state = sheet,
+                            clockStarts = clockStarts,
+                            onDismiss = viewModel::closeDaySheet,
+                            onOpenNote = onOpenNote,
+                            onToggleDone = toggleRow,
+                        )
+                    }
                 }
 
                 GroveUndoSnackbar(
@@ -724,7 +739,7 @@ private fun OverdueCard(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clockStart: LocalDateTime? = null) {
+internal fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clockStart: LocalDateTime? = null) {
     val c = MaterialTheme.grove
     val clocking = clockStart != null
     val titleText = remember(row.title, c) { annotateOrgInline(row.title, c) }

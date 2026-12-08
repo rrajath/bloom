@@ -383,4 +383,78 @@ class AgendaViewModelRowTest {
         )
         assertEquals("6:00 PM", timeChip(row))
     }
+
+    // ---------------------------------------------------------------- Calendar Day Detail rows (RowPlacement.CalendarDay)
+
+    private fun calendarNote(line: Int, title: String, scheduled: String? = null, deadline: String? = null) = NoteMeta(
+        fileName = "cal.org",
+        lineIndex = line,
+        title = title,
+        keyword = "TODO",
+        isDoneKeyword = false,
+        priority = null,
+        tags = emptyList(),
+        inheritedTags = emptyList(),
+        scheduled = scheduled,
+        deadline = deadline,
+        closed = null,
+        createdAt = null,
+        lastModified = 0L,
+        searchText = title,
+    )
+
+    private fun AgendaRow.metaText(): List<String> = meta.map { it.text.english() }
+
+    @Test
+    fun `calendar day row on a past deadline shows the deadline without a late chip`() {
+        val today = LocalDate.of(2026, 12, 7)
+        val notes = listOf(calendarNote(3, "Pay rent", deadline = "<2026-12-03 Thu>"))
+
+        val rows = AgendaViewModel.calendarDayRows(notes, LocalDate.of(2026, 12, 3), today, GroveSettings(), is24Hour = true)
+
+        val row = rows.single()
+        assertEquals("Pay rent", row.title)
+        val danger = row.meta.filter { it.tone == AgendaMetaTone.DANGER }.map { it.text.english() }
+        assertEquals("only the deadline marker reads red", 1, danger.size)
+        assertTrue("the marker names the deadline: $danger", danger.single().contains("due"))
+        assertTrue("no lateness or age on a physical calendar: ${row.metaText()}", row.metaText().none { "late" in it || "ago" in it })
+        // And the overdue deadline is not carried onto today.
+        assertTrue(AgendaViewModel.calendarDayRows(notes, today, today, GroveSettings(), is24Hour = true).isEmpty())
+    }
+
+    @Test
+    fun `calendar day row for a heading scheduled and due the same day is a single row`() {
+        val today = LocalDate.of(2026, 12, 1)
+        val notes = listOf(calendarNote(5, "Ship it", scheduled = "<2026-12-04 Fri 09:30>", deadline = "<2026-12-04 Fri>"))
+
+        val rows = AgendaViewModel.calendarDayRows(notes, LocalDate.of(2026, 12, 4), today, GroveSettings(), is24Hour = true)
+
+        val row = rows.single()
+        assertEquals(1, row.meta.count { it.tone == AgendaMetaTone.DANGER })
+        assertTrue("its own time range: ${row.metaText()}", "09:30" in row.metaText())
+    }
+
+    @Test
+    fun `calendar day row on a schedule-only day has no deadline marker`() {
+        val today = LocalDate.of(2026, 12, 1)
+        val notes = listOf(calendarNote(5, "Draft", scheduled = "<2026-12-02 Wed>", deadline = "<2026-12-04 Fri>"))
+
+        val row = AgendaViewModel.calendarDayRows(notes, LocalDate.of(2026, 12, 2), today, GroveSettings(), is24Hour = true).single()
+
+        assertTrue("the deadline is another day: ${row.metaText()}", row.meta.none { it.tone == AgendaMetaTone.DANGER })
+    }
+
+    @Test
+    fun `calendar day row for a repeat occurrence carries the repeat marker and its 12-hour time`() {
+        val today = LocalDate.of(2026, 12, 9)
+        val notes = listOf(calendarNote(7, "Water plants", scheduled = "<2026-12-01 Tue 09:00 +1w>"))
+
+        val row = AgendaViewModel.calendarDayRows(notes, LocalDate.of(2026, 12, 15), today, GroveSettings(), is24Hour = false).single()
+
+        assertTrue(row.metaText().toString(), "9:00 AM" in row.metaText())
+        assertTrue(row.metaText().toString(), "↻ +1w" in row.metaText())
+        assertEquals(PlanningKind.SCHEDULED, row.previewKind)
+        // Dec 8 lies between the stored date and today: no row there.
+        assertTrue(AgendaViewModel.calendarDayRows(notes, LocalDate.of(2026, 12, 8), today, GroveSettings(), is24Hour = false).isEmpty())
+    }
 }

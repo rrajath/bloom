@@ -479,11 +479,50 @@ class ComponentScreenshotTest(
 
     @Test
     fun calendar_tab_month() = capture("calendar_tab_month") {
-        Box(Modifier.height(640.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.MONTH), { _, _ -> }, {}) }
+        Box(Modifier.height(640.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.MONTH), { _, _ -> }, {}, {}) }
     }
 
     @Test
     fun calendar_tab_two_weeks() = capture("calendar_tab_two_weeks") {
-        Box(Modifier.height(460.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.TWO_WEEKS), { _, _ -> }, {}) }
+        Box(Modifier.height(460.dp)) { AgendaCalendar(calendarState(AgendaCalendarView.TWO_WEEKS), { _, _ -> }, {}, {}) }
+    }
+
+    /** A week (Dec 6 to 12, today Wed Dec 9) for the time grid: ranged, single-time, overlap lanes, all-day overflow, RTL, done. */
+    private fun weekState(columns: AgendaCalendarWeekColumns): CalendarUiState {
+        val today = LocalDate.of(2026, 12, 9)
+        val range = CalendarRange(AgendaCalendarView.WEEK, today, DayOfWeek.SUNDAY)
+        val t = { h: Int, m: Int -> LocalTime.of(h, m) }
+        val entries = mapOf(
+            LocalDate.of(2026, 12, 7) to listOf(calEntry(20, "Conference", CalendarKind.ACTIVE, allDay = AllDayLabel.StartOnly(t(9, 0)))),
+            LocalDate.of(2026, 12, 8) to listOf(
+                calEntry(20, "Conference", CalendarKind.ACTIVE, allDay = AllDayLabel.EndOnly(t(12, 0))),
+                calEntry(21, "Gym", CalendarKind.SCHEDULED, done = true),
+            ),
+            LocalDate.of(2026, 12, 9) to listOf(
+                calEntry(22, "Write report", CalendarKind.SCHEDULED, t(13, 0), t(14, 30)),
+                calEntry(23, "Team call", CalendarKind.ACTIVE, t(15, 0)),
+                calEntry(24, "Renew passport", CalendarKind.DEADLINE),
+                calEntry(25, "Groceries", CalendarKind.SCHEDULED),
+                calEntry(26, "Water plants", CalendarKind.SCHEDULED, repeat = true),
+                calEntry(27, "Pay bills", CalendarKind.SCHEDULED),
+            ),
+            LocalDate.of(2026, 12, 10) to (1..5).map { calEntry(30 + it, "Sync $it", CalendarKind.ACTIVE, t(14, 0), t(15, 0)) },
+            LocalDate.of(2026, 12, 11) to listOf(
+                calEntry(40, "Submit draft", CalendarKind.DEADLINE, t(13, 30)),
+                calEntry(41, "פגישת צוות", CalendarKind.ACTIVE, t(16, 0), t(17, 0)),
+            ),
+            LocalDate.of(2026, 12, 12) to listOf(calEntry(42, "Run", CalendarKind.SCHEDULED, t(14, 0), t(15, 0), done = true)),
+        ).mapValues { (_, list) -> list.sortedWith(CalendarEntry.ORDER).toImmutableList() }.toImmutableMap()
+        return CalendarUiState(range, today, columns, showDone = true, entries = entries)
+    }
+
+    @Test
+    fun calendar_tab_week() = capture("calendar_tab_week") {
+        Box(Modifier.height(720.dp)) { AgendaCalendar(weekState(AgendaCalendarWeekColumns.FIVE), { _, _ -> }, {}, {}) }
+    }
+
+    @Test
+    fun calendar_tab_week_seven_columns() = capture("calendar_tab_week_seven_columns") {
+        Box(Modifier.height(720.dp)) { AgendaCalendar(weekState(AgendaCalendarWeekColumns.SEVEN), { _, _ -> }, {}, {}) }
     }
 }

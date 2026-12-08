@@ -66,6 +66,7 @@ import com.rrajath.grove.ui.components.WeekdayHeaderRow
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.NoteRef
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -84,31 +85,39 @@ private var SemanticsPropertyReceiver.todayHighlighted by TodayHighlighted
 
 /**
  * The Calendar tab body: the toolbar (previous / range title / next, Today,
- * Week | 2 Weeks | Month), the weekday header from Settings › Agenda › Start
- * of week, and the paged grid. The Week view draws the 1-row grid until its
- * time grid replaces it.
+ * Week | 2 Weeks | Month) and the paged view. Month and 2 Weeks draw the
+ * weekday header from Settings › Agenda › Start of week above their grid;
+ * Week draws its own dated day header inside the time grid.
  */
 @Composable
 internal fun AgendaCalendar(
     state: CalendarUiState,
     onCalendar: (LocalDate, AgendaCalendarView) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
+    onOpenNote: (NoteRef) -> Unit,
 ) {
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_WINDOW_DP
     val weekColumns = if (wide) 7 else state.weekColumns.count
+    val week = state.view == AgendaCalendarView.WEEK
     // 5-column Week scrolls its day columns sideways, so a drag can't also page.
-    val swipePages = state.view != AgendaCalendarView.WEEK || weekColumns == 7
+    val swipePages = !week || weekColumns == 7
     Column(Modifier.fillMaxSize()) {
         CalendarToolbar(state, onCalendar)
-        WeekdayHeaderRow(state.range.firstDay, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
+        if (!week) WeekdayHeaderRow(state.range.firstDay, Modifier.fillMaxWidth().padding(horizontal = 10.dp))
         CalendarPager(
             state = state,
             userScrollEnabled = swipePages,
             onAnchor = { onCalendar(it, state.view) },
-            modifier = Modifier.weight(1f).padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
+            modifier = Modifier
+                .weight(1f)
+                .then(if (week) Modifier else Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)),
         ) { range ->
-            CalendarMonthGrid(range, state.entriesFor(range), state.today, is24Hour, onOpenDay)
+            if (week) {
+                CalendarWeekGrid(range, state.entriesFor(range), state.today, is24Hour, weekColumns, onOpenDay, onOpenNote)
+            } else {
+                CalendarMonthGrid(range, state.entriesFor(range), state.today, is24Hour, onOpenDay)
+            }
         }
     }
 }

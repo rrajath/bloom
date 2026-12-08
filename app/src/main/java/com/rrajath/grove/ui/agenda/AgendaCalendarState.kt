@@ -50,6 +50,10 @@ data class CalendarUiState(
     val inRangeCount: Int = range.days.sumOf { day -> if (range.isInRange(day)) entries[day]?.size ?: 0 else 0 }
 }
 
+/** The open Day Detail sheet: its day and one Agenda row per heading placed on it. */
+@Immutable
+data class CalendarDaySheetState(val day: LocalDate, val rows: ImmutableList<AgendaRow>)
+
 /**
  * The only settings the Calendar tab reads. Mapped from every settings emission
  * and passed through `distinctUntilChanged`, so a Today/Upcoming lever or any

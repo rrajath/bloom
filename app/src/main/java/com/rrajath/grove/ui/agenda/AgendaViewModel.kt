@@ -21,6 +21,9 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.NoteKey
+import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
+import com.rrajath.grove.ui.agenda.calendar.CalendarKind
+import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
 import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgDocument
@@ -132,6 +135,18 @@ data class AgendaRow(
 internal sealed interface RowPlacement {
     data class Repeat(val kind: PlanningKind, val ts: OrgTimestamp) : RowPlacement
     data object DueSoon : RowPlacement
+
+    /**
+     * The Calendar's Day Detail sheet: the heading's [entries] on [day], in
+     * [CalendarEntry.ORDER]. The row shows the first entry's own time, a
+     * deadline marker only when a deadline lands on [day], and its repeater;
+     * never a carried-over age or a lateness chip.
+     */
+    data class CalendarDay(val day: LocalDate, val entries: List<CalendarEntry>) : RowPlacement {
+        init {
+            require(entries.isNotEmpty()) { "a calendar day row needs at least one entry" }
+        }
+    }
 }
 
 /**
@@ -414,6 +429,22 @@ class AgendaViewModel(
     fun closeDaySheet() {
         handle[KEY_SHEET_DAY] = null
     }
+
+    /**
+     * The open Day Detail sheet, rebuilt from the live index on every notes,
+     * settings or date change, so a toggle or an external edit shows without
+     * reopening. Null while the sheet is closed.
+     */
+    val daySheet: StateFlow<CalendarDaySheetState?> = combine(
+        sheetDay,
+        notes,
+        settingsRepository.settings,
+        today,
+    ) { day, snapshot, settings, today ->
+        day?.let { CalendarDaySheetState(it, calendarDayRows(snapshot.notes, it, today, settings, is24Hour()).toImmutableList()) }
+    }
+        .flowOn(dispatchers.default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
      * The date ticker: called on midnight, time and timezone broadcasts and on
@@ -1019,6 +1050,44 @@ class AgendaViewModel(
         /** A deadline chip: the `⚑` flag before [text]. */
         private fun flagged(text: UiText): UiText = UiText.res(R.string.agenda_meta_flagged, text)
 
+        private val CalendarKind.planningKind: PlanningKind
+            get() = when (this) {
+                CalendarKind.SCHEDULED -> PlanningKind.SCHEDULED
+                CalendarKind.DEADLINE -> PlanningKind.DEADLINE
+                CalendarKind.ACTIVE -> PlanningKind.ACTIVE
+            }
+
+        /** The active timestamp that covers [day]: a range or date holding it, else a repeating one started by then. */
+        private fun activeStampOn(m: NoteMeta, day: LocalDate): OrgTimestamp? =
+            m.activeTimestamps.firstOrNull { ts -> !day.isBefore(ts.date) && !day.isAfter(ts.rangeEnd ?: ts.date) }
+                ?: m.activeTimestamps.firstOrNull { ts -> ts.repeater != null && !day.isBefore(ts.date) }
+
+        /**
+         * The Day Detail sheet's rows for [day]: the calendar's own placement
+         * ([CalendarProjection]) grouped to one row per heading, in the order
+         * of each heading's first entry, built with [RowPlacement.CalendarDay].
+         */
+        internal fun calendarDayRows(
+            notes: List<NoteMeta>,
+            day: LocalDate,
+            today: LocalDate,
+            p: GroveSettings,
+            is24Hour: Boolean,
+        ): List<AgendaRow> {
+            val entries = CalendarProjection.entries(notes, listOf(day), today, p.agendaCalendarShowDone)[day].orEmpty()
+            if (entries.isEmpty()) return emptyList()
+            val byHeading = LinkedHashMap<NoteKey, MutableList<CalendarEntry>>()
+            for (e in entries) byHeading.getOrPut(NoteKey(e.fileName, e.lineIndex)) { ArrayList() } += e
+            val metas = notes.asSequence()
+                .filter { NoteKey(it.fileName, it.lineIndex) in byHeading }
+                .associateBy { NoteKey(it.fileName, it.lineIndex) }
+            return byHeading.mapNotNull { (key, list) ->
+                metas[key]?.let {
+                    row(it, today, showDate = false, p = p, placement = RowPlacement.CalendarDay(day, list), is24Hour = is24Hour)
+                }
+            }
+        }
+
         internal fun row(
             m: NoteMeta,
             today: LocalDate,
@@ -1108,6 +1177,21 @@ class AgendaViewModel(
                             addTimeRange(placement.ts)
                             placement.ts.repeater?.let { add(AgendaMeta("↻ $it", AgendaMetaTone.MUTED)) }
                         }
+                        // A physical-calendar day: the date as written, no ageing.
+                        is RowPlacement.CalendarDay -> {
+                            val kinds = placement.entries.mapTo(HashSet()) { it.kind }
+                            if (CalendarKind.DEADLINE in kinds) {
+                                add(AgendaMeta(flagged(UiText.res(R.string.agenda_meta_due)), AgendaMetaTone.DANGER))
+                            }
+                            pillTime(placement.entries.first(), is24Hour)?.let { add(AgendaMeta(it, AgendaMetaTone.NORMAL)) }
+                            placement.entries.firstNotNullOfOrNull { e ->
+                                when (e.kind) {
+                                    CalendarKind.SCHEDULED -> scheduledTs?.repeater
+                                    CalendarKind.DEADLINE -> deadlineTs?.repeater
+                                    CalendarKind.ACTIVE -> activeStampOn(m, placement.day)?.repeater
+                                }
+                            }?.let { add(AgendaMeta("↻ $it", AgendaMetaTone.MUTED)) }
+                        }
                         // A deadline inside its prewarning window: when it falls and how far off.
                         RowPlacement.DueSoon -> {
                             val dl = deadlineTs ?: return@buildList
@@ -1132,7 +1216,16 @@ class AgendaViewModel(
                     scheduledTs = scheduledTs,
                     deadlineTs = deadlineTs,
                     activeTimestamps = allActive,
-                    previewKind = (placement as? RowPlacement.Repeat)?.kind,
+                    // An event row (only active stamps put it here) carries its stamp, so a
+                    // keyword-less repeating event's checkbox advances the right one.
+                    activeTs = (placement as? RowPlacement.CalendarDay)
+                        ?.takeIf { day -> day.entries.all { it.kind == CalendarKind.ACTIVE } }
+                        ?.let { activeStampOn(m, it.day) },
+                    previewKind = when (placement) {
+                        is RowPlacement.Repeat -> placement.kind
+                        is RowPlacement.CalendarDay -> placement.entries.firstOrNull { it.isRepeat }?.kind?.planningKind
+                        RowPlacement.DueSoon -> null
+                    },
                     clockedMinutes = m.clockedMinutes,
                 )
             }

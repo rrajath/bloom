@@ -73,6 +73,22 @@
         <item quantity="one">%1$s, %2$d item</item>
         <item quantity="other">%1$s, %2$d items</item>
     </plurals>
+    <!-- Week view: label beside the tray of untimed entries above the hour grid. Shown uppercase in a 44dp gutter; may wrap. -->
+    <string name="agenda_calendar_all_day">All day</string>
+    <!-- Week view: the ISO week number in the grid's corner, kept short (about 3 characters). Example: "W50". -->
+    <string name="agenda_calendar_week_number">W%1$d</string>
+    <!-- Accessibility: the Week view's week number. Example: "Week 50". -->
+    <string name="agenda_calendar_week_number_description">Week %1$d</string>
+    <!-- Week view: a block standing in for overlapping entries that don't fit beside the others. Example: "+2". Tapping it opens the day. -->
+    <string name="agenda_calendar_overflow">+%1$d</string>
+    <!-- Day Detail sheet: the title of an empty day, followed by agenda_calendar_sheet_empty_body. -->
+    <string name="agenda_calendar_sheet_empty_title">Clear day.</string>
+    <string name="agenda_calendar_sheet_empty_body">Nothing scheduled, due, or active.</string>
+    <!-- Accessibility: the Day Detail sheet's header, the full date and how many headings it lists. -->
+    <plurals name="agenda_calendar_sheet_header">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
     <!-- Settings § Agenda: the Calendar tab. -->
     <!-- How many day columns the Calendar tab's Week view fits on screen at once. -->
     <string name="settings_agenda_calendar_week_columns">Week view columns</string>
