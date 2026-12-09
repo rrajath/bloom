@@ -236,15 +236,42 @@ internal class CalendarWidgetUi(
         weight: FontWeight = FontWeight.Medium,
         align: TextAlign? = null,
         decoration: androidx.glance.text.TextDecoration? = null,
-    ) = TextStyle(
+    ) = calendarTextStyle(color, size * scale, mono, weight, align, decoration)
+}
+
+/**
+ * A calendar widget text style at [size] sp (already font-scaled). The family is
+ * always explicit, since Glance can't load the bundled Plex fonts.
+ *
+ * Sans Medium is the `sans-serif-medium` family at Normal weight: Glance draws
+ * `FontWeight.Medium` as a medium text appearance, then adds a span for an
+ * explicit family after it, which wins and drew Medium text at regular weight.
+ * Monospace has no medium face, so mono Medium stays as asked.
+ */
+internal fun calendarTextStyle(
+    color: Color,
+    size: Float,
+    mono: Boolean = false,
+    weight: FontWeight = FontWeight.Medium,
+    align: TextAlign? = null,
+    decoration: androidx.glance.text.TextDecoration? = null,
+): TextStyle {
+    val sansMedium = !mono && weight == FontWeight.Medium
+    return TextStyle(
         color = ColorProvider(color),
-        fontSize = (size * scale).sp,
-        fontWeight = weight,
-        fontFamily = if (mono) FontFamily.Monospace else FontFamily.SansSerif,
+        fontSize = size.sp,
+        fontWeight = if (sansMedium) FontWeight.Normal else weight,
+        fontFamily = when {
+            mono -> FontFamily.Monospace
+            sansMedium -> SANS_MEDIUM // i18n: font family name
+            else -> FontFamily.SansSerif
+        },
         textAlign = align,
         textDecoration = decoration,
     )
 }
+
+private val SANS_MEDIUM = FontFamily("sans-serif-medium") // i18n: font family name
 
 class CalendarMonthWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CalendarWidget(CalendarWidgetLayout.MONTH_GRID)
