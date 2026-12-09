@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.Repeater
@@ -15,6 +16,7 @@ import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.setGroveContent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -215,6 +217,30 @@ class PlanningDatesScreenRobolectricTest {
         composeRule.onNodeWithText("--2d").performScrollTo().assertIsDisplayed()
         apply()
         assertEquals(weekly.copy(warning = "--2d"), applied)
+    }
+
+    /** Issue #135: on a narrow phone the Year unit chip ran off the card's edge. */
+    @Test
+    @Config(qualifiers = "w320dp-h1600dp") // tall, so the card is on screen without vertical scrolling
+    fun yearUnitChipIsReachableOnANarrowScreen() {
+        val daily = OrgTimestamp(day, repeater = Repeater(RepeaterType.CUMULATIVE, 1, 'd'))
+        var applied: OrgTimestamp? = null
+        screen(scheduled = daily, onConfirm = { s, _ -> applied = s })
+
+        val year = composeRule.onNodeWithText("Year").performScrollTo()
+        // boundsInRoot is clipped, so a chip squeezed or pushed off the card reports a
+        // narrower visible width than its own size.
+        val node = year.fetchSemanticsNode()
+        val screenWidth = with(composeRule.density) { 320.dp.toPx() }
+        assertTrue(
+            "Year chip not fully visible: ${node.boundsInRoot} vs size ${node.size}",
+            node.boundsInRoot.width == node.size.width.toFloat() && node.size.width > 0 &&
+                node.boundsInRoot.right <= screenWidth,
+        )
+        year.performClick()
+        apply()
+
+        assertEquals(daily.copy(repeater = Repeater(RepeaterType.CUMULATIVE, 1, 'y')), applied)
     }
 
     @Test

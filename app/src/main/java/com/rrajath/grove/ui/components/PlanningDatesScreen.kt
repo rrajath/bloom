@@ -20,6 +20,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -1773,22 +1774,26 @@ private fun RepeaterCard(
                 modifier = Modifier.width(22.dp),
             )
             StepButton("+") { onChange(repeater.copy(value = (repeater.value + 1).coerceAtMost(30))) }
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
-            ) {
-                listOf(
-                    'd' to R.string.planning_unit_chip_day,
-                    'w' to R.string.planning_unit_chip_week,
-                    'm' to R.string.planning_unit_chip_month,
-                    'y' to R.string.planning_unit_chip_year,
-                ).forEach { (u, name) ->
-                    Chip(
-                        label = stringResource(name),
-                        selected = repeater.unit == u,
-                        accent = accent,
-                        onClick = { onChange(repeater.copy(unit = u)) },
-                    )
+            // The chips stay end-aligned when they fit and scroll sideways when they
+            // don't (narrow phones, large font scales, longer translations; issue #135).
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    listOf(
+                        'd' to R.string.planning_unit_chip_day,
+                        'w' to R.string.planning_unit_chip_week,
+                        'm' to R.string.planning_unit_chip_month,
+                        'y' to R.string.planning_unit_chip_year,
+                    ).forEach { (u, name) ->
+                        Chip(
+                            label = stringResource(name),
+                            selected = repeater.unit == u,
+                            accent = accent,
+                            onClick = { onChange(repeater.copy(unit = u)) },
+                        )
+                    }
                 }
             }
         }

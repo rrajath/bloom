@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Fixed
 - Agenda rows now show times in your phone's 12-hour or 24-hour format.
 - In right-to-left languages, tapping a Planning Dates calendar day now picks that day, not its mirror.
+- On narrow screens, the Repeat unit chips now scroll sideways so Year is always reachable.
 
 ## [1.18.0] - 2026-12-04
 
