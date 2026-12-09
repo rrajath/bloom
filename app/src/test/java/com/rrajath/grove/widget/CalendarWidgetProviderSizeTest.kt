@@ -39,6 +39,8 @@ class CalendarWidgetProviderSizeTest {
         "calendar_month_agenda_widget_info.xml" to (4 to 5),
         "calendar_week_agenda_widget_info.xml" to (4 to 3),
         "calendar_two_weeks_widget_info.xml" to (4 to 4),
+        // The Agenda (ledger) widget follows the same launcher rule.
+        "ledger_widget_info.xml" to (4 to 3),
     )
 
     private fun span(dp: Float, cell: Int, gap: Int): Int =

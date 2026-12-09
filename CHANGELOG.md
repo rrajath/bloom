@@ -71,6 +71,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Agenda rows now show times in your phone's 12-hour or 24-hour format.
 - In right-to-left languages, tapping a Planning Dates calendar day now picks that day, not its mirror.
 - On narrow screens, the Repeat unit chips now scroll sideways so Year is always reachable.
+- The Agenda widget now places 4 columns wide by default instead of 3 on Pixel phones.
 
 ## [1.18.0] - 2026-12-04
 
