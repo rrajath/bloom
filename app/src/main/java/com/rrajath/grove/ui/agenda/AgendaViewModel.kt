@@ -284,6 +284,13 @@ class AgendaViewModel(
     private val is24Hour: () -> Boolean = { true },
 ) : ViewModel() {
 
+    /**
+     * A calendar link from a home-screen widget, taken once per back-stack entry
+     * (see [takeCalendarLink]). Taken before [_state] so the first state is
+     * already on the Calendar tab; the rest is applied at the end of construction.
+     */
+    private val calendarLink: CalendarLink? = takeCalendarLink()
+
     // Restored before the first emission, so a process-death return opens on
     // the tab it left rather than flashing Today first.
     private val _state = MutableStateFlow(AgendaUiState(tab = savedTab()))
@@ -321,12 +328,15 @@ class AgendaViewModel(
         notes,
         keywordsFlow,
         settingsRepository.settings.map { CalendarPrefs(it) }.distinctUntilChanged(),
-        handle.getStateFlow<String?>(KEY_ANCHOR, null),
+        combine(handle.getStateFlow<String?>(KEY_ANCHOR, null), handle.getStateFlow<String?>(KEY_VIEW, null), ::Pair),
         today,
-    ) { snapshot, kw, calendarPrefs, savedAnchor, today ->
+    ) { snapshot, kw, calendarPrefs, (savedAnchor, savedView), today ->
         // No saved date means "follow today": a cold start, or a rollover before the user paged.
         val anchor = savedAnchor?.let(LocalDate::parse) ?: today
-        calendarBuilder.build(snapshot, kw, calendarPrefs, anchor, today, systemFirstDayOfWeek())
+        // The view this screen last set wins over the setting until the setting's write lands,
+        // so a calendar link never draws a frame in the previous view.
+        val prefs = savedView?.let { AgendaCalendarView.fromStorage(it) }?.let { calendarPrefs.copy(view = it) } ?: calendarPrefs
+        calendarBuilder.build(snapshot, kw, prefs, anchor, today, systemFirstDayOfWeek())
     }
         .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -408,6 +418,7 @@ class AgendaViewModel(
     /** Moves the calendar to [anchor] and, when it changed, persists [view]. Neither rebuilds the list Agenda. */
     fun setCalendar(anchor: LocalDate, view: AgendaCalendarView) {
         handle[KEY_ANCHOR] = anchor.toString()
+        handle[KEY_VIEW] = view.storageKey
         // Read the stored view, not [prefs]: the list Agenda's copy skips calendar-only setting changes.
         persist { if (it.current().agendaCalendarView != view) it.setAgendaCalendarView(view) }
     }
@@ -988,6 +999,38 @@ class AgendaViewModel(
         }
     }
 
+    /**
+     * Reads a calendar link's arguments (`Routes.AGENDA_CALENDAR`), which the
+     * NavHost puts in [handle], at most once for this back-stack entry: the
+     * applied flag lives in [handle] too, so a configuration change or process
+     * death doesn't reopen a Day Detail sheet the user already closed. Selects
+     * the Calendar tab and the sheet's day right away; [init] then applies the link
+     * through the same calls a tap would make, which also persists the view.
+     */
+    private fun takeCalendarLink(): CalendarLink? {
+        if (handle.get<Boolean>(KEY_LINK_APPLIED) == true) return null
+        val link = CalendarLink.parse(
+            handle.get<Any?>(CalendarLink.ARG_VIEW)?.toString(),
+            handle.get<Any?>(CalendarLink.ARG_DATE)?.toString(),
+            handle.get<Any?>(CalendarLink.ARG_SHEET)?.toString(),
+        ) ?: return null
+        handle[KEY_LINK_APPLIED] = true
+        // What setTab, setCalendar and openDaySheet write, written here too so the
+        // first state and the sheet's first value already show the link.
+        handle[KEY_TAB] = AgendaTab.CALENDAR.name
+        if (link.sheet) handle[KEY_SHEET_DAY] = link.date.toString()
+        return link
+    }
+
+    // Last in the class body, so everything setTab and setCalendar touch exists.
+    init {
+        calendarLink?.let { link ->
+            setTab(AgendaTab.CALENDAR)
+            setCalendar(link.date, link.view)
+            if (link.sheet) openDaySheet(link.date)
+        }
+    }
+
     private fun showSnack(message: UiText, undoable: Boolean = true) {
         val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
@@ -1015,6 +1058,8 @@ class AgendaViewModel(
         private const val KEY_TAB = "agenda.tab"
         private const val KEY_ANCHOR = "agenda.calendarAnchor"
         private const val KEY_SHEET_DAY = "agenda.calendarSheetDay"
+        private const val KEY_VIEW = "agenda.calendarView"
+        private const val KEY_LINK_APPLIED = "agenda.calendarLinkApplied"
 
         /** Today's prewarned-deadline section, shown above the day's own rows. */
         const val DUE_SOON_KEY = "due-soon"

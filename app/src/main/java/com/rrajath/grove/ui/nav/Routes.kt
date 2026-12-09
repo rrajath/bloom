@@ -1,6 +1,8 @@
 package com.rrajath.grove.ui.nav
 
+import com.rrajath.grove.settings.AgendaCalendarView
 import java.net.URLEncoder
+import java.time.LocalDate
 
 /**
  * Navigation route table (CLAUDE.md / PRD §13). Pure Kotlin so the builders are
@@ -42,6 +44,12 @@ object Routes {
     const val CAPTURE_TEMPLATE = "capture/{templateId}"
     const val SEARCH = "search?q={q}&notebook={notebook}"
     const val AGENDA = "agenda"
+    /**
+     * Deep link only (the calendar widgets), registered on the [AGENDA] destination:
+     * the Calendar tab in [view] (an `AgendaCalendarView.storageKey`) at ISO [date],
+     * with that day's Day Detail sheet open when [sheet] is `true`.
+     */
+    const val AGENDA_CALENDAR = "agenda/calendar?view={view}&date={date}&sheet={sheet}"
     const val CONFLICT = "conflict/{notebookId}"
     const val SETTINGS = "settings"
     const val SETTINGS_APPEARANCE = "settings/appearance"
@@ -139,6 +147,8 @@ object Routes {
      * already looking at. The user can still widen it back to all notebooks
      * from the Filters sheet.
      */
+    fun agendaCalendar(view: AgendaCalendarView, date: LocalDate, sheet: Boolean) =
+        "agenda/calendar?view=${view.storageKey}&date=$date&sheet=$sheet"
     fun search(query: String? = null, notebook: String? = null) =
         "search?q=" + (if (query.isNullOrBlank()) "" else encode(query)) +
                 (if (notebook.isNullOrBlank()) "" else "&notebook=${encode(notebook)}")

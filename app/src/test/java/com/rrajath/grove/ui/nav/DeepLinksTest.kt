@@ -1,7 +1,10 @@
 package com.rrajath.grove.ui.nav
 
 import android.net.Uri
+import androidx.navigation.NavDeepLinkRequest
 import androidx.navigation.NavDestination
+import com.rrajath.grove.settings.AgendaCalendarView
+import com.rrajath.grove.ui.agenda.CalendarLink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.LocalDate
 
 /**
  * Every deep link the app emits (bloom://) resolves to its NavHost destination,
@@ -24,13 +28,16 @@ class DeepLinksTest {
     private val destinations: Map<String, NavDestination> =
         listOf(Routes.NOTE, Routes.REMINDER, Routes.CAPTURE, Routes.CAPTURE_TEMPLATE, Routes.AGENDA)
             .associateWith { route ->
-                NavDestination("test").apply { DeepLinks.navDeepLinks(route).forEach(::addDeepLink) }
+                val links = if (route == Routes.AGENDA) DeepLinks.agendaNavDeepLinks() else DeepLinks.navDeepLinks(route)
+                NavDestination("test").apply { links.forEach(::addDeepLink) }
             }
 
     private val emitted: List<Pair<String, String>> = listOf(
         DeepLinks.capture() to Routes.CAPTURE,
         DeepLinks.captureTemplate("builtin-journal") to Routes.CAPTURE_TEMPLATE,
         DeepLinks.agenda() to Routes.AGENDA,
+        DeepLinks.calendar(AgendaCalendarView.TWO_WEEKS, LocalDate.of(2026, 12, 10), sheet = true) to Routes.AGENDA,
+        DeepLinks.calendar(AgendaCalendarView.MONTH, LocalDate.of(2027, 2, 1), sheet = false) to Routes.AGENDA,
         DeepLinks.note(Routes.encode("work/inbox.org#12"), mode = "read", isNew = false) to Routes.NOTE,
         DeepLinks.reminder("my notes.org", "Top/Sub heading", level = 2) to Routes.REMINDER,
         DeepLinks.reminder("my notes.org", "Top/Sub heading", level = 2, clockIn = true) to Routes.REMINDER,
@@ -88,6 +95,44 @@ class DeepLinksTest {
             "bloom://reminder/my%20notes.org?headingPath=Top%2FSub&level=2&clockIn=true",
             DeepLinks.reminder("my notes.org", "Top/Sub", 2, clockIn = true),
         )
+    }
+
+    /** The arguments the Agenda destination receives for [uri], parsed as the ViewModel does. */
+    private fun calendarLinkFor(uri: String): CalendarLink? {
+        val args = destinations.getValue(Routes.AGENDA)
+            .matchDeepLink(NavDeepLinkRequest.Builder.fromUri(Uri.parse(uri)).build())!!.matchingArgs
+        return CalendarLink.parse(
+            args?.getString(CalendarLink.ARG_VIEW),
+            args?.getString(CalendarLink.ARG_DATE),
+            args?.getString(CalendarLink.ARG_SHEET),
+        )
+    }
+
+    @Test
+    fun `calendar links carry each view and date to the Agenda destination`() {
+        val dates = listOf(LocalDate.of(2026, 12, 10), LocalDate.of(2027, 2, 28), LocalDate.of(2028, 2, 29))
+        for (view in AgendaCalendarView.entries) for (date in dates) for (sheet in listOf(true, false)) {
+            val uri = DeepLinks.calendar(view, date, sheet)
+            assertEquals(uri, CalendarLink(view, date, sheet), calendarLinkFor(uri))
+            assertEquals(uri, CalendarLink(view, date, sheet), calendarLinkFor("grove://" + uri.removePrefix("bloom://")))
+        }
+        assertEquals(
+            "bloom://agenda/calendar?view=two_weeks&date=2026-12-10&sheet=true",
+            DeepLinks.calendar(AgendaCalendarView.TWO_WEEKS, LocalDate.of(2026, 12, 10), sheet = true),
+        )
+    }
+
+    @Test
+    fun `the plain agenda link carries no calendar link`() {
+        assertEquals(null, calendarLinkFor(DeepLinks.agenda()))
+    }
+
+    @Test
+    fun `a malformed calendar link falls back to the plain Agenda`() {
+        assertEquals(null, CalendarLink.parse("year", "2026-12-10", "true"))
+        assertEquals(null, CalendarLink.parse("month", "2026-13-40", "true"))
+        assertEquals(null, CalendarLink.parse("month", null, "true"))
+        assertEquals(CalendarLink(AgendaCalendarView.WEEK, LocalDate.of(2026, 12, 6), false), CalendarLink.parse("week", "2026-12-06", null))
     }
 
     @Test

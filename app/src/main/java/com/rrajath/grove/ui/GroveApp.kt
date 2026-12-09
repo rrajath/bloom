@@ -1015,7 +1015,7 @@ private fun GroveNavigation(
             }
             screen(
                 Routes.AGENDA,
-                deepLinks = DeepLinks.navDeepLinks(Routes.AGENDA),
+                deepLinks = DeepLinks.agendaNavDeepLinks(),
             ) {
                 AgendaScreen(
                     onBack = { navController.popBackStack() },

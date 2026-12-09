@@ -2,6 +2,8 @@ package com.rrajath.grove.ui.nav
 
 import androidx.navigation.NavDeepLink
 import androidx.navigation.navDeepLink
+import com.rrajath.grove.settings.AgendaCalendarView
+import java.time.LocalDate
 
 /**
  * The app's own deep links (widgets, notifications, launcher shortcuts, a
@@ -32,6 +34,17 @@ object DeepLinks {
     fun captureTemplate(templateId: String): String = "$SCHEME://${Routes.capture(templateId)}"
 
     fun agenda(): String = "$SCHEME://${Routes.AGENDA}"
+
+    /** The Agenda destination's links: plain [agenda] and the calendar widgets' [calendar]. */
+    fun agendaNavDeepLinks(): List<NavDeepLink> = navDeepLinks(Routes.AGENDA) + navDeepLinks(Routes.AGENDA_CALENDAR)
+
+    /**
+     * Agenda on the Calendar tab in [view] at [date], with [date]'s Day Detail
+     * sheet open when [sheet]. Each date makes a different URI, so widget
+     * PendingIntents for different cells don't collapse into one.
+     */
+    fun calendar(view: AgendaCalendarView, date: LocalDate, sheet: Boolean): String =
+        "$SCHEME://${Routes.agendaCalendar(view, date, sheet)}"
 
     /** The Search screen with [query] already run (the Agenda widget's saved-search view). */
     fun search(query: String): String = "$SCHEME://${Routes.search(query)}"
