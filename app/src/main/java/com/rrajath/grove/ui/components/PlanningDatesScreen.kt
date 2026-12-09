@@ -1,5 +1,15 @@
 package com.rrajath.grove.ui.components
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import android.content.res.Resources
 import android.os.Build
 import androidx.annotation.StringRes
@@ -520,8 +530,7 @@ fun PlanningDatesScreen(
                         plannedDates = plannedDates,
                         firstDay = firstDay,
                         rangeEnabled = isActiveTab,
-                        onPrev = { month = month.minusMonths(1) },
-                        onNext = { month = month.plusMonths(1) },
+                        onMonthChange = { month = it },
                         onTapDay = ::tapDay,
                         onRange = ::rangeDays,
                     )
@@ -816,8 +825,7 @@ fun InsertTimestampScreen(
                         plannedDates = plannedDates,
                         firstDay = firstDay,
                         rangeEnabled = false,
-                        onPrev = { month = month.minusMonths(1) },
-                        onNext = { month = month.plusMonths(1) },
+                        onMonthChange = { month = it },
                         onTapDay = ::tapDay,
                         onRange = { _, _ -> },
                     )
@@ -901,7 +909,13 @@ private fun OrgTimestamp.covers(day: LocalDate): Boolean =
  * draw as an outlined cell in that kind's colour, and days other notes already
  * use carry a small dot.
  * A tap sets/moves/clears a day; on the ACTIVE tab a long-press then drag paints
- * a range. No month swipe: the ‹ / › arrows are the only way to change months.
+ * a range. Months page in a [HorizontalPager] that follows the finger; the ‹ / ›
+ * arrows animate the same slide. A range drag locks the pager until it ends, so
+ * painting across the grid never turns the page.
+ *
+ * Pages count from a base month (like the Agenda's CalendarPager): settling on a
+ * page reports its month through [onMonthChange], and a [month] moved elsewhere
+ * (a tab switch, a shorthand date) jumps the pager there without animating.
  */
 @Composable
 private fun AccentCalendar(
@@ -916,14 +930,160 @@ private fun AccentCalendar(
     plannedDates: Set<LocalDate>,
     firstDay: java.time.DayOfWeek,
     rangeEnabled: Boolean,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
+    onMonthChange: (YearMonth) -> Unit,
     onTapDay: (LocalDate) -> Unit,
     onRange: (LocalDate, LocalDate) -> Unit,
 ) {
     val c = MaterialTheme.grove
-    val density = LocalDensity.current
 
+    var dragFrom by remember { mutableStateOf<LocalDate?>(null) }
+    var dragTo by remember { mutableStateOf<LocalDate?>(null) }
+    val dragLo = dragFrom?.let { f -> dragTo?.let { t -> minOf(f, t) } }
+    val dragHi = dragFrom?.let { f -> dragTo?.let { t -> maxOf(f, t) } }
+
+    // A plain holder, not state: re-basing must take effect in this same composition.
+    val baseHolder = remember { arrayOf(month) }
+    var steps = ChronoUnit.MONTHS.between(baseHolder[0], month)
+    if (abs(steps) >= MONTH_CENTER_PAGE) {
+        baseHolder[0] = month
+        steps = 0
+    }
+    val base = baseHolder[0]
+    val target = MONTH_CENTER_PAGE + steps.toInt()
+
+    key(base) {
+        val pagerState = rememberPagerState(initialPage = target) { MONTH_PAGE_COUNT }
+        val scope = rememberCoroutineScope()
+        LaunchedEffect(target) {
+            if (pagerState.currentPage != target) pagerState.scrollToPage(target)
+        }
+        val currentMonth by rememberUpdatedState(month)
+        val report by rememberUpdatedState(onMonthChange)
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { settled ->
+                val settledMonth = base.plusMonths((settled - MONTH_CENTER_PAGE).toLong())
+                if (settledMonth != currentMonth) report(settledMonth)
+            }
+        }
+        // The label follows the page under the finger (it flips at the halfway point),
+        // so it reads the pager, not the settled [month].
+        val shownMonth by remember(pagerState) {
+            derivedStateOf { base.plusMonths((pagerState.currentPage - MONTH_CENTER_PAGE).toLong()) }
+        }
+        fun step(by: Int) {
+            scope.launch {
+                // targetPage, not currentPage: a second tap mid-slide goes one further.
+                pagerState.animateScrollToPage((pagerState.targetPage + by).coerceIn(0, MONTH_PAGE_COUNT - 1))
+            }
+        }
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.surface)
+                .border(1.dp, c.line, RoundedCornerShape(16.dp))
+                .padding(start = 11.dp, end = 11.dp, top = 11.dp, bottom = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                MonthArrow("‹", Modifier.testTag("planning_month_prev")) { step(-1) }
+                Text(
+                    shownMonth.format(MonthLabel),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.5.sp, color = c.ink, textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).testTag("planning_month_label"),
+                )
+                if (dragLo != null && dragHi != null) {
+                    Text(
+                        "${dragLo.format(ShortDate)} ${forwardArrowGlyph()} ${dragHi.format(ShortDate)}",
+                        fontFamily = PlexMono, fontWeight = FontWeight.Bold, fontSize = 11.sp,
+                        color = accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(accentSoft)
+                            .padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+                MonthArrow("›", Modifier.testTag("planning_month_next")) { step(1) }
+            }
+
+            // Same column order and 2dp gaps as the grid below.
+            WeekdayHeaderRow(firstDay, spacing = 2.dp)
+
+            HorizontalPager(
+                state = pagerState,
+                // A range drag owns the gesture once its long-press fires.
+                userScrollEnabled = dragFrom == null,
+                key = { it },
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier.fillMaxWidth().testTag("planning_calendar_pager"),
+            ) { index ->
+                MonthGrid(
+                    month = base.plusMonths((index - MONTH_CENTER_PAGE).toLong()),
+                    today = today,
+                    entries = entries,
+                    selectedIndex = selectedIndex,
+                    perEntrySelection = perEntrySelection,
+                    accent = accent,
+                    accentSoft = accentSoft,
+                    secondaryMarks = secondaryMarks,
+                    plannedDates = plannedDates,
+                    firstDay = firstDay,
+                    rangeEnabled = rangeEnabled,
+                    dragLo = dragLo,
+                    dragHi = dragHi,
+                    onTapDay = onTapDay,
+                    onDragStart = { dragFrom = it; dragTo = it },
+                    onDragTo = { dragTo = it },
+                    onDragEnd = {
+                        val f = dragFrom
+                        val t = dragTo
+                        dragFrom = null
+                        dragTo = null
+                        if (f != null && t != null) {
+                            if (f == t) onTapDay(f)
+                            else onRange(minOf(f, t), maxOf(f, t))
+                        }
+                    },
+                    onDragCancel = { dragFrom = null; dragTo = null },
+                )
+            }
+        }
+    }
+}
+
+/** Pages either side of the base month (about 833 years), like the Agenda's CalendarPager. */
+private const val MONTH_CENTER_PAGE = 10_000
+private const val MONTH_PAGE_COUNT = MONTH_CENTER_PAGE * 2 + 1
+
+/** One page of [AccentCalendar]: the day grid for [month], with its tap and range gestures. */
+@Composable
+private fun MonthGrid(
+    month: YearMonth,
+    today: LocalDate,
+    entries: List<OrgTimestamp>,
+    selectedIndex: Int,
+    perEntrySelection: Boolean,
+    accent: Color,
+    accentSoft: Color,
+    secondaryMarks: Map<LocalDate, Color>,
+    plannedDates: Set<LocalDate>,
+    firstDay: java.time.DayOfWeek,
+    rangeEnabled: Boolean,
+    dragLo: LocalDate?,
+    dragHi: LocalDate?,
+    onTapDay: (LocalDate) -> Unit,
+    onDragStart: (LocalDate) -> Unit,
+    onDragTo: (LocalDate) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val layoutDirectionIsRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // Columns start at [firstDay] (Settings § Agenda "Start of week").
     val leading = WeekStart.leadingBlanks(month.atDay(1).dayOfWeek, firstDay)
     val len = month.lengthOfMonth()
@@ -932,116 +1092,66 @@ private fun AccentCalendar(
     val rowGapPx = with(density) { 2.dp.toPx() }
 
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
-    var dragFrom by remember { mutableStateOf<LocalDate?>(null) }
-    var dragTo by remember { mutableStateOf<LocalDate?>(null) }
 
     fun dayAt(pos: Offset): LocalDate? {
         if (gridSize.width == 0) return null
         val col = (pos.x / (gridSize.width / 7f)).toInt()
         val row = (pos.y / (cellHeightPx + rowGapPx)).toInt()
         if (col !in 0..6 || row !in 0 until weeks) return null
-        val dayNum = row * 7 + col - leading + 1
+        // Cells run from the start edge: column 0 is the right edge in RTL.
+        val startCol = if (layoutDirectionIsRtl) 6 - col else col
+        val dayNum = row * 7 + startCol - leading + 1
         return if (dayNum in 1..len) month.atDay(dayNum) else null
     }
-
-    val dragLo = dragFrom?.let { f -> dragTo?.let { t -> minOf(f, t) } }
-    val dragHi = dragFrom?.let { f -> dragTo?.let { t -> maxOf(f, t) } }
 
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surface)
-            .border(1.dp, c.line, RoundedCornerShape(16.dp))
-            .padding(start = 11.dp, end = 11.dp, top = 11.dp, bottom = 12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            MonthArrow("‹", onPrev)
-            Text(
-                month.format(MonthLabel),
-                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                fontSize = 13.5.sp, color = c.ink, textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            if (dragLo != null && dragHi != null) {
-                Text(
-                    "${dragLo.format(ShortDate)} ${forwardArrowGlyph()} ${dragHi.format(ShortDate)}",
-                    fontFamily = PlexMono, fontWeight = FontWeight.Bold, fontSize = 11.sp,
-                    color = accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(accentSoft)
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
-                )
+            .onSizeChanged { gridSize = it }
+            .pointerInput(month, entries, selectedIndex, firstDay) {
+                detectTapGestures { pos -> dayAt(pos)?.let(onTapDay) }
             }
-            MonthArrow("›", onNext)
-        }
-
-        // Same column order and 2dp gaps as the grid below.
-        WeekdayHeaderRow(firstDay, spacing = 2.dp)
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .onSizeChanged { gridSize = it }
-                .pointerInput(month, entries, selectedIndex, firstDay) {
-                    detectTapGestures { pos -> dayAt(pos)?.let(onTapDay) }
-                }
-                .then(
-                    if (rangeEnabled) Modifier.pointerInput(month, entries, firstDay) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { pos -> dayAt(pos)?.let { dragFrom = it; dragTo = it } },
-                            onDrag = { change, _ ->
-                                dayAt(change.position)?.let { dragTo = it }
-                                change.consume()
-                            },
-                            onDragEnd = {
-                                val f = dragFrom
-                                val t = dragTo
-                                dragFrom = null
-                                dragTo = null
-                                if (f != null && t != null) {
-                                    if (f == t) onTapDay(f)
-                                    else onRange(minOf(f, t), maxOf(f, t))
-                                }
-                            },
-                            onDragCancel = { dragFrom = null; dragTo = null },
+            .then(
+                if (rangeEnabled) Modifier.pointerInput(month, entries, firstDay) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { pos -> dayAt(pos)?.let(onDragStart) },
+                        onDrag = { change, _ ->
+                            dayAt(change.position)?.let(onDragTo)
+                            change.consume()
+                        },
+                        onDragEnd = onDragEnd,
+                        onDragCancel = onDragCancel,
+                    )
+                } else Modifier,
+            ),
+    ) {
+        // A fixed 6×7 grid: every cell is the same node shape (one Box → one
+        // Text) behind a stable key(). The old grid emitted a variable number
+        // of week Rows plus per-row trailing Spacers with no keys, so paging
+        // months reshaped the layout-node tree mid-recompose and the Compose
+        // applier crashed (negative arraycopy in PostInsertNodeFixup).
+        repeat(GRID_ROWS) { row ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                repeat(7) { col ->
+                    val dayNum = row * 7 + col - leading + 1
+                    val day = if (dayNum in 1..len) month.atDay(dayNum) else null
+                    key(row * 7 + col) {
+                        DayCell(
+                            day = day,
+                            today = today,
+                            entries = entries,
+                            selectedIndex = selectedIndex,
+                            perEntrySelection = perEntrySelection,
+                            accent = accent,
+                            accentSoft = accentSoft,
+                            secondaryMarks = secondaryMarks,
+                            plannedDates = plannedDates,
+                            dragLo = dragLo,
+                            dragHi = dragHi,
                         )
-                    } else Modifier,
-                ),
-        ) {
-            // A fixed 6×7 grid: every cell is the same node shape (one Box → one
-            // Text) behind a stable key(). The old grid emitted a variable number
-            // of week Rows plus per-row trailing Spacers with no keys, so paging
-            // months reshaped the layout-node tree mid-recompose and the Compose
-            // applier crashed (negative arraycopy in PostInsertNodeFixup).
-            repeat(GRID_ROWS) { row ->
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    repeat(7) { col ->
-                        val dayNum = row * 7 + col - leading + 1
-                        val day = if (dayNum in 1..len) month.atDay(dayNum) else null
-                        key(row * 7 + col) {
-                            DayCell(
-                                day = day,
-                                today = today,
-                                entries = entries,
-                                selectedIndex = selectedIndex,
-                                perEntrySelection = perEntrySelection,
-                                accent = accent,
-                                accentSoft = accentSoft,
-                                secondaryMarks = secondaryMarks,
-                                plannedDates = plannedDates,
-                                dragLo = dragLo,
-                                dragHi = dragHi,
-                            )
-                        }
                     }
                 }
             }
@@ -1161,10 +1271,10 @@ private fun RowScope.DayCell(
 }
 
 @Composable
-private fun MonthArrow(glyph: String, onClick: () -> Unit) {
+private fun MonthArrow(glyph: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.grove
     Box(
-        Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClick),
+        modifier.size(30.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(glyph, fontFamily = PlexSans, fontSize = 16.sp, color = c.ink2)
