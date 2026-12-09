@@ -10,7 +10,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
+import androidx.datastore.preferences.core.Preferences
 import androidx.glance.GlanceId
+import androidx.glance.currentState
 import androidx.glance.GlanceModifier
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
@@ -21,6 +23,8 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.state.GlanceStateDefinition
+import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -40,6 +44,7 @@ import androidx.glance.unit.ColorProvider
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
+import com.rrajath.grove.data.PlannedNoteRow
 import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.orgLocale
@@ -57,10 +62,12 @@ import com.rrajath.grove.ui.nav.DeepLinks
 import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.groveColorsFor
 import com.rrajath.grove.ui.theme.systemDarkThemeSupported
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
-import java.time.YearMonth
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle as DayNameStyle
 
@@ -90,30 +97,62 @@ private data class CalendarPrefs(
     )
 }
 
-/** Home-screen widget showing the current [view] (week or month) as the app's Calendar tab does. */
-class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
+/**
+ * Where a calendar widget reads its data from. The receivers use the app's own
+ * singletons; tests pass fakes so a widget can be composed without the app's
+ * process-start wiring.
+ */
+class CalendarWidgetSource(
+    val settings: Flow<GroveSettings>,
+    val plannedNotes: Flow<List<PlannedNoteRow>>,
+    val systemNightMode: StateFlow<Boolean>,
+) {
+    companion object {
+        fun of(context: Context): CalendarWidgetSource {
+            val app = context.applicationContext as GroveApplication
+            return CalendarWidgetSource(app.settingsRepository.settings, app.database.indexDao().plannedNotes(), app.systemNightMode)
+        }
+    }
+}
+
+/**
+ * Home-screen calendar widget in one of the [CalendarWidgetLayout]s. Each placed
+ * widget keeps its own page and picked day in its Glance state, written by the
+ * header and day actions (`CalendarWidgetActions.kt`) and resolved on every draw
+ * by [CalendarWidgetState.resolve], so a widget drawn after process death shows
+ * its page until the snap-back window ends, then today.
+ */
+class CalendarWidget(
+    private val layout: CalendarWidgetLayout,
+    private val source: (Context) -> CalendarWidgetSource = CalendarWidgetSource::of,
+) : GlanceAppWidget() {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
+    override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val app = context.applicationContext as GroveApplication
-        val initialSettings = app.settingsRepository.settings.first()
-        val initialNotes = app.database.indexDao().plannedNotes().first()
+        val data = source(context)
+        val initialSettings = data.settings.first()
+        val initialNotes = data.plannedNotes.first()
+        CalendarWidgetSnapBack.scheduleMidnight(context)
 
         provideContent {
-            val settingsFlow = remember { app.settingsRepository.settings.distinctUntilChangedBy { CalendarPrefs(it) } }
+            val settingsFlow = remember { data.settings.distinctUntilChangedBy { CalendarPrefs(it) } }
             val settings by settingsFlow.collectAsState(initial = initialSettings)
-            val notes by app.database.indexDao().plannedNotes().collectAsState(initial = initialNotes)
-            val systemIsDark by app.systemNightMode.collectAsState()
+            val notes by data.plannedNotes.collectAsState(initial = initialNotes)
+            val systemIsDark by data.systemNightMode.collectAsState()
 
             val colors = groveColorsFor(settings.themeSelection.resolve(systemIsDark, systemDarkThemeSupported))
-            val today = LocalDate.now()
+            val now = ZonedDateTime.now(CalendarWidgetStore.clock)
+            val today = now.toLocalDate()
             val firstDay = remember(settings.weekStart) { CalendarRange.firstDay(settings.weekStart, systemFirstDayOfWeek()) }
-            val range = remember(view, firstDay, today) { CalendarRange(view, today, firstDay) }
-            val weeks = range.weeks
-            val days = range.days
+            val page = CalendarWidgetState.resolve(CalendarWidgetKeys.read(currentState<Preferences>()), now, firstDay, layout)
+            val range = page.range
+            val weeks = page.weeks
+            val days = page.days
             val showDone = settings.agendaCalendarShowDone
-            val rows = remember(notes, range, today, showDone) {
+            val rows = remember(notes, days, today, showDone) {
                 try {
                     CalendarProjection.entries(notes.map { it.toNoteMeta() }, days, today, showDone)
                 } catch (e: Exception) {
@@ -124,8 +163,8 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
             val scale = settings.agendaWidgetFontSize.scale
             val available = ((LocalSize.current.height.value - CHROME_HEIGHT) / weeks.size - DAY_NUMBER_HEIGHT) / scale
             val expanded = weeks.size <= 2
-            val title = if (view == AgendaCalendarView.MONTH) {
-                LocalDates.format(YearMonth.from(today), "yMMMM", "MMMM yyyy")
+            val title = if (layout.view == AgendaCalendarView.MONTH) {
+                LocalDates.format(range.month, "yMMMM", "MMMM yyyy")
             } else {
                 context.getString(
                     R.string.agenda_calendar_range,
@@ -146,7 +185,12 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
                     title,
                     modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 6.dp)
                         .clickable(actionStartActivity(openAgenda)),
-                    style = TextStyle(color = ColorProvider(colors.ink), fontSize = (14f * scale).sp, fontWeight = FontWeight.Medium),
+                    style = TextStyle(
+                        color = ColorProvider(colors.ink),
+                        fontSize = (14f * scale).sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = FontFamily.SansSerif,
+                    ),
                 )
                 Row(modifier = GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     WeekStart.weekdays(firstDay).forEach { weekday ->
@@ -180,16 +224,18 @@ class CalendarWidget(private val view: AgendaCalendarView) : GlanceAppWidget() {
     }
 }
 
+// Interim layout mapping until task 5.1 registers the four receivers (the Week
+// receiver is replaced there by the Month and day agenda and Week strip ones).
 class CalendarWeekWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(AgendaCalendarView.WEEK)
+    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(CalendarWidgetLayout.WEEK_AGENDA)
 }
 
 class CalendarTwoWeeksWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(AgendaCalendarView.TWO_WEEKS)
+    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(CalendarWidgetLayout.TWO_WEEK_GRID)
 }
 
 class CalendarMonthWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(AgendaCalendarView.MONTH)
+    override val glanceAppWidget: GlanceAppWidget = CalendarWidget(CalendarWidgetLayout.MONTH_GRID)
 }
 
 @Composable

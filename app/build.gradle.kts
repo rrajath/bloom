@@ -431,6 +431,7 @@ dependencies {
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.work.testing)
     // Desktop SQLite natives so BundledSQLiteDriver (and thus GroveDatabase +
     // FTS5) works under Robolectric on the host JVM.
     testRuntimeOnly(libs.androidx.sqlite.bundled.jvm)

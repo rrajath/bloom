@@ -3,6 +3,7 @@ package com.rrajath.grove.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import androidx.glance.GlanceId
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.updateAll
@@ -32,6 +33,17 @@ object Widgets {
         val app = context.applicationContext
         LedgerWidget().updateAll(app)
         refreshCalendars(app)
+    }
+
+    /**
+     * Redraws one calendar widget through the receiver that hosts it, found from
+     * the launcher's provider info. No-op for an id the launcher no longer knows.
+     */
+    suspend fun updateCalendar(context: Context, glanceId: GlanceId) {
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(glanceId)
+        val provider = AppWidgetManager.getInstance(context)?.getAppWidgetInfo(appWidgetId)?.provider ?: return
+        calendarReceivers().firstOrNull { it.javaClass.name == provider.className }
+            ?.glanceAppWidget?.update(context, glanceId)
     }
 
     /** Redraws every placed calendar widget, each with its own receiver's layout. */
