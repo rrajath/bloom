@@ -76,7 +76,24 @@ fun annotateOrgInline(
  * notification title.
  */
 fun orgInlinePlainText(text: String): String =
-    InlineTokenizer.tokenize(text).joinToString("") { it.text }
+    if (hasNoInlineMarkup(text)) text else InlineTokenizer.tokenize(text).joinToString("") { it.text }
+
+/**
+ * True when [InlineTokenizer] cannot change [text]: every markup form needs one of
+ * these characters (links and timestamps a bracket, emphasis its marker), and a
+ * phone number needs ten digits. Bare URLs render as themselves. Skips the regexes
+ * for the plain titles that make up most of an agenda or calendar page.
+ */
+internal fun hasNoInlineMarkup(text: String): Boolean {
+    var digits = 0
+    for (ch in text) {
+        when (ch) {
+            '[', '<', '*', '/', '_', '~', '`', '=', '+' -> return false
+            in '0'..'9' -> if (++digits >= 10) return false
+        }
+    }
+    return true
+}
 
 /**
  * Whether [text] reads right-to-left, decided by its first strong-direction character

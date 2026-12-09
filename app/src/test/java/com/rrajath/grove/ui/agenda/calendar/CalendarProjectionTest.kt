@@ -239,4 +239,20 @@ class CalendarProjectionTest {
         assertEquals(LocalTime.MAX, e.end)
         assertTrue(d(12, 9) !in byDay)
     }
+
+    // --- Display title ---
+
+    @Test
+    fun `every entry carries its title with org markup stripped, built by the projection`() {
+        val raw = "Call [[https://example.com][the bank]] about *rent*"
+        val byDay = project(
+            note(raw, scheduled = "<2026-12-08 Tue +1d>"),
+            note("Plain title", deadline = "<2026-12-09 Wed>"),
+            today = d(12, 8),
+        )
+        val entries = byDay.values.flatten()
+        assertTrue(entries.count { it.title == raw } > 1)
+        entries.forEach { e -> assertEquals(com.rrajath.grove.ui.components.orgInlinePlainText(e.title), e.plainTitle) }
+        assertEquals("Call the bank about rent", entries.first { it.title == raw }.plainTitle)
+    }
 }

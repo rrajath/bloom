@@ -50,7 +50,6 @@ import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.settings.AgendaCalendarView
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarRange
-import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
 import java.time.LocalDate
@@ -225,7 +224,7 @@ private fun DayCell(
                 ).roundToPx()
             fitCount(entries.size, available, m.PILL_GAP.toPx(), lines.more) { i ->
                 val e = entries[i]
-                val titleLines = lines.titleLines(orgInlinePlainText(e.title), textWidth, maxLines)
+                val titleLines = lines.titleLines(e.plainTitle, textWidth, maxLines)
                 lines.pill(titleLines, showTime && hasPillTime(e))
             }
         }

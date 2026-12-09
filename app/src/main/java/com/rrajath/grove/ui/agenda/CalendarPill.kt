@@ -39,8 +39,6 @@ import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.ui.agenda.calendar.AllDayLabel
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarKind
-import com.rrajath.grove.ui.components.orgInlinePlainText
-import com.rrajath.grove.ui.components.orgInlineStartsRtl
 import com.rrajath.grove.ui.theme.GroveColors
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
@@ -107,7 +105,7 @@ internal fun calendarEntryDescription(entry: CalendarEntry, time: String?): Stri
  * building every one's text on each composition stalled page turns.
  */
 internal fun calendarEntryDescription(res: Resources, entry: CalendarEntry, time: String?): String {
-    val title = orgInlinePlainText(entry.title)
+    val title = entry.plainTitle
     var text = when (entry.kind) {
         CalendarKind.SCHEDULED -> res.getString(R.string.agenda_calendar_entry_scheduled, title)
         CalendarKind.DEADLINE -> res.getString(R.string.agenda_calendar_entry_deadline, title)
@@ -140,8 +138,8 @@ internal fun CalendarPill(
 ) {
     val c = MaterialTheme.grove
     val colors = pillColors(entry, c)
-    val title = remember(entry.title) { orgInlinePlainText(entry.title) }
-    val titleRtl = remember(entry.title) { orgInlineStartsRtl(entry.title) }
+    val title = entry.plainTitle
+    val titleRtl = entry.titleRtl
     val description = if (describe) calendarEntryDescription(entry, time) else ""
     // Text hugs the rail in either layout direction; each title still reads in its own direction.
     val align = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left

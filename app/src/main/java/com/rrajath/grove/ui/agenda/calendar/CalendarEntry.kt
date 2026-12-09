@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.agenda.calendar
 
+import com.rrajath.grove.ui.components.orgInlinePlainText
+import com.rrajath.grove.ui.components.textStartsRtl
 import java.time.LocalTime
 
 /** Which date on the heading put an entry on a day. */
@@ -38,6 +40,10 @@ sealed interface AllDayLabel {
  * multi-day range is untimed on every day and carries its time in
  * [allDayLabel]. [end] is [LocalTime.MAX] when a same-day range runs past
  * midnight (`23:00-01:00`): it is clamped to the end of that day.
+ *
+ * [plainTitle] is [title] with its org markup stripped. The projection builds it
+ * off the main thread, because pills, cell fitting and TalkBack text all need it
+ * and stripping markup on every page turn stalled the Month pager.
  */
 data class CalendarEntry(
     val fileName: String,
@@ -49,8 +55,12 @@ data class CalendarEntry(
     val start: LocalTime?,
     val end: LocalTime?,
     val allDayLabel: AllDayLabel = AllDayLabel.None,
+    val plainTitle: String = orgInlinePlainText(title),
 ) {
     val isTimed: Boolean get() = start != null
+
+    /** Whether [plainTitle] reads right-to-left (first strong character). */
+    val titleRtl: Boolean = textStartsRtl(plainTitle)
 
     companion object {
         private fun labelRank(l: AllDayLabel): Int = when (l) {

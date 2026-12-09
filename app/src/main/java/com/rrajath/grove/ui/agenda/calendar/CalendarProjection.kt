@@ -6,6 +6,7 @@ import com.rrajath.grove.org.hourStartsOn
 import com.rrajath.grove.org.occursBetween
 import com.rrajath.grove.org.repeats
 import com.rrajath.grove.search.NoteMeta
+import com.rrajath.grove.ui.components.orgInlinePlainText
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
@@ -78,6 +79,9 @@ object CalendarProjection {
         val today: LocalDate,
         val allHourStarts: Boolean,
     ) {
+        /** One markup-stripped title per heading, shared by all its occurrences. */
+        private val plainTitles = HashMap<String, String>()
+
         fun project(note: NoteMeta, ts: OrgTimestamp, kind: CalendarKind, out: MutableMap<LocalDate, MutableList<CalendarEntry>>) {
             if (!ts.active) return
             val span = ts.rangeEnd?.let { ChronoUnit.DAYS.between(ts.date, it).coerceAtLeast(0) } ?: 0L
@@ -116,6 +120,7 @@ object CalendarProjection {
                 start = startTime,
                 end = end,
                 allDayLabel = label,
+                plainTitle = plainTitles.getOrPut(note.title) { orgInlinePlainText(note.title) },
             )
 
             if (span > 0) {

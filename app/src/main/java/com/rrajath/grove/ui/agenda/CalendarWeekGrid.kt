@@ -71,8 +71,6 @@ import com.rrajath.grove.ui.agenda.calendar.CalendarRange
 import com.rrajath.grove.ui.agenda.calendar.WeekItem
 import com.rrajath.grove.ui.agenda.calendar.WeekLayout
 import com.rrajath.grove.ui.components.clock.LocalClockNow
-import com.rrajath.grove.ui.components.orgInlinePlainText
-import com.rrajath.grove.ui.components.orgInlineStartsRtl
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.NoteRef
@@ -590,8 +588,8 @@ private fun TimeBlock(item: WeekItem.Block, height: Dp, is24Hour: Boolean, modif
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val lines = remember(measurer, density) { CellLineHeights(measurer, density) }
-    val title = remember(entry.title) { orgInlinePlainText(entry.title) }
-    val titleRtl = remember(entry.title) { orgInlineStartsRtl(entry.title) }
+    val title = entry.plainTitle
+    val titleRtl = entry.titleRtl
     val time = remember(entry, is24Hour) { pillTime(entry, is24Hour) }
     val description = calendarEntryDescription(entry, time)
     val rail = CalendarWeekMetrics.rail(entry.kind)
