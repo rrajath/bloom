@@ -346,6 +346,18 @@ Agenda ledger, or the reverse).
   `CalendarWidget` instance would find every calendar widget id and draw them
   all with its own layout.
 
+**View budget.** A widget's tap and redraw cost grows with the number of views the
+launcher inflates, and Glance turns many modifiers into wrapper views (a `Box` is a
+FrameLayout, `background(ImageProvider)` adds three views, `clickable` adds two for
+the ripple). Glance 1.2 also caps a widget at 500 view ids and throws "There are too
+many views" past that, so the launcher shows its error placeholder. `WidgetViewBudgetTest`
+renders all seven widgets with fixed content (`CalendarWidgetFixtures.budgetRows`,
+`HomeWidgetFixtures`), applies their RemoteViews to a host under Robolectric with list
+rows bound, counts every view, and fails when a widget passes its budget in
+`app/src/test/resources/widget-view-budget.txt` (count + max(2, 3%)). A normal run never
+writes that file. After an intended change or a Glance upgrade, regenerate it with
+`UPDATE_WIDGET_VIEW_BUDGET=1`.
+
 ## Clocking (`clock/` + `org/OrgClock.kt`)
 
 Org's clocking, written byte-compatibly with Org 9.8. The running clock is never stored on the side: it is whichever `CLOCK: [start]` line is open in the files, so a clock started in Emacs and synced in is the same as one started in Bloom.

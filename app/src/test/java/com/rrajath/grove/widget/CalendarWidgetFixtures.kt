@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
@@ -138,6 +139,57 @@ internal object CalendarWidgetFixtures {
         )
     }
 
+    /** The first and last day any calendar layout draws on the fixtures' date: November's grid runs Sun Nov 1 to Sat Dec 12. */
+    private val BUDGET_FIRST: LocalDate = LocalDate.of(2026, 11, 1)
+    private val BUDGET_LAST: LocalDate = LocalDate.of(2026, 12, 12)
+
+    /**
+     * Entries per day for the view-budget content, cycling by day of month: days
+     * with 0, 1, 2 and 4 dots. Only [TODAY]'s two weeks hold any, the range every
+     * layout draws: Month and day agenda already passes Glance's view cap at about
+     * one entry on every day of its six weeks (see [worstCaseRows]).
+     */
+    private val BUDGET_DAY_COUNTS = listOf(0, 1, 2, 4)
+
+    /** Entries on [TODAY] in the view-budget content: more than any cell shows, so pills overflow into "+N more". */
+    const val BUDGET_OVERFLOW_COUNT = 10
+
+    /**
+     * The view-budget test's standard content (not the mockup's): every drawn day
+     * from [TODAY] on holds entries per [BUDGET_DAY_COUNTS], [TODAY] holds [BUDGET_OVERFLOW_COUNT],
+     * and the kinds rotate (scheduled, deadline, timed event, done) so every dot
+     * color and pill form shows. Changing it changes the counts, so regenerate
+     * `widget-view-budget.txt` after an edit.
+     */
+    val budgetRows: List<PlannedNoteRow> by lazy {
+        budgetContent { day -> if (day.isBefore(TODAY)) 0 else BUDGET_DAY_COUNTS[day.dayOfMonth % BUDGET_DAY_COUNTS.size] }
+    }
+
+    /**
+     * The busiest month a calendar widget can draw: four entries (four dots) on every
+     * drawn day, [TODAY] overflowing. Glance 1.2 allows a widget at most 500 view
+     * ids and throws "There are too many views" past that, so the launcher shows
+     * its error placeholder instead of the widget.
+     */
+    val worstCaseRows: List<PlannedNoteRow> by lazy { budgetContent { 4 } }
+
+    private fun budgetContent(countFor: (LocalDate) -> Int): List<PlannedNoteRow> {
+        var index = 0
+        return generateSequence(BUDGET_FIRST) { it.plusDays(1) }.takeWhile { !it.isAfter(BUDGET_LAST) }.flatMap { day ->
+            val count = if (day == TODAY) BUDGET_OVERFLOW_COUNT else countFor(day)
+            val date = day.toString()
+            (0 until count).map { j ->
+                val title = "Budget item $date #$j"
+                when (j % 4) {
+                    0 -> row(title, "budget.org", "TODO", scheduled = ts(date), lineIndex = index++)
+                    1 -> row(title, "budget.org", "TODO", deadline = ts(date), priority = "A", lineIndex = index++)
+                    2 -> row(title, "budget.org", active = ts(date, "10:00", "11:00"), lineIndex = index++)
+                    else -> row(title, "budget.org", "DONE", scheduled = ts(date), lineIndex = index++)
+                }
+            }
+        }.toList()
+    }
+
     /** The mockup draws done items, so the plates do too. */
     val settings = GroveSettings(agendaCalendarShowDone = true)
 
@@ -167,8 +219,20 @@ internal object CalendarWidgetFixtures {
         source: CalendarWidgetSource,
         size: DpSize = defaultSize(layout),
         rtl: Boolean = false,
+    ): View = renderWidget(context, CalendarWidget(layout) { source }, glanceId, size, rtl)
+
+    /**
+     * Any widget's views as a launcher would show them: [widget] composed over
+     * [glanceId]'s stored state at [size], applied into a host laid out at that
+     * size, with its list rows bound.
+     */
+    fun renderWidget(
+        context: Context,
+        widget: GlanceAppWidget,
+        glanceId: GlanceId,
+        size: DpSize,
+        rtl: Boolean = false,
     ): View = runBlocking {
-        val widget = CalendarWidget(layout) { source }
         val state = getAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId)
         val views = widget.compose(context, glanceId, size = size, state = state)
         val density = context.resources.displayMetrics.density
