@@ -35,6 +35,8 @@ import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.components.PickerSearchField
+import com.rrajath.grove.ui.screens.settings.ConnectGroup
+import com.rrajath.grove.ui.screens.settings.WebsiteRow
 import com.rrajath.grove.ui.screens.settings.InlineControl
 import com.rrajath.grove.ui.screens.settings.RowDivider
 import com.rrajath.grove.ui.screens.settings.SettingSpec
@@ -253,9 +255,23 @@ fun SettingsScreen(
                     }
                 }
 
+                // Both links leave the app, so seeing them on the hub is as far as the user
+                // can "reach" them: leaving the hub with them shown retires their NEW dots.
+                MarkNewFeatureSeen(NewAnchors.SETTINGS_CONNECT)
+                MarkNewFeatureSeen(NewAnchors.SETTINGS_ABOUT_WEBSITE)
+
+                Spacer(Modifier.height(10.dp))
+                SectionLabel(
+                    stringResource(R.string.settings_section_connect),
+                    trailing = { NewDot(NewAnchors.SETTINGS_CONNECT) },
+                )
+                ConnectGroup()
+
                 Spacer(Modifier.height(10.dp))
                 SectionLabel(stringResource(R.string.settings_section_about))
                 SettingsGroup {
+                    WebsiteRow()
+                    RowDivider()
                     SettingsRow(
                         label = stringResource(R.string.settings_page_whats_new_title),
                         description = stringResource(R.string.settings_page_whats_new_summary),

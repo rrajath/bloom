@@ -120,8 +120,25 @@
     <string name="settings_section_help">Help</string>
     <string name="settings_section_about">About</string>
     <string name="settings_section_developer">Developer</string>
+    <!-- Settings hub section with links to the project and its author. Shown in capitals; write it in normal case. -->
+    <string name="settings_section_connect">Connect</string>
     <!-- About row. %1$s = version name, e.g. 1.16.0. -->
     <string name="settings_about_version">Version %1$s</string>
+    <!-- About row that opens the app's website in the browser. The web address is shown under it as-is. -->
+    <string name="settings_about_website">Website</string>
+    <!-- Connect row that opens the app's GitHub repository, where the user can star it. -->
+    <string name="settings_connect_star_title">Star on GitHub</string>
+    <!-- Subtitle of the Star on GitHub row. %1$s = app name. -->
+    <string name="settings_connect_star_summary">Helps other people find %1$s</string>
+    <!-- Connect row with GitHub and Mastodon buttons that open the author's profiles. -->
+    <string name="settings_connect_follow_title">Follow me</string>
+    <string name="settings_connect_follow_summary">Updates and new releases</string>
+    <!-- Screen-reader label for the GitHub button. %1$s = the author's GitHub user name. -->
+    <string name="settings_connect_follow_github_cd">Follow %1$s on GitHub</string>
+    <!-- Screen-reader label for the Mastodon button. %1$s = the author's Mastodon handle, e.g. @name@server. -->
+    <string name="settings_connect_follow_mastodon_cd">Follow %1$s on Mastodon</string>
+    <!-- Toast when no app on the device can open a web link. -->
+    <string name="settings_link_no_browser">Couldn\'t open a browser</string>
 
     <!-- Font size options (FontSizePreference), used for app, editor and widget text. Short: three share one segmented control. -->
     <string name="settings_font_size_small">Small</string>

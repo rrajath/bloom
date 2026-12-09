@@ -60,11 +60,13 @@ import com.rrajath.grove.ui.components.clock.NotebooksClockBanner
 import com.rrajath.grove.ui.components.clock.ReadClockChip
 import com.rrajath.grove.ui.components.clock.SidebarClockCard
 import com.rrajath.grove.ui.screens.ReadModeBreadcrumb
+import com.rrajath.grove.ui.screens.settings.ConnectGroup
 import com.rrajath.grove.ui.screens.settings.RowDivider
 import com.rrajath.grove.ui.screens.settings.SectionLabel
 import com.rrajath.grove.ui.screens.settings.SettingsGroup
 import com.rrajath.grove.ui.screens.settings.SettingsRow
 import com.rrajath.grove.ui.screens.settings.ToggleRow
+import com.rrajath.grove.ui.screens.settings.WebsiteRow
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
@@ -363,6 +365,19 @@ class ComponentScreenshotTest(
                 modifier = Modifier.width(220.dp),
                 activeColor = c.red,
             )
+        }
+    }
+
+    @Test
+    fun settings_connect_and_website() = capture("settings_connect_and_website") {
+        Column {
+            SectionLabel(text = "Connect")
+            ConnectGroup()
+            Box(Modifier.height(10.dp))
+            SectionLabel(text = "About")
+            SettingsGroup {
+                WebsiteRow()
+            }
         }
     }
 

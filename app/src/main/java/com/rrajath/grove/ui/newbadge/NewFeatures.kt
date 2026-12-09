@@ -36,6 +36,12 @@ object NewAnchors {
     /** The search field at the top of the Settings hub. */
     const val SETTINGS_SEARCH = "settings.search"
 
+    /** The CONNECT section label on the Settings hub (Star on GitHub, Follow me). */
+    const val SETTINGS_CONNECT = "settings.connect"
+
+    /** The Website row in the Settings hub's ABOUT section. */
+    const val SETTINGS_ABOUT_WEBSITE = "settings.about.website"
+
     /** The Settings hub row leading to the Look and Feel page. */
     const val SETTINGS_APPEARANCE = "settings.appearance"
 
@@ -785,5 +791,34 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.AGENDA_TAB_CALENDAR,
         ),
         destination = NewAnchors.AGENDA_TAB_CALENDAR,
+    ),
+    NewFeature(
+        // The Settings hub gained a CONNECT section: Star on GitHub, plus a
+        // Follow me row with GitHub and Mastodon buttons. The links leave the
+        // app, so leaving the hub after it has shown the section retires the dot.
+        // `since` is the versionCode of the release that ships it: bump it to
+        // match `gradle.properties` versionName when cutting the release.
+        id = "settings-connect",
+        since = 11900,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_CONNECT,
+        ),
+        destination = NewAnchors.SETTINGS_CONNECT,
+    ),
+    NewFeature(
+        // Settings § About gained a Website row that opens the app's website.
+        // Leaving the hub after it has shown the row retires the dot. `since` is
+        // the versionCode of the release that ships it: bump it to match
+        // `gradle.properties` versionName when cutting the release.
+        id = "settings-about-website",
+        since = 11900,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_ABOUT_WEBSITE,
+        ),
+        destination = NewAnchors.SETTINGS_ABOUT_WEBSITE,
     ),
 )
