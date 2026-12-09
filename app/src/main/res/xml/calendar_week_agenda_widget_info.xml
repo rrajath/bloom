@@ -1,15 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Calendar widget (widget/WidgetCalendar.kt). Sizes follow mockup internal/calendar-view/widgets.html:
-     the default height is the mockup's, the minimum keeps every grid row readable. tools:ignore
-     UnusedAttribute: the API 31+ sizing attributes are ignored on older launchers, which use minWidth/minHeight. -->
+<!-- Calendar widget (widget/WidgetCalendar.kt). The maximum height follows mockup
+     internal/calendar-view/widgets.html. The minimum sizes are not the mockup's: the Pixel launcher
+     sizes a widget over all its profiles, landscape included, hides one whose minimum needs more than
+     a 4x5 grid, and ignores the target cells unless they sit between the minimum and maximum spans.
+     No maxResizeWidth, since even 420dp caps landscape at 3 columns. CalendarWidgetProviderSizeTest
+     checks these against the profiles measured on a Pixel 9. tools:ignore UnusedAttribute: the
+     API 31+ sizing attributes are ignored on older launchers, which use minWidth/minHeight. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="UnusedAttribute"
     android:minWidth="250dp"
-    android:minHeight="220dp"
+    android:minHeight="180dp"
     android:minResizeWidth="250dp"
-    android:minResizeHeight="220dp"
-    android:maxResizeWidth="420dp"
+    android:minResizeHeight="180dp"
     android:maxResizeHeight="480dp"
     android:targetCellWidth="4"
     android:targetCellHeight="3"
