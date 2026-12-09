@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White circle for the calendar widgets (kind dots, today's date number,
+     row checkbox ring and event dot). Tinted at use; round on every API level,
+     unlike Glance's cornerRadius, which is a no-op below API 31. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFFFFFFF" />
+</shape>

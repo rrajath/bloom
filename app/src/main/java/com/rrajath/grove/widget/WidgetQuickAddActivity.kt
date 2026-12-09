@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import androidx.glance.appwidget.updateAll
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureInserter
@@ -389,7 +388,7 @@ private suspend fun submitQuickAdd(
         app.reindexNow(target.fileName, text)
         app.syncManager.requestReindex(target.fileName, text, "widget quick add")
     }
-    LedgerWidget().updateAll(app)
+    Widgets.refreshAll(app)
     return headingFound
 }
 

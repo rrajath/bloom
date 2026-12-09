@@ -1,0 +1,46 @@
+package com.rrajath.grove.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.updateAll
+
+/**
+ * One place to redraw every widget that shows vault data: the Agenda ledger
+ * widget and every placed calendar widget. Callers that change what these show
+ * (mark-done, quick add, a config or setting change, the debounced index
+ * refresh) call [refreshAll] instead of naming widgets one by one, so a new
+ * widget family can't be forgotten at one of them.
+ */
+object Widgets {
+
+    /**
+     * The calendar receivers. Every one of them hosts a `CalendarWidget`, so
+     * `updateAll` on any single instance would find all their ids and draw them
+     * all with that instance's layout. Each receiver's ids are updated through
+     * its own widget instead.
+     */
+    internal fun calendarReceivers(): List<GlanceAppWidgetReceiver> = listOf(
+        CalendarWeekWidgetReceiver(),
+        CalendarTwoWeeksWidgetReceiver(),
+        CalendarMonthWidgetReceiver(),
+    )
+
+    suspend fun refreshAll(context: Context) {
+        val app = context.applicationContext
+        LedgerWidget().updateAll(app)
+        refreshCalendars(app)
+    }
+
+    /** Redraws every placed calendar widget, each with its own receiver's layout. */
+    suspend fun refreshCalendars(context: Context) {
+        val appWidgets = AppWidgetManager.getInstance(context) ?: return
+        val glance = GlanceAppWidgetManager(context)
+        for (receiver in calendarReceivers()) {
+            val ids = appWidgets.getAppWidgetIds(ComponentName(context, receiver.javaClass))
+            for (id in ids) receiver.glanceAppWidget.update(context, glance.getGlanceIdBy(id))
+        }
+    }
+}

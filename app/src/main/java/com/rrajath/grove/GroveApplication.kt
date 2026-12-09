@@ -50,7 +50,7 @@ import com.rrajath.grove.vault.SafFileStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.widget.ClockWidget
-import com.rrajath.grove.widget.LedgerWidget
+import com.rrajath.grove.widget.Widgets
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +130,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         // on its own for night mode, but nothing redraws any of them for a new
         // language or direction (MainActivity handles both changes itself).
         appScope.launch {
-            LedgerWidget().updateAll(this@GroveApplication)
+            Widgets.refreshAll(this@GroveApplication)
             ClockWidget().updateAll(this@GroveApplication)
             clockSurfaces.refresh()
             if (settingsRepository.settings.first().captureNotification) {
@@ -522,14 +522,14 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
      * hit, since it may be reviving a process Android had killed in the
      * background, racing [fileStore]'s async DataStore read. The ledger widget's
      * mark-done/quick-add actions call this right after [Vault.save] so their
-     * own immediate `LedgerWidget().updateAll()` is guaranteed to see the edit,
+     * own immediate `Widgets.refreshAll()` is guaranteed to see the edit,
      * rather than depending on a sync pass that might not land for a while, or
      * at all.
      */
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private suspend fun collectWidgetRefreshRequests() {
         widgetRefreshRequests.debounce(1_000).collect {
-            LedgerWidget().updateAll(this@GroveApplication)
+            Widgets.refreshAll(this@GroveApplication)
         }
     }
 
@@ -772,7 +772,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 .map { Triple(it.agendaWidgetTransparency, it.agendaWidgetDaysAhead, it.uiDateLocale) }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { LedgerWidget().updateAll(this@GroveApplication) }
+                .collect { Widgets.refreshAll(this@GroveApplication) }
         }
 
         appScope.launch {
