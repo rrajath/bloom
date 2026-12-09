@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import android.text.Spanned
 import android.text.style.MetricAffectingSpan
-import android.text.style.TextAppearanceSpan
-import android.text.style.TypefaceSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -30,9 +28,9 @@ import org.robolectric.annotation.Config
 
 /**
  * The weights the calendar widgets ask for reach the launcher's TextView. Glance
- * renders `FontWeight.Medium` as a `sans-serif-medium` TextAppearanceSpan, but an
- * explicit `fontFamily` adds a TypefaceSpan after it that wins, so Medium text drew
- * at regular weight next to the mockup's semibold titles and date numbers.
+ * renders `FontWeight.Medium` as a weight-500 TextAppearanceSpan, but an explicit
+ * `fontFamily` adds a TypefaceSpan after it that resets the weight to 400, so Medium
+ * text drew at regular weight next to the mockup's semibold titles and date numbers.
  */
 private class WeightPreviewWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) = provideContent {
@@ -45,6 +43,7 @@ private class WeightPreviewWidget : GlanceAppWidget() {
 }
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [34], qualifiers = "mdpi")
 class CalendarWidgetTextWeightTest {
 
@@ -62,24 +61,20 @@ class CalendarWidgetTextWeightTest {
         return host.textViews().associate { it.text.toString() to it.text }
     }
 
-    /** The family the text draws with: the last family-setting span wins, as in TextPaint. */
-    private fun CharSequence.effectiveFamily(): String? {
-        val spanned = this as? Spanned ?: return null
-        return spanned.getSpans(0, length, MetricAffectingSpan::class.java).mapNotNull {
-            when (it) {
-                is TypefaceSpan -> it.family
-                is TextAppearanceSpan -> it.family
-                else -> null
-            }
-        }.lastOrNull()
+
+    /** The weight the text draws at: every span applied to a paint in order, as TextView does. */
+    private fun CharSequence.weight(): Int {
+        val paint = android.text.TextPaint()
+        (this as Spanned).getSpans(0, length, MetricAffectingSpan::class.java)
+            .sortedBy { this.getSpanStart(it) }.forEach { it.updateMeasureState(paint) }
+        return paint.typeface?.weight ?: -1
     }
 
-
     @Test
-    fun mediumDrawsWithTheMediumFamily() {
+    fun mediumTextDrawsAtMediumWeight() {
         val texts = render()
-        assertEquals("sans-serif-medium", texts.getValue("medium").effectiveFamily())
-        assertEquals("sans-serif", texts.getValue("normal").effectiveFamily())
-        assertEquals("monospace", texts.getValue("mono").effectiveFamily())
+        assertEquals(500, texts.getValue("medium").weight())
+        assertEquals(400, texts.getValue("normal").weight())
+        assertEquals(400, texts.getValue("mono").weight())
     }
 }
