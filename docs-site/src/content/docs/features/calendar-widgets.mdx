@@ -1,0 +1,112 @@
+---
+title: Calendar Widgets
+description: Four home-screen widgets that show the Agenda's Calendar at a glance, page through it, and check tasks off.
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import monthGridLight from '../assets/light/calendar-widget-month-grid.png';
+import monthGridDark from '../assets/dark/calendar-widget-month-grid.png';
+import monthAgendaLight from '../assets/light/calendar-widget-month-agenda.png';
+import monthAgendaDark from '../assets/dark/calendar-widget-month-agenda.png';
+import weekAgendaLight from '../assets/light/calendar-widget-week-agenda.png';
+import weekAgendaDark from '../assets/dark/calendar-widget-week-agenda.png';
+import twoWeekGridLight from '../assets/light/calendar-widget-two-week-grid.png';
+import twoWeekGridDark from '../assets/dark/calendar-widget-two-week-grid.png';
+
+Bloom has four calendar widgets for the home screen. Each one shows the same dates as the Agenda's [Calendar tab](/features/agenda#calendar-tab), so a task, deadline or event lands on the same day in the widget as in the app, repeats and multi-day ranges included.
+
+## Adding a widget
+
+Long-press your home screen, choose **Widgets**, and find Bloom in the list. The calendar widgets are listed as **Month grid**, **Month and day agenda**, **Week strip and agenda** and **2-week grid**. Every one of them can be resized after you place it, and there is no setup screen: they follow your existing settings (see [Settings they follow](#settings-they-follow)).
+
+## The four widgets
+
+### Month grid
+
+The whole month, one row per week, with each day's items as small colored pills. Pills show one line of the title and no time. When a day holds more than fits, the cell ends with "+N more". Days from the previous and next month are dimmed, and today's date is highlighted.
+
+<ThemeShot
+  light={monthGridLight}
+  dark={monthGridDark}
+  alt="Month grid widget for December 2026 on the home screen: a weekday header, week rows of day cells with colored pills, and today's date highlighted"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+### Month and day agenda
+
+A compact month above a list. Each day shows up to four colored dots for its items: blue for scheduled, red for deadlines, violet for events and green for done tasks. Tap a day to select it (it gets an outline) and the list below shows that day's items, with the date and an item count above them.
+
+<ThemeShot
+  light={monthAgendaLight}
+  dark={monthAgendaDark}
+  alt="Month and day agenda widget: a compact December 2026 month with colored dots under the days, today selected, and a list of today's items below"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+### Week strip and agenda
+
+Seven days in a strip, with the same dots, above the selected day's list. Tap a day in the strip to list its items.
+
+<ThemeShot
+  light={weekAgendaLight}
+  dark={weekAgendaDark}
+  alt="Week strip and agenda widget: a row of seven day pills with dots, today selected, and today's items listed below"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+### 2-week grid
+
+Fourteen days in two rows, with roomier pills than the Month grid: titles can take two lines, and timed items show their start time.
+
+<ThemeShot
+  light={twoWeekGridLight}
+  dark={twoWeekGridDark}
+  alt="2-week grid widget: two week rows of day cells, each with colored pills showing titles and start times"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+## The day list
+
+The Month and day agenda and Week strip lists use the same rows as the Calendar tab's day sheet, in the same order. A task has a checkbox; an event (an active timestamp with no TODO keyword) has a dot instead. Each row shows a chip for its kind, with the time when it has one. A day with nothing on it says so.
+
+- **Tap the checkbox** to mark the task done, exactly as the [Agenda widget](/features/widget) does: a repeating task moves to its next date instead. If done tasks are hidden, the row leaves the list.
+- **Tap the title** to open the note in Read mode.
+
+A very long day shows its first rows and then **view all**, which opens that day in the app.
+
+## Header controls
+
+Every calendar widget has the same header:
+
+- **App icon and title**: the title names the month, or the first and last day of a week or two-week range. Tapping either opens the Calendar tab in the matching view (Month, Week or 2 Weeks) on the range the widget shows.
+- **Previous and next**: page by one month (Month grid, Month and day agenda), one week (Week strip) or two weeks (2-week grid).
+- **Today**: appears between the arrows only when the widget has moved away from today, or when the selected day isn't today. Tapping it brings back today.
+- **+**: opens the same quick-add composer as the Agenda widget, with the same defaults. The day you selected in the widget is not used as the task's date.
+
+Each placed widget keeps its own page and selected day, so two Month grids can show different months.
+
+## Back to today
+
+A widget you paged or picked a day in returns to today on its own 5 minutes after your last tap on it; another tap restarts the wait. At midnight every calendar widget moves to the new day.
+
+## Opening a day in the app
+
+In the Month grid and the 2-week grid, tapping a day (or its "+N more") opens Bloom on the Calendar tab, in Month or 2 Weeks view, on that date, with the day's sheet open. Opening the app this way also makes that view the one the Calendar tab remembers.
+
+## Settings they follow
+
+- **Start of week** (Settings → Agenda): the first day of every week row and strip.
+- **Show done tasks on their planned dates** (Settings → Agenda): whether done tasks appear.
+- **Theme** (Settings → Look and Feel): the widgets use the app's light or dark colors.
+- **Transparency** and **Font size** (Settings → Widget): shared with the Agenda widget.
+
+Changing any of these, the device language, or the layout direction redraws placed widgets. In right-to-left languages the day order, arrows and rows are mirrored.
+
+## Related
+
+- [Agenda](/features/agenda#calendar-tab): the Calendar tab the widgets open into
+- [Home-Screen Widget](/features/widget): the Agenda widget and its quick add
