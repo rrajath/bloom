@@ -62,6 +62,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Agenda gained a Calendar tab: Month, 2-week and week time-grid views, with a day sheet to open or complete items.
 - Settings gained a Connect section (Star on GitHub, Follow me) and a Website row under About.
 - Swipe the Planning Dates and Insert timestamp calendars left or right to change months.
+- Four calendar home-screen widgets: month grid, month and day agenda, week strip and agenda, and a 2-week grid.
 
 ### Changed
 - Shares saved to your default become a titled page link, a highlight in a quote block, or a text note.
