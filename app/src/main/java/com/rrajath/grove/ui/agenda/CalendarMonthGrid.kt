@@ -245,8 +245,9 @@ private fun DayCell(
             .clickable(role = Role.Button) { onOpenDay(day) }
             .semantics {
                 testTag = "calendar_cell_$day"
-                // Built here, not in composition: semantics only run when accessibility (or a
-                // test) asks, and a busy Month page has hundreds of entries to describe.
+                // Built here, not in composition. On a phone this still runs on every page
+                // turn (node reuse invalidates semantics whenever an accessibility consumer is
+                // active), so each description must stay cheap: see CalendarEntryDescriber.
                 contentDescription = buildList {
                     add(header)
                     entries.forEach { e -> add(calendarEntryDescription(res, e, pillTime(e, is24Hour))) }

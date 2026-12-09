@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.rrajath.grove.R
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.ui.agenda.calendar.AllDayLabel
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
@@ -100,22 +99,11 @@ internal fun calendarEntryDescription(entry: CalendarEntry, time: String?): Stri
 }
 
 /**
- * [calendarEntryDescription] outside composition, for a description built
- * lazily inside a `semantics` block: a Month page has hundreds of entries, and
- * building every one's text on each composition stalled page turns.
+ * [calendarEntryDescription] outside composition, for a description built inside
+ * a `semantics` block. See [CalendarEntryDescriber] for why it avoids `getString`.
  */
-internal fun calendarEntryDescription(res: Resources, entry: CalendarEntry, time: String?): String {
-    val title = entry.plainTitle
-    var text = when (entry.kind) {
-        CalendarKind.SCHEDULED -> res.getString(R.string.agenda_calendar_entry_scheduled, title)
-        CalendarKind.DEADLINE -> res.getString(R.string.agenda_calendar_entry_deadline, title)
-        CalendarKind.ACTIVE -> res.getString(R.string.agenda_calendar_entry_active, title)
-    }
-    if (time != null) text = res.getString(R.string.agenda_calendar_entry_with_time, text, time)
-    if (entry.isDone) text = res.getString(R.string.agenda_calendar_entry_done, text)
-    if (entry.isRepeat) text = res.getString(R.string.agenda_calendar_entry_repeat, text)
-    return text
-}
+internal fun calendarEntryDescription(res: Resources, entry: CalendarEntry, time: String?): String =
+    CalendarEntryDescriber.of(res).describe(entry, time)
 
 /**
  * One calendar entry as a mini pill: a kind-tinted fill with a start-edge

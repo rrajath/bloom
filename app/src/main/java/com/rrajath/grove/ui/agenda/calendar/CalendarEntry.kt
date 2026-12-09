@@ -62,6 +62,9 @@ data class CalendarEntry(
     /** Whether [plainTitle] reads right-to-left (first strong character). */
     val titleRtl: Boolean = textStartsRtl(plainTitle)
 
+    /** [title] lowercased once for [ORDER], not once per comparison (the sort's main cost). */
+    private val titleKey: String = title.lowercase()
+
     companion object {
         private fun labelRank(l: AllDayLabel): Int = when (l) {
             is AllDayLabel.StartOnly -> 0
@@ -84,7 +87,7 @@ data class CalendarEntry(
         val ORDER: Comparator<CalendarEntry> = compareBy<CalendarEntry> { !it.isTimed }
             .thenBy(nullsLast()) { it.start }
             .thenBy { if (it.isTimed) 0 else it.kind.untimedRank }
-            .thenBy { it.title.lowercase() }
+            .thenBy { it.titleKey }
             .thenBy { it.lineIndex }
             .thenBy { it.fileName }
             .thenBy { it.kind.untimedRank }
