@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Calendar widget (widget/WidgetCalendar.kt). Sizes follow mockup internal/calendar-view/widgets.html:
+     the default height is the mockup's, the minimum keeps every grid row readable. tools:ignore
+     UnusedAttribute: the API 31+ sizing attributes are ignored on older launchers, which use minWidth/minHeight. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="UnusedAttribute"
     android:minWidth="250dp"
-    android:minHeight="180dp"
+    android:minHeight="250dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="250dp"
+    android:maxResizeWidth="420dp"
+    android:maxResizeHeight="560dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="3"
+    android:targetCellHeight="4"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"

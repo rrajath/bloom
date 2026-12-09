@@ -6,14 +6,28 @@
     <!-- Widget picker name of the Clock widget (AndroidManifest ClockWidgetReceiver). -->
     <string name="clock_widget_label">Clock in/out</string>
     <string name="clock_widget_description">The running org clock, with buttons to clock out or cancel</string>
-    <!-- Calendar widgets (widget/WidgetCalendar.kt, res/xml/calendar_*_widget_info.xml). Their receivers
-         are not registered in the manifest yet; the labels return with the calendar widgets change. -->
-    <string name="calendar_week_widget_label" tools:ignore="UnusedResources">Calendar week</string>
-    <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Calendar two weeks</string>
-    <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Calendar month</string>
-    <string name="calendar_week_widget_description">This week\'s events from your agenda.</string>
-    <string name="calendar_two_weeks_widget_description">The next two weeks of events from your agenda.</string>
-    <string name="calendar_month_widget_description">This month\'s events from your agenda.</string>
+    <!-- Calendar widgets (widget/WidgetCalendar.kt, res/xml/calendar_*_widget_info.xml): names and
+         descriptions in the launcher's widget picker, listed under the app's name. -->
+    <string name="calendar_month_widget_label">Month grid</string>
+    <string name="calendar_month_widget_description">The whole month, with each day\'s tasks and events.</string>
+    <string name="calendar_month_agenda_widget_label">Month and day agenda</string>
+    <string name="calendar_month_agenda_widget_description">The month at a glance, with a list of the day you pick.</string>
+    <string name="calendar_week_agenda_widget_label">Week strip and agenda</string>
+    <string name="calendar_week_agenda_widget_description">This week\'s days, with a list of the day you pick.</string>
+    <string name="calendar_two_weeks_widget_label">2-week grid</string>
+    <string name="calendar_two_weeks_widget_description">Two weeks of tasks and events, with their times.</string>
+    <!-- Calendar widget header. Accessibility label of the app icon, which opens the Calendar tab. %1$s is the app name. -->
+    <string name="calendar_widget_open">Open Calendar in %1$s</string>
+    <!-- Accessibility label of the header's "+" button, which opens the quick add sheet. -->
+    <string name="calendar_widget_quick_add">Quick add</string>
+    <!-- Month and day agenda widget: the list header's date when the picked day is today. %1$s is the short date, e.g. "Tue, Dec 8". -->
+    <string name="calendar_widget_list_today">%1$s · Today</string>
+    <!-- Month and day agenda and Week strip widgets: the list of a day with nothing on it. -->
+    <string name="calendar_widget_clear_day">Clear day · Tap + to add</string>
+    <!-- Accessibility: a widget day cell that is the picked day. %1$s is the cell's date (and "today" when it is). -->
+    <string name="calendar_widget_cell_selected">%1$s, selected</string>
+    <!-- Accessibility: a widget list row's checkbox. %1$s is the heading title. -->
+    <string name="calendar_widget_mark_done">Mark done: %1$s</string>
 
     <!-- Capture widget (widget/CaptureWidget.kt): the label on the one-tap capture pill. -->
     <string name="widget_capture_label">Capture</string>

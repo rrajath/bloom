@@ -522,6 +522,55 @@
                 android:resource="@xml/ledger_widget_info" />
         </receiver>
 
+        <!-- The four calendar widgets (widget/WidgetCalendar.kt), one receiver per layout. -->
+        <receiver
+            android:name=".widget.CalendarMonthWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_month_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_month_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CalendarMonthAgendaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_month_agenda_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_month_agenda_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CalendarWeekAgendaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_week_agenda_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_week_agenda_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CalendarTwoWeeksWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_two_weeks_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_two_weeks_widget_info" />
+        </receiver>
+
         <!--
           The Ledger widget's "+" button: same one-shot-errand pattern as
           RescheduleActivity below (empty taskAffinity, transparent window,

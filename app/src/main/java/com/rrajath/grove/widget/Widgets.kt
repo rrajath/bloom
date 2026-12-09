@@ -24,9 +24,10 @@ object Widgets {
      * its own widget instead.
      */
     internal fun calendarReceivers(): List<GlanceAppWidgetReceiver> = listOf(
-        CalendarWeekWidgetReceiver(),
-        CalendarTwoWeeksWidgetReceiver(),
         CalendarMonthWidgetReceiver(),
+        CalendarMonthAgendaWidgetReceiver(),
+        CalendarWeekAgendaWidgetReceiver(),
+        CalendarTwoWeeksWidgetReceiver(),
     )
 
     suspend fun refreshAll(context: Context) {

@@ -628,19 +628,7 @@ private fun LedgerRow(context: Context, colors: GroveColors, row: AgendaRow, fon
                         .size(14.dp)
                         .cornerRadius(7.dp)
                         .background(ColorProvider(colors.line2))
-                        .clickable(
-                            actionRunCallback<MarkDoneAction>(
-                                actionParametersOf(
-                                    FILE_NAME_KEY to row.fileName,
-                                    LINE_INDEX_KEY to row.lineIndex,
-                                    TITLE_KEY to row.title,
-                                    // Only meaningful for a keyword-less row; empty string
-                                    // sentinels "not set" (ActionParameters has no nullable put).
-                                    PLANNING_KIND_KEY to (row.repeaterKind?.name ?: ""),
-                                    ACTIVE_DATE_KEY to (row.activeTs?.date?.toString() ?: ""),
-                                ),
-                            ),
-                        ),
+                        .clickable(actionRunCallback<MarkDoneAction>(markDoneParameters(row))),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(modifier = GlanceModifier.size(12.dp).cornerRadius(6.dp).background(ColorProvider(colors.surface))) {}
@@ -763,6 +751,21 @@ private val TITLE_KEY = ActionParameters.Key<String>("title")
 private val PLANNING_KIND_KEY = ActionParameters.Key<String>("planningKind")
 /** ISO date, set only for a keyword-less row placed by a repeating bare active timestamp. */
 private val ACTIVE_DATE_KEY = ActionParameters.Key<String>("activeDate")
+
+/**
+ * [MarkDoneAction]'s parameters for [row]. The Agenda widget's circle and the
+ * calendar widgets' list checkboxes both build them here, so a check-off from
+ * either runs the same write with the same heading lookup.
+ */
+internal fun markDoneParameters(row: AgendaRow): ActionParameters = actionParametersOf(
+    FILE_NAME_KEY to row.fileName,
+    LINE_INDEX_KEY to row.lineIndex,
+    TITLE_KEY to row.title,
+    // Only meaningful for a keyword-less row; empty string
+    // sentinels "not set" (ActionParameters has no nullable put).
+    PLANNING_KIND_KEY to (row.repeaterKind?.name ?: ""),
+    ACTIVE_DATE_KEY to (row.activeTs?.date?.toString() ?: ""),
+)
 
 /**
  * The widget's circle tap. For a keyword-less row ([AgendaRow.repeaterKind] set) this
