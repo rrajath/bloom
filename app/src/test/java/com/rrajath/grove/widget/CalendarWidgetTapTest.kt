@@ -70,6 +70,51 @@ class CalendarWidgetTapTest {
         assertEquals(DeepLinks.calendar(AgendaCalendarView.TWO_WEEKS, day, sheet = true), intent.dataString)
     }
 
+    /** Every string in [bundle], nested bundles included: Glance nests an action's parameters. */
+    private fun strings(bundle: android.os.Bundle?): List<String> = bundle?.keySet().orEmpty().flatMap { key ->
+        @Suppress("DEPRECATION")
+        when (val v = bundle!!.get(key)) {
+            is android.os.Bundle -> strings(v)
+            is String -> listOf(v)
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Tapping [description] in [layout] sends the select-day callback for [day]: the
+     * cell is now a bare date `Text` (Month and day agenda) or one column (Week
+     * strip), so the tap must still reach the action.
+     */
+    private fun assertSelects(layout: CalendarWidgetLayout, description: String, day: LocalDate) {
+        val root = CalendarWidgetFixtures.render(context, glanceId, layout, CalendarWidgetFixtures.source())
+        root.clickableDescribed(description).performClick()
+        val sent = shadowOf(context).broadcastIntents.map { strings(it.extras) }
+        assert(sent.any { CalendarSelectDayAction::class.java.name in it && day.toString() in it }) {
+            "tapping \"$description\" sent no select-day callback for $day: $sent"
+        }
+    }
+
+    @Test
+    fun `a month and day agenda cell selects its day`() =
+        assertSelects(CalendarWidgetLayout.MONTH_AGENDA, "Thursday, December 3, 2026", LocalDate.of(2026, 12, 3))
+
+    /** Today is also the selected day on a fresh widget: its cell keeps a gap wrapper under the fill. */
+    @Test
+    fun `today's selected month and day agenda cell still selects`() =
+        assertSelects(CalendarWidgetLayout.MONTH_AGENDA, "Sunday, November 29, 2026", CalendarWidgetFixtures.TODAY)
+
+    @Test
+    fun `a week strip day pill selects its day`() =
+        assertSelects(CalendarWidgetLayout.WEEK_AGENDA, "Tuesday, December 1, 2026", LocalDate.of(2026, 12, 1))
+
+    /** Month grid cells sit in list items, so Glance routes their tap through the list's fill-in intent. */
+    @Test
+    fun `a month grid cell opens the Calendar month view on that date with its day sheet`() {
+        val intent = tap(CalendarWidgetLayout.MONTH_GRID, "Thursday, December 3, 2026")
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(DeepLinks.calendar(AgendaCalendarView.MONTH, LocalDate.of(2026, 12, 3), sheet = true), intent.dataString)
+    }
+
     @Test
     fun `two cells fire distinct data URIs, so their pending intents never collapse`() {
         val a = tap(CalendarWidgetLayout.TWO_WEEK_GRID, "Thursday, December 3, 2026").dataString

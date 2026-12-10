@@ -23,7 +23,7 @@ Long-press your home screen, choose **Widgets**, and find Bloom in the list. The
 
 ### Month grid
 
-The whole month, one row per week, with each day's items as small colored pills. Pills show one line of the title and no time. When a day holds more than fits, the cell ends with "+N more". Days from the previous and next month are dimmed, and today's date is highlighted.
+The whole month, one row per week, with each day's items as small colored pills. Pills show one line of the title and no time. When a day holds more than fits, the cell ends with "+N more". Days from the previous and next month are dimmed, today's date is highlighted, and a day with open items has its date in bold accent color.
 
 <ThemeShot
   light={monthGridLight}
@@ -35,31 +35,31 @@ The whole month, one row per week, with each day's items as small colored pills.
 
 ### Month and day agenda
 
-A compact month above a list. Each day shows up to four colored dots for its items: blue for scheduled, red for deadlines, violet for events and green for done tasks. Tap a day to select it (it gets an outline) and the list below shows that day's items, with the date and an item count above them.
+A compact month above a list. A day with at least one open item shows its date in bold accent color; a day with nothing planned, or only done tasks, shows a plain date. Tap a day to select it (it gets a soft accent fill) and the list below shows that day's items, with the date and an item count above them.
 
 <ThemeShot
   light={monthAgendaLight}
   dark={monthAgendaDark}
-  alt="Month and day agenda widget: a compact December 2026 month with colored dots under the days, today selected, and a list of today's items below"
+  alt="Month and day agenda widget: a compact December 2026 month with accent-colored dates on busy days, today selected, and a list of today's items below"
   widths={[340, 680]}
   sizes="340px"
 />
 
 ### Week strip and agenda
 
-Seven days in a strip, with the same dots, above the selected day's list. Tap a day in the strip to list its items.
+Seven days in a strip, with the same accent dates, above the selected day's list. Tap a day in the strip to list its items.
 
 <ThemeShot
   light={weekAgendaLight}
   dark={weekAgendaDark}
-  alt="Week strip and agenda widget: a row of seven day pills with dots, today selected, and today's items listed below"
+  alt="Week strip and agenda widget: a row of seven day pills with accent-colored dates on busy days, today selected, and today's items listed below"
   widths={[340, 680]}
   sizes="340px"
 />
 
 ### 2-week grid
 
-Fourteen days in two rows, with roomier pills than the Month grid: titles can take two lines, and timed items show their start time.
+Fourteen days in two rows, with roomier pills than the Month grid: each pill reads the start time (for timed items) and then the title, on up to two lines. A day shows at most four pills, then "+N more".
 
 <ThemeShot
   light={twoWeekGridLight}

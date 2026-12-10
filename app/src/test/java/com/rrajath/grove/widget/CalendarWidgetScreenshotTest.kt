@@ -141,6 +141,14 @@ class CalendarWidgetScreenshotTest(private val variant: Variant) {
         capture(CalendarWidgetLayout.WEEK_AGENDA, "week_agenda_rtl_ar", rtl = true)
     }
 
+    /** Arabic, Dec 3 selected: the month runs right to left, accent dates and the selected fill mirror with it. */
+    @Test
+    @Config(qualifiers = "+ar")
+    fun monthAgendaArabicRtl() {
+        storePage(CalendarWidgetFixtures.TODAY, LocalDate.of(2026, 12, 3))
+        capture(CalendarWidgetLayout.MONTH_AGENDA, "month_agenda_rtl_ar", rtl = true)
+    }
+
     /** Next week, with Dec 6 (nothing planned) selected. */
     @Test
     fun weekAgendaEmptyDay() {

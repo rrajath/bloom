@@ -40,9 +40,6 @@ internal object CalendarWidgetMetrics {
     const val COMPACT_ROW = 34f
     const val DOT_NUMBER = 19f
     const val BARS_NUMBER = 17f
-    const val DOT = 5f
-    const val DOT_GAP = 2.5f
-    const val MAX_DOTS = 4
 
     const val CELL_PADDING_TOP = 2.5f
     const val CELL_PADDING_SIDE = 2f
@@ -55,7 +52,6 @@ internal object CalendarWidgetMetrics {
     const val PILL_PADDING_HORIZONTAL = 3.5f
     const val PILL_RADIUS = 4f
     const val PILL_GAP = 2f
-    const val PILL_TIME_GAP = 1f
     const val RAIL = 2.5f
     const val DEADLINE_RAIL = 3f
     const val MORE_PADDING_HORIZONTAL = 2f
@@ -65,6 +61,9 @@ internal object CalendarWidgetMetrics {
      * children in Glance, so at most 8 pills however tall the widget is.
      */
     const val MAX_PILLS = 8
+
+    /** A 2-week grid cell shows at most four pills, then "+N more". */
+    const val TWO_WEEK_MAX_PILLS = 4
 
     const val STRIP_RADIUS = 11f
     const val STRIP_PADDING_VERTICAL = 5f
@@ -91,9 +90,7 @@ internal object CalendarWidgetMetrics {
     const val VIEW_ALL_PADDING_VERTICAL = 9f
 
     const val OUTSIDE_ALPHA = 0.35f
-    const val DONE_DOT_ALPHA = 0.65f
     const val DONE_ROW_ALPHA = 0.55f
-    const val TIME_ALPHA = 0.88f
 
     // Text sizes in sp, before the Agenda widget's font size scale.
     const val TITLE_SP = 13f
@@ -103,7 +100,6 @@ internal object CalendarWidgetMetrics {
     const val DOT_NUMBER_SP = 10f
     const val BARS_NUMBER_SP = 9.5f
     const val PILL_TITLE_SP = 9f
-    const val PILL_TIME_SP = 8.5f
     const val MORE_SP = 8.5f
     const val LIST_DATE_SP = 11f
     const val LIST_COUNT_SP = 10f
@@ -120,11 +116,10 @@ internal object CalendarWidgetMetrics {
      * Line heights (dp) of the grid's text at the current scale, as a Glance
      * `TextView` lays them out (font padding included).
      */
-    data class Lines(val weekday: Float, val pillTitle: Float, val pillTime: Float, val more: Float, val header: Float)
+    data class Lines(val weekday: Float, val pillTitle: Float, val more: Float, val header: Float)
 
-    /** Height of one pill: padding, [titleLines] title lines and, when [timed], the time line under them. */
-    fun pillHeight(titleLines: Int, timed: Boolean, lines: Lines): Float =
-        2 * PILL_PADDING_VERTICAL + titleLines * lines.pillTitle + if (timed) PILL_TIME_GAP + lines.pillTime else 0f
+    /** Height of one pill: its padding and [titleLines] lines of title text. */
+    fun pillHeight(titleLines: Int, lines: Lines): Float = 2 * PILL_PADDING_VERTICAL + titleLines * lines.pillTitle
 
     /**
      * Height of one bars-grid row (a cell with its gap halves) in a widget
@@ -144,29 +139,27 @@ internal object CalendarWidgetMetrics {
     fun barsBodyHeight(rowHeight: Float): Float =
         rowHeight - 2 * GRID_HALF_GAP - CELL_PADDING_TOP - BARS_PADDING_BOTTOM - BARS_NUMBER - CELL_GAP
 
-    /** Width (dp) a pill's title has in a middle bars cell of a widget [widgetWidth] dp wide. */
-    fun pillTextWidth(widgetWidth: Float, kind: CalendarKind): Float {
+    /** Width (dp) a pill's text has in a middle bars cell of a widget [widgetWidth] dp wide, beside its rail when [railed]. */
+    fun pillTextWidth(widgetWidth: Float, kind: CalendarKind, railed: Boolean = true): Float {
         // Every cell gets a seventh of the width, gap padding included; a middle one pads both sides.
         val cell = (widgetWidth - 2 * CARD_PADDING_SIDE) / 7f - 2 * GRID_HALF_GAP
-        return cell - 2 * CELL_PADDING_SIDE - 2 * PILL_PADDING_HORIZONTAL - rail(kind)
+        return cell - 2 * CELL_PADDING_SIDE - 2 * PILL_PADDING_HORIZONTAL - if (railed) rail(kind) else 0f
     }
 
     /**
-     * How many of [entries] fit as pills in [body] dp, leaving room for "+N more"
-     * when some don't; zero means the cell shows only its count. [titleLines] gives
-     * each entry's title line count and [timed] whether it shows a time line.
+     * How many of [entries] fit as pills in [body] dp, at most [maxPills], leaving
+     * room for "+N more" when some don't; zero means the cell shows only its count.
+     * [titleLines] gives each entry's line count.
      */
     fun fit(
         entries: List<CalendarEntry>,
         body: Float,
         lines: Lines,
         titleLines: (CalendarEntry) -> Int,
-        timed: (CalendarEntry) -> Boolean,
+        maxPills: Int = MAX_PILLS,
     ): Int = minOf(
-        MAX_PILLS,
-        fitCount(entries.size, body, PILL_GAP, lines.more) { i ->
-            pillHeight(titleLines(entries[i]), timed(entries[i]), lines)
-        },
+        maxPills,
+        fitCount(entries.size, body, PILL_GAP, lines.more) { i -> pillHeight(titleLines(entries[i]), lines) },
     )
 }
 
@@ -195,10 +188,12 @@ internal class CalendarWidgetTextMeasure(context: Context, private val scale: Fl
     val lines = CalendarWidgetMetrics.Lines(
         weekday = lineHeight(paint(CalendarWidgetMetrics.WEEKDAY_SP, mono)),
         pillTitle = lineHeight(pillTitlePaint),
-        pillTime = lineHeight(paint(CalendarWidgetMetrics.PILL_TIME_SP, mono)),
         more = lineHeight(paint(CalendarWidgetMetrics.MORE_SP, mono)),
         header = lineHeight(paint(CalendarWidgetMetrics.TITLE_SP, sans)),
     )
+
+    /** Line height (dp) of the mono date numbers at [sizeSp] before scaling (Bold and Medium share their metrics). */
+    fun dateLine(sizeSp: Float): Float = lineHeight(paint(sizeSp, mono))
 
     /** One line when [title] fits in [widthDp] at the pill title size, else [maxLines] (it wraps, clamped there). */
     fun titleLines(title: String, widthDp: Float, maxLines: Int): Int =

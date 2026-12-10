@@ -38,6 +38,8 @@ private class WeightPreviewWidget : GlanceAppWidget() {
             Text("medium", style = calendarTextStyle(Color.Black, 13f, weight = FontWeight.Medium))
             Text("normal", style = calendarTextStyle(Color.Black, 13f, weight = FontWeight.Normal))
             Text("mono", style = calendarTextStyle(Color.Black, 13f, mono = true, weight = FontWeight.Normal))
+            // An accent date number: mono Bold (widget-view-budget).
+            Text("monobold", style = calendarTextStyle(Color.Black, 13f, mono = true, weight = FontWeight.Bold))
         }
     }
 }
@@ -76,5 +78,6 @@ class CalendarWidgetTextWeightTest {
         assertEquals(500, texts.getValue("medium").weight())
         assertEquals(400, texts.getValue("normal").weight())
         assertEquals(400, texts.getValue("mono").weight())
+        assertEquals(700, texts.getValue("monobold").weight())
     }
 }

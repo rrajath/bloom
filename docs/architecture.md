@@ -289,7 +289,8 @@ Agenda ledger, or the reverse).
   receiver (`CalendarMonthWidgetReceiver`, `CalendarMonthAgendaWidgetReceiver`,
   `CalendarWeekAgendaWidgetReceiver`, `CalendarTwoWeeksWidgetReceiver`) and
   provider XML. The layouts share the header, state, actions and chrome; only
-  the body differs (`CalendarWidgetGrids.kt` for the pill grids and dot grids,
+  the body differs (`CalendarWidgetGrids.kt` for the pill grids, the compact
+  month and the week strip,
   `CalendarWidgetList.kt` for the day list). Like the ledger, the composition
   collects `plannedNotes()`, settings and `systemNightMode` itself, so a vault
   edit redraws a live session without any explicit call. Day placement is
@@ -297,6 +298,20 @@ Agenda ledger, or the reverse).
   exactly what the Calendar tab shows for those dates, and it follows Start of
   week, theme, the Agenda widget's transparency and font size, and the
   Calendar's "Show done" toggle. There are no per-widget settings.
+
+  **Day marker and cell structure.** Every layout marks a day with the
+  accent date (`dateStyle`, one pure function): at least one open entry draws the date
+  bold in the accent color, no entries or only done ones leave it plain, and
+  today keeps its accent circle. It is a text color and weight, so it costs no
+  views. `DateNumber` is one sized `Text` (a `Text` can't
+  center itself vertically, so `centerPad` pads it). A Month and day agenda day
+  is the date `Text` itself, clickable, with the grid gap as its own padding;
+  only the selected day keeps a gap wrapper under its rounded `accentSoft` fill.
+  A Week strip day is one clickable `Column` (weekday letter over the date) in a
+  gap wrapper. A 2-week grid pill is one `Text` (bidi-isolated start time, then
+  the title, up to two lines) in a gap wrapper, at most four a cell. Month grid
+  keeps its railed one-line pills, but draws each week row as a `LazyColumn`
+  item (below).
 
   **Per-widget state.** Each placed widget keeps three Glance preference keys
   (`CalendarWidgetKeys`): `anchor`, `selected` (agenda layouts only) and
@@ -348,9 +363,30 @@ Agenda ledger, or the reverse).
 
 **View budget.** A widget's tap and redraw cost grows with the number of views the
 launcher inflates, and Glance turns many modifiers into wrapper views (a `Box` is a
-FrameLayout, `background(ImageProvider)` adds three views, `clickable` adds two for
-the ripple). Glance 1.2 also caps a widget at 500 view ids and throws "There are too
-many views" past that, so the launcher shows its error placeholder. `WidgetViewBudgetTest`
+FrameLayout, `background(ImageProvider)` adds a FrameLayout and an ImageView,
+`clickable` adds two for the ripple; a plain color background, padding and
+`cornerRadius` add none, but Glance paints a background under a view's own padding,
+so a gap between filled areas costs a wrapper).
+
+Glance 1.2 caps a layout at 500 view ids (`TranslationContext.nextViewId`) and throws
+"There are too many views" past that, so the launcher shows its error placeholder.
+Each lazy list item restarts the count (`forLazyViewItem`), so its views don't count
+toward the layout that holds the list. The calendar widgets are bounded by layout,
+not by counting views at runtime: Month and day agenda and Week strip draw a few
+views a day whatever the content, 2-week grid caps a cell at four pills, and Month
+grid, whose railed pills can't be bounded that way, draws each week row as a
+`LazyColumn` item with its own 500. List items can't weight-fill the list, so each
+row gets `CalendarWidgetMetrics.barsRowHeight`, rounded down to whole pixels so the
+rows never outgrow the list and make it scroll (`CalendarMonthGridRowsTest`). On
+Android 6 to 11 Glance fills list items through a `RemoteViewsService`, so a page
+turn can draw the header a moment before the rows.
+
+Two tests guard this. The cap test in `WidgetViewBudgetTest` renders the busiest page
+(`CalendarWidgetFixtures.worstCaseRows`: eight open entries on every day of January
+2027, a six-week month) through Glance's own translator and fails on its error, so a
+Glance upgrade that adds wrappers fails the test, not the widget. The budget is a
+growth guard, not the cap: its total sums the layout and every list item.
+`WidgetViewBudgetTest`
 renders all seven widgets with fixed content (`CalendarWidgetFixtures.budgetRows`,
 `HomeWidgetFixtures`), applies their RemoteViews to a host under Robolectric with list
 rows bound, counts every view, and fails when a widget passes its budget in

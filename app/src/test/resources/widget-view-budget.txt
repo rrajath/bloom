@@ -2,7 +2,7 @@
 capture=9
 agenda=91
 clock=20
-month_grid=346
-month_agenda=504
-week_strip=272
-two_week_grid=283
+month_grid=276
+month_agenda=254
+week_strip=169
+two_week_grid=176

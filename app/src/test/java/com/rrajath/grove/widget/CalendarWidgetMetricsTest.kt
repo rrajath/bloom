@@ -11,21 +11,37 @@ import com.rrajath.grove.widget.CalendarWidgetMetrics as M
 class CalendarWidgetMetricsTest {
 
     // Round line heights so the expected numbers read off the mockup metrics directly.
-    private val lines = M.Lines(weekday = 12f, pillTitle = 12f, pillTime = 11f, more = 11f, header = 17f)
+    private val lines = M.Lines(weekday = 12f, pillTitle = 12f, more = 11f, header = 17f)
 
     private fun entries(n: Int, kind: CalendarKind = CalendarKind.SCHEDULED) =
         (0 until n).map { CalendarEntry("work.org", it, "Item $it", kind, false, false, null, null) }
 
-    private fun fitW1(entries: List<CalendarEntry>, body: Float) = M.fit(entries, body, lines, { 1 }, { false })
+    private fun fitW1(entries: List<CalendarEntry>, body: Float) = M.fit(entries, body, lines, { 1 })
 
     @Test
     fun `a one-line pill is its title plus 2dp padding top and bottom`() {
-        assertEquals(16f, M.pillHeight(1, timed = false, lines))
+        assertEquals(16f, M.pillHeight(1, lines))
     }
 
     @Test
-    fun `a W4 pill adds its second title line and a time line 1dp under it`() {
-        assertEquals(4f + 24f + 1f + 11f, M.pillHeight(2, timed = true, lines))
+    fun `a W4 pill that wraps adds its second line, with no separate time line`() {
+        assertEquals(4f + 24f, M.pillHeight(2, lines))
+    }
+
+    @Test
+    fun `a 2-week cell tall enough for six pills shows four of seven, leaving room for more`() {
+        // Six pills, then "+1 more" under them.
+        val body = 6 * 16f + 5 * M.PILL_GAP + M.PILL_GAP + lines.more
+        assertEquals(6, M.fit(entries(7), body, lines, { 1 }))
+        assertEquals(M.TWO_WEEK_MAX_PILLS, M.fit(entries(7), body, lines, { 1 }, M.TWO_WEEK_MAX_PILLS))
+    }
+
+    @Test
+    fun `a 2-week pill has no rail, so its text gets the rail's width back`() {
+        assertEquals(
+            M.pillTextWidth(360f, CalendarKind.DEADLINE) + M.DEADLINE_RAIL,
+            M.pillTextWidth(360f, CalendarKind.DEADLINE, railed = false),
+        )
     }
 
     @Test

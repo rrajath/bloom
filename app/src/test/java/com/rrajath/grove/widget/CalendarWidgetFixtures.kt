@@ -166,21 +166,43 @@ internal object CalendarWidgetFixtures {
     }
 
     /**
-     * The busiest month a calendar widget can draw: four entries (four dots) on every
-     * drawn day, [TODAY] overflowing. Glance 1.2 allows a widget at most 500 view
-     * ids and throws "There are too many views" past that, so the launcher shows
-     * its error placeholder instead of the widget.
+     * "Today" for the worst case: January 2027 starts on a Friday, so its grid spans
+     * six weeks whether the week starts on Sunday (Dec 27 to Feb 6) or Monday
+     * (Dec 28 to Feb 7). November 2026, the fixtures' month, spans only five.
      */
-    val worstCaseRows: List<PlannedNoteRow> by lazy { budgetContent { 4 } }
+    val WORST_TODAY: LocalDate = LocalDate.of(2027, 1, 13)
+    private val WORST_FIRST: LocalDate = LocalDate.of(2026, 12, 27)
+    private val WORST_LAST: LocalDate = LocalDate.of(2027, 2, 7)
 
-    private fun budgetContent(countFor: (LocalDate) -> Int): List<PlannedNoteRow> {
+    /** Open entries on every day of the worst case: more than any cell shows, so every cell overflows. */
+    const val WORST_DAY_COUNT = 8
+
+    /**
+     * The busiest page a calendar widget can draw, with the clock at [WORST_TODAY]:
+     * [WORST_DAY_COUNT] open entries on every drawn day of a six-week month. Glance
+     * 1.2 allows a layout (and each list item) at most 500 view ids and throws
+     * "There are too many views" past that, so the launcher shows its error
+     * placeholder instead of the widget.
+     */
+    val worstCaseRows: List<PlannedNoteRow> by lazy {
+        entriesPerDay(WORST_FIRST, WORST_LAST, open = true) { WORST_DAY_COUNT }
+    }
+
+    private fun budgetContent(countFor: (LocalDate) -> Int): List<PlannedNoteRow> =
+        entriesPerDay(BUDGET_FIRST, BUDGET_LAST, open = false) { day -> if (day == TODAY) BUDGET_OVERFLOW_COUNT else countFor(day) }
+
+    /**
+     * [countFor] entries on each day from [first] to [last], kinds rotating
+     * (scheduled, deadline, timed event, then done unless [open]).
+     */
+    private fun entriesPerDay(first: LocalDate, last: LocalDate, open: Boolean, countFor: (LocalDate) -> Int): List<PlannedNoteRow> {
         var index = 0
-        return generateSequence(BUDGET_FIRST) { it.plusDays(1) }.takeWhile { !it.isAfter(BUDGET_LAST) }.flatMap { day ->
-            val count = if (day == TODAY) BUDGET_OVERFLOW_COUNT else countFor(day)
+        val kinds = if (open) 3 else 4
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.flatMap { day ->
             val date = day.toString()
-            (0 until count).map { j ->
+            (0 until countFor(day)).map { j ->
                 val title = "Budget item $date #$j"
-                when (j % 4) {
+                when (j % kinds) {
                     0 -> row(title, "budget.org", "TODO", scheduled = ts(date), lineIndex = index++)
                     1 -> row(title, "budget.org", "TODO", deadline = ts(date), priority = "A", lineIndex = index++)
                     2 -> row(title, "budget.org", active = ts(date, "10:00", "11:00"), lineIndex = index++)
@@ -249,6 +271,14 @@ internal object CalendarWidgetFixtures {
     }
 
     /**
+     * `RemoteViews.FLAG_WIDGET_IS_COLLECTION_CHILD` (hidden): the launcher's collection
+     * adapter sets it on every list item, and without it RemoteViews drops the item's
+     * fill-in click responses, so a tap inside a list item would do nothing here.
+     */
+    private const val FLAG_WIDGET_IS_COLLECTION_CHILD = 2
+    private val addFlags = RemoteViews::class.java.getDeclaredMethod("addFlags", Int::class.javaPrimitiveType).apply { isAccessible = true }
+
+    /**
      * Robolectric leaves a RemoteViews list without its adapter, so the composed items
      * (Glance's SetRemoteCollectionItemListAdapterAction) are bound by hand: each item
      * view is applied the way the launcher would, so the plates show the agenda rows.
@@ -270,7 +300,7 @@ internal object CalendarWidgetFixtures {
                 override fun getItem(position: Int) = items.getItemView(position)
                 override fun getItemId(position: Int) = items.getItemId(position)
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-                    items.getItemView(position).apply(parent.context, parent)
+                    items.getItemView(position).also { addFlags.invoke(it, FLAG_WIDGET_IS_COLLECTION_CHILD) }.apply(parent.context, parent)
             }
         }
     }

@@ -22,7 +22,6 @@ import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -162,10 +161,9 @@ class WidgetViewBudgetTest {
 
     /**
      * The widget-view-budget change's targets, against the counts recorded before
-     * its flattening. Enabled once the calendar cells are flattened; removed when
-     * the change is archived and the budget file is the guard.
+     * its flattening. Removed when the change is archived and the budget file is the
+     * guard.
      */
-    @Ignore("enabled when the calendar cells are flattened (widget-view-budget group 4)")
     @Test
     fun `flattened calendar widgets draw fewer views than before`() {
         // Widget to (before count, highest share of it allowed after flattening).
@@ -188,16 +186,19 @@ class WidgetViewBudgetTest {
      * launcher shows its error placeholder. Every calendar widget must still draw
      * the busiest month ([CalendarWidgetFixtures.worstCaseRows]).
      */
-    @Ignore("enabled when the calendar cells are flattened (widget-view-budget group 4)")
     @Test
     fun `calendar widgets draw the busiest month under Glance's view cap`() {
+        CalendarWidgetStore.clock = CalendarWidgetFixtures.clockAt(day = CalendarWidgetFixtures.WORST_TODAY)
         val tooMany = Widget.entries.mapNotNull { widget ->
             val layout = widget.calendar ?: return@mapNotNull null
             val source = CalendarWidgetFixtures.source(rows = CalendarWidgetFixtures.worstCaseRows)
             runCatching { CalendarWidgetFixtures.render(app, glanceIds.getValue(widget), layout, source) }
                 .exceptionOrNull()?.let { "${widget.key}: $it" }
         }
-        assertTrue("Over Glance's view cap with four entries on every day:\n  ${tooMany.joinToString("\n  ")}", tooMany.isEmpty())
+        assertTrue(
+            "Over Glance's view cap with ${CalendarWidgetFixtures.WORST_DAY_COUNT} open entries on every day:\n  ${tooMany.joinToString("\n  ")}",
+            tooMany.isEmpty(),
+        )
     }
 
     companion object {

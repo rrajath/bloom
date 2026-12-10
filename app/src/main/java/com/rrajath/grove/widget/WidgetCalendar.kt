@@ -469,21 +469,56 @@ private fun WeekdayRow(ui: CalendarWidgetUi, modifier: GlanceModifier) {
 internal fun weekdayLetter(ui: CalendarWidgetUi, weekday: DayOfWeek): String =
     weekday.getDisplayName(DayNameStyle.NARROW, uiDateLocale()).uppercaseForWidget(ui.context.resources)
 
-/** A day's date number: a circle filled with the accent on today. [alpha] dims an outside-month day. */
+/** How a day's date number is drawn: its text color, whether it is bold, and today's circle color. */
+internal data class DateStyle(val text: Color, val bold: Boolean, val circle: Color?)
+
+/**
+ * The accent-date rule, the one day marker all four calendar widgets draw: today
+ * keeps its accent circle with accent-ink text; otherwise at least one open entry
+ * makes the date bold in the accent color, and no entries or only done ones leave
+ * it plain. The marker never varies by kind. [alpha] dims an outside-month day
+ * with the rest of it.
+ */
+internal fun dateStyle(colors: GroveColors, entries: List<CalendarEntry>, isToday: Boolean, alpha: Float): DateStyle = when {
+    isToday -> DateStyle(colors.accentInk.dim(alpha), bold = false, circle = colors.accent.dim(alpha))
+    entries.any { !it.isDone } -> DateStyle(colors.accent.dim(alpha), bold = true, circle = null)
+    else -> DateStyle(colors.ink.dim(alpha), bold = false, circle = null)
+}
+
+/** [day]'s date number as text in [style]: mono, Bold for an accent date, else Medium. */
+internal fun CalendarWidgetUi.dateText(style: DateStyle, textSp: Float, align: TextAlign? = null) =
+    text(style.text, textSp, mono = true, weight = if (style.bold) FontWeight.Bold else FontWeight.Medium, align = align)
+
+/**
+ * Top padding that centers a [lineDp] text line in a [sizeDp] box: a Glance
+ * `Text` can't center itself vertically, and a wrapping Box would cost a view.
+ */
+internal fun centerPad(sizeDp: Float, lineDp: Float): Float = maxOf(0f, (sizeDp - lineDp) / 2f)
+
+/**
+ * A day's date number as one [sizeDp]-square `Text`, styled by [dateStyle]: today's
+ * is the accent circle. [lineDp] is its text's line height, for [centerPad].
+ * [alpha] dims an outside-month day.
+ */
 @Composable
-internal fun DateNumber(ui: CalendarWidgetUi, day: LocalDate, sizeDp: Float, textSp: Float, alpha: Float) {
-    val isToday = day == ui.today
+internal fun DateNumber(
+    ui: CalendarWidgetUi,
+    day: LocalDate,
+    entries: List<CalendarEntry>,
+    sizeDp: Float,
+    textSp: Float,
+    lineDp: Float,
+    alpha: Float,
+) {
+    val style = dateStyle(ui.colors, entries, day == ui.today, alpha)
     val base = GlanceModifier.size(sizeDp.dp)
-    Box(
-        modifier = if (isToday) base.shape(R.drawable.widget_circle, ui.colors.accent.dim(alpha), ui.colors.surface) else base,
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            day.dayOfMonth.toString(),
-            maxLines = 1,
-            style = ui.text((if (isToday) ui.colors.accentInk else ui.colors.ink).dim(alpha), textSp, mono = true),
-        )
-    }
+    Text(
+        day.dayOfMonth.toString(),
+        modifier = (style.circle?.let { base.shape(R.drawable.widget_circle, it, ui.colors.surface) } ?: base)
+            .padding(top = centerPad(sizeDp, lineDp).dp),
+        maxLines = 1,
+        style = ui.dateText(style, textSp, align = TextAlign.Center),
+    )
 }
 
 /**
@@ -495,26 +530,3 @@ internal fun bidiIsolate(text: String): String = "\u2068$text\u2069"
 
 /** This color at [alpha] of its own alpha: Glance has no subtree opacity, so dimming applies per color. */
 internal fun Color.dim(alpha: Float): Color = if (alpha >= 1f) this else copy(alpha = this.alpha * alpha)
-
-/** The dot colors of a day's first entries: the kind colors, done in faded green. */
-internal fun dotColors(colors: GroveColors, entries: List<CalendarEntry>): List<Color> =
-    entries.take(M.MAX_DOTS).map { e ->
-        when {
-            e.isDone -> colors.green.copy(alpha = M.DONE_DOT_ALPHA)
-            e.kind == CalendarKind.SCHEDULED -> colors.blue
-            e.kind == CalendarKind.DEADLINE -> colors.red
-            else -> colors.violet
-        }
-    }
-
-/** Up to four 5dp kind dots, 2.5dp apart, on a background of [over]. */
-@Composable
-internal fun Dots(colors: List<Color>, alpha: Float, over: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        colors.forEachIndexed { i, color ->
-            Box(modifier = GlanceModifier.padding(start = if (i == 0) 0.dp else M.DOT_GAP.dp)) {
-                Box(modifier = GlanceModifier.size(M.DOT.dp).shape(R.drawable.widget_circle, color.dim(alpha), over)) {}
-            }
-        }
-    }
-}
