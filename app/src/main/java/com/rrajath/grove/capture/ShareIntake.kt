@@ -85,7 +85,7 @@ object ShareIntake {
             lines.size > 1 -> Note(lines.first().trim(), bodyOf(lines.drop(1)))
             text.length <= TEXT_HEADING_LIMIT -> Note(text, body = null)
             else -> {
-                val words = text.split(WHITESPACE).take(TEXT_HEADING_WORDS).joinToString(" ")
+                val words = WHITESPACE.split(text, limit = TEXT_HEADING_WORDS + 1).take(TEXT_HEADING_WORDS).joinToString(" ")
                 // i18n: ellipsis marking a cut heading, part of the org text written to the file
                 Note(words.take(TEXT_HEADING_LIMIT).trimEnd() + "...", bodyOf(lines))
             }

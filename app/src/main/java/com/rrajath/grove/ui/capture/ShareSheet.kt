@@ -175,7 +175,7 @@ private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
     val payload = model.payload
     // The same split the default-destination entry uses: a link's highlighted passage, or a
     // text share's text, is a quote; a title carried in the text is the link's title, not a quote.
-    val shape = payload.shape()
+    val shape = remember(payload) { payload.shape() }
     val title = (shape as? ShareShape.Link)?.title.orEmpty()
     val quote = when (shape) {
         is ShareShape.Link -> shape.passage.orEmpty()
@@ -237,6 +237,8 @@ private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
     }
 }
 
+private const val QUOTE_PREVIEW_CHARS = 600
+
 /** The shared passage: serif italic on `surface2`, a 3dp accent bar on the start edge, and its source below. */
 @Composable
 private fun QuoteCard(quote: String, source: List<String>) {
@@ -258,7 +260,8 @@ private fun QuoteCard(quote: String, source: List<String>) {
             .padding(horizontal = 13.dp, vertical = 11.dp),
     ) {
         Text(
-            quote,
+            // Three lines never need more; a huge share shouldn't lay out a paragraph for all of it.
+            quote.take(QUOTE_PREVIEW_CHARS),
             fontFamily = PlexSerif,
             fontStyle = FontStyle.Italic,
             fontSize = 13.5.sp,

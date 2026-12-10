@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -221,8 +222,11 @@ internal fun CalendarWeekGrid(
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg).testTag("calendar_week")) {
         val columnWidth = (maxWidth - CalendarWeekMetrics.GUTTER) / columns
         val scrollsSideways = columns < days.size
+        // The clock only seeds the first scroll position; reading it unobserved keeps the
+        // minute tick from recomposing the whole page. Only NowLine follows the clock.
+        val initialNow = Snapshot.withoutReadObservation { clock.value }
         val (initialV, initialH) = with(density) {
-            weekInitialScroll(days, today, clock.value, columns, CalendarWeekMetrics.HOUR.toPx(), columnWidth.toPx())
+            weekInitialScroll(days, today, initialNow, columns, CalendarWeekMetrics.HOUR.toPx(), columnWidth.toPx())
         }
         val vertical = rememberSaveable(range.start, saver = ScrollState.Saver) { ScrollState(initialV) }
         val horizontal = rememberSaveable(range.start, columns, saver = ScrollState.Saver) { ScrollState(initialH) }
@@ -256,7 +260,7 @@ internal fun CalendarWeekGrid(
                             )
                         }
                     }
-                    if (todayIndex >= 0) NowLine(todayIndex, columnWidth, clock.value, days.size)
+                    if (todayIndex >= 0) NowLine(todayIndex, columnWidth, clock, days.size)
                 }
             }
         }
@@ -685,8 +689,9 @@ private fun OverflowBlock(count: Int, modifier: Modifier, onClick: () -> Unit) {
  * its start edge.
  */
 @Composable
-private fun NowLine(todayIndex: Int, columnWidth: Dp, now: LocalTime, dayCount: Int) {
+private fun NowLine(todayIndex: Int, columnWidth: Dp, clock: State<LocalTime>, dayCount: Int) {
     val c = MaterialTheme.grove
+    val now = clock.value
     val top = CalendarWeekMetrics.y(now.hour * 60 + now.minute)
     Box(
         Modifier

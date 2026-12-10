@@ -170,6 +170,29 @@ class ShareIntakeTest {
     }
 
     @Test
+    fun `a long single line's heading is the first eight words of a full split, at any length`() {
+        // The heading splits only as far as it needs; it must match splitting the whole text.
+        val sentence = "one two three four five six seven eight nine ten eleven"
+        val texts = listOf(
+            "word ".repeat(16).trim() + "xx",
+            sentence + " " + "x".repeat(80),
+            "eight words only here but each is quite a long one indeed, past the eighty character limit",
+            "a\tb  c d e f g h i j k " + "z".repeat(70),
+            "tab\tseparated\twords\tthat\tgo\ton\tand\ton\tand\ton " + "y".repeat(40),
+            "short short " + "w".repeat(120),
+            "lots ".repeat(10_000).trim(),
+        )
+        texts.forEach { text ->
+            assertTrue(text.length > ShareIntake.TEXT_HEADING_LIMIT)
+            val expected = text.split(Regex("""\s+""")).take(8).joinToString(" ")
+                .take(ShareIntake.TEXT_HEADING_LIMIT).trimEnd() + "..."
+            val n = note(null, text)
+            assertEquals(text.take(60), expected, n.heading)
+            assertEquals(text, n.body)
+        }
+    }
+
+    @Test
     fun `text without a url is never quoted`() {
         listOf(note(null, "\"Quoted\"\nsecond"), note("S", "line"), note(null, "x ".repeat(100))).forEach {
             assertFalse(it.entry(), it.entry().contains("#+begin_quote"))
