@@ -47,13 +47,32 @@ object Widgets {
             ?.glanceAppWidget?.update(context, glanceId)
     }
 
-    /** Redraws every placed calendar widget, each with its own receiver's layout. */
-    suspend fun refreshCalendars(context: Context) {
+    /**
+     * The debounced redraw after the index changed. A calendar widget with a live
+     * session already redrew from [com.rrajath.grove.GroveApplication.widgetNotes], so only the others
+     * are started; the Agenda widget is always redrawn, since its saved-search views
+     * don't follow the index on their own.
+     */
+    suspend fun refreshAfterIndexChange(context: Context) {
+        val app = context.applicationContext
+        LedgerWidget().updateAll(app)
+        refreshCalendars(app, skipLive = true)
+    }
+
+    /**
+     * Redraws every placed calendar widget, each with its own receiver's layout;
+     * with [skipLive], only those without a running session ([WidgetSessions]).
+     */
+    suspend fun refreshCalendars(context: Context, skipLive: Boolean = false) {
         val appWidgets = AppWidgetManager.getInstance(context) ?: return
         val glance = GlanceAppWidgetManager(context)
         for (receiver in calendarReceivers()) {
             val ids = appWidgets.getAppWidgetIds(ComponentName(context, receiver.javaClass))
-            for (id in ids) receiver.glanceAppWidget.update(context, glance.getGlanceIdBy(id))
+            for (id in ids) {
+                val glanceId = glance.getGlanceIdBy(id)
+                if (skipLive && WidgetSessions.isLive(glanceId)) continue
+                receiver.glanceAppWidget.update(context, glanceId)
+            }
         }
     }
 }

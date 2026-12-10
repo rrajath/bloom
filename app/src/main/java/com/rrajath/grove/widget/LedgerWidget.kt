@@ -28,7 +28,6 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.state.GlanceStateDefinition
 import androidx.glance.state.PreferencesGlanceStateDefinition
-import com.rrajath.grove.data.PlannedNoteRow
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -65,7 +64,6 @@ import androidx.glance.unit.ColorProvider
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
-import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.GroveSettings
@@ -203,9 +201,9 @@ class LedgerWidget : GlanceAppWidget() {
             names,
         )
         val initialNotes = if (initialSelection == null) {
-            app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES).first()
+            app.widgetNotes.traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES).first()
         } else {
-            emptyList()
+            WidgetNotes(emptyList())
         }
         val initialResults = initialSelection?.let { WidgetSearch.runSafely(app, it.query, initialSettings.defaultPriority) }
 
@@ -296,12 +294,13 @@ private fun AgendaView(
     app: GroveApplication,
     chrome: WidgetChrome,
     settings: GroveSettings,
-    initialNotes: List<PlannedNoteRow>,
+    initialNotes: WidgetNotes,
     today: LocalDate,
     pages: Map<String, Int>,
 ) {
-    val notes by app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES)
-        .collectAsState(initial = initialNotes)
+    // Remembered: a fresh flow per recomposition would restart collection and re-query (12-09 #4).
+    val notesFlow = remember { app.widgetNotes.traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES) }
+    val notes by notesFlow.collectAsState(initial = initialNotes)
     SideEffect { PerfTrace.mark(PerfTrace.LEDGER_WIDGET_DRAW) }
     val windowDays = settings.agendaWidgetDaysAhead
     // Bucketing walks every planned note's SCHEDULED/DEADLINE timestamp
@@ -319,7 +318,7 @@ private fun AgendaView(
     // touches neither notes nor these fields.
     val sections = remember(notes, WidgetPrefs(settings), today) {
         try {
-            val openNotes = notes.map { it.toNoteMeta() }.filter { !it.isDoneKeyword }
+            val openNotes = notes.metas.filter { !it.isDoneKeyword }
             LedgerBuckets.build(openNotes, today, windowDays, settings)
         } catch (e: Exception) {
             Log.e(TAG, "failed to build ledger sections; showing empty widget", e)

@@ -16,6 +16,7 @@ internal object PerfTrace {
     const val AGENDA_NOTES = "PlannedNotes:agenda"
     const val CALENDAR_WIDGET_NOTES = "PlannedNotes:calendarWidget"
     const val LEDGER_WIDGET_NOTES = "PlannedNotes:ledgerWidget"
+    const val WIDGET_NOTES = "PlannedNotes:widgets"
     const val CALENDAR_WIDGET_PROJECTION = "CalendarWidget:projection"
     const val CALENDAR_WIDGET_DRAW = "CalendarWidget:draw"
     const val LEDGER_WIDGET_DRAW = "LedgerWidget:draw"

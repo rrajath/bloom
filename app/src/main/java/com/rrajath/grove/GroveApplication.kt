@@ -476,6 +476,11 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         fileIndexedEvents.tryEmit(fileName)
     }
 
+    /** Planned notes for every home-screen widget session and size: one query and one mapping per index change. */
+    val widgetNotes: SharedFlow<com.rrajath.grove.widget.WidgetNotes> by lazy {
+        com.rrajath.grove.widget.widgetNotesFlow(database.indexDao().plannedNotes(), appScope, Dispatchers.Default)
+    }
+
     /**
      * The index's open-clock rows, one Room observer shared by [clockService],
      * [clockSurfaces] and live Clock widgets, so each index write re-runs the
@@ -529,7 +534,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private suspend fun collectWidgetRefreshRequests() {
         widgetRefreshRequests.debounce(1_000).collect {
-            Widgets.refreshAll(this@GroveApplication)
+            Widgets.refreshAfterIndexChange(this@GroveApplication)
         }
     }
 

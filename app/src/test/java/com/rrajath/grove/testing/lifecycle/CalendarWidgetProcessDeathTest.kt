@@ -107,7 +107,7 @@ class CalendarWidgetProcessDeathTest {
 
     /** A fresh widget's first frame, composed over the state read back from its store. */
     private fun firstFrameTexts(): List<String> = runBlocking {
-        val source = CalendarWidgetSource(
+        val source = CalendarWidgetSource.fromRows(
             settings = flowOf(GroveSettings()),
             plannedNotes = flowOf(emptyList()),
             systemNightMode = MutableStateFlow(false),

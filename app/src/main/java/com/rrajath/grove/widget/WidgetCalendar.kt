@@ -59,7 +59,6 @@ import com.rrajath.grove.MainActivity
 import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.R
 import com.rrajath.grove.data.PlannedNoteRow
-import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.LocalDates
@@ -83,6 +82,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -117,13 +117,21 @@ private data class CalendarPrefs(
  */
 class CalendarWidgetSource(
     val settings: Flow<GroveSettings>,
-    val plannedNotes: Flow<List<PlannedNoteRow>>,
+    /** Planned notes, mapped once; in the app, [GroveApplication.widgetNotes], shared by every widget and size. */
+    val notes: Flow<WidgetNotes>,
     val systemNightMode: StateFlow<Boolean>,
 ) {
     companion object {
+        /** A source over raw rows, each emission mapped on its own (tests and previews). */
+        fun fromRows(
+            settings: Flow<GroveSettings>,
+            plannedNotes: Flow<List<PlannedNoteRow>>,
+            systemNightMode: StateFlow<Boolean>,
+        ) = CalendarWidgetSource(settings, plannedNotes.map { WidgetNotes(it) }, systemNightMode)
+
         fun of(context: Context): CalendarWidgetSource {
             val app = context.applicationContext as GroveApplication
-            val notes = app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.CALENDAR_WIDGET_NOTES)
+            val notes = app.widgetNotes.traceEmissions(PerfTrace.CALENDAR_WIDGET_NOTES)
             return CalendarWidgetSource(app.settingsRepository.settings, notes, app.systemNightMode)
         }
     }
@@ -150,13 +158,22 @@ class CalendarWidget(
         val data = source(context)
         val initialSettings = data.settings.first()
         DateLocales.uiOverride = initialSettings.uiDateLocale.toLocaleOverride()
-        val initialNotes = data.plannedNotes.first()
+        val initialNotes = data.notes.first()
         CalendarWidgetSnapBack.scheduleMidnight(context)
 
+        WidgetSessions.track(id) { provideCalendar(context, data, initialSettings, initialNotes) }
+    }
+
+    private suspend fun provideCalendar(
+        context: Context,
+        data: CalendarWidgetSource,
+        initialSettings: GroveSettings,
+        initialNotes: WidgetNotes,
+    ): Nothing {
         provideContent {
             val settingsFlow = remember { data.settings.distinctUntilChangedBy { CalendarPrefs(it) } }
             val settings by settingsFlow.collectAsState(initial = initialSettings)
-            val notes by data.plannedNotes.collectAsState(initial = initialNotes)
+            val notes by data.notes.collectAsState(initial = initialNotes)
             val systemIsDark by data.systemNightMode.collectAsState()
             SideEffect { PerfTrace.mark(PerfTrace.CALENDAR_WIDGET_DRAW) }
 
@@ -166,7 +183,7 @@ class CalendarWidget(
             val today = now.toLocalDate()
             val firstDay = remember(settings.weekStart) { CalendarRange.firstDay(settings.weekStart, systemFirstDayOfWeek()) }
             val page = CalendarWidgetState.resolve(CalendarWidgetKeys.read(currentState<Preferences>()), now, firstDay, layout)
-            val metas = remember(notes) { notes.map { it.toNoteMeta() } }
+            val metas = notes.metas
             val showDone = settings.agendaCalendarShowDone
             val entries = remember(metas, page.days, today, showDone) {
                 try {

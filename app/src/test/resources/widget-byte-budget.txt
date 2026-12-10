@@ -1,0 +1,8 @@
+# Byte budget per home-screen widget update parcel: bytes + 10%, rounded up to a KB. See WidgetByteBudgetTest.
+capture=5120
+agenda=169984
+clock=8192
+month_grid=205824
+month_agenda=241664
+week_strip=174080
+two_week_grid=116736

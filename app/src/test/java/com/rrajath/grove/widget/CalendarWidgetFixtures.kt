@@ -223,7 +223,7 @@ internal object CalendarWidgetFixtures {
         dark: Boolean = false,
         rows: List<PlannedNoteRow> = this.rows,
         settings: GroveSettings = this.settings,
-    ) = CalendarWidgetSource(
+    ) = CalendarWidgetSource.fromRows(
         settings = flowOf(settings),
         plannedNotes = flowOf(rows),
         systemNightMode = MutableStateFlow(dark),

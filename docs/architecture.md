@@ -365,6 +365,17 @@ Agenda ledger, or the reverse).
   `CalendarWidget` instance would find every calendar widget id and draw them
   all with its own layout.
 
+  **Shared data.** Every widget session reads planned notes from
+  `GroveApplication.widgetNotes` (`widget/WidgetNotes.kt`): one Room query and one
+  `NoteMeta` mapping per index change, shared by every placed widget and every size
+  Glance composes it at (`SizeMode.Exact` composes each launcher size). Calendar
+  widgets mark their running session in `WidgetSessions`, and the debounced
+  index-change refresh (`Widgets.refreshAfterIndexChange`) skips those, since a live
+  session has already redrawn from the shared flow. Every other refresh (configuration
+  change, settings, the widgets' own actions) still redraws all of them. The Agenda
+  widget is always redrawn after an index change, because its saved-search views don't
+  follow the index on their own.
+
 **View budget.** A widget's tap and redraw cost grows with the number of views the
 launcher inflates, and Glance turns many modifiers into wrapper views (a `Box` is a
 FrameLayout, `background(ImageProvider)` adds a FrameLayout and an ImageView,
@@ -397,6 +408,14 @@ rows bound, counts every view, and fails when a widget passes its budget in
 `app/src/test/resources/widget-view-budget.txt` (count + max(2, 3%)). A normal run never
 writes that file. After an intended change or a Glance upgrade, regenerate it with
 `UPDATE_WIDGET_VIEW_BUDGET=1`.
+
+**Byte budget.** A widget update is one binder call, and past the 1 MB binder limit it
+fails with `TransactionTooLargeException`: the widget silently stops changing.
+`WidgetByteBudgetTest` measures each widget's `RemoteViews` parcel (calendar widgets
+composed at a portrait and a landscape size, as Glance ships both), fails when a widget
+passes its baseline in `app/src/test/resources/widget-byte-budget.txt` (bytes + 10%,
+regenerate with `UPDATE_WIDGET_BYTE_BUDGET=1`), and fails when any calendar widget on the
+busiest month passes 512 KB, half the binder limit.
 
 ## Clocking (`clock/` + `org/OrgClock.kt`)
 
