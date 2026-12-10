@@ -6,6 +6,7 @@ import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.agenda.AgendaMetaTone
 import com.rrajath.grove.ui.search.QuickStarts
+import com.rrajath.grove.ui.search.SearchAgenda
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -143,6 +144,42 @@ class WidgetViewsTest {
         assertEquals(5, hidden)
         assertEquals("Task 1", visible.first().title)
         assertEquals("Task 20", visible.last().title)
+    }
+
+    @Test
+    fun `ad_N search sections keep the Search screen's days and order, with the agenda's row chips`() {
+        fun meta(title: String, line: Int, scheduled: String? = null, deadline: String? = null, active: String? = null) =
+            NoteMeta(
+                "notes.org", line, title, "TODO", false, null, emptyList(), emptyList(),
+                scheduled, deadline, null, active, null, 0L, title,
+            )
+        val notes = listOf(
+            meta("Missed", 1, deadline = "<2025-06-09 Mon>"),
+            meta("Started", 2, scheduled = "<2025-06-02 Mon>"),
+            meta("Now", 3, scheduled = "<2025-06-11 Wed>"),
+            meta("Trip", 4, active = "<2025-06-12 Thu>--<2025-06-13 Fri>"),
+            meta("Friday", 5, deadline = "<2025-06-13 Fri>"),
+        )
+        val days = SearchAgenda.build(notes, today, 7)
+        val sections = WidgetViews.searchSections(days, today, GroveSettings())
+
+        // Same sections, same rows in the same order as the Search screen's ad.N view.
+        assertEquals(days.map { it.key }, sections.map { it.key })
+        assertEquals(days.map { d -> d.entries.map { it.note.title } }, sections.map { s -> s.rows.map { it.title } })
+        assertEquals(sections.map { it.rows.size }, sections.map { it.count })
+
+        // Every row, and every section header, is exactly what the default agenda
+        // view draws for that note on that day: no date chip under a day header,
+        // overdue chips, the carried-over "ago" chip, event rows.
+        val agenda = LedgerBuckets.build(notes, today, 7, GroveSettings())
+        val agendaRows = agenda.flatMap { s -> s.rows.map { (s.key to it.title) to it } }.toMap()
+        val searchRows = sections.flatMap { s -> s.rows.map { (s.key to it.title) to it } }
+        assertEquals(agendaRows.keys, searchRows.map { it.first }.toSet())
+        searchRows.forEach { (at, row) -> assertEquals("row $at", agendaRows.getValue(at), row) }
+        assertEquals(agenda.map { it.key to it.label }, sections.map { it.key to it.label })
+
+        // The ranged event shows on each day it covers.
+        assertEquals(listOf("2025-06-12", "2025-06-13"), searchRows.map { it.first }.filter { it.second == "Trip" }.map { it.first })
     }
 
     @Test

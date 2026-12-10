@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.search
 
 import com.rrajath.grove.R
 import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.occurrenceCovering
 import com.rrajath.grove.org.repeats
 import com.rrajath.grove.search.NoteMeta
@@ -30,15 +31,22 @@ internal object SearchAgenda {
 
     const val OVERDUE_KEY = "overdue"
 
-    /** One placement of a note: its planned day or one day of an event. */
-    data class Entry(val note: NoteMeta, val time: LocalTime?)
+    /**
+     * One placement of a note: its planned day or one day of an event. [event]
+     * is the active timestamp that put an event entry on its day; null for a
+     * planned heading.
+     */
+    data class Entry(val note: NoteMeta, val time: LocalTime?, val event: OrgTimestamp? = null)
 
     data class Day(
         /** [OVERDUE_KEY], or the ISO date: stable across recompositions. */
         val key: String,
         val label: UiText,
         val entries: List<Entry>,
-    )
+    ) {
+        /** The day this section is, or null for the overdue section. */
+        val date: LocalDate? get() = if (key == OVERDUE_KEY) null else LocalDate.parse(key)
+    }
 
     fun build(notes: List<NoteMeta>, today: LocalDate, days: Int): List<Day> {
         val horizon = QueryMatcher.agendaHorizon(today, days)
@@ -65,7 +73,7 @@ internal object SearchAgenda {
                     val start = ts.occurrenceCovering(day)
                     if (start != null) {
                         // A ranged event's time belongs to each occurrence's first day only.
-                        byDay.getOrPut(day) { mutableListOf() } += Entry(note, ts.time.takeIf { day == start })
+                        byDay.getOrPut(day) { mutableListOf() } += Entry(note, ts.time.takeIf { day == start }, event = ts)
                     }
                     day = day.plusDays(1)
                 }

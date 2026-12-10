@@ -1,11 +1,14 @@
 package com.rrajath.grove.widget
 
+import com.rrajath.grove.R
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.search.QuickStartOverrides
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.agenda.AgendaRow
 import com.rrajath.grove.ui.search.QuickStarts
+import com.rrajath.grove.ui.search.SearchAgenda
+import com.rrajath.grove.ui.util.UiText
 import java.time.LocalDate
 
 /**
@@ -94,4 +97,26 @@ object WidgetViews {
      */
     fun searchRows(headings: List<NoteMeta>, today: LocalDate, settings: GroveSettings): List<AgendaRow> =
         headings.map { LedgerBuckets.widgetRow(it, today, showDate = true, settings) }
+
+    /**
+     * An `ad.N` search's day sections ([SearchAgenda.build], so the same days
+     * and order as the Search screen) as the agenda view's widget sections:
+     * its day headers, and no date chip on a row under a day (the header names
+     * it). Overdue rows keep theirs, as in the agenda view. An event row is
+     * drawn as the event on that day, like the agenda view's.
+     */
+    internal fun searchSections(days: List<SearchAgenda.Day>, today: LocalDate, settings: GroveSettings): List<LedgerBuckets.Section> =
+        days.map { day ->
+            val date = day.date
+            val rows = day.entries.map { entry ->
+                when {
+                    date == null -> LedgerBuckets.widgetRow(entry.note, today, showDate = true, settings)
+                    entry.event != null ->
+                        LedgerBuckets.widgetRow(entry.note, today, showDate = false, settings, activeTs = entry.event, eventDay = date)
+                    else -> LedgerBuckets.widgetRow(entry.note, today, showDate = false, settings)
+                }
+            }
+            val label = if (date == null) UiText.res(R.string.agenda_section_overdue) else LedgerBuckets.dayHeader(date, today)
+            LedgerBuckets.Section(date, label, rows.size, rows)
+        }
 }

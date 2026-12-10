@@ -247,17 +247,21 @@ class LedgerWidget : GlanceAppWidget() {
                 // keeps the running collection, while an edited query restarts it.
                 val results by remember(selected.query) { WidgetSearch.results(app, selected.query) }
                     .collectAsState(initial = initialResults.takeIf { selected.query == initialSelection?.query })
-                val rows = remember(results, WidgetPrefs(settings), today) {
-                    results?.let { headings ->
+                val body = remember(results, WidgetPrefs(settings), today) {
+                    results?.let { r ->
                         try {
-                            WidgetViews.searchRows(headings, today, settings)
+                            when (r) {
+                                is WidgetSearch.Results.Flat -> SearchBody.Rows(WidgetViews.searchRows(r.headings, today, settings))
+                                is WidgetSearch.Results.Days ->
+                                    SearchBody.Sections(WidgetViews.searchSections(r.days, today, settings), r.windowDays)
+                            }
                         } catch (e: Exception) {
                             Log.e(TAG, "failed to build search rows; showing no results", e)
-                            emptyList()
+                            SearchBody.Rows(emptyList())
                         }
                     }
                 }
-                SearchResultsView(chrome, selected, rows, pages)
+                SearchResultsView(chrome, selected, body, today, pages)
             }
         }
     }
@@ -315,7 +319,6 @@ private fun AgendaView(
     }
     val todayCount = sections.firstOrNull { it.day == today }?.count ?: 0
     val totalCount = sections.sumOf { it.count }
-    val plans = WidgetPaging.plan(sections.map { it.key to it.rows.size }, pages)
     val context = chrome.context
     val colors = chrome.colors
     val fontScale = chrome.fontScale
@@ -328,51 +331,94 @@ private fun AgendaView(
         if (sections.isEmpty()) {
             EmptyBody(colors, context.getString(R.string.agenda_empty_title), fontScale)
         } else {
-            LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(bottom = 10.dp)) {
-                sections.zip(plans).forEach { (section, plan) ->
-                    item(itemId = section.key.hashCode().toLong()) {
-                        SectionHeader(context, colors, section, fontScale)
-                    }
-                    items(section.rows.take(plan.visible), itemId = { rowItemId(it.fileName, it.lineIndex) }) { row ->
-                        LedgerRow(context, colors, row, fontScale)
-                    }
-                    if (plan.remaining > 0) {
-                        item(itemId = ("more-" + section.key).hashCode().toLong()) {
-                            MoreRow(context, colors, plan, viewKey = "", agendaIntent(context), fontScale)
-                        }
-                    }
+            SectionList(chrome, sections, pages, viewKey = "", viewAll = agendaIntent(context))
+        }
+    }
+}
+
+/**
+ * Day sections (the agenda view's, or an `ad.N` search's): each one's header,
+ * its first page of rows, and its "+N more" row, paged per section by
+ * [WidgetPaging] under [viewKey] ([EXPANSION_VIEW_KEY]'s format).
+ */
+@Composable
+private fun SectionList(
+    chrome: WidgetChrome,
+    sections: List<LedgerBuckets.Section>,
+    pages: Map<String, Int>,
+    viewKey: String,
+    viewAll: Intent,
+) {
+    val context = chrome.context
+    val colors = chrome.colors
+    val fontScale = chrome.fontScale
+    val plans = WidgetPaging.plan(sections.map { it.key to it.rows.size }, pages)
+    LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(bottom = 10.dp)) {
+        sections.zip(plans).forEach { (section, plan) ->
+            item(itemId = section.key.hashCode().toLong()) {
+                SectionHeader(context, colors, section, fontScale)
+            }
+            items(section.rows.take(plan.visible), itemId = { rowItemId(it.fileName, it.lineIndex) }) { row ->
+                LedgerRow(context, colors, row, fontScale)
+            }
+            if (plan.remaining > 0) {
+                item(itemId = ("more-" + section.key).hashCode().toLong()) {
+                    MoreRow(context, colors, plan, viewKey, viewAll, fontScale)
                 }
             }
         }
     }
 }
 
+/** A search view's body, built from [WidgetSearch.Results] for rendering. */
+private sealed interface SearchBody {
+    /** One flat list in the Search screen's order, each row with its date chip. */
+    data class Rows(val rows: List<AgendaRow>) : SearchBody
+
+    /** An `ad.N` search's day sections, over [windowDays] days. */
+    data class Sections(val sections: List<LedgerBuckets.Section>, val windowDays: Int) : SearchBody
+}
+
 /**
- * One search view's results (a Quick Start or a saved search): a single flat
- * list (no day sections) in the Search screen's own order, paged by
- * [WidgetPaging] like each agenda section. [rows] null means the first results
- * haven't arrived yet, which renders as an empty body rather than a premature
- * "No results".
+ * One search view's results (a Quick Start or a saved search), in the Search
+ * screen's own layout: an `ad.N` query as day sections under the agenda view's
+ * headers and subtitle, anything else as a single flat list. Each list or
+ * section is paged by [WidgetPaging] like the agenda's. [body] null means the
+ * first results haven't arrived yet, which renders as an empty body rather
+ * than a premature "No results".
  */
 @Composable
 private fun SearchResultsView(
     chrome: WidgetChrome,
     view: WidgetViews.SearchView,
-    rows: List<AgendaRow>?,
+    body: SearchBody?,
+    today: LocalDate,
     pages: Map<String, Int>,
 ) {
     val context = chrome.context
     val colors = chrome.colors
     val fontScale = chrome.fontScale
-    WidgetFrame(
-        chrome,
-        title = view.name,
+    val res = context.resources
+    val subtitle = when (body) {
         // No-break space while loading, so the header keeps its height.
-        subtitle = rows?.let { context.resources.getQuantityString(R.plurals.widget_result_count, it.size, it.size) } ?: "\u00A0",
-    ) {
+        null -> "\u00A0"
+        is SearchBody.Rows -> res.getQuantityString(R.plurals.widget_result_count, body.rows.size, body.rows.size)
+        is SearchBody.Sections -> agendaSubtitle(
+            res,
+            todayCount = body.sections.firstOrNull { it.day == today }?.count ?: 0,
+            totalCount = body.sections.sumOf { it.count },
+            windowDays = body.windowDays,
+        )
+    }
+    WidgetFrame(chrome, title = view.name, subtitle = subtitle) {
+        val rows = (body as? SearchBody.Rows)?.rows
         when {
-            rows == null -> Box(modifier = GlanceModifier.fillMaxSize()) {}
-            rows.isEmpty() -> EmptyBody(colors, context.getString(R.string.widget_no_results), fontScale)
+            body == null -> Box(modifier = GlanceModifier.fillMaxSize()) {}
+            body is SearchBody.Sections && body.sections.isEmpty() ->
+                EmptyBody(colors, context.getString(R.string.widget_no_results), fontScale)
+            body is SearchBody.Sections ->
+                SectionList(chrome, body.sections, pages, viewKey = view.id, viewAll = searchIntent(context, view.query))
+            rows.isNullOrEmpty() -> EmptyBody(colors, context.getString(R.string.widget_no_results), fontScale)
             else -> {
                 val plan = WidgetPaging.plan(listOf(WidgetPaging.SEARCH_LIST_KEY to rows.size), pages).single()
                 LazyColumn(modifier = GlanceModifier.fillMaxSize().padding(top = 4.dp, bottom = 10.dp)) {

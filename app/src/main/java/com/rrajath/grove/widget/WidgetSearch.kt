@@ -3,12 +3,14 @@ package com.rrajath.grove.widget
 import android.util.Log
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.data.toNoteMeta
+import com.rrajath.grove.org.INTRO_LINE_INDEX
 import com.rrajath.grove.search.FilenameMatcher
 import com.rrajath.grove.search.MatchOptions
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.search.QueryMatcher
 import com.rrajath.grove.search.QueryParser
 import com.rrajath.grove.search.loadSearchCandidates
+import com.rrajath.grove.ui.search.SearchAgenda
 import com.rrajath.grove.ui.search.SearchResultOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -36,13 +38,24 @@ private const val TAG = "GroveWidget" // i18n: log tag
  */
 internal object WidgetSearch {
 
+    /** What a search view draws: one flat list, or day sections for an `ad.N` query. */
+    sealed interface Results {
+        /** Matching headings in the Search screen's order. */
+        data class Flat(val headings: List<NoteMeta>) : Results
+
+        /** An `ad.N` query's day sections ([SearchAgenda]), over [windowDays] days. */
+        data class Days(val days: List<SearchAgenda.Day>, val windowDays: Int) : Results
+    }
+
+    private val NONE = Results.Flat(emptyList())
+
     /**
-     * [rawQuery]'s matching headings in the Search screen's order. A blank
-     * query matches nothing here: on the Search screen it's the Quick Start
-     * blank state, not a result list.
+     * [rawQuery]'s matches as the Search screen lays them out: by day for an
+     * `ad.N` query, else one flat list. A blank query matches nothing here: on
+     * the Search screen it's the Quick Start blank state, not a result list.
      */
-    suspend fun run(app: GroveApplication, rawQuery: String, defaultPriority: Char?): List<NoteMeta> {
-        if (rawQuery.isBlank()) return emptyList()
+    suspend fun run(app: GroveApplication, rawQuery: String, defaultPriority: Char?): Results {
+        if (rawQuery.isBlank()) return NONE
         val query = QueryParser.parse(rawQuery)
         val dao = app.database.indexDao()
         val rows = loadSearchCandidates(app.database, query)
@@ -56,11 +69,16 @@ internal object WidgetSearch {
                 defaultPriority = defaultPriority?.toString(),
             )
             val matched = QueryMatcher.filter(notes, query, today, options, now)
+            val agendaDays = query.agendaDays
+            if (agendaDays != null) {
+                val headings = matched.filter { it.lineIndex != INTRO_LINE_INDEX }
+                return@withContext Results.Days(SearchAgenda.build(headings, today, agendaDays), agendaDays)
+            }
             val nameFiles = SearchResultOrder.nameMatchedFiles(
                 FilenameMatcher.match(recency.map { it.fileName }, query),
                 recency.associate { it.fileName to it.lastModified },
             )
-            SearchResultOrder.flatHeadings(matched, query, today, nameFiles)
+            Results.Flat(SearchResultOrder.flatHeadings(matched, query, today, nameFiles))
         }
     }
 
@@ -69,14 +87,14 @@ internal object WidgetSearch {
      * agenda view's bucketing guard, an exception here would otherwise leave
      * the whole widget on the host's "Can't show content" placeholder.
      */
-    suspend fun runSafely(app: GroveApplication, rawQuery: String, defaultPriority: Char?): List<NoteMeta> =
+    suspend fun runSafely(app: GroveApplication, rawQuery: String, defaultPriority: Char?): Results =
         try {
             run(app, rawQuery, defaultPriority)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "saved search failed; showing no results: $rawQuery", e)
-            emptyList()
+            NONE
         }
 
     /**
@@ -86,7 +104,7 @@ internal object WidgetSearch {
      * priority (which change what the query means) change.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun results(app: GroveApplication, rawQuery: String): Flow<List<NoteMeta>> =
+    fun results(app: GroveApplication, rawQuery: String): Flow<Results> =
         combine(
             indexChanges(app),
             app.keywords,

@@ -265,8 +265,12 @@ Agenda ledger, or the reverse).
   because PendingIntents ignore extras when matching. A saved-search view runs
   `WidgetSearch`: the Search screen's own pipeline
   (`loadSearchCandidates` + `QueryMatcher.filter`, shared with
-  `SearchViewModel`), flattened by `SearchResultOrder.flatHeadings` into the
-  screen's display order. It re-runs on every `notes` write via the row-free
+  `SearchViewModel`), returned as `WidgetSearch.Results`: an `ad.N` query
+  keeps `SearchAgenda`'s day sections (`Results.Days`), which
+  `WidgetViews.searchSections` maps onto the agenda view's `LedgerBuckets.Section`
+  rows and headers and the shared `SectionList` composable draws (issue #103);
+  any other query is flattened by `SearchResultOrder.flatHeadings` into the
+  screen's display order (`Results.Flat`). It re-runs on every `notes` write via the row-free
   `IndexDao.notesChanged()` signal, the same in-composition collection pattern
   as the agenda view's `plannedNotes()`.
 
@@ -275,7 +279,7 @@ Agenda ledger, or the reverse).
   a card searches: its override row's query, else its built-in (query text for
   Overdue; a `SearchFilters` preset for the rest, which the Search screen
   applies as filters and the widget runs as the `FilterExpression.of` mirror of
-  that preset). Long lists page in place: each list (agenda day section, or a
+  that preset). Long lists page in place: each list (agenda or `ad.N` day section, or a
   search view's results) shows 20 rows and "+N more" runs `LoadMoreAction`,
   which stores per-list page counts in the widget's Glance state
   (`EXPANSION_VIEW_KEY`/`EXPANSION_PAGES_KEY`, tied to the view they were made
