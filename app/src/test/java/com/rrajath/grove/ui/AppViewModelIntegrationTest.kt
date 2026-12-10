@@ -161,7 +161,7 @@ class AppViewModelIntegrationTest {
     fun `importSettings with valid JSON applies the imported values`() = runTest {
         val vm = appVm()
         advanceUntilIdle()
-        val before = settingsRepository.settings.first().shareTargetFile
+        val before = settingsRepository.current().shareTargetFile
 
         val json = SettingsSerialization.export(GroveSettings(shareTargetFile = "imported-target.org"))
         val uri = android.net.Uri.parse("content://test/valid-settings.json")
@@ -178,7 +178,7 @@ class AppViewModelIntegrationTest {
     fun `importSettings with invalid JSON changes nothing`() = runTest {
         val vm = appVm()
         advanceUntilIdle()
-        val before = settingsRepository.settings.first()
+        val before = settingsRepository.current()
 
         val uri = android.net.Uri.parse("content://test/broken-settings.json")
         Shadows.shadowOf(app.contentResolver)
@@ -187,7 +187,7 @@ class AppViewModelIntegrationTest {
         vm.importSettings(uri)
         advanceUntilIdle()
 
-        assertEquals(before, settingsRepository.settings.first())
+        assertEquals(before, settingsRepository.current())
     }
 
     @Test
@@ -205,7 +205,7 @@ class AppViewModelIntegrationTest {
         settingsRepository.setAutoBackupTreeUri(tree)
         val looked = mutableListOf<String>()
         val vm = appVm(findAutoBackup = { looked += it; doc })
-        settleUntil { settingsRepository.settings.first().autoBackupTreeUri == tree }
+        assertEquals(tree, settingsRepository.current().autoBackupTreeUri)
 
         vm.restoreAutoBackup()
         settleUntil { vm.pendingImport.value != null }
@@ -216,16 +216,19 @@ class AppViewModelIntegrationTest {
 
     @Test
     fun `restoreAutoBackup with no backup file changes nothing`() = runTest {
+        // Read back through current(), as the VM does. The shared settings flow replays
+        // through a collector that can lag an edit: on a loaded CI runner it still
+        // showed no backup folder 5 s after the write had returned.
         settingsRepository.setAutoBackupTreeUri("content://test/tree/empty")
         val vm = appVm(findAutoBackup = { null })
-        settleUntil { settingsRepository.settings.first().autoBackupTreeUri != null }
-        val before = settingsRepository.settings.first()
+        val before = settingsRepository.current()
+        assertEquals("content://test/tree/empty", before.autoBackupTreeUri)
 
         vm.restoreAutoBackup()
         advanceUntilIdle()
 
         assertEquals(null, vm.pendingImport.value)
-        assertEquals(before, settingsRepository.settings.first())
+        assertEquals(before, settingsRepository.current())
     }
 
     private val pickedTree = "content://test/tree/picked"
