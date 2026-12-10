@@ -206,4 +206,8 @@ class RoomNoteIndex(
     override suspend fun removeNotebook(fileName: String) {
         dao.removeNotebook(fileName)
     }
+
+    override suspend fun removeNotebooks(fileNames: List<String>) {
+        if (fileNames.isNotEmpty()) dao.removeNotebooks(fileNames)
+    }
 }

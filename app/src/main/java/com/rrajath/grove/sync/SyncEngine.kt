@@ -132,6 +132,11 @@ interface NoteIndex {
     suspend fun setConflict(fileName: String, conflictFileName: String?)
 
     suspend fun removeNotebook(fileName: String)
+
+    /** Removes [fileNames] as one change for listeners. The default removes each in turn. */
+    suspend fun removeNotebooks(fileNames: List<String>) {
+        fileNames.forEach { removeNotebook(it) }
+    }
 }
 
 class SyncEngine(
@@ -240,9 +245,11 @@ class SyncEngine(
                 }
                 committer.join()
             }
-            removed.forEach {
-                index.removeNotebook(it)
-                log("removed $it from index")
+            // Removals are batched like writes, one transaction per INDEX_BATCH_SIZE
+            // files, so deleting a folder of 2k files isn't 2k invalidations.
+            removed.chunked(INDEX_BATCH_SIZE).forEach { batch ->
+                index.removeNotebooks(batch)
+                batch.forEach { log("removed $it from index") }
             }
             // Conflict markers can change without the file content changing
             // (Syncthing dropping a .sync-conflict copy next to it).

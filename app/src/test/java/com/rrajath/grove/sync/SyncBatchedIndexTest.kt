@@ -10,6 +10,7 @@ import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.FileStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -64,7 +65,8 @@ class SyncBatchedIndexTest {
         val count = 120
         val db = newDb()
         val emissions = MutableStateFlow(emptyList<Int>())
-        backgroundScope.launch { db.indexDao().plannedNotes().collect { rows -> emissions.update { it + rows.size } } }
+        // Stopped inside the test so Room drops its observer before tearDown closes the database.
+        val collector = launch { db.indexDao().plannedNotes().collect { rows -> emissions.update { it + rows.size } } }
         runCurrent()
 
         SyncEngine(FakeFileStore(vault(count)), RoomNoteIndex(db)) { 0L }.sync()
@@ -73,7 +75,37 @@ class SyncBatchedIndexTest {
 
         // The first emission is the empty table, then at most one per batch.
         val batches = (count + INDEX_BATCH_SIZE - 1) / INDEX_BATCH_SIZE
+        collector.cancelAndJoin()
         assertTrue("emissions: ${seen.size} $seen", seen.size <= 1 + batches)
+    }
+
+    @Test
+    fun `removing many files reaches planned-notes observers once per batch and leaves no rows`() = runTest {
+        val count = 120
+        val keep = "keep.org"
+        val store = FakeFileStore(vault(count) + (keep to "* TODO Stays\nSCHEDULED: <2026-12-10 Thu>\n"))
+        val db = newDb()
+        SyncEngine(store, RoomNoteIndex(db)) { 0L }.sync()
+        (1..count).forEach { store.delete(file(it)) }
+
+        val emissions = MutableStateFlow(emptyList<Int>())
+        // Stopped inside the test so Room drops its observer before tearDown closes the database.
+        val collector = launch { db.indexDao().plannedNotes().collect { rows -> emissions.update { it + rows.size } } }
+        emissions.first { it.lastOrNull() == count + 1 }
+
+        SyncEngine(store, RoomNoteIndex(db)) { 0L }.sync()
+        val seen = emissions.first { it.lastOrNull() == 1 }
+
+        // The first emission is the full table, then at most one per batch of removals.
+        val batches = (count + INDEX_BATCH_SIZE - 1) / INDEX_BATCH_SIZE
+        collector.cancelAndJoin()
+        assertTrue("emissions: ${seen.size} $seen", seen.size <= 1 + batches)
+        assertEquals(setOf(keep), db.allNotes().map { it.fileName }.toSet())
+        assertEquals(listOf(keep), db.allNotebooks().map { it.fileName })
+        // The search mirror and its rowid map keep only the remaining file's one heading.
+        assertTrue(db.indexDao().ftsAvailable)
+        assertEquals(1, db.indexDao().ftsRowCount())
+        assertEquals(1, db.indexDao().ftsMapRowCount())
     }
 
     @Test

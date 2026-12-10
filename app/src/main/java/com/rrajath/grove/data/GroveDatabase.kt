@@ -641,6 +641,12 @@ abstract class IndexDao {
         if (ftsAvailable) deleteFtsRows(fileName)
     }
 
+    /** [removeNotebook] for several files in one transaction: one invalidation for the batch. */
+    @Transaction
+    open suspend fun removeNotebooks(fileNames: List<String>) {
+        for (fileName in fileNames) removeNotebook(fileName)
+    }
+
     @Query("DELETE FROM notebooks")
     abstract suspend fun clearNotebooks()
 
