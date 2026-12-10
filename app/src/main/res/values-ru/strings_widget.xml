@@ -72,10 +72,8 @@
     <string name="clock_live_updates_prompt_title">Показывать таймер в строке состояния?</string>
     <string name="clock_live_updates_prompt_body">Когда «Живые обновления» включены, запущенный таймер тикает в строке состояния. Нажмите на него, чтобы завершить или отменить его. На следующем экране включите «Живые обновления» для %1$s.</string>
     <string name="clock_live_updates_prompt_turn_on">Включить</string>
-    <string name="calendar_week_widget_label" tools:ignore="UnusedResources">Неделя календаря</string>
     <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Две недели календаря</string>
     <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Месяц календаря</string>
-    <string name="calendar_week_widget_description">События этой недели из вашей повестки.</string>
     <string name="calendar_two_weeks_widget_description">События ближайших двух недель из вашей повестки.</string>
     <string name="calendar_month_widget_description">События этого месяца из вашей повестки.</string>
 </resources>

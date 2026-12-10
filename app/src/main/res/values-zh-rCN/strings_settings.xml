@@ -176,7 +176,6 @@
     <string name="settings_widget_preview_hint">实时预览。上方的设置一改就会更新。</string>
     <string name="settings_template_delete_title">删除“%1$s”？</string>
     <string name="settings_template_delete_body">这会移除该速记模板。已经用它速记的笔记不受影响。</string>
-    <string name="settings_attach_preview_note">早期预览。随着功能发展，可能会出现变化。</string>
     <string name="settings_attach_section_attachments">附件</string>
     <string name="settings_attach_section_org_attach">Org-attach 兼容</string>
     <string name="settings_attach_photo_size">照片大小</string>
