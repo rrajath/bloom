@@ -10,11 +10,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.savedTextChars
 import com.rrajath.grove.vault.TestVaultHook
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -211,5 +213,71 @@ class ShareReceiverActivityTest {
         assertTrue("draft lost the shared text: $text", text.contains("Survives"))
         assertTrue("draft lost the shared URL: $text", text.contains("https://example.com/kept"))
         assertNull(file("inbox.org"))
+    }
+
+    /** About 100,000 characters: on a device, three copies of this in saved state crashed `activityStopped`. */
+    private val longArticle = "A paragraph of a long article that someone shared as its full text.\n".repeat(1_500)
+
+    private fun assertShareNotInSavedState(c: ActivityController<ShareReceiverActivity>) {
+        val saved = Bundle().also { c.saveInstanceState(it) }
+        val chars = savedTextChars(saved)
+        assertTrue("saved state holds $chars characters of text for a ${longArticle.length}-character share", chars < 10_000)
+    }
+
+    @Test
+    fun aLongShareInTheEditorIsNotCopiedIntoSavedState() {
+        withTemplates(literature)
+        val c = launch(send("$longArticle https://example.com/long"))
+        awaitTag("share_template_lit")
+        compose.onNodeWithTag("share_template_lit", useUnmergedTree = true).performClick()
+        awaitTag("capture_body_field")
+
+        assertShareNotInSavedState(c)
+    }
+
+    @Test
+    fun aLongShareInTheOpenSheetIsNotCopiedIntoSavedState() {
+        val c = launch(send("$longArticle https://example.com/long"))
+        awaitTag("share_sheet")
+
+        assertShareNotInSavedState(c)
+    }
+
+    @Test
+    fun aLongShareRestoresFromTheLaunchIntentAfterProcessDeath() {
+        withTemplates(literature)
+        val intent = send("Long read $longArticle https://example.com/long")
+        val first = launch(intent)
+        awaitTag("share_template_lit")
+        compose.onNodeWithTag("share_template_lit", useUnmergedTree = true).performClick()
+        awaitTag("capture_body_field")
+
+        val saved = Bundle().also { first.saveInstanceState(it) }
+        first.pause().stop().destroy()
+        // The system hands the restored activity its original launch intent.
+        launch(intent, saved)
+
+        awaitTag("capture_body_field")
+        val text = compose.onNodeWithTag("capture_body_field").fetchSemanticsNode().config.toString()
+        assertTrue("draft lost the shared text", text.contains("Long read A paragraph"))
+        assertTrue("draft lost the shared URL", text.contains("https://example.com/long"))
+    }
+
+    @Test
+    fun aReplacingShareIsWhatRestoresAfterProcessDeath() {
+        val launchIntent = send("First share")
+        val c = launch(launchIntent)
+        awaitTag("share_sheet")
+        c.newIntent(send("Second share"))
+        waitReal { compose.onAllNodesWithText("Second share", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+        val saved = Bundle().also { c.saveInstanceState(it) }
+        c.pause().stop().destroy()
+        // The restored activity gets the launch intent back, not the replacing share's.
+        launch(launchIntent, saved)
+
+        awaitTag("share_sheet")
+        assertTrue(compose.onAllNodesWithText("Second share", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertFalse(compose.onAllNodesWithText("First share", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

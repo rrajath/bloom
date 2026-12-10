@@ -74,7 +74,8 @@ class ShareSheetViewModelTest {
     private val needsInput = template("lit", "* %shared_url\n%?")
 
     private fun TestScope.viewModel(payload: SharedPayload = linkA) = ShareSheetViewModel(
-        handle = SavedStateHandle(mapOf(SharedPayload.EXTRA to payload.toBundle())),
+        handle = SavedStateHandle(),
+        launchPayload = payload,
         writeScope = this,
         saveToDefault = { ShareIntake.consumeShare(deps, it) },
         saveToTemplate = { t, p -> templateSaves += t.id to p; savedEntry },

@@ -66,12 +66,15 @@ import kotlinx.coroutines.launch
  * recents, translucent theme) is what returns the user to the sharing app when
  * it finishes, as [com.rrajath.grove.ui.reminders.RescheduleActivity] does.
  * Every write runs on [GroveApplication.appScope], so finishing can't cancel one.
- * The payload rides in the intent ([SharedPayload.EXTRA]) and the view model's
- * saved state, so it survives process death.
+ * The launch share is read from the intent, which the system keeps across
+ * process death; only a share that replaces it is kept in saved state (see
+ * [ShareSheetViewModel]).
  */
 class ShareReceiverActivity : ComponentActivity() {
 
-    private val viewModel: ShareSheetViewModel by viewModels { ShareSheetViewModel.Factory }
+    private val viewModel: ShareSheetViewModel by viewModels {
+        ShareSheetViewModel.factory { SharedPayload.fromSendIntent(intent) ?: SharedPayload() }
+    }
 
     /** Tells an open Capture Editor to write its draft now (a new share is replacing it). */
     private val editorFlush = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -81,14 +84,9 @@ class ShareReceiverActivity : ComponentActivity() {
         // Test-hook builds only: a cold share from a benchmark names the direct-directory vault
         // the way MainActivity's launch does, since that vault lives only in memory.
         DebugTestVault.applyFromLaunchIntent(this, intent)
-        if (savedInstanceState == null) {
-            val payload = SharedPayload.fromSendIntent(intent)
-            if (payload == null) {
-                finish()
-                return
-            }
-            // Before the view model exists: its SavedStateHandle starts from the intent's extras.
-            intent.putExtra(SharedPayload.EXTRA, payload.toBundle())
+        if (savedInstanceState == null && SharedPayload.fromSendIntent(intent) == null) {
+            finish()
+            return
         }
         enableEdgeToEdge()
         val app = application as GroveApplication
@@ -109,7 +107,7 @@ class ShareReceiverActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val payload = SharedPayload.fromSendIntent(intent) ?: return
-        setIntent(intent.putExtra(SharedPayload.EXTRA, payload.toBundle()))
+        setIntent(intent)
         // An open editor keeps its draft: write it before the new share takes over.
         if (viewModel.ui.value.state is ShareSheetState.InEditor) editorFlush.tryEmit(Unit)
         viewModel.onNewShare(payload)

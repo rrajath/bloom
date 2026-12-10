@@ -1,10 +1,13 @@
 package com.rrajath.grove.ui.capture
 
+import android.os.Bundle
+import androidx.lifecycle.DEFAULT_ARGS_KEY
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.ShareIntake
@@ -46,9 +49,16 @@ sealed interface ShareSheetState {
 data class ShareSheetUi(val payload: SharedPayload, val state: ShareSheetState)
 
 /**
- * Owns one share from arrival to resolution. The payload, the state and a single
- * `resolved` flag live in [handle], so the share survives process death and a
- * restored sheet never offers a share that was already claimed.
+ * Owns one share from arrival to resolution. The state and a single `resolved`
+ * flag live in [handle], so the share survives process death and a restored
+ * sheet never offers a share that was already claimed.
+ *
+ * The share the activity was launched with is [launchPayload], read again from
+ * the launch intent each time, which the system keeps and hands back after
+ * process death; it is never copied into [handle]. Only a share that replaces
+ * it ([onNewShare]) is saved there, once. Saved state reaches the system in a
+ * single binder transaction when the activity stops: three copies of a
+ * 100,000-character share overflowed it and crashed the app.
  *
  * The share is resolved exactly once, and `resolved` alone decides that: the
  * first of [leave] (saves it to the default destination), "Don't Save"
@@ -60,6 +70,8 @@ data class ShareSheetUi(val payload: SharedPayload, val state: ShareSheetState)
  */
 class ShareSheetViewModel(
     private val handle: SavedStateHandle,
+    /** The share in the activity's launch intent; [handle] holds one only once [onNewShare] replaced it. */
+    private val launchPayload: SharedPayload,
     private val writeScope: CoroutineScope,
     /** Saves to the Settings › Sharing default ([com.rrajath.grove.capture.ShareIntake.consumeShare]). */
     private val saveToDefault: suspend (SharedPayload) -> Unit,
@@ -186,7 +198,7 @@ class ShareSheetViewModel(
     }
 
     private fun restorePayload(): SharedPayload =
-        SharedPayload.fromBundle(handle[SharedPayload.EXTRA]) ?: SharedPayload()
+        SharedPayload.fromBundle(handle[SharedPayload.EXTRA]) ?: launchPayload
 
     private fun restoreState(): ShareSheetState {
         val templateId = handle.get<String>(KEY_TEMPLATE_ID).orEmpty()
@@ -200,13 +212,20 @@ class ShareSheetViewModel(
     }
 
     companion object {
-        /** Production wiring: writes on [GroveApplication.appScope], through [ShareIntake]. */
-        val Factory = object : ViewModelProvider.Factory {
+        /**
+         * Production wiring: writes on [GroveApplication.appScope], through [ShareIntake].
+         * [launchPayload] parses the activity's launch intent. The handle gets no
+         * defaults: by default it starts from the intent's extras and saves them
+         * all, `EXTRA_TEXT` included.
+         */
+        fun factory(launchPayload: () -> SharedPayload) = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as GroveApplication
+                val noDefaults = MutableCreationExtras(extras).apply { set(DEFAULT_ARGS_KEY, Bundle.EMPTY) }
                 return ShareSheetViewModel(
-                    handle = extras.createSavedStateHandle(),
+                    handle = noDefaults.createSavedStateHandle(),
+                    launchPayload = launchPayload(),
                     writeScope = app.appScope,
                     saveToDefault = { ShareIntake.consumeShare(app, it) },
                     saveToTemplate = { template, payload ->

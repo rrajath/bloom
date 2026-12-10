@@ -42,25 +42,28 @@ data class SharedPayload(
     }
 
     /**
-     * This payload as a [Bundle], so it can travel as an intent extra ([EXTRA])
-     * and live in a `SavedStateHandle`, surviving process death instead of
-     * sitting in application memory.
+     * This payload as a [Bundle], so it can live in a `SavedStateHandle` and
+     * survive process death instead of sitting in application memory. The
+     * shared text is stored once: [body] is normally the tail of [text], so
+     * only where it starts is kept. Saved state goes to the system in one
+     * binder transaction, and a long share copied twice can overflow it.
      */
     fun toBundle(): Bundle = Bundle().apply {
         putString(KEY_TEXT, text)
         putString(KEY_URL, url)
         putString(KEY_SUBJECT, subject)
-        putString(KEY_BODY, body)
+        if (text.endsWith(body)) putInt(KEY_BODY_START, text.length - body.length) else putString(KEY_BODY, body)
     }
 
     companion object {
-        /** Intent extra (and saved-state key) holding a [toBundle] payload. */
+        /** Saved-state key holding a [toBundle] payload. */
         const val EXTRA = "com.rrajath.grove.extra.SHARED_PAYLOAD"
 
         private const val KEY_TEXT = "text"
         private const val KEY_URL = "url"
         private const val KEY_SUBJECT = "subject"
         private const val KEY_BODY = "body"
+        private const val KEY_BODY_START = "body_start"
 
         private val URL = Regex("""https?://\S+""")
 
@@ -82,11 +85,13 @@ data class SharedPayload(
 
         /** The payload [toBundle] wrote, or null when [bundle] is null. */
         fun fromBundle(bundle: Bundle?): SharedPayload? = bundle?.let {
+            val text = it.getString(KEY_TEXT).orEmpty()
             SharedPayload(
-                text = it.getString(KEY_TEXT).orEmpty(),
+                text = text,
                 url = it.getString(KEY_URL).orEmpty(),
                 subject = it.getString(KEY_SUBJECT).orEmpty(),
-                body = it.getString(KEY_BODY).orEmpty(),
+                body = it.getString(KEY_BODY)
+                    ?: text.substring(it.getInt(KEY_BODY_START, text.length).coerceIn(0, text.length)),
             )
         }
 

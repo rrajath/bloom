@@ -15,11 +15,13 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.savedTextChars
 
 /**
  * The share sheet holds a share in saved state, not application memory. After
@@ -44,19 +46,17 @@ class ShareSheetProcessDeathTest {
         template = body,
     )
 
-    private fun TestScope.viewModel(handle: SavedStateHandle) = ShareSheetViewModel(
+    private fun TestScope.viewModel(handle: SavedStateHandle, launch: SharedPayload = payload) = ShareSheetViewModel(
         handle = handle,
+        launchPayload = launch,
         writeScope = this,
         saveToDefault = { defaultWrites += it },
         saveToTemplate = { _, _ -> savedEntry },
     )
 
-    /** The intent extras the activity starts with: what a SavedStateHandle defaults to. */
-    private fun launchExtras() = Bundle().apply { putBundle(SharedPayload.EXTRA, payload.toBundle()) }
-
     /** Save [handle] the way the activity does, parcel it, and restore a new handle from it. */
     private fun processDeath(handle: SavedStateHandle): SavedStateHandle {
-        val saved = handle.savedStateProvider().saveState()
+        val saved = savedState(handle)
         val parcel = Parcel.obtain()
         val restored = try {
             parcel.writeBundle(saved)
@@ -65,12 +65,17 @@ class ShareSheetProcessDeathTest {
         } finally {
             parcel.recycle()
         }
-        return SavedStateHandle.createHandle(restored, launchExtras())
+        // The production handle has no defaults: the launch share comes from the intent instead.
+        return SavedStateHandle.createHandle(restored, null)
     }
+
+    private fun savedState(handle: SavedStateHandle): Bundle = handle.savedStateProvider().saveState()
+
+    private fun newHandle() = SavedStateHandle.createHandle(null, null)
 
     @Test
     fun `a share claimed by an editor template restores into the editor, not the sheet`() = runTest {
-        val handle = SavedStateHandle.createHandle(null, launchExtras())
+        val handle = newHandle()
         viewModel(handle).onTemplateTapped(template("lit", "* %shared_url %?"))
 
         val restored = viewModel(processDeath(handle))
@@ -83,7 +88,7 @@ class ShareSheetProcessDeathTest {
 
     @Test
     fun `a one-tap save restores its confirmation`() = runTest {
-        val handle = SavedStateHandle.createHandle(null, launchExtras())
+        val handle = newHandle()
         viewModel(handle).onTemplateTapped(template("bookmark", "* [[%shared_url][%shared_text]]"))
         advanceUntilIdle()
 
@@ -98,7 +103,7 @@ class ShareSheetProcessDeathTest {
 
     @Test
     fun `an unclaimed share restores as an open sheet and leaving writes it once`() = runTest {
-        val handle = SavedStateHandle.createHandle(null, launchExtras())
+        val handle = newHandle()
         viewModel(handle)
 
         val restored = viewModel(processDeath(handle))
@@ -111,7 +116,7 @@ class ShareSheetProcessDeathTest {
 
     @Test
     fun `a share already left restores closed and is not written again`() = runTest {
-        val handle = SavedStateHandle.createHandle(null, launchExtras())
+        val handle = newHandle()
         viewModel(handle).leave()
         advanceUntilIdle()
 
@@ -125,7 +130,7 @@ class ShareSheetProcessDeathTest {
 
     @Test
     fun `a second share replacing the first is what restores`() = runTest {
-        val handle = SavedStateHandle.createHandle(null, launchExtras())
+        val handle = newHandle()
         val second = SharedPayload(text = "Second", url = "https://example.com/b")
         viewModel(handle).onNewShare(second)
         advanceUntilIdle()
@@ -133,5 +138,37 @@ class ShareSheetProcessDeathTest {
         val restored = viewModel(processDeath(handle))
 
         assertEquals(ShareSheetUi(second, ShareSheetState.Open), restored.ui.first())
+    }
+
+    /** About 100,000 characters: on a device, three saved copies of this crashed the app on Home. */
+    private val longArticle = SharedPayload.from(
+        subject = "Long read",
+        sharedText = "A paragraph of a long article.\n".repeat(3_300) + " https://example.com/long",
+    )
+
+    @Test
+    fun `a long launch share is not saved and restores from the launch intent`() = runTest {
+        val handle = newHandle()
+        viewModel(handle, launch = longArticle).onTemplateTapped(template("lit", "* %shared_url %?"))
+
+        val saved = savedState(handle)
+        val restored = viewModel(processDeath(handle), launch = longArticle)
+
+        assertTrue("saved ${savedTextChars(saved)} characters", savedTextChars(saved) < 1_000)
+        assertEquals(ShareSheetUi(longArticle, ShareSheetState.InEditor("lit")), restored.ui.first())
+    }
+
+    @Test
+    fun `a long replacing share is saved once and is what restores`() = runTest {
+        val handle = newHandle()
+        viewModel(handle).onNewShare(longArticle)
+        advanceUntilIdle()
+
+        val chars = savedTextChars(savedState(handle))
+        val restored = viewModel(processDeath(handle))
+
+        val oneCopy = longArticle.text.length + longArticle.url.length + longArticle.subject.length
+        assertTrue("saved $chars characters for a $oneCopy-character share", chars < oneCopy + 1_000)
+        assertEquals(ShareSheetUi(longArticle, ShareSheetState.Open), restored.ui.first())
     }
 }

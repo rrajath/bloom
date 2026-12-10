@@ -50,6 +50,27 @@ class SharedPayloadBundleTest {
     }
 
     @Test
+    fun `the bundle holds the shared text once`() {
+        // body is the tail of text; a second copy of it doubled a long share's saved state.
+        val article = "A paragraph of a long article.\n".repeat(2_000)
+        val payload = SharedPayload.from(subject = "Title", sharedText = "$article https://example.com/a")
+
+        val bundle = payload.toBundle()
+
+        assertEquals(payload.text.length + payload.url.length + payload.subject.length, bundle.keySet().sumOf {
+            @Suppress("DEPRECATION")
+            (bundle.get(it) as? String)?.length ?: 0
+        })
+        assertEquals(payload, SharedPayload.fromBundle(parcelRoundTrip(bundle)))
+    }
+
+    @Test
+    fun `a body that is not the tail of text still round-trips`() {
+        val payload = SharedPayload(text = "Title: one", url = "https://x.example", subject = "Title", body = "other")
+        assertEquals(payload, SharedPayload.fromBundle(parcelRoundTrip(payload.toBundle())))
+    }
+
+    @Test
     fun `a missing bundle is no payload`() {
         assertNull(SharedPayload.fromBundle(null))
     }
