@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.AppDispatchers
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.R
 import com.rrajath.grove.attach.AttachmentFollow
 import com.rrajath.grove.attach.FileRewrite
@@ -21,6 +22,7 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.NoteKey
+import com.rrajath.grove.traceEmissions
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarKind
 import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
@@ -303,6 +305,7 @@ class AgendaViewModel(
      */
     private var notesEmissions = 0L
     private val notes = database.indexDao().plannedNotes()
+        .traceEmissions(PerfTrace.AGENDA_NOTES)
         .map { rows -> NotesSnapshot(++notesEmissions, rows.map { it.toNoteMeta() }) }
         .flowOn(dispatchers.default)
         .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)

@@ -1,6 +1,9 @@
 package com.rrajath.grove.widget
 
+import androidx.compose.runtime.SideEffect
 import androidx.glance.LocalContext
+import com.rrajath.grove.PerfTrace
+import com.rrajath.grove.traceEmissions
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
 import android.content.Context
@@ -199,7 +202,11 @@ class LedgerWidget : GlanceAppWidget() {
             app.keywords.value.active,
             names,
         )
-        val initialNotes = if (initialSelection == null) app.database.indexDao().plannedNotes().first() else emptyList()
+        val initialNotes = if (initialSelection == null) {
+            app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES).first()
+        } else {
+            emptyList()
+        }
         val initialResults = initialSelection?.let { WidgetSearch.runSafely(app, it.query, initialSettings.defaultPriority) }
 
         provideContent {
@@ -293,7 +300,9 @@ private fun AgendaView(
     today: LocalDate,
     pages: Map<String, Int>,
 ) {
-    val notes by app.database.indexDao().plannedNotes().collectAsState(initial = initialNotes)
+    val notes by app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.LEDGER_WIDGET_NOTES)
+        .collectAsState(initial = initialNotes)
+    SideEffect { PerfTrace.mark(PerfTrace.LEDGER_WIDGET_DRAW) }
     val windowDays = settings.agendaWidgetDaysAhead
     // Bucketing walks every planned note's SCHEDULED/DEADLINE timestamp
     // (OrgTimestamp.parse). A single unparseable one used to take the

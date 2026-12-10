@@ -47,6 +47,8 @@ object BenchmarkVault {
     const val AGENDA_LIST = "agenda_list"
     const val AGENDA_TAB_CALENDAR = "agenda_tab_calendar"
     const val CALENDAR_VIEW_MONTH = "calendar_view_month"
+    const val CALENDAR_VIEW_WEEK = "calendar_view_week"
+    const val CALENDAR_NEXT = "calendar_next"
     const val CALENDAR_PAGER = "calendar_pager"
     const val CALENDAR_TITLE = "calendar_title"
     const val READ_FILE_SCROLL = "read_file_scroll"

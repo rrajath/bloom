@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 /**
  * The calendar perf gate: open Agenda › Calendar in Month view on a vault of
  * [HEADINGS] dated headings, then page forward six months by swiping.
+ * [pageWeekSixWeeks] does the same for six weeks of the Week time grid.
  *
  * Budgets (design D5 / task 9.2): no janky frames while paging (read
  * `frameOverrunMs`, which should stay at or below 0 at P90+), and each Month
@@ -55,7 +56,7 @@ class CalendarBenchmark {
                 it.putExtra(BenchmarkVault.EXTRA_CALENDAR_HEADINGS, HEADINGS)
             }
             device.awaitNotebooks()
-            openCalendarMonth()
+            openCalendar(BenchmarkVault.CALENDAR_VIEW_MONTH)
         },
     ) {
         val pager = device.findObject(By.res(BenchmarkVault.CALENDAR_PAGER))
@@ -71,7 +72,48 @@ class CalendarBenchmark {
         }
     }
 
-    private fun MacrobenchmarkScope.openCalendarMonth() {
+    /**
+     * Six weeks of the Week time grid, paged with the next-week arrow: a phone
+     * shows Week in 5 columns by default, where the pager can't swipe because
+     * the day columns scroll sideways. Each tap jumps the pager to a page it
+     * composes from scratch, so this measures building a full week of time
+     * blocks. Same vault and budgets as [pageMonthSixMonths]; the vault's
+     * timed headings give about 30 timed blocks a week.
+     */
+    @OptIn(ExperimentalMetricApi::class)
+    @Test
+    fun pageWeekSixWeeks() = rule.measureRepeated(
+        packageName = BenchmarkVault.TARGET_PACKAGE,
+        metrics = listOf(
+            FrameTimingMetric(),
+            TraceSectionMetric(WEEK_SECTION, TraceSectionMetric.Mode.Max, "weekProjectionMax"),
+            TraceSectionMetric(WEEK_SECTION, TraceSectionMetric.Mode.Average, "weekProjectionAverage"),
+        ),
+        compilationMode = CompilationMode.Partial(),
+        iterations = ITERATIONS,
+        setupBlock = {
+            killProcess()
+            pressHome()
+            startActivityAndWait {
+                it.putExtra(BenchmarkVault.EXTRA_DIRECT_VAULT, true)
+                it.putExtra(BenchmarkVault.EXTRA_CALENDAR_HEADINGS, HEADINGS)
+            }
+            device.awaitNotebooks()
+            openCalendar(BenchmarkVault.CALENDAR_VIEW_WEEK)
+        },
+    ) {
+        repeat(PAGES) {
+            val before = device.findObject(By.res(BenchmarkVault.CALENDAR_TITLE))?.text
+            device.awaitSelector(By.res(BenchmarkVault.CALENDAR_NEXT), "Next week arrow").click()
+            if (before != null) {
+                device.wait(Until.gone(By.res(BenchmarkVault.CALENDAR_TITLE).text(before)), PAGE_SETTLE_MS)
+            }
+            device.waitForIdle()
+        }
+    }
+
+    /** Opens Agenda › Calendar and picks the view whose segment carries [viewTag]. */
+    private fun MacrobenchmarkScope.openCalendar(viewTag: String) {
         for (attempt in 1..MAX_DRAWER_ATTEMPTS) {
             if (!device.hasObject(By.text("Agenda"))) {
                 device.awaitSelector(By.text("☰"), "Drawer button").click()
@@ -83,9 +125,9 @@ class CalendarBenchmark {
         // A tap while the drawer is still closing can be dropped; retry until the toolbar shows.
         for (attempt in 1..MAX_DRAWER_ATTEMPTS) {
             device.awaitSelector(By.res(BenchmarkVault.AGENDA_TAB_CALENDAR), "Calendar tab").click()
-            if (device.wait(Until.hasObject(By.res(BenchmarkVault.CALENDAR_VIEW_MONTH)), DRAWER_NAV_MS)) break
+            if (device.wait(Until.hasObject(By.res(viewTag)), DRAWER_NAV_MS)) break
         }
-        device.awaitSelector(By.res(BenchmarkVault.CALENDAR_VIEW_MONTH), "Month segment").click()
+        device.awaitSelector(By.res(viewTag), "View segment $viewTag").click()
         device.awaitObject(BenchmarkVault.CALENDAR_PAGER, "Calendar pager")
         device.waitForIdle()
     }
@@ -100,5 +142,8 @@ class CalendarBenchmark {
 
         /** Must match `projectionSection(AgendaCalendarView.MONTH)` in the app. */
         const val MONTH_SECTION = "CalendarProjection:MONTH"
+
+        /** Must match `projectionSection(AgendaCalendarView.WEEK)` in the app. */
+        const val WEEK_SECTION = "CalendarProjection:WEEK"
     }
 }

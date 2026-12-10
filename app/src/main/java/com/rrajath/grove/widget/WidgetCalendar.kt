@@ -6,6 +6,7 @@ import android.os.Build
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.MainActivity
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.R
 import com.rrajath.grove.data.PlannedNoteRow
 import com.rrajath.grove.data.toNoteMeta
@@ -67,6 +69,7 @@ import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemeSelection
 import com.rrajath.grove.settings.WeekStart
+import com.rrajath.grove.traceEmissions
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarKind
 import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
@@ -120,7 +123,8 @@ class CalendarWidgetSource(
     companion object {
         fun of(context: Context): CalendarWidgetSource {
             val app = context.applicationContext as GroveApplication
-            return CalendarWidgetSource(app.settingsRepository.settings, app.database.indexDao().plannedNotes(), app.systemNightMode)
+            val notes = app.database.indexDao().plannedNotes().traceEmissions(PerfTrace.CALENDAR_WIDGET_NOTES)
+            return CalendarWidgetSource(app.settingsRepository.settings, notes, app.systemNightMode)
         }
     }
 }
@@ -154,6 +158,7 @@ class CalendarWidget(
             val settings by settingsFlow.collectAsState(initial = initialSettings)
             val notes by data.plannedNotes.collectAsState(initial = initialNotes)
             val systemIsDark by data.systemNightMode.collectAsState()
+            SideEffect { PerfTrace.mark(PerfTrace.CALENDAR_WIDGET_DRAW) }
 
             // Resolved here rather than handed to the launcher as day/night colors: see LedgerWidget.
             val theme = settings.themeSelection.resolve(systemIsDark, systemDarkThemeSupported)
@@ -165,7 +170,9 @@ class CalendarWidget(
             val showDone = settings.agendaCalendarShowDone
             val entries = remember(metas, page.days, today, showDone) {
                 try {
-                    CalendarProjection.entries(metas, page.days, today, showDone)
+                    PerfTrace.section(PerfTrace.CALENDAR_WIDGET_PROJECTION) {
+                        CalendarProjection.entries(metas, page.days, today, showDone)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "failed to place calendar entries; showing none", e)
                     emptyMap()

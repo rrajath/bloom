@@ -29,6 +29,7 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextDecoration
 import androidx.glance.unit.ColorProvider
 import com.rrajath.grove.MainActivity
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.R
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.search.NoteMeta
@@ -92,7 +93,9 @@ internal fun DayList(
         try {
             // The selected day is on the page, so its entries are normally placed already.
             val dayEntries = entries[day]
-                ?: CalendarProjection.entries(notes, listOf(day), today, settings.agendaCalendarShowDone)[day].orEmpty()
+                ?: PerfTrace.section(PerfTrace.CALENDAR_WIDGET_PROJECTION) {
+                    CalendarProjection.entries(notes, listOf(day), today, settings.agendaCalendarShowDone)
+                }[day].orEmpty()
             calendarWidgetListItems(notes, day, today, settings, ui.is24Hour, dayEntries)
         } catch (e: Exception) {
             Log.e(TAG, "failed to build the calendar widget's day list; showing none", e)
