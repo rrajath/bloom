@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
  * Run: `./gradlew :app:generateBaselineProfile` (needs a connected API 33+
  * device or emulator). Output lands in `app/src/release/generated/baselineProfiles/`:
  * commit it, and regenerate before each release (`scripts/release.sh` refuses to tag without it).
- * All three tests' rules are merged into one profile.
+ * All four tests' rules are merged into one profile.
  *
  * The clock journeys use the clocked synthetic vault (`grove_test_clock`), as
  * `ClockScrollBenchmark` does.
@@ -117,6 +117,78 @@ class BaselineProfileGenerator {
         device.awaitNotebooks()
 
         agendaJourney(awaitInDrawer = DRAWER_CLOCK_CARD)
+    }
+
+    /**
+     * Surfaces entered from outside the app or behind a gesture (PERFORMANCE_AUDIT_2026-12-08 #2):
+     * the share sheet, which a share from another app often opens in a cold process,
+     * the capture editor it opens for a template that needs input, and Planning Dates
+     * from an Outline row's Schedule swipe action.
+     */
+    @Test
+    fun captureJourneys() = rule.collect(
+        packageName = BenchmarkVault.TARGET_PACKAGE,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        // The share templates give the sheet a template that opens the editor for a link.
+        startActivityAndWait { it.withSeededVault(shareTemplates = true) }
+        device.awaitNotebooks()
+        planningDatesJourney()
+
+        shareJourney()
+    }
+
+    /** projects.org: swipe a heading's row open, Schedule, page the calendar a month, back out. */
+    private fun MacrobenchmarkScope.planningDatesJourney() {
+        device.awaitSelector(By.desc(PROJECTS_ROW), "projects notebook").click()
+        device.awaitObject(BenchmarkVault.OUTLINE_LIST, "Outline list")
+        // From the row's start edge across most of the screen: a swipe on the title
+        // alone is too short to open the action panel.
+        val title = device.awaitSelector(By.textContains("Backlog"), "Backlog heading").visibleBounds
+        device.swipe(title.left, title.centerY(), device.displayWidth * 4 / 5, title.centerY(), SWIPE_STEPS)
+        device.awaitSelector(By.text("Schedule"), "Schedule swipe action").click()
+        // A full-screen dialog without testTagsAsResourceId, so found by its text.
+        device.awaitSelector(By.text(PLANNING_APPLY), "Planning Dates")
+        device.waitForIdle()
+        device.findObject(By.text(PLANNING_MONTH_NEXT)).click()
+        device.waitForIdle()
+        // Nothing was picked, so Back closes it without a prompt.
+        device.pressBack()
+        check(device.wait(Until.gone(By.text(PLANNING_APPLY)), DRAWER_NAV_MS)) { "Planning Dates didn't close" }
+        device.awaitObject(BenchmarkVault.OUTLINE_LIST, "Outline list")
+        device.pressBack()
+        device.awaitNotebooks()
+    }
+
+    /**
+     * A shared link from outside the app: the sheet, the seeded editor template (its
+     * `%?` opens the capture editor in place), then a second share, in a cold
+     * process, left with Don't Save. The editor holds the shared text as unsaved
+     * changes, so Back would save it and the close button asks first: the journey
+     * kills the process instead, which writes nothing.
+     */
+    private fun MacrobenchmarkScope.shareJourney() {
+        pressHome()
+        // See ShareSheetStartupBenchmark: startActivityAndWait can't confirm this launch.
+        device.executeShellCommand(BenchmarkVault.SHARE_AM_START)
+        device.awaitSelector(By.res(SHARE_EDITOR_TEMPLATE), "Editor share template").click()
+        device.awaitObject(CAPTURE_BODY_FIELD, "Capture editor")
+        device.waitForIdle()
+        killProcess()
+
+        device.executeShellCommand(BenchmarkVault.SHARE_AM_START)
+        device.awaitSelector(By.res(SHARE_DONT_SAVE), "Don't Save").click()
+        leaveShare()
+    }
+
+    /** Back until no window of the app shows (the keyboard and the editor each take one). */
+    private fun MacrobenchmarkScope.leaveShare() {
+        repeat(MAX_BACKS_OUT_OF_SHARE) {
+            if (device.wait(Until.gone(By.pkg(BenchmarkVault.TARGET_PACKAGE)), SHARE_GONE_MS)) return
+            device.pressBack()
+        }
+        check(device.wait(Until.gone(By.pkg(BenchmarkVault.TARGET_PACKAGE)), DRAWER_NAV_MS)) { "Share sheet didn't close" }
     }
 
     /** projects.org: bulk-select a heading, move it up and back, whole-file view, Read mode. */
@@ -240,6 +312,15 @@ class BaselineProfileGenerator {
         const val DRAWER_NAV_MS = 5_000L
         const val MAX_SETTLE_POLLS = 20
         const val SETTLE_POLL_MS = 100L
+
+        const val SWIPE_STEPS = 20
+        const val MAX_BACKS_OUT_OF_SHARE = 4
+        const val SHARE_GONE_MS = 1_500L
+        const val PLANNING_APPLY = "Apply dates"
+        const val PLANNING_MONTH_NEXT = "›"
+        const val SHARE_EDITOR_TEMPLATE = "share_template_maestro-share-editor"
+        const val SHARE_DONT_SAVE = "share_dont_save"
+        const val CAPTURE_BODY_FIELD = "capture_body_field"
 
         const val CLOCK_VAULT_SIZE = 60
         const val CLOCKED_HEADING = "Clocked heading"

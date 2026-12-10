@@ -135,7 +135,10 @@ object DebugTestVault {
      */
     private const val SEED_MARKER = ".grove-seed"
 
-    /** Called from `MainActivity.onCreate` before content is set. */
+    /**
+     * Called from `MainActivity.onCreate` and `ShareReceiverActivity.onCreate` before
+     * content is set (a cold share has no other way to learn the in-memory vault).
+     */
     fun applyFromLaunchIntent(context: Context, intent: Intent?) {
         if (!BuildConfig.TEST_HOOKS || intent == null) return
         if (!intent.getBooleanExtra(EXTRA_DIRECT_VAULT, false)) return

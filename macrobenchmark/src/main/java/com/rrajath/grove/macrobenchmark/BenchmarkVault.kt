@@ -38,6 +38,7 @@ object BenchmarkVault {
     const val EXTRA_SEED = "grove_test_seed"
     const val EXTRA_VAULT_SIZE = "grove_test_vault_size"
     const val EXTRA_CLOCK = "grove_test_clock"
+    const val EXTRA_SEED_SHARE_TEMPLATES = "grove_test_seed_share_templates"
     const val EXTRA_CALENDAR_HEADINGS = "grove_test_calendar_headings"
 
     /** testTag → resource-id (MainActivity sets testTagsAsResourceId = true). */
@@ -68,16 +69,30 @@ object BenchmarkVault {
     private const val BACK_SETTLE_MS = 5_000L
     private const val MAX_BACK_RETRIES = 3
 
+    /** The share sheet's activity, which a share from another app starts. */
+    const val SHARE_ACTIVITY = "com.rrajath.grove.capture.ShareReceiverActivity"
+
+    /**
+     * A link shared from another app, as an `am start` command: launches that wait on
+     * the activity's window can't confirm this transparent activity. UiAutomation runs
+     * it without a shell, so no argument may contain a space: the text is the link alone.
+     * The direct-vault extra lets a cold share process find the seeded vault.
+     */
+    const val SHARE_AM_START = "am start -a android.intent.action.SEND -t text/plain " +
+        "--es android.intent.extra.TEXT https://developer.android.com/topic/performance/baselineprofiles/overview " +
+        "--ez $EXTRA_DIRECT_VAULT true -n $TARGET_PACKAGE/$SHARE_ACTIVITY"
+
     /**
      * Adds the extras that make MainActivity seed and open a directory vault.
      * Pass [vaultSize] > 0 for the large synthetic vault (scroll benchmarks);
      * 0 uses the small canonical fixture set (startup benchmark). [clock] adds
      * clock data and one running clock to the large vault.
      */
-    fun Intent.withSeededVault(vaultSize: Int = 0, clock: Boolean = false): Intent = apply {
+    fun Intent.withSeededVault(vaultSize: Int = 0, clock: Boolean = false, shareTemplates: Boolean = false): Intent = apply {
         putExtra(EXTRA_DIRECT_VAULT, true)
         if (vaultSize > 0) putExtra(EXTRA_VAULT_SIZE, vaultSize) else putExtra(EXTRA_SEED, true)
         if (clock) putExtra(EXTRA_CLOCK, true)
+        if (shareTemplates) putExtra(EXTRA_SEED_SHARE_TEMPLATES, true)
     }
 
     /** Block until the Notebooks list is on screen; fail loudly if it never is. */

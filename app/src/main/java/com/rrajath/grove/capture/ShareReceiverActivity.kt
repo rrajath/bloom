@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.debug.DebugTestVault
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -77,6 +78,9 @@ class ShareReceiverActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Test-hook builds only: a cold share from a benchmark names the direct-directory vault
+        // the way MainActivity's launch does, since that vault lives only in memory.
+        DebugTestVault.applyFromLaunchIntent(this, intent)
         if (savedInstanceState == null) {
             val payload = SharedPayload.fromSendIntent(intent)
             if (payload == null) {
