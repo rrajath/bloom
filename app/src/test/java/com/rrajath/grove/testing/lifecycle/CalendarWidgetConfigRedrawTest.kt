@@ -12,6 +12,7 @@ import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.widget.CalendarMonthWidgetReceiver
 import com.rrajath.grove.widget.CalendarWeekAgendaWidgetReceiver
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,16 @@ class CalendarWidgetConfigRedrawTest(private val change: String) {
             app,
             androidx.work.Configuration.Builder().setExecutor { }.build(),
         )
+    }
+
+    /**
+     * Cancels the queued sessions while WorkManager's database is still open. A worker
+     * left pending is finalized by the GC later, and its future then writes to a closed
+     * database, failing whichever test is running at that moment.
+     */
+    @After
+    fun tearDown() {
+        WorkManager.getInstance(app).cancelAllWork().result.get()
     }
 
     private fun place(id: Int, receiver: Class<*>) =

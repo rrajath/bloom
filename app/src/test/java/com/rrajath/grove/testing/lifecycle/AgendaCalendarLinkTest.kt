@@ -30,6 +30,9 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -93,6 +96,16 @@ class AgendaCalendarLinkTest {
             clock = { today },
         )
     }
+
+    /**
+     * The stored calendar view once it is [expected], or whatever it is after 5 s. DataStore
+     * finishes the write on its own IO thread, so advanceUntilIdle can return before it lands.
+     */
+    private suspend fun SettingsRepository.awaitCalendarView(expected: AgendaCalendarView): AgendaCalendarView =
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(5_000) { settings.first { it.agendaCalendarView == expected } }?.agendaCalendarView
+                ?: current().agendaCalendarView
+        }
 
     /** The Agenda entry's handle for a widget's calendar link: its query arguments, as strings. */
     private fun linkHandle(view: AgendaCalendarView, date: LocalDate, sheet: Boolean): SavedStateHandle {
@@ -162,8 +175,7 @@ class AgendaCalendarLinkTest {
         assertEquals(AgendaCalendarView.MONTH, gatedSettings.current().agendaCalendarView)
         assertEquals(AgendaCalendarView.TWO_WEEKS, calendar.view)
         writes.complete(Unit)
-        advanceUntilIdle()
-        assertEquals(AgendaCalendarView.TWO_WEEKS, gatedSettings.current().agendaCalendarView)
+        assertEquals(AgendaCalendarView.TWO_WEEKS, gatedSettings.awaitCalendarView(AgendaCalendarView.TWO_WEEKS))
     }
 
     @Test
@@ -184,9 +196,8 @@ class AgendaCalendarLinkTest {
         settingsRepository.setAgendaCalendarView(AgendaCalendarView.MONTH)
 
         agenda(linkHandle(AgendaCalendarView.WEEK, dec10, sheet = false))
-        advanceUntilIdle()
 
-        assertEquals(AgendaCalendarView.WEEK, settingsRepository.current().agendaCalendarView)
+        assertEquals(AgendaCalendarView.WEEK, settingsRepository.awaitCalendarView(AgendaCalendarView.WEEK))
     }
 
     @Test
