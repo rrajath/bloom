@@ -215,6 +215,9 @@ internal fun CalendarWeekGrid(
     val days = range.days
     val todayIndex = days.indexOf(today)
     val clock = rememberMinuteClock(now)
+    // One measurer and one set of probe layouts per page, shared by the tray and every time block.
+    val measurer = rememberTextMeasurer()
+    val lines = remember(measurer, density) { CellLineHeights(measurer, density) }
     BoxWithConstraints(modifier.fillMaxSize().background(c.bg).testTag("calendar_week")) {
         val columnWidth = (maxWidth - CalendarWeekMetrics.GUTTER) / columns
         val scrollsSideways = columns < days.size
@@ -234,7 +237,7 @@ internal fun CalendarWeekGrid(
                     .drawBehind { bottomBorder(c.line2) },
             ) {
                 WeekHeader(days, today, columnWidth, sideways, onOpenDay)
-                AllDayTray(days, entries, columnWidth, is24Hour, sideways, onOpenDay, onOpenNote)
+                AllDayTray(days, entries, lines, columnWidth, is24Hour, sideways, onOpenDay, onOpenNote)
             }
             Row(Modifier.weight(1f).fillMaxWidth().verticalScroll(vertical).testTag("calendar_week_scroll")) {
                 HourGutter(is24Hour)
@@ -246,6 +249,7 @@ internal fun CalendarWeekGrid(
                                 entries = entries[day].orEmpty(),
                                 isToday = day == today,
                                 width = columnWidth,
+                                titleLine = lines.titleLine,
                                 is24Hour = is24Hour,
                                 onOpenDay = onOpenDay,
                                 onOpenNote = onOpenNote,
@@ -369,6 +373,7 @@ private fun DayHeader(day: LocalDate, isToday: Boolean, width: Dp, onOpenDay: (L
 private fun AllDayTray(
     days: List<LocalDate>,
     entries: Map<LocalDate, List<CalendarEntry>>,
+    lines: CellLineHeights,
     columnWidth: Dp,
     is24Hour: Boolean,
     sideways: Modifier,
@@ -377,8 +382,6 @@ private fun AllDayTray(
 ) {
     val c = MaterialTheme.grove
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val lines = remember(measurer, density) { CellLineHeights(measurer, density) }
     val untimed = remember(days, entries) { days.associateWith { day -> entries[day].orEmpty().filter { !it.isTimed } } }
     // Every column takes the tallest column's height, computed rather than
     // measured intrinsically, so each column's whole area stays tappable.
@@ -524,6 +527,8 @@ private fun DayColumn(
     entries: List<CalendarEntry>,
     isToday: Boolean,
     width: Dp,
+    /** One title line's height in px, from the grid's shared [CellLineHeights]. */
+    titleLine: Float,
     is24Hour: Boolean,
     onOpenDay: (LocalDate) -> Unit,
     onOpenNote: (NoteRef) -> Unit,
@@ -566,7 +571,7 @@ private fun DayColumn(
                 .size(width = laneWidth - CalendarWeekMetrics.BLOCK_INSET * 2, height = height)
                 .semantics { traversalIndex = index.toFloat() }
             when (item) {
-                is WeekItem.Block -> TimeBlock(item, height, is24Hour, placement) {
+                is WeekItem.Block -> TimeBlock(item, height, titleLine, is24Hour, placement) {
                     onOpenNote(NoteRef(item.entry.fileName, item.entry.lineIndex))
                 }
                 is WeekItem.Overflow -> OverflowBlock(item.count, placement) { onOpenDay(day) }
@@ -581,13 +586,18 @@ private fun DayColumn(
  * the start-edge rail, 3dp for deadlines.
  */
 @Composable
-private fun TimeBlock(item: WeekItem.Block, height: Dp, is24Hour: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun TimeBlock(
+    item: WeekItem.Block,
+    height: Dp,
+    titleLine: Float,
+    is24Hour: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.grove
     val entry = item.entry
     val colors = pillColors(entry, c)
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer()
-    val lines = remember(measurer, density) { CellLineHeights(measurer, density) }
     val title = entry.plainTitle
     val titleRtl = entry.titleRtl
     val time = remember(entry, is24Hour) { pillTime(entry, is24Hour) }
@@ -596,7 +606,7 @@ private fun TimeBlock(item: WeekItem.Block, height: Dp, is24Hour: Boolean, modif
     val shape = RoundedCornerShape(CalendarWeekMetrics.BLOCK_CORNER)
     // As many title lines (up to 2) as the block holds, so none is cut mid-line.
     val maxLines = with(density) {
-        ((height - CalendarWeekMetrics.BLOCK_PADDING_VERTICAL * 2).toPx() / lines.titleLine).toInt()
+        ((height - CalendarWeekMetrics.BLOCK_PADDING_VERTICAL * 2).toPx() / titleLine).toInt()
     }.coerceIn(1, CalendarWeekMetrics.BLOCK_MAX_LINES)
     val align = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
     Box(
