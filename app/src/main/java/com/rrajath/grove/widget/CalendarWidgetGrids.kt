@@ -315,19 +315,19 @@ private fun DotCell(ui: CalendarWidgetUi, day: LocalDate, entries: List<Calendar
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .shape(R.drawable.widget_fill_r8, colors.accentSoft.dim(alpha), colors.surface)
-                    .then(tap)
-                    .padding(top = M.CELL_PADDING_TOP.dp),
-                contentAlignment = Alignment.TopCenter,
+                    .then(tap),
+                contentAlignment = Alignment.Center,
             ) {
                 DateNumber(ui, day, entries, M.DOT_NUMBER, M.DOT_NUMBER_SP, line, alpha)
             }
         }
-        isToday -> Box(modifier = cell.then(tap).padding(top = M.CELL_PADDING_TOP.dp), contentAlignment = Alignment.TopCenter) {
+        isToday -> Box(modifier = cell.then(tap), contentAlignment = Alignment.Center) {
             DateNumber(ui, day, entries, M.DOT_NUMBER, M.DOT_NUMBER_SP, line, alpha)
         }
         else -> Text(
             day.dayOfMonth.toString(),
-            modifier = cell.then(tap).padding(top = (M.CELL_PADDING_TOP + centerPad(M.DOT_NUMBER, line)).dp),
+            // A Text can't center itself down its height, so its top padding does (the cell is COMPACT_ROW tall).
+            modifier = cell.then(tap).padding(top = centerPad(M.COMPACT_ROW, line).dp),
             maxLines = 1,
             style = ui.dateText(dateStyle(colors, entries, isToday = false, alpha), M.DOT_NUMBER_SP, align = TextAlign.Center),
         )
