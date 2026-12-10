@@ -34,6 +34,7 @@ import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.pillColors
 import com.rrajath.grove.ui.agenda.pillTime
 import java.time.LocalDate
+import java.util.IdentityHashMap
 import kotlin.math.floor
 import com.rrajath.grove.widget.CalendarWidgetMetrics as M
 
@@ -66,7 +67,9 @@ internal fun BarsGrid(ui: CalendarWidgetUi, entries: Map<LocalDate, List<Calenda
     val weeks = ui.page.weeks
     val rowHeight = M.barsRowHeight(size.height.value, weeks.size, measure.lines)
     val twoWeek = ui.layout == CalendarWidgetLayout.TWO_WEEK_GRID
-    val fit = BarsFit(ui, measure, M.barsBodyHeight(rowHeight), size.width.value, twoWeek)
+    val body = M.barsBodyHeight(rowHeight)
+    val width = size.width.value
+    val fit = remember(measure, body, width, twoWeek, ui.is24Hour, entries) { BarsFit(ui, measure, body, width, twoWeek) }
     if (twoWeek) {
         Column(modifier = modifier.fillMaxWidth()) {
             weeks.forEachIndexed { r, week ->
@@ -87,7 +90,8 @@ internal fun BarsGrid(ui: CalendarWidgetUi, entries: Map<LocalDate, List<Calenda
 /**
  * How a bars cell's pills are measured and fitted: Month grid pills are railed
  * with a one-line title, 2-week grid pills are one text (time, then title) on up
- * to two lines, at most [M.TWO_WEEK_MAX_PILLS] a cell.
+ * to two lines, at most [M.TWO_WEEK_MAX_PILLS] a cell. Built once per size,
+ * scale and entries ([BarsGrid] remembers it), not on every recomposition.
  */
 private class BarsFit(ui: CalendarWidgetUi, measure: CalendarWidgetTextMeasure, val body: Float, width: Float, val twoWeek: Boolean) {
     val dateLine = measure.dateLine(M.BARS_NUMBER_SP)
@@ -97,8 +101,14 @@ private class BarsFit(ui: CalendarWidgetUi, measure: CalendarWidgetTextMeasure, 
 
     fun text(e: CalendarEntry): String = if (twoWeek) twoWeekPillText(e, is24Hour) else e.plainTitle
 
+    // Each pill is measured once a draw: [shown] and [height] both ask for its lines.
+    // Remembered with the page's entries, so the cache never outlives them.
+    private val measured = IdentityHashMap<CalendarEntry, Int>()
+
     private val titleLines = { e: CalendarEntry ->
-        measure.titleLines(text(e), M.pillTextWidth(width, e.kind, railed = !twoWeek), if (twoWeek) 2 else 1)
+        measured.getOrPut(e) {
+            measure.titleLines(text(e), M.pillTextWidth(width, e.kind, railed = !twoWeek), if (twoWeek) 2 else 1)
+        }
     }
 
     fun height(e: CalendarEntry): Float = M.pillHeight(titleLines(e), lines)

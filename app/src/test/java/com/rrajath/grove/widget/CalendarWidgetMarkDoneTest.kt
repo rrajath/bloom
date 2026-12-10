@@ -1,5 +1,7 @@
 package com.rrajath.grove.widget
 
+import androidx.glance.action.ActionParameters
+import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
 import androidx.glance.appwidget.AppWidgetId
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.search.NoteMeta
@@ -55,19 +57,22 @@ class CalendarWidgetMarkDoneTest {
     fun tearDown() = TestVaultHook.reset()
 
     /** The W2 list row for the dentist heading, as the widget built it when it last drew. */
-    private fun dentistParams() = calendarWidgetListItems(
-        notes = listOf(
+    private fun dentistParams(): ActionParameters {
+        val notes = listOf(
             NoteMeta(
                 "work.org", 3, "Dentist appointment", "TODO", false, null, emptyList(), emptyList(),
                 "<2026-12-03 Thu 13:30-14:30>", null, null, null, null, 0L, "Dentist appointment",
             ),
-        ),
-        day = day,
-        today = today,
-        settings = GroveSettings(),
-        is24Hour = true,
-        dayEntries = emptyList(),
-    ).single().row.let(::markDoneParameters)
+        )
+        return calendarWidgetListItems(
+            notes = notes,
+            day = day,
+            today = today,
+            settings = GroveSettings(),
+            is24Hour = true,
+            dayEntries = CalendarProjection.entries(notes, listOf(day), today, showDone = false)[day].orEmpty(),
+        ).single().row.let(::markDoneParameters)
+    }
 
     private fun tap(params: androidx.glance.action.ActionParameters) = runBlocking {
         MarkDoneAction().onAction(ApplicationProvider.getApplicationContext(), AppWidgetId(1), params)

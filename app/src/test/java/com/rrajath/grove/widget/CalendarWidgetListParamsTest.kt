@@ -1,5 +1,6 @@
 package com.rrajath.grove.widget
 
+import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.GroveSettings
 import org.junit.Assert.assertEquals
@@ -37,6 +38,10 @@ class CalendarWidgetListParamsTest {
         note("Timed future", 20, scheduled = "<2025-06-13 Fri 14:00-15:00>"),
     )
 
+    /** The day's entries as the widget page placed them. */
+    private fun placed(day: LocalDate) =
+        CalendarProjection.entries(notes, listOf(day), today, settings.agendaCalendarShowDone)[day].orEmpty()
+
     @Test
     fun `every calendar list row carries the ledger row's mark-done parameters`() {
         val ledger = LedgerBuckets.build(notes, today, windowDays = 14, settings = settings)
@@ -44,7 +49,7 @@ class CalendarWidgetListParamsTest {
             .toMap()
         var compared = 0
         for (day in listOf(today, today.plusDays(2), today.plusDays(7))) {
-            val items = calendarWidgetListItems(notes, day, today, settings, is24Hour = true, dayEntries = emptyList())
+            val items = calendarWidgetListItems(notes, day, today, settings, is24Hour = true, dayEntries = placed(day))
             for (item in items) {
                 val ledgerRow = ledger[day to (item.row.fileName to item.row.lineIndex)] ?: continue
                 assertEquals(
@@ -61,7 +66,7 @@ class CalendarWidgetListParamsTest {
     @Test
     fun `a keyword-less repeat names its repeater so mark-done advances it`() {
         val nextWeek = today.plusDays(7)
-        val row = calendarWidgetListItems(notes, nextWeek, today, settings, true, emptyList())
+        val row = calendarWidgetListItems(notes, nextWeek, today, settings, true, placed(nextWeek))
             .single { it.row.title == "Weekly repeat" }.row
         val params = markDoneParameters(row).asMap().mapKeys { it.key.name }
         assertTrue(params.toString(), params.values.contains("SCHEDULED"))

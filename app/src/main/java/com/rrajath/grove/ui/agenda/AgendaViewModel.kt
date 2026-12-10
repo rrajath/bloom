@@ -1132,6 +1132,8 @@ class AgendaViewModel(
          * The Day Detail sheet's rows for [day]: the calendar's own placement
          * ([CalendarProjection]) grouped to one row per heading, in the order
          * of each heading's first entry, built with [RowPlacement.CalendarDay].
+         * A caller that has already placed [day] (the calendar widget's page) passes
+         * that day's [entries] so the day isn't projected a second time.
          */
         internal fun calendarDayRows(
             notes: List<NoteMeta>,
@@ -1139,8 +1141,9 @@ class AgendaViewModel(
             today: LocalDate,
             p: GroveSettings,
             is24Hour: Boolean,
+            entries: List<CalendarEntry> =
+                CalendarProjection.entries(notes, listOf(day), today, p.agendaCalendarShowDone)[day].orEmpty(),
         ): List<AgendaRow> {
-            val entries = CalendarProjection.entries(notes, listOf(day), today, p.agendaCalendarShowDone)[day].orEmpty()
             if (entries.isEmpty()) return emptyList()
             val byHeading = LinkedHashMap<NoteKey, MutableList<CalendarEntry>>()
             for (e in entries) byHeading.getOrPut(NoteKey(e.fileName, e.lineIndex)) { ArrayList() } += e

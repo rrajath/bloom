@@ -1,7 +1,9 @@
 package com.rrajath.grove.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
 import android.util.Log
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -22,8 +24,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.rrajath.grove.ui.components.systemFirstDayOfWeek
+import kotlinx.coroutines.CancellationException
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
@@ -70,8 +75,19 @@ object CalendarWidgetParams {
  */
 internal object CalendarWidgetStore {
 
+    /**
+     * The system clock in the device's zone at each read. `Clock.systemDefaultZone()`
+     * keeps the zone it was made in, so after a timezone change a running process
+     * went on drawing today in the old zone.
+     */
+    val systemClock: Clock = object : Clock() {
+        override fun getZone(): ZoneId = ZoneId.systemDefault()
+        override fun withZone(zone: ZoneId): Clock = system(zone)
+        override fun instant(): Instant = Instant.now()
+    }
+
     @Volatile
-    var clock: Clock = Clock.systemDefaultZone()
+    var clock: Clock = systemClock
 
     /**
      * Applies [change] to the widget's page as it is drawn now (so a tap on a
@@ -160,13 +176,34 @@ object CalendarWidgetSnapBack {
         WorkManager.getInstance(context).cancelUniqueWork(workName(appWidgetId))
     }
 
+    /** The WorkManager [scheduleMidnight] last queued on in this process. */
+    @Volatile
+    private var midnightQueuedOn: WorkManager? = null
+
     /**
      * Makes sure a redraw of every calendar widget is waiting for the next local
-     * midnight. Called on every draw; [ExistingWorkPolicy.KEEP] leaves a pending
-     * one alone, so draws don't keep pushing it back.
+     * midnight. Called on every draw, but queues once per process: the job queues
+     * its successor when it runs, and [redrawNow] replaces it after a clock change.
+     * [ExistingWorkPolicy.KEEP] leaves a job queued by an earlier process alone, so
+     * draws don't keep pushing it back.
      */
     fun scheduleMidnight(context: Context, now: ZonedDateTime = ZonedDateTime.now(CalendarWidgetStore.clock)) {
-        WorkManager.getInstance(context).enqueueUniqueWork(MIDNIGHT_WORK, ExistingWorkPolicy.KEEP, midnightRequest(now))
+        val workManager = WorkManager.getInstance(context)
+        if (midnightQueuedOn === workManager) return
+        workManager.enqueueUniqueWork(MIDNIGHT_WORK, ExistingWorkPolicy.KEEP, midnightRequest(now))
+        midnightQueuedOn = workManager
+    }
+
+    /**
+     * Runs the midnight job now in place of the waiting one: it redraws every
+     * calendar widget and queues the next midnight from the current clock.
+     */
+    fun redrawNow(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            MIDNIGHT_WORK,
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<CalendarWidgetSnapBackWorker>().build(),
+        )
     }
 
     /**
@@ -195,7 +232,14 @@ class CalendarWidgetSnapBackWorker(context: Context, params: WorkerParameters) :
         val context = applicationContext
         val appWidgetId = inputData.getInt(CalendarWidgetSnapBack.KEY_APP_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
-            Widgets.refreshCalendars(context)
+            // A failed redraw must still queue the next midnight: draws queue it only
+            // once per process ([CalendarWidgetSnapBack.scheduleMidnight]).
+            try {
+                Widgets.refreshCalendars(context)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e(TAG, "midnight redraw failed", e)
+            }
             CalendarWidgetSnapBack.scheduleNextMidnight(context, ZonedDateTime.now(CalendarWidgetStore.clock))
             return Result.success()
         }
@@ -205,5 +249,20 @@ class CalendarWidgetSnapBackWorker(context: Context, params: WorkerParameters) :
         CalendarWidgetStore.clear(context, glanceId)
         Widgets.updateCalendar(context, glanceId)
         return Result.success()
+    }
+}
+
+/**
+ * A manual clock or timezone change moves local midnight, but the midnight job
+ * waits a delay counted from when it was queued. Redraws every calendar widget on
+ * the new date and queues the next midnight from the new clock. Both broadcasts are
+ * exempt from the implicit-broadcast limits, so this manifest receiver gets them
+ * while the app isn't running.
+ */
+class CalendarWidgetTimeChangeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_TIME_CHANGED && intent.action != Intent.ACTION_TIMEZONE_CHANGED) return
+        if (!Widgets.hasCalendarWidgets(context)) return
+        CalendarWidgetSnapBack.redrawNow(context)
     }
 }

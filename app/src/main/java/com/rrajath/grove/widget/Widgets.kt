@@ -63,6 +63,12 @@ object Widgets {
      * Redraws every placed calendar widget, each with its own receiver's layout;
      * with [skipLive], only those without a running session ([WidgetSessions]).
      */
+    /** Whether any calendar widget is placed. */
+    fun hasCalendarWidgets(context: Context): Boolean {
+        val appWidgets = AppWidgetManager.getInstance(context) ?: return false
+        return calendarReceivers().any { appWidgets.getAppWidgetIds(ComponentName(context, it.javaClass)).isNotEmpty() }
+    }
+
     suspend fun refreshCalendars(context: Context, skipLive: Boolean = false) {
         val appWidgets = AppWidgetManager.getInstance(context) ?: return
         val glance = GlanceAppWidgetManager(context)

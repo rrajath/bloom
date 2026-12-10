@@ -56,7 +56,8 @@ internal data class CalendarWidgetListItem(val row: AgendaRow, val entry: Calend
 
 /**
  * The selected day's rows, in the Day Detail sheet's order and grouping
- * ([AgendaViewModel.calendarDayRows]), each paired with its first entry in [dayEntries].
+ * ([AgendaViewModel.calendarDayRows], built from [dayEntries] rather than a second
+ * projection of the day), each paired with its first entry in [dayEntries].
  */
 internal fun calendarWidgetListItems(
     notes: List<NoteMeta>,
@@ -68,7 +69,7 @@ internal fun calendarWidgetListItems(
 ): List<CalendarWidgetListItem> {
     val first = HashMap<Pair<String, Int>, CalendarEntry>()
     for (e in dayEntries) first.putIfAbsent(e.fileName to e.lineIndex, e)
-    return AgendaViewModel.calendarDayRows(notes, day, today, settings, is24Hour)
+    return AgendaViewModel.calendarDayRows(notes, day, today, settings, is24Hour, dayEntries)
         .map { CalendarWidgetListItem(it, first[it.fileName to it.lineIndex]) }
 }
 

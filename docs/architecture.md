@@ -336,15 +336,25 @@ Agenda ledger, or the reverse).
   `CalendarWidgetSnapBack.schedule`, a one-time `CalendarWidgetSnapBackWorker`
   delayed 5 minutes under the unique name `calendar-widget-snap-back-<id>` with
   `REPLACE`, so a later tap restarts the wait. The worker clears that widget's
-  state and redraws it. Every draw also enqueues `calendar-widgets-midnight`
-  (`KEEP`) for the next local midnight; that run redraws every calendar widget
-  and queues the next one with `APPEND_OR_REPLACE` (`KEEP` would drop it behind
-  the running job, `REPLACE` would cancel the running job). The existing
+  state and redraws it. The first draw in a process also enqueues
+  `calendar-widgets-midnight` (`KEEP`) for the next local midnight; that run
+  redraws every calendar widget and queues the next one with
+  `APPEND_OR_REPLACE` (`KEEP` would drop it behind the running job, `REPLACE`
+  would cancel the running job), and still queues it when the redraw fails.
+  The delay is fixed when queued, so `CalendarWidgetTimeChangeReceiver`
+  (manifest, `TIME_SET` and `TIMEZONE_CHANGED`, both exempt from the
+  implicit-broadcast limits) replaces it with a run now when a calendar widget
+  is placed. `CalendarWidgetStore.systemClock` reads the device zone on every
+  call (`Clock.systemDefaultZone()` keeps the zone it was made in). The
+  30-minute `updatePeriodMillis` stays: it is what picks up a light/dark switch
+  made while the process is dead. The existing
   `ActionCallback` and `ListenableWorker` keep rules in `proguard-rules.pro`
   cover the new constructors.
 
   **Day list and check-off.** The Month and day agenda and Week strip lists
-  render `AgendaViewModel.calendarDayRows`, the Day Detail sheet's own rows, in
+  render `AgendaViewModel.calendarDayRows`, the Day Detail sheet's own rows
+  (built from the day's entries the page already placed, not a second
+  projection), in
   a Glance `LazyColumn` keyed by `rowItemId`, capped at
   `WidgetPaging.MAX_TOTAL_ROWS` with "view all" into the day's sheet past that.
   A row's checkbox runs the ledger's `MarkDoneAction` with the same parameters

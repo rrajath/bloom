@@ -68,7 +68,7 @@ class CalendarWidgetActionsTest {
 
     @After
     fun tearDown() {
-        CalendarWidgetStore.clock = Clock.systemDefaultZone()
+        CalendarWidgetStore.clock = CalendarWidgetStore.systemClock
     }
 
     private fun now(time: String, day: LocalDate = today) = ZonedDateTime.of(day, LocalTime.parse(time), zone)

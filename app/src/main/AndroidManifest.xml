@@ -618,6 +618,15 @@
                 <action android:name="com.rrajath.grove.action.CLOCK_REPOST" />
             </intent-filter>
         </receiver>
+        <!-- Calendar widgets: redraw on the new date and re-queue the midnight redraw. -->
+        <receiver
+            android:name=".widget.CalendarWidgetTimeChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".clock.ClockBootReceiver"
             android:exported="true"
