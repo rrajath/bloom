@@ -2,6 +2,8 @@ package com.rrajath.grove.ui.agenda
 
 import android.os.Trace
 import androidx.compose.runtime.Immutable
+import com.rrajath.grove.data.PlannedNoteRow
+import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.search.NoteMeta
 import com.rrajath.grove.settings.AgendaCalendarView
@@ -16,8 +18,18 @@ import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 
 /** What the Calendar tab draws: the visible range, today, and each day's entries. */
 @Immutable
@@ -73,6 +85,31 @@ internal data class CalendarPrefs(
 
 /** One emission of the planned-notes index, numbered so a cache can key on it without comparing lists. */
 internal class NotesSnapshot(val version: Long, val notes: List<NoteMeta>)
+
+/**
+ * The planned-notes index as numbered [NotesSnapshot]s, shared by the list
+ * Agenda and the calendar. Each snapshot maps every row on [context].
+ *
+ * Room re-emits on every write to `notes`, so a sync is hundreds of
+ * emissions. An emission equal to the last one is dropped before mapping (a
+ * reindex that touched no planned heading), and a subscriber that falls
+ * behind gets only the newest snapshot: without [conflate], `shareIn` after
+ * [flowOn] inherits the channel's 64-slot buffer, and a 2k-file sync with the
+ * Calendar tab open queued 40 full snapshots and ran out of memory.
+ */
+internal fun plannedSnapshots(
+    rows: Flow<List<PlannedNoteRow>>,
+    context: CoroutineContext,
+    scope: CoroutineScope,
+): SharedFlow<NotesSnapshot> {
+    var version = 0L
+    return rows
+        .distinctUntilChanged()
+        .map { list -> NotesSnapshot(++version, list.map { it.toNoteMeta() }) }
+        .flowOn(context)
+        .conflate()
+        .shareIn(scope, SharingStarted.Eagerly, replay = 1)
+}
 
 /**
  * Builds [CalendarUiState]s and keeps the last [capacity] projected ranges, so

@@ -26,7 +26,6 @@ import com.rrajath.grove.traceEmissions
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarKind
 import com.rrajath.grove.ui.agenda.calendar.CalendarProjection
-import com.rrajath.grove.data.toNoteMeta
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
@@ -74,7 +73,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -255,6 +253,27 @@ private data class AgendaPrefs(
 }
 
 /**
+ * The settings the Day Detail sheet's rows read ([AgendaViewModel.calendarDayRows]
+ * and the row builder it calls), so an unrelated preference write does not
+ * rebuild the open sheet. Used only as a `distinctUntilChangedBy` key.
+ */
+private data class DaySheetPrefs(
+    val showDone: Boolean,
+    val showTags: Boolean,
+    val showFile: Boolean,
+    val showTimestamps: Boolean,
+    val uiDateLocale: com.rrajath.grove.settings.DateLocalePreference,
+) {
+    constructor(s: GroveSettings) : this(
+        s.agendaCalendarShowDone,
+        s.agendaShowTags,
+        s.agendaShowFile,
+        s.agendaShowTimestamps,
+        s.uiDateLocale,
+    )
+}
+
+/**
  * The "Agenda A · focus" screen from `design/Grove.dc.html`: today's work first,
  * an overdue card above it, and a levers panel that re-buckets the same list by
  * date, priority, tag, or file.
@@ -301,14 +320,13 @@ class AgendaViewModel(
     /**
      * The planned-notes index, shared by the list Agenda and the calendar.
      * Each emission is numbered, so the calendar's cache keys on a counter
-     * instead of comparing thousands of notes.
+     * instead of comparing thousands of notes. See [plannedSnapshots].
      */
-    private var notesEmissions = 0L
-    private val notes = database.indexDao().plannedNotes()
-        .traceEmissions(PerfTrace.AGENDA_NOTES)
-        .map { rows -> NotesSnapshot(++notesEmissions, rows.map { it.toNoteMeta() }) }
-        .flowOn(dispatchers.default)
-        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+    private val notes = plannedSnapshots(
+        database.indexDao().plannedNotes().traceEmissions(PerfTrace.AGENDA_NOTES),
+        dispatchers.default,
+        viewModelScope,
+    )
 
     /** Today's date; moved by [onClockChanged] (midnight, time and timezone changes, resume). */
     private val today = MutableStateFlow(clock())
@@ -452,7 +470,7 @@ class AgendaViewModel(
     val daySheet: StateFlow<CalendarDaySheetState?> = combine(
         sheetDay,
         notes,
-        settingsRepository.settings,
+        settingsRepository.settings.distinctUntilChangedBy { DaySheetPrefs(it) },
         today,
     ) { day, snapshot, settings, today ->
         day?.let { CalendarDaySheetState(it, calendarDayRows(snapshot.notes, it, today, settings, is24Hour()).toImmutableList()) }

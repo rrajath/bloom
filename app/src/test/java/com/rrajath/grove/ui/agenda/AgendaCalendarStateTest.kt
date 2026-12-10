@@ -223,4 +223,22 @@ class AgendaCalendarStateTest {
         assertTrue(vm.calendarProjections > projections)
         assertEquals(listOf("Book the dentist"), after.titlesOn(10))
     }
+
+    @Test
+    fun `a reindex that changes no planned heading keeps the cached ranges`() = runTest {
+        TestVaultSeeder.index(db, store)
+        val vm = agenda()
+        val seen = collect(vm)
+        advanceUntilIdle()
+        val before = seen.last()
+        val projections = vm.calendarProjections
+
+        // A new note with no dates: the notes table changes, the planned set doesn't.
+        store.write("ideas.org", "#+TITLE: Ideas\n\n* A thought with no date\nJust text.\n")
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+
+        assertEquals("an unrelated reindex re-projected the calendar", projections, vm.calendarProjections)
+        assertSame(before.entries, seen.last().entries)
+    }
 }
