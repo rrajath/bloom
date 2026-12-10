@@ -11,6 +11,7 @@ import com.rrajath.grove.org.clockSummary
 import com.rrajath.grove.sync.KnownNotebook
 import com.rrajath.grove.sync.NoteIndex
 import com.rrajath.grove.sync.NotebookStub
+import com.rrajath.grove.sync.PreparedNotebook
 
 /** [NoteIndex] over Room: parses notebook text into row entities. */
 class RoomNoteIndex(
@@ -67,7 +68,47 @@ class RoomNoteIndex(
         lastModified: Long,
         conflictFileName: String?,
         parsed: OrgDocument?,
-    ) {
+    ) = commit(listOf(parse(fileName, revision, text, lastModified, conflictFileName, parsed)))
+
+    override suspend fun prepareNotebook(
+        fileName: String,
+        revision: String,
+        text: String,
+        lastModified: Long,
+        conflictFileName: String?,
+    ): PreparedNotebook = parse(fileName, revision, text, lastModified, conflictFileName, parsed = null)
+
+    override suspend fun commitNotebooks(batch: List<PreparedNotebook>) =
+        commit(batch.map { it as Parsed })
+
+    /** One file's parse and the rows it becomes, not yet written. */
+    private class Parsed(
+        val doc: OrgDocument,
+        val notebook: NotebookEntity,
+        val notes: List<NoteEntity>,
+    ) : PreparedNotebook() {
+        override val fileName: String get() = notebook.fileName
+    }
+
+    /** Writes [batch] in one transaction, then notifies [onIndexed] per file, in order. */
+    private suspend fun commit(batch: List<Parsed>) {
+        if (batch.isEmpty()) return
+        if (batch.size == 1) {
+            dao.replaceNotebook(batch[0].notebook, batch[0].notes)
+        } else {
+            dao.replaceNotebooks(batch.map { it.notebook to it.notes })
+        }
+        batch.forEach { onIndexed(it.fileName, it.doc) }
+    }
+
+    private fun parse(
+        fileName: String,
+        revision: String,
+        text: String,
+        lastModified: Long,
+        conflictFileName: String?,
+        parsed: OrgDocument?,
+    ): Parsed {
         val kw = keywords()
         val doc = parsed?.takeIf { it.keywords == kw && it.text == text } ?: OrgParser.parse(text, kw)
         val inheritedTagsAll = doc.inheritedTagsAll()
@@ -107,8 +148,9 @@ class RoomNoteIndex(
                 clockedMinutes = clockSummary?.modeLineClosedMinutes(h, indexedAt) ?: 0,
             )
         } + introNote(doc, fileName, lastModified)
-        dao.replaceNotebook(
-            NotebookEntity(
+        return Parsed(
+            doc = doc,
+            notebook = NotebookEntity(
                 fileName = fileName,
                 revision = revision,
                 // Top-level headings only: subheadings are part of their note. A
@@ -122,9 +164,8 @@ class RoomNoteIndex(
                 dirProperty = doc.fileAttachDirProperty(),
                 propertyKeys = joinPropertyKeys(doc.filePropertyDrawer.map { it.first.trim(':') }),
             ),
-            notes,
+            notes = notes,
         )
-        onIndexed(fileName, doc)
     }
 
     /**

@@ -66,6 +66,7 @@ re-uploads the APKs to the existing release instead of failing.
 - An Agenda widget on a saved search with `ad.N` shows it as an agenda, grouped by day.
 
 ### Changed
+- Syncing many files refreshes the agenda, calendar and widgets in batches, using far less CPU.
 - Shares saved to your default become a titled page link, a highlight in a quote block, or a text note.
 
 ### Fixed

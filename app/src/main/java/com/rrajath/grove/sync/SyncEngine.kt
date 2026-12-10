@@ -9,9 +9,11 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
@@ -66,6 +68,20 @@ data class NotebookStub(
     val conflictFileName: String?,
 )
 
+/** A notebook a sync has read and parsed, waiting for [NoteIndex.commitNotebooks]. */
+abstract class PreparedNotebook {
+    abstract val fileName: String
+
+    /** The unparsed inputs, for an index that does all its work at commit. */
+    class Pending(
+        override val fileName: String,
+        val revision: String,
+        val text: String,
+        val lastModified: Long,
+        val conflictFileName: String?,
+    ) : PreparedNotebook()
+}
+
 /** Persistence boundary so the engine is unit-testable without Room. */
 interface NoteIndex {
     /** Last indexed state per notebook file name. */
@@ -85,6 +101,32 @@ interface NoteIndex {
         lastModified: Long,
         conflictFileName: String?,
     )
+
+    /**
+     * The first half of [indexNotebook] for a sync: everything up to the write (read the
+     * text, parse it, build rows), with no index access. [commitNotebooks] writes the
+     * result. The default defers all the work to [commitNotebooks].
+     */
+    suspend fun prepareNotebook(
+        fileName: String,
+        revision: String,
+        text: String,
+        lastModified: Long,
+        conflictFileName: String?,
+    ): PreparedNotebook = PreparedNotebook.Pending(fileName, revision, text, lastModified, conflictFileName)
+
+    /**
+     * Writes [batch] (from [prepareNotebook]) so listeners see the whole batch as one
+     * change, then runs each file's post-index side effects. A file is marked indexed only
+     * by this write, so a batch lost to process death is re-parsed by the next sync.
+     * The default indexes each file in turn.
+     */
+    suspend fun commitNotebooks(batch: List<PreparedNotebook>) {
+        batch.forEach {
+            val p = it as PreparedNotebook.Pending
+            indexNotebook(p.fileName, p.revision, p.text, p.lastModified, p.conflictFileName)
+        }
+    }
 
     /** Update only the conflict marker (file content unchanged). */
     suspend fun setConflict(fileName: String, conflictFileName: String?)
@@ -163,24 +205,40 @@ class SyncEngine(
             // the caller is already on (Dispatchers.Default in production via
             // SyncManager's appScope), which is also what keeps this safe under
             // a single-threaded TestDispatcher in tests.
+            //
+            // Parsed files are written in batches (INDEX_BATCH_SIZE files or
+            // INDEX_BATCH_WINDOW_MS, whichever comes first), one transaction each,
+            // so a 2k-file sync invalidates the notes table a few dozen times
+            // instead of once per file; every agenda, calendar and widget query
+            // re-runs per invalidation (PERFORMANCE_AUDIT_2026-12-09, "batch
+            // index writes"). Single-file saves go through reindexOne, unbatched.
             coroutineScope {
                 val semaphore = Semaphore(PARSE_CONCURRENCY)
                 val completed = AtomicInteger(0)
-                changed.map { entry ->
-                    async {
-                        semaphore.withPermit {
-                            index.indexNotebook(
-                                fileName = entry.name,
-                                revision = current.getValue(entry.name),
-                                text = store.read(entry.name),
-                                lastModified = entry.lastModified,
-                                conflictFileName = conflicts[entry.name],
-                            )
-                            _state.value = SyncState.Pulling(entry.name, completed.incrementAndGet(), changed.size)
-                            log("pulled ${entry.name}")
+                val parsed = Channel<PreparedNotebook>(INDEX_BATCH_SIZE)
+                val committer = launch { commitInBatches(parsed) { index.commitNotebooks(it) } }
+                try {
+                    changed.map { entry ->
+                        async {
+                            semaphore.withPermit {
+                                parsed.send(
+                                    index.prepareNotebook(
+                                        fileName = entry.name,
+                                        revision = current.getValue(entry.name),
+                                        text = store.read(entry.name),
+                                        lastModified = entry.lastModified,
+                                        conflictFileName = conflicts[entry.name],
+                                    ),
+                                )
+                                _state.value = SyncState.Pulling(entry.name, completed.incrementAndGet(), changed.size)
+                                log("pulled ${entry.name}")
+                            }
                         }
-                    }
-                }.awaitAll()
+                    }.awaitAll()
+                } finally {
+                    parsed.close()
+                }
+                committer.join()
             }
             removed.forEach {
                 index.removeNotebook(it)

@@ -624,6 +624,15 @@ abstract class IndexDao {
         }
     }
 
+    /**
+     * [replaceNotebook] for several files in one transaction, so observers of
+     * `notes` and `notebooks` are invalidated once for the whole batch.
+     */
+    @Transaction
+    open suspend fun replaceNotebooks(batch: List<Pair<NotebookEntity, List<NoteEntity>>>) {
+        for ((notebook, notes) in batch) replaceNotebook(notebook, notes)
+    }
+
     /** Drops a deleted or renamed notebook from every table. */
     @Transaction
     open suspend fun removeNotebook(fileName: String) {
