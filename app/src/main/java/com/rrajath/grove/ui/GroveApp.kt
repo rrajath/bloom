@@ -10,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.ui.layout.onSizeChanged
+import com.rrajath.grove.ui.nav.drawerOpenFraction
+import com.rrajath.grove.ui.nav.drawerPushBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -381,6 +384,9 @@ private fun GroveNavigation(
 
     val clockStarts by app.clockService.startSeconds.exact.collectAsStateWithLifecycle()
 
+    // Width of the drawer sheet, so the page behind can shrink in step with it.
+    var drawerWidthPx by remember { mutableStateOf(0) }
+
     CompositionLocalProvider(
         LocalNewBadges provides newBadges,
         com.rrajath.grove.ui.components.clock.LocalClockStarts provides clockStarts,
@@ -391,7 +397,9 @@ private fun GroveNavigation(
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = MaterialTheme.grove.surface,
-                modifier = Modifier.background(MaterialTheme.grove.surface),
+                modifier = Modifier
+                    .background(MaterialTheme.grove.surface)
+                    .onSizeChanged { drawerWidthPx = it.width },
             ) {
                 GroveDrawerContent(
                     currentRoute = currentRoute,
@@ -418,7 +426,11 @@ private fun GroveNavigation(
             }
         },
     ) {
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .drawerPushBack { drawerOpenFraction(drawerState.currentOffset, drawerWidthPx) },
+    ) {
         NavHost(
             navController = navController,
             startDestination = if (settings.onboardingDone || TestVaultHook.skipOnboarding) {
