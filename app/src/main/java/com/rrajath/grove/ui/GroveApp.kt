@@ -10,7 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onSizeChanged
+import com.rrajath.grove.ui.nav.DRAWER_SHEET_CORNER
 import com.rrajath.grove.ui.nav.drawerOpenFraction
 import com.rrajath.grove.ui.nav.drawerPushBack
 import androidx.compose.runtime.Composable
@@ -386,6 +388,11 @@ private fun GroveNavigation(
 
     // Width of the drawer sheet, so the page behind can shrink in step with it.
     var drawerWidthPx by remember { mutableStateOf(0) }
+    // Remembered so GroveApp recompositions don't hand the layer a new lambda; it reads
+    // both states itself, in the draw phase.
+    val drawerFraction = remember(drawerState) {
+        { drawerOpenFraction(drawerState.currentOffset, drawerWidthPx) }
+    }
 
     CompositionLocalProvider(
         LocalNewBadges provides newBadges,
@@ -397,9 +404,13 @@ private fun GroveNavigation(
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = MaterialTheme.grove.surface,
-                modifier = Modifier
-                    .background(MaterialTheme.grove.surface)
-                    .onSizeChanged { drawerWidthPx = it.width },
+                // Rounded on the end side only (direction-aware, so the left side in RTL).
+                // No Modifier.background here: an unclipped fill squares off these corners.
+                drawerShape = RoundedCornerShape(
+                    topEnd = DRAWER_SHEET_CORNER,
+                    bottomEnd = DRAWER_SHEET_CORNER,
+                ),
+                modifier = Modifier.onSizeChanged { drawerWidthPx = it.width },
             ) {
                 GroveDrawerContent(
                     currentRoute = currentRoute,
@@ -429,7 +440,7 @@ private fun GroveNavigation(
     Box(
         Modifier
             .fillMaxSize()
-            .drawerPushBack { drawerOpenFraction(drawerState.currentOffset, drawerWidthPx) },
+            .drawerPushBack(drawerFraction),
     ) {
         NavHost(
             navController = navController,
