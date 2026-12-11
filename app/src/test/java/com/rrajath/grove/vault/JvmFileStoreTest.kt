@@ -133,6 +133,15 @@ class JvmFileStoreTest {
     }
 
     @Test
+    fun `list keeps only whitelisted files, nested ones included`() = runTest {
+        listOf("todos.org", "other.org", "projects/todos.org", "projects/plan.org")
+            .forEach { tmp.root.resolve(it).apply { parentFile!!.mkdirs() }.writeText("x") }
+
+        val s = JvmFileStore(tmp.root, IgnorePatterns("*\n!todos.org"))
+        assertEquals(listOf("projects/todos.org", "todos.org"), s.list().map { it.name }.sorted())
+    }
+
+    @Test
     fun `list still applies isSkippedVaultDir alongside ignore patterns`() = runTest {
         tmp.newFile("keep.org")
         tmp.newFolder(".git")

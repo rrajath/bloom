@@ -609,7 +609,8 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 val imported = legacyText
                     ?.lineSequence()
                     ?.map { it.trim() }
-                    ?.filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("!") }
+                    // `!` lines are kept: IgnorePatterns supports negation (whitelists).
+                    ?.filter { it.isNotEmpty() && !it.startsWith("#") }
                     ?.toList()
                     ?: emptyList()
                 // Always write both flags explicitly (not just on the true
