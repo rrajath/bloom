@@ -1,0 +1,161 @@
+---
+title: 'Bloom 1.19.0: A Calendar tab, calendar widgets and a new share sheet'
+# Noon UTC: a bare date is UTC midnight and renders as the previous day when built west of UTC.
+date: 2026-12-11T12:00:00Z
+authors: rrajath
+tags:
+  - release
+excerpt: "Version 1.19.0 adds a Calendar tab to the Agenda, four calendar home-screen widgets, and a share sheet that lets you pick where a share goes before it's saved."
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import agendaCalendarLight from '../assets/light/agenda-calendar.png';
+import agendaCalendarDark from '../assets/dark/agenda-calendar.png';
+import agendaCalendarWeekLight from '../assets/light/agenda-calendar-week.png';
+import agendaCalendarWeekDark from '../assets/dark/agenda-calendar-week.png';
+import monthGridLight from '../assets/light/calendar-widget-month-grid.png';
+import monthGridDark from '../assets/dark/calendar-widget-month-grid.png';
+import monthAgendaLight from '../assets/light/calendar-widget-month-agenda.png';
+import monthAgendaDark from '../assets/dark/calendar-widget-month-agenda.png';
+import shareSheetLight from '../assets/light/share-sheet.png';
+import shareSheetDark from '../assets/dark/share-sheet.png';
+import shareSheetSavedLight from '../assets/light/share-sheet-saved.png';
+import shareSheetSavedDark from '../assets/dark/share-sheet-saved.png';
+
+1.19.0 is the calendar release. Your scheduled tasks, deadlines and events now have a calendar to live on, both inside the Agenda and on your home screen, so you can see the shape of a week or a month at a glance. Sharing to Bloom also changes: instead of saving silently, it opens a sheet where you choose where the share goes. Around those, a busy sync uses far less CPU, the sidebar opens with a new push-back motion, and a handful of fixes land for 12-hour clocks, right-to-left languages and narrow screens.
+
+## Agenda
+
+### The Calendar tab
+
+<ThemeShot
+  light={agendaCalendarLight}
+  dark={agendaCalendarDark}
+  alt="Agenda Calendar tab in Month view for December 2026: a six-week grid with colored pills on each day, today (the 8th) circled, and a '+2 more' line on December 4"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+The Agenda gains a third tab next to Today and Upcoming. The Calendar tab started as a contribution from [@abeloris](https://github.com/abeloris), who built the first Month, Week and 2-week views ([#126](https://github.com/rrajath/bloom/pull/126)). Thank you, Abel! It grew over the rest of this cycle into three views you switch between with a **Week | 2 Weeks | Month** control, which Bloom remembers. Swipe sideways or use the arrows to page, and tap **Today** to jump back.
+
+Each item is a small pill colored by kind: blue for SCHEDULED, red with a thicker edge for DEADLINE, and violet for an event. Month shows six weeks with one line per item and "+N more" when a day overflows. 2 Weeks gives each item two lines plus its time.
+
+The calendar works like a paper calendar rather than like Today. A heading shows only on the dates written on it, a task with both dates shows on both days, and nothing carries over or turns overdue. Repeating dates show their future repeats, and a range spanning several days shows on each of them.
+
+### A Week time grid
+
+<ThemeShot
+  light={agendaCalendarWeekLight}
+  dark={agendaCalendarWeekDark}
+  alt="Agenda Calendar tab in Week view for Dec 6 to Dec 12: five day columns with an All day tray holding deadlines and tasks, and a 'Team offsite' block filling Thursday from 9 AM"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Week view is a 24-hour grid. Timed items sit at their hour, time ranges fill their duration, untimed items go into an **All day** tray at the top, and a line marks the current time. Five days fit on screen by default, and you scroll sideways for the rest. Choose seven columns under Settings › Agenda › **Week view columns**; tablets and wide windows always show seven.
+
+### The day sheet
+
+Tap a day, a Week view day header or "+N more" to open that day's sheet: its items as Agenda rows. Tap a row to open the note, or tick its checkbox to mark it done. Edits that sync in from another device show up in the open sheet right away. Done tasks stay hidden unless you turn on Settings › Agenda › **Show done tasks on their planned dates**, which shows them struck through.
+
+See [Calendar tab](/features/agenda#calendar-tab).
+
+## Calendar widgets
+
+### Four widgets for the home screen
+
+<ThemeShot
+  light={monthGridLight}
+  dark={monthGridDark}
+  alt="Month grid widget for December 2026 on the home screen: a weekday header, week rows of day cells with colored pills, and today's date highlighted"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+The calendar comes to the home screen too, as four widgets that place items on the same days as the Calendar tab. Abel's PR started these as well. **Month grid** shows the whole month with pills on each day. **Month and day agenda** puts a compact month above the selected day's list, and **Week strip and agenda** does the same with a seven-day strip. **2-week grid** shows fourteen days with roomier pills that include each item's start time.
+
+<ThemeShot
+  light={monthAgendaLight}
+  dark={monthAgendaDark}
+  alt="Month and day agenda widget: a compact December 2026 month with accent-colored dates on busy days, today selected, and a list of today's items below"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+In the agenda widgets, a day with open items shows its date in bold accent color. Tap a day to list its items, tick a checkbox to mark a task done, or tap a title to open the note. Every widget pages on its own, keeps its own selected day, and returns to today five minutes after your last tap and at midnight. Tapping a day in the grid widgets opens the Calendar tab on that date with its day sheet open.
+
+The cells were redesigned late in the cycle so that even a very busy month stays within the view limit Android places on widgets, instead of showing an error in its place. The widgets also redraw when you change the clock or time zone.
+
+See [Calendar widgets](/features/calendar-widgets).
+
+### Saved searches with `ad.N` on the Agenda widget
+
+An Agenda widget pointed at a saved search that uses `ad.N` used to draw it as one flat list. It now draws it like the agenda: an Overdue section first, then one section per day with the agenda's day headers, and events on each day they cover. The same query now looks the same on the widget as on the Search screen.
+
+## Sharing
+
+### A share sheet
+
+<ThemeShot
+  light={shareSheetLight}
+  dark={shareSheetDark}
+  alt="The share sheet over a browser page: Saving to Bloom with the inbox target, the shared link's title and domain, and Read Later and Literature capture templates below"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Sharing to Bloom used to save to your default destination without asking. It now opens a sheet over the app you shared from, showing where the share will go and a preview of it: a link's title and domain, or the shared passage as a quote. Leaving the sheet any way you like (a tap on blank space, a swipe down, Back or switching away) saves to the default, so nothing is lost by accident. **Don't Save** at the top discards it.
+
+Below the preview sits a row of your capture templates that use `%shared_url` or `%shared_text`. A template that needs no input saves in one tap and confirms with **Open in Editor** and **Done**. Any other template opens the Capture Editor right over the sharing app, prefilled with the share, and Save or Discard takes you back to where you were.
+
+<ThemeShot
+  light={shareSheetSavedLight}
+  dark={shareSheetSavedDark}
+  alt="The share sheet after a one-tap save: Saved to Read Later in reading-list.org, the saved entry, and Open in Editor and Done buttons"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+### Shares that keep their shape
+
+Shares saved to the default now take a shape that fits what you shared. A page becomes a heading linking to it, labeled with its title. Bloom uses the title the sharing app sends and only fetches the page when that's missing or just the site's name, like "YouTube" (short links such as `youtu.be` count too). A highlighted passage goes into a `#+begin_quote` block under the link. Text without a link gets a heading from its subject or first line, cut to eight words when long, with the full text below.
+
+Lines in the shared text that org would read as structure, such as `* ` or `#+`, get org's leading comma escape, so a share can never break your file's outline. Chrome's "Including link: …" subject on highlights is ignored in favor of the page title.
+
+See [Sharing to Bloom](/features/share-intake).
+
+## Planning dates
+
+### Swipe between months
+
+The Planning Dates and Insert timestamp calendars now follow your finger: swipe left or right to change months, and the arrows slide the same way.
+
+## Navigation
+
+### A sidebar that pushes the page back
+
+Opening the sidebar now shrinks the page behind it a little, rounds its corners, and lifts it on a shadow over a backdrop that matches your theme, while the page dims. The motion follows your finger as you swipe the drawer open or closed. The sidebar itself now has rounded corners on its open edge, mirrored in right-to-left languages.
+
+## Settings
+
+### Connect and Website
+
+Settings gains a **Connect** section, with a **Star on GitHub** row and a **Follow me** row with GitHub and Mastodon buttons. **About** gains a **Website** row that opens [bloom.rrajath.com](https://bloom.rrajath.com).
+
+## Performance improvements
+
+- A sync that indexes many files now writes them to the index in batches, so the agenda, Calendar tab and widgets refresh a few times instead of once per file. A 2,000-file sync used to refresh them about 970 times.
+- Removing many vanished files after a sync, such as a deleted folder, is batched the same way.
+- Calendar widgets do less work on each redraw, and the Week view and share sheet drop some per-frame costs.
+
+## Fixes
+
+- Agenda rows now show times in your phone's 12-hour or 24-hour format.
+- In right-to-left languages, tapping a Planning Dates calendar day now picks that day, not its mirror.
+- On narrow screens, the Repeat unit chips now scroll sideways so Year is always reachable ([#135](https://github.com/rrajath/bloom/issues/135)).
+- The Agenda widget now places 4 columns wide by default instead of 3 on Pixel phones.
+- Sharing a very long article as text no longer crashes Bloom when you switch away from the share sheet.
+
+## Full changelog
+
+The complete list of changes is in the [1.19.0 release on GitHub](https://github.com/rrajath/bloom/releases/tag/v1.19.0).
