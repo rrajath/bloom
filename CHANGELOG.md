@@ -57,6 +57,8 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-11
+
 ### Added
 - Sharing to Bloom opens a sheet: save to your default, pick a capture template, or don't save.
 - Agenda gained a Calendar tab: Month, 2-week and week time-grid views, with a day sheet to open or complete items. (Thanks @abeloris)
