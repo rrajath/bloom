@@ -8,8 +8,10 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.lerp
+import com.rrajath.grove.ui.theme.GroveColors
 
 /** Scale of the page behind a fully open drawer. */
 internal const val DRAWER_PUSH_BACK_SCALE = 0.92f
@@ -19,6 +21,22 @@ internal val DRAWER_PUSH_BACK_CORNER = 24.dp
 
 /** End-side (right in LTR) corner radius of the drawer sheet itself. */
 internal val DRAWER_SHEET_CORNER = 16.dp
+
+/** How far a dark theme's [GroveColors.bg] is darkened toward black for the backdrop. */
+internal const val DRAWER_BACKDROP_DARKEN = 0.35f
+
+/**
+ * The color around the pushed-back page: a touch darker than the page's `bg`.
+ * Light themes have a palette token for that ([GroveColors.surface2] sits just below
+ * `bg`); dark themes' surfaces all step lighter, so there `bg` is darkened
+ * [DRAWER_BACKDROP_DARKEN] toward black. A pure-black `bg` stays black.
+ */
+internal fun drawerBackdropColor(colors: GroveColors): Color =
+    if (colors.surface2.luminance() < colors.bg.luminance()) {
+        colors.surface2
+    } else {
+        lerp(colors.bg, Color.Black, DRAWER_BACKDROP_DARKEN)
+    }
 
 /**
  * How far open a `ModalNavigationDrawer` is, 0 (closed) to 1 (open), from its
@@ -35,7 +53,7 @@ internal fun drawerOpenFraction(offset: Float, drawerWidthPx: Int): Float {
 /**
  * Pushes the page back as the drawer opens: it shrinks around its centre to
  * [DRAWER_PUSH_BACK_SCALE] and rounds its corners to [DRAWER_PUSH_BACK_CORNER] over a
- * black backdrop, tracking [fraction] frame by frame (open/close animations, swipes,
+ * [backdrop], tracking [fraction] frame by frame (open/close animations, swipes,
  * and scrim taps alike). The drawer's own scrim does the dimming.
  *
  * Cost per frame is kept to a recomposite of one cached layer:
@@ -48,11 +66,11 @@ internal fun drawerOpenFraction(offset: Float, drawerWidthPx: Int): Float {
  * - The corner shape is one [FractionCornerShape] instance per fraction value
  *   rather than a fresh allocation inside the layer block.
  */
-internal fun Modifier.drawerPushBack(fraction: () -> Float): Modifier = this
-    .drawBehind { if (fraction() > 0f) drawRect(Color.Black) }
+internal fun Modifier.drawerPushBack(backdrop: Color, fraction: () -> Float): Modifier = this
+    .drawBehind { if (fraction() > 0f) drawRect(backdrop) }
     .graphicsLayer {
         val p = fraction()
-        val s = lerp(1f, DRAWER_PUSH_BACK_SCALE, p)
+        val s = 1f + (DRAWER_PUSH_BACK_SCALE - 1f) * p
         scaleX = s
         scaleY = s
         if (p > 0f) {

@@ -13,6 +13,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.layout.onSizeChanged
 import com.rrajath.grove.ui.nav.DRAWER_SHEET_CORNER
+import com.rrajath.grove.ui.nav.drawerBackdropColor
 import com.rrajath.grove.ui.nav.drawerOpenFraction
 import com.rrajath.grove.ui.nav.drawerPushBack
 import androidx.compose.runtime.Composable
@@ -440,7 +441,7 @@ private fun GroveNavigation(
     Box(
         Modifier
             .fillMaxSize()
-            .drawerPushBack(drawerFraction),
+            .drawerPushBack(drawerBackdropColor(MaterialTheme.grove), drawerFraction),
     ) {
         NavHost(
             navController = navController,

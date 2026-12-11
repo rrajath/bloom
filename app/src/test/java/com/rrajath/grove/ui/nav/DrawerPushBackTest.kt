@@ -1,6 +1,13 @@
 package com.rrajath.grove.ui.nav
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import com.rrajath.grove.settings.ThemePreference
+import com.rrajath.grove.ui.theme.GroveDarkColors
+import com.rrajath.grove.ui.theme.GroveLightColors
+import com.rrajath.grove.ui.theme.groveColorsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DrawerPushBackTest {
@@ -26,5 +33,29 @@ class DrawerPushBackTest {
     @Test fun overshootIsClamped() {
         assertEquals(1f, drawerOpenFraction(offset = 40f, drawerWidthPx = width), 0f)
         assertEquals(0f, drawerOpenFraction(offset = -1200f, drawerWidthPx = width), 0f)
+    }
+}
+
+class DrawerBackdropColorTest {
+
+    // Every theme: the gap around the pushed-back page is darker than the page's bg (or, for a
+    // pure-black bg, black), so the page always reads as a card lifted off its surroundings.
+    @Test fun backdropIsDarkerThanBgInEveryTheme() {
+        for (theme in ThemePreference.entries) {
+            val c = runCatching { groveColorsFor(theme) }.getOrNull() ?: continue
+            val backdrop = drawerBackdropColor(c)
+            if (c.bg == Color.Black) {
+                assertEquals("$theme", Color.Black, backdrop)
+            } else {
+                assertTrue("$theme backdrop not darker than bg", backdrop.luminance() < c.bg.luminance())
+            }
+        }
+    }
+
+    // Light themes use the palette token; dark themes a darkened bg.
+    @Test fun lightUsesSurface2AndDarkDarkensBg() {
+        assertEquals(GroveLightColors.surface2, drawerBackdropColor(GroveLightColors))
+        assertEquals(GroveDarkColors.bg.let { androidx.compose.ui.graphics.lerp(it, Color.Black, DRAWER_BACKDROP_DARKEN) },
+            drawerBackdropColor(GroveDarkColors))
     }
 }
