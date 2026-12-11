@@ -39,7 +39,7 @@ class NoHardcodedUiStringsTest {
     fun `hardcoded UI strings match the baseline`() {
         val actual = countsByFile()
         if (System.getenv("UPDATE_I18N_BASELINE") == "1") {
-            baselineFile.parentFile.mkdirs()
+            baselineFile.parentFile!!.mkdirs()
             baselineFile.writeText(render(actual))
             println("Wrote ${baselineFile.relativeTo(appModuleDir)}: ${actual.values.sum()} literals in ${actual.size} files")
             return

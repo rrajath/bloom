@@ -75,7 +75,7 @@ class CalendarWidgetProcessDeathTest {
         setClock("09:00")
         // Not a calendar receiver, so the page action's own redraw doesn't start a
         // Glance session over the real app: only the composition below draws.
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             appWidgetId,
             AppWidgetProviderInfo().apply { provider = ComponentName(context.packageName, "test.NotACalendarReceiver") },
         )

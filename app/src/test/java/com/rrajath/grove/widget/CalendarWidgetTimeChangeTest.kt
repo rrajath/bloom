@@ -53,7 +53,7 @@ class CalendarWidgetTimeChangeTest {
     }
 
     private fun placeCalendarWidget() {
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             91,
             AppWidgetProviderInfo().apply { provider = ComponentName(context, CalendarWeekAgendaWidgetReceiver::class.java) },
         )
@@ -100,7 +100,7 @@ class CalendarWidgetTimeChangeTest {
 
     @Test
     fun `without a calendar widget nothing is queued`() {
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             92,
             AppWidgetProviderInfo().apply { provider = ComponentName(context, LedgerWidgetReceiver::class.java) },
         )

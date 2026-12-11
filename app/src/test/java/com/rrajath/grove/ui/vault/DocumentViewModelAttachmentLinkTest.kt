@@ -1,11 +1,10 @@
 package com.rrajath.grove.ui.vault
 
 import com.rrajath.grove.testing.support.english
+import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.ResolveInfo
+import android.content.IntentFilter
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.GroveApplication
@@ -91,10 +90,6 @@ class DocumentViewModelAttachmentLinkTest {
 
     @Before
     fun setUp() {
-        shadowOf(MimeTypeMap.getSingleton()).apply {
-            addExtensionMimeTypeMapping("jpg", "image/jpeg")
-            addExtensionMimeTypeMapping("pdf", "application/pdf")
-        }
         put("notes.org", notebook)
     }
 
@@ -111,12 +106,13 @@ class DocumentViewModelAttachmentLinkTest {
     private fun put(path: String, text: String = "x") =
         File(vaultDir, path).apply { parentFile?.mkdirs() }.writeText(text)
 
-    private fun registerViewer(path: String, mime: String) {
-        val info = ResolveInfo().apply {
-            activityInfo = ActivityInfo().apply { packageName = "com.example.viewer"; name = "Viewer" }
+    /** Installs a viewer activity whose intent filter takes ACTION_VIEW for [mime]. */
+    private fun registerViewer(mime: String) {
+        val viewer = ComponentName("com.example.viewer", "com.example.viewer.Viewer")
+        shadowOf(app.packageManager).apply {
+            addActivityIfNotPresent(viewer)
+            addIntentFilterForActivity(viewer, IntentFilter(Intent.ACTION_VIEW).apply { addDataType(mime) })
         }
-        val intent = AttachmentIntents.viewIntent(Uri.fromFile(File(vaultDir, path)), mime)
-        shadowOf(app.packageManager).addResolveInfoForIntent(intent, info)
     }
 
     private suspend fun TestScope.loaded(): DocumentViewModel {
@@ -161,7 +157,7 @@ class DocumentViewModelAttachmentLinkTest {
     @Test
     fun `an attachment link opens the file from the heading's attach dir`() = runTest {
         put("data/ab/cdef/IMG_1.jpg")
-        registerViewer("data/ab/cdef/IMG_1.jpg", "image/jpeg")
+        registerViewer("image/jpeg")
         val vm = loaded()
 
         assertEquals(emptyList<String>(), tap(vm, "attachment:IMG_1.jpg"))
@@ -174,7 +170,7 @@ class DocumentViewModelAttachmentLinkTest {
     @Test
     fun `a file link into an attach dir opens the file`() = runTest {
         put("data/ab/cdef/menu.pdf")
-        registerViewer("data/ab/cdef/menu.pdf", "application/pdf")
+        registerViewer("application/pdf")
         val vm = loaded()
 
         assertEquals(emptyList<String>(), tap(vm, "file:data/ab/cdef/menu.pdf"))

@@ -44,7 +44,7 @@ class SearchAgendaWidgetTest {
     @Before
     fun setUp() {
         val appWidgetId = 90
-        shadowOf(AppWidgetManager.getInstance(app)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(app)).addBoundWidget(
             appWidgetId,
             AppWidgetProviderInfo().apply { provider = ComponentName(app.packageName, "test.NotAReceiver") },
         )

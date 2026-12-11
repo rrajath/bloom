@@ -59,7 +59,7 @@ class CalendarWidgetConfigRedrawTest(private val change: String) {
     }
 
     private fun place(id: Int, receiver: Class<*>) =
-        shadowOf(AppWidgetManager.getInstance(app)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(app)).addBoundWidget(
             id,
             AppWidgetProviderInfo().apply { provider = ComponentName(app, receiver) },
         )
@@ -77,7 +77,7 @@ class CalendarWidgetConfigRedrawTest(private val change: String) {
             when (change) {
                 "night mode" -> uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
                 "language" -> setLocale(Locale.GERMAN)
-                else -> setLayoutDirection(Locale("ar"))
+                else -> setLayoutDirection(Locale.forLanguageTag("ar"))
             }
         }
         if (change == "RTL direction") assertTrue(config.layoutDirection == View.LAYOUT_DIRECTION_RTL)

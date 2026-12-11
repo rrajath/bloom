@@ -33,6 +33,8 @@ class ClockNotificationPromotionTest {
         // (Robolectric's API 36 snapshot predates the final hasPromotableCharacteristics.)
         assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
         assertEquals("Write report", n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        // The legacy custom-view field is what a promoted notification must leave unset.
+        @Suppress("DEPRECATION")
         assertNull(n.contentView)
         assertNull(n.extras.getString(Notification.EXTRA_TEMPLATE))
         assertFalse(n.extras.getBoolean(Notification.EXTRA_COLORIZED))

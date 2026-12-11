@@ -312,6 +312,24 @@ composeCompiler {
     stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("app/compose_stability.conf"))
 }
 
+kotlin {
+    compilerOptions {
+        // Opt into Kotlin's upcoming default: an annotation on a constructor
+        // property (e.g. `@StringRes val labelRes: Int`) goes to the parameter
+        // and the property. Silences the KT-73255 warning on every such site.
+        freeCompilerArgs.add("-Xannotation-default-target=param-property")
+    }
+}
+
+// Tests drive coroutines with kotlinx-coroutines-test, much of whose API is
+// still @ExperimentalCoroutinesApi; opt in once for test sources instead of
+// annotating every test class. Main sources keep the warning.
+tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("UnitTest") || name.contains("AndroidTest") || name.contains("TestFixtures")) {
+        compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+    }
+}
+
 roborazzi {
     // Component screenshot goldens live alongside the JVM test sources.
     outputDir.set(file("src/test/snapshots/images"))

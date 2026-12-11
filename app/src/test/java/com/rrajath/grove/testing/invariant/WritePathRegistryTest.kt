@@ -159,7 +159,7 @@ class WritePathRegistryTest {
     )
 
     private fun loadClasses(): List<ClassInfo> {
-        val root = File(Vault::class.java.protectionDomain.codeSource.location.toURI())
+        val root = File(Vault::class.java.protectionDomain!!.codeSource.location.toURI())
         val bytes: Sequence<ByteArray> = if (root.isDirectory) {
             root.walkTopDown().filter { it.isFile && it.extension == "class" }.map { it.readBytes() }
         } else {

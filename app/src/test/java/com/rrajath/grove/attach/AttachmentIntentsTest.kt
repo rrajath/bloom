@@ -1,11 +1,10 @@
 package com.rrajath.grove.attach
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.ResolveInfo
+import android.content.IntentFilter
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
@@ -14,7 +13,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,19 +38,13 @@ class AttachmentIntentsTest {
         override suspend fun contentUri(name: String): Uri? = uri.takeIf { name == "data/3F/X/a.pdf" }
     }
 
-    @Before
-    fun mimeTypes() {
-        shadowOf(MimeTypeMap.getSingleton()).apply {
-            addExtensionMimeTypeMapping("pdf", "application/pdf")
-            addExtensionMimeTypeMapping("jpg", "image/jpeg")
-        }
-    }
-
+    /** Installs a viewer activity whose intent filter takes ACTION_VIEW for [mime]. */
     private fun registerViewer(mime: String) {
-        val info = ResolveInfo().apply {
-            activityInfo = ActivityInfo().apply { packageName = "com.example.viewer"; name = "Viewer" }
+        val viewer = ComponentName("com.example.viewer", "com.example.viewer.Viewer")
+        shadowOf(context.packageManager).apply {
+            addActivityIfNotPresent(viewer)
+            addIntentFilterForActivity(viewer, IntentFilter(Intent.ACTION_VIEW).apply { addDataType(mime) })
         }
-        shadowOf(context.packageManager).addResolveInfoForIntent(AttachmentIntents.viewIntent(uri, mime), info)
     }
 
     @Test

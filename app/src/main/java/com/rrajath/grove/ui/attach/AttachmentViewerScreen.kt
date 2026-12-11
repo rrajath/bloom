@@ -299,6 +299,9 @@ fun AttachmentViewer(
         if (!tapped) {
             TapHint(
                 imageBottom = if (showImage) {
+                    // The replacement, coordinateSystem.contentBounds(), is still
+                    // @ExperimentalTelephotoApi in telephoto 0.19; stay on the stable one.
+                    @Suppress("DEPRECATION")
                     zoomState.transformedContentBounds.takeIf { it.height > 0f }?.bottom
                 } else {
                     null

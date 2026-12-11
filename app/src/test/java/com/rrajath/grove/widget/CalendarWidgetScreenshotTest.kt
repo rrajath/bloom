@@ -63,7 +63,7 @@ class CalendarWidgetScreenshotTest(private val variant: Variant) {
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
         CalendarWidgetStore.clock = CalendarWidgetFixtures.clockAt()
         CalendarWidgetFixtures.use24HourClock(context)
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             appWidgetId,
             AppWidgetProviderInfo().apply { provider = ComponentName(context.packageName, "test.NotACalendarReceiver") },
         )

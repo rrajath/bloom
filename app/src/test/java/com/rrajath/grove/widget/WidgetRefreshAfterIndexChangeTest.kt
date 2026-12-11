@@ -45,7 +45,7 @@ class WidgetRefreshAfterIndexChangeTest {
         // An executor that drops every worker: sessions are queued, never started.
         WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor { }.build())
         listOf(live, idle).forEach { id ->
-            shadowOf(AppWidgetManager.getInstance(app)).putWidgetInfo(
+            shadowOf(AppWidgetManager.getInstance(app)).addBoundWidget(
                 id,
                 AppWidgetProviderInfo().apply { provider = ComponentName(app, CalendarMonthWidgetReceiver::class.java) },
             )

@@ -40,7 +40,7 @@ class CalendarWidgetTapTest {
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
         CalendarWidgetStore.clock = CalendarWidgetFixtures.clockAt()
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             7,
             AppWidgetProviderInfo().apply { provider = ComponentName(context.packageName, "test.NotACalendarReceiver") },
         )

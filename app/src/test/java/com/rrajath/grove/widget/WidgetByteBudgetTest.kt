@@ -76,7 +76,7 @@ class WidgetByteBudgetTest {
         CalendarWidgetFixtures.use24HourClock(app)
         Widget.entries.forEachIndexed { i, widget ->
             val appWidgetId = 90 + i
-            shadowOf(AppWidgetManager.getInstance(app)).putWidgetInfo(
+            shadowOf(AppWidgetManager.getInstance(app)).addBoundWidget(
                 appWidgetId,
                 AppWidgetProviderInfo().apply { provider = ComponentName(app.packageName, "test.NotAReceiver$i") },
             )
@@ -134,7 +134,7 @@ class WidgetByteBudgetTest {
     fun `every widget's update parcel stays within its byte budget`() {
         val sizes = Widget.entries.associateWith { size(it) }
         if (System.getenv(UPDATE_ENV) == "1") {
-            budgetFile.parentFile.mkdirs()
+            budgetFile.parentFile!!.mkdirs()
             budgetFile.writeText(
                 "# Byte budget per home-screen widget update parcel: bytes + 10%, rounded up to a KB. See WidgetByteBudgetTest.\n" +
                     Widget.entries.joinToString("") { "${it.key}=${budgetFor(sizes.getValue(it))}\n" },

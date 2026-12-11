@@ -59,7 +59,7 @@ class CalendarWidgetActionsTest {
         setClock("09:00")
         // A placed widget whose provider is no calendar receiver: the actions' redraw
         // finds no calendar widget to draw, so only state and jobs are exercised.
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             appWidgetId,
             AppWidgetProviderInfo().apply { provider = ComponentName(context.packageName, "test.NotACalendarReceiver") },
         )

@@ -148,7 +148,7 @@ class JvmFileStoreTest {
             "inbox.org", "data/loose.org", "data/notes/kept.org",
             "data/3F/2504E0/photo.jpg", "data/202611/02T1252/a.m4a", "data/__/a/ab/b.pdf",
             "Work/data/AB/CD/c.png", "Work/plan.org", "ab/top-level-two-char.org",
-        ).forEach { tmp.root.resolve(it).apply { parentFile.mkdirs() }.writeText("x") }
+        ).forEach { tmp.root.resolve(it).apply { parentFile!!.mkdirs() }.writeText("x") }
 
         assertEquals(
             listOf("Work/plan.org", "ab/top-level-two-char.org", "data/loose.org", "data/notes/kept.org", "inbox.org"),

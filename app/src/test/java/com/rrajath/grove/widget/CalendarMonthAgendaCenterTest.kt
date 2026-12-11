@@ -40,7 +40,7 @@ class CalendarMonthAgendaCenterTest {
     @Before
     fun setUp() {
         CalendarWidgetStore.clock = CalendarWidgetFixtures.clockAt()
-        shadowOf(AppWidgetManager.getInstance(context)).putWidgetInfo(
+        shadowOf(AppWidgetManager.getInstance(context)).addBoundWidget(
             7,
             AppWidgetProviderInfo().apply { provider = ComponentName(context.packageName, "test.NotACalendarReceiver") },
         )

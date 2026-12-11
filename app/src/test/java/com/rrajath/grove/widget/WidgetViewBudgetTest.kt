@@ -71,7 +71,7 @@ class WidgetViewBudgetTest {
         CalendarWidgetFixtures.use24HourClock(app)
         Widget.entries.forEachIndexed { i, widget ->
             val appWidgetId = 60 + i
-            shadowOf(AppWidgetManager.getInstance(app)).putWidgetInfo(
+            shadowOf(AppWidgetManager.getInstance(app)).addBoundWidget(
                 appWidgetId,
                 AppWidgetProviderInfo().apply { provider = ComponentName(app.packageName, "test.NotAReceiver$i") },
             )
@@ -126,7 +126,7 @@ class WidgetViewBudgetTest {
     fun `every widget draws within its view budget`() {
         val counts = Widget.entries.associateWith { count(it) }
         if (System.getenv(UPDATE_ENV) == "1") {
-            budgetFile.parentFile.mkdirs()
+            budgetFile.parentFile!!.mkdirs()
             budgetFile.writeText(
                 "# View budget per home-screen widget: count + max(2, 3%). See WidgetViewBudgetTest.\n" +
                     Widget.entries.joinToString("") { "${it.key}=${budgetFor(counts.getValue(it))}\n" },

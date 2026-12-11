@@ -83,7 +83,7 @@ class TranslationResourcesTest {
     private fun res(base: String, vararg translations: Pair<String, String>, broken: Map<String, String> = emptyMap()): File {
         val root = tmp.newFolder("res")
         fun write(dir: String, content: String) = File(root, "$dir/strings.xml").apply {
-            parentFile.mkdirs()
+            parentFile!!.mkdirs()
             writeText(content)
         }
         fun wrap(body: String) = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>${body.trimIndent()}</resources>\n"
