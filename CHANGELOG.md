@@ -59,7 +59,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Added
 - Sharing to Bloom opens a sheet: save to your default, pick a capture template, or don't save.
-- Agenda gained a Calendar tab: Month, 2-week and week time-grid views, with a day sheet to open or complete items.
+- Agenda gained a Calendar tab: Month, 2-week and week time-grid views, with a day sheet to open or complete items. (Thanks @abeloris)
 - Settings gained a Connect section (Star on GitHub, Follow me) and a Website row under About.
 - Swipe the Planning Dates and Insert timestamp calendars left or right to change months.
 - Four calendar home-screen widgets: month grid, month and day agenda, week strip and agenda, and a 2-week grid.
