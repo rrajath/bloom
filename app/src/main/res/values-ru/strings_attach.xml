@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="attach_scope_label">Показывать вложения из:</string>
+    <string name="attach_folder_from">Папка из %1$s</string>
+    <string name="attach_folder_from_file">Папка из настроек файла</string>
+    <string name="attach_scope_heading">Этот заголовок</string>
+    <string name="attach_scope_file">Этот файл</string>
+    <string name="attach_load_more">Загрузить ещё</string>
+    <string name="attach_empty_heading">Вложений пока нет.</string>
+    <string name="attach_empty_file">В этом файле нет вложений.</string>
+    <string name="attach_empty_vault">В Vault нет вложений.</string>
+    <string name="attach_linked">Добавлена ссылка на %1$s</string>
+    <string name="attach_linked_from">Добавлена ссылка на %1$s из %2$s</string>
+    <string name="attach_link_bracket_refused">Нельзя связать имя файла с [ или ]</string>
+    <string name="attach_link_colons_refused">Нельзя связать имя файла с ::</string>
+    <string name="attach_action_insert_link">Вставить ссылку</string>
+    <string name="attach_action_open_with">Открыть с помощью</string>
+    <string name="attach_action_delete">Удалить файл</string>
+    <string name="attach_capture_file_fallback">В этом захвате нет заголовка. Прикрепляем к %1$s</string>
+    <string name="attach_capture_no_target">%1$s ещё не существует. Добавьте заголовок, чтобы прикреплять файлы</string>
+    <string name="attach_capture_id_failed">Вложения прикреплены, но не удалось добавить ID в %1$s</string>
+    <string name="attach_dir_added">Обнаружено свойство :DIR:. Вложения будут перемещены в %1$s</string>
+    <string name="attach_dir_removed">Свойство :DIR: удалено. Вложения будут перемещены в %1$s</string>
+    <string name="attach_dir_changed">Свойство :DIR: изменено. Вложения будут перемещены в %1$s</string>
+    <string name="attach_dir_new_id">Унаследованное свойство :DIR: удалено. Будет добавлен :ID:, а вложения перемещены в %1$s</string>
+    <string name="attach_dir_broken">Ссылка на изображение повреждена. Свойство :ID: или :DIR: не удалось найти</string>
+    <string name="attach_dir_notice_title">Вложения</string>
+    <plurals name="attach_copying_files">
+        <item quantity="one">Копирование %1$d файла</item>
+        <item quantity="few">Копирование %1$d файлов</item>
+        <item quantity="many">Копирование %1$d файлов</item>
+        <item quantity="other">Copying %1$d files</item>
+    </plurals>
+    <plurals name="attach_copying_photos">
+        <item quantity="one">Копирование %1$d фотографии</item>
+        <item quantity="few">Копирование %1$d фотографий</item>
+        <item quantity="many">Копирование %1$d фотографий</item>
+        <item quantity="other">Copying %1$d photos</item>
+    </plurals>
+    <string name="attach_copy_index">%1$d из %2$d</string>
+    <string name="attach_copying_one">Копирование %1$s</string>
+    <string name="attach_to">Прикрепить к</string>
+    <string name="attach_source_camera">Камера</string>
+    <string name="attach_source_photos">Фото</string>
+    <string name="attach_source_files">Файлы</string>
+    <string name="attach_source_camera_unavailable">Камера · Приложение камеры не найдено</string>
+    <string name="attach_row_insert_link">Вставить ссылку в позиции курсора</string>
+    <string name="attach_row_open_with">Открыть с помощью…</string>
+    <string name="attach_delete_title">Удалить %1$s?</string>
+    <string name="attach_delete_body_heading">Файл удаляется из папки вложений этого заголовка. Ссылки на него останутся в заметках и будут отображаться как отсутствующие.</string>
+    <string name="attach_delete_body_file">Файл удаляется из папки вложений этого файла. Ссылки на него останутся в заметках и будут отображаться как отсутствующие.</string>
+    <string name="attach_failed_write">Не удалось прикрепить %1$s: не удалось записать в Vault</string>
+    <string name="attach_kept_heading_missing">Прикреплённые файлы сохранены, но заголовок не найден</string>
+    <string name="attach_file_not_found">Файл не найден: %1$s</string>
+    <string name="attach_deleted">%1$s удалён</string>
+    <string name="attach_delete_failed">Не удалось удалить %1$s</string>
+    <string name="attach_failed_storage_full">Не удалось прикрепить %1$s: нет свободного места</string>
+    <string name="attach_failed_unavailable">Не удалось прикрепить %1$s: файл недоступен</string>
+    <string name="attach_attached_to">Прикреплено к %1$s</string>
+    <string name="attach_heading_changed">Заголовок изменён. Прикреплено к %1$s</string>
+    <plurals name="attach_files_attached">
+        <item quantity="one">%1$d файл прикреплён к %2$s</item>
+        <item quantity="few">%1$d файла прикреплено к %2$s</item>
+        <item quantity="many">%1$d файлов прикреплено к %2$s</item>
+        <item quantity="other">%1$d files attached to %2$s</item>
+    </plurals>
+    <plurals name="attach_photos_attached">
+        <item quantity="one">%1$d фотография прикреплена к %2$s</item>
+        <item quantity="few">%1$d фотографии прикреплены к %2$s</item>
+        <item quantity="many">%1$d фотографий прикреплено к %2$s</item>
+        <item quantity="other">%1$d photos attached to %2$s</item>
+    </plurals>
+    <string name="attach_saved_as">Сохранено как %1$s (такое имя уже используется)</string>
+    <string name="attach_owner_this_file">этому файлу</string>
+    <string name="attach_no_handler">Ни одно приложение не может открыть этот файл</string>
+    <plurals name="attach_follow_failed_undone">
+        <item quantity="one">Отменено; %1$d папку вложений не удалось переместить</item>
+        <item quantity="few">Отменено; %1$d папки вложений не удалось переместить</item>
+        <item quantity="many">Отменено; %1$d папок вложений не удалось переместить</item>
+        <item quantity="other">Undone; %1$d attachment folders couldn\'t be moved</item>
+    </plurals>
+    <plurals name="attach_follow_failed_archived">
+        <item quantity="one">Архивировано; %1$d папку вложений не удалось переместить</item>
+        <item quantity="few">Архивировано; %1$d папки вложений не удалось переместить</item>
+        <item quantity="many">Архивировано; %1$d папок вложений не удалось переместить</item>
+        <item quantity="other">Archived; %1$d attachment folders couldn\'t be moved</item>
+    </plurals>
+    <plurals name="attach_follow_failed_refiled">
+        <item quantity="one">Переложено; %1$d папку вложений не удалось переместить</item>
+        <item quantity="few">Переложено; %1$d папки вложений не удалось переместить</item>
+        <item quantity="many">Переложено; %1$d папок вложений не удалось переместить</item>
+        <item quantity="other">Refiled; %1$d attachment folders couldn\'t be moved</item>
+    </plurals>
+    <plurals name="attach_move_failed">
+        <item quantity="one">%1$d папку вложений не удалось переместить</item>
+        <item quantity="few">%1$d папки вложений не удалось переместить</item>
+        <item quantity="many">%1$d папок вложений не удалось переместить</item>
+        <item quantity="other">%1$d attachment folders couldn\'t be moved</item>
+    </plurals>
+    <string name="attach_notebook_moved">%1$s перемещён в %2$s</string>
+    <plurals name="attach_notebook_moved_with">
+        <item quantity="one">%2$s и %1$d папка вложений перемещены в %3$s</item>
+        <item quantity="few">%2$s и %1$d папки вложений перемещены в %3$s</item>
+        <item quantity="many">%2$s и %1$d папок вложений перемещены в %3$s</item>
+        <item quantity="other">Moved %2$s and %1$d attachment folders to %3$s</item>
+    </plurals>
+    <plurals name="attach_notebook_moved_failed">
+        <item quantity="one">%2$s перемещён; %1$d папку вложений не удалось переместить</item>
+        <item quantity="few">%2$s перемещён; %1$d папки вложений не удалось переместить</item>
+        <item quantity="many">%2$s перемещён; %1$d папок вложений не удалось переместить</item>
+        <item quantity="other">Moved %2$s; %1$d attachment folders couldn\'t be moved</item>
+    </plurals>
+    <string name="attach_size_bytes">%1$d Б</string>
+    <string name="attach_size_kb">%1$d КБ</string>
+    <string name="attach_size_mb">%1$.1f МБ</string>
+    <string name="attach_size_mb_whole">%1$d МБ</string>
+    <string name="attach_progress_kb">%1$d из %2$d КБ</string>
+    <string name="attach_progress_mb">%1$.1f из %2$.1f МБ</string>
+    <string name="attach_inventory_detail">%1$s · %2$s · %3$s</string>
+    <string name="attach_move_subline">%1$s → %2$s · %3$s · %4$s</string>
+    <string name="attach_move_sheet_title">У этого блокнота есть вложения. Переместить их тоже?</string>
+    <string name="attach_move_choice_move">Переместить вложения</string>
+    <string name="attach_move_choice_move_body">Папки будут перемещены в %1$s и объединены с тем, что там уже есть.</string>
+    <plurals name="attach_move_choice_move_shared">
+        <item quantity="one">%1$d папка, общая с заметками в %2$s, вместо этого копируется.</item>
+        <item quantity="few">%1$d папки, общие с заметками в %2$s, вместо этого копируются.</item>
+        <item quantity="many">%1$d папок, общих с заметками в %2$s, вместо этого копируются.</item>
+        <item quantity="other">%1$d folders shared with notes in %2$s are copied instead.</item>
+    </plurals>
+    <string name="attach_move_choice_only">Переместить только блокнот</string>
+    <string name="attach_move_choice_only_body">Вложения останутся в %1$s. Ссылки в %2$s будут отображаться как отсутствующие.</string>
+    <string name="attach_move_not_moved">В любом случае не перемещаются:</string>
+    <string name="attach_move_confirm">Переместить</string>
+    <string name="attach_delete_notebook_permanent">Удаление необратимо. %1$s удаляет файлы сразу, корзины для восстановления нет.</string>
+    <string name="attach_delete_notebook_and_attachments">Удалить блокнот и вложения</string>
+    <string name="attach_delete_notebook">Удалить блокнот</string>
+    <plurals name="attach_delete_notes_title">
+        <item quantity="one">Удалить %1$d заметку?</item>
+        <item quantity="few">Удалить %1$d заметки?</item>
+        <item quantity="many">Удалить %1$d заметок?</item>
+        <item quantity="other">Delete %1$d notes?</item>
+    </plurals>
+    <string name="attach_delete_note_title">Удалить «%1$s»?</string>
+    <string name="attach_delete_note_and_attachments">Удалить заметку и вложения</string>
+    <string name="attach_delete_notes_and_attachments">Удалить заметки и вложения</string>
+    <string name="attach_delete_also">Также удалить вложения</string>
+    <plurals name="attach_delete_detail_shared">
+        <item quantity="one">%1$s. %2$d общая с другими заметками папка сохранится.</item>
+        <item quantity="few">%1$s. %2$d общие с другими заметками папки сохранятся.</item>
+        <item quantity="many">%1$s. %2$d общих с другими заметками папок сохранятся.</item>
+        <item quantity="other">%1$s. %2$d folders shared with other notes are kept.</item>
+    </plurals>
+    <string name="attach_dir_notice_moving">Перемещение…</string>
+    <string name="attach_image_not_found">Изображение не найдено: %1$s</string>
+    <string name="attach_image_cant_display_named">Не удалось показать изображение: %1$s</string>
+    <string name="attach_image_cant_display">Не удалось показать изображение</string>
+    <string name="attach_gif_caption">%1$s · воспроизводится в просмотрщике</string>
+    <string name="attach_viewer_close">Закрыть</string>
+    <string name="attach_viewer_open_in">Открыть в…</string>
+    <string name="attach_viewer_tap_hint">Нажмите, чтобы показать элементы управления</string>
+</resources>

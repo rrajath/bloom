@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="planning_tab_active">活动</string>
+    <string name="planning_cleared_note">已清除。点按某天即可重新设置。</string>
+    <string name="planning_help_active">长按并拖动可选取范围 · 点按某天可添加时间戳，同一天也能添加多个 · 用下方 × 移除</string>
+    <string name="planning_help_single">只能选一天。点按其他日期会移过去；再次点按当前日期则清除。</string>
+    <string name="planning_mixed_dates">所选笔记的 %1$s 日期不同。</string>
+    <string name="planning_remove_from_all">从全部移除</string>
+    <string name="planning_removed_from_all_note">将从每条所选笔记中移除 %1$s。</string>
+    <plurals name="planning_timestamp_count">
+        <item quantity="one">%d timestamp</item>
+        <item quantity="other">%d 个时间戳</item>
+    </plurals>
+    <string name="planning_apply_dates">应用日期</string>
+    <string name="planning_preset_today">今天</string>
+    <string name="planning_preset_tomorrow">明天</string>
+    <string name="planning_preset_this_weekend">本周末</string>
+    <string name="planning_preset_next_week">下周</string>
+    <string name="planning_time">时间</string>
+    <string name="planning_all_day">全天</string>
+    <string name="planning_time_to">至</string>
+    <string name="planning_repeat">重复</string>
+    <string name="planning_unit_chip_day">天</string>
+    <string name="planning_unit_chip_week">周</string>
+    <string name="planning_unit_chip_month">月</string>
+    <string name="planning_unit_chip_year">年</string>
+    <string name="planning_repeat_sentence">每%1$s，若逾期则%2$s。</string>
+    <string name="planning_unit_day">天</string>
+    <string name="planning_unit_week">周</string>
+    <string name="planning_unit_month">月</string>
+    <string name="planning_unit_year">年</string>
+    <string name="planning_unit_hour">小时</string>
+    <plurals name="planning_units_day">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d天</item>
+    </plurals>
+    <plurals name="planning_units_week">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d周</item>
+    </plurals>
+    <plurals name="planning_units_month">
+        <item quantity="one">%d month</item>
+        <item quantity="other">%d个月</item>
+    </plurals>
+    <plurals name="planning_units_year">
+        <item quantity="one">%d year</item>
+        <item quantity="other">%d年</item>
+    </plurals>
+    <plurals name="planning_units_hour">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d小时</item>
+    </plurals>
+    <string name="planning_one_day">一天</string>
+    <string name="planning_one_week">一周</string>
+    <string name="planning_one_month">一个月</string>
+    <string name="planning_one_year">一年</string>
+    <string name="planning_one_hour">一小时</string>
+    <string name="planning_repeat_kind_cumulative">保持原有节奏</string>
+    <string name="planning_repeat_kind_catch_up">跳过错过的那几次</string>
+    <string name="planning_repeat_kind_future">从完成时算起</string>
+    <string name="planning_repeat_hint_cumulative">正好往后推%1$s，所以即使逾期，新日期也可能仍在过去。</string>
+    <string name="planning_repeat_hint_catch_up">按%1$s的步长向前跳，直到落在今天之后。错过的轮次会被跳过。</string>
+    <string name="planning_repeat_hint_future">下一个日期是你实际标记 DONE 后的%1$s。</string>
+    <string name="planning_relative_today">今天</string>
+    <string name="planning_relative_tomorrow">明天</string>
+    <string name="planning_relative_yesterday">昨天</string>
+    <plurals name="planning_relative_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">%d 天后</item>
+    </plurals>
+    <plurals name="planning_relative_days_ago">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d 天前</item>
+    </plurals>
+    <string name="planning_echo_every">每%1$s %2$s</string>
+    <string name="planning_shorthand_not_understood">无法识别，试试“%1$s”、“%2$s”、“%3$s”</string>
+    <string name="planning_insert_active_help">在光标处插入活动时间戳，它可能会显示在日程中。</string>
+    <string name="planning_insert_inactive_help">在光标处插入非活动时间戳，即只记录日期和时间，不会显示在日程中。</string>
+    <string name="planning_make_inactive">改为非活动时间戳？</string>
+    <string name="planning_make_active">改为活动时间戳？</string>
+    <string name="planning_apply_date">应用日期</string>
+</resources>

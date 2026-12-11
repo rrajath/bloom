@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="widget_description">Захват в заметки org в одно касание</string>
+    <string name="ledger_widget_description">Журнал повестки: просроченные и предстоящие задачи, сгруппированные по дням</string>
+    <string name="clock_widget_label">Таймер вкл/выкл</string>
+    <string name="clock_widget_description">Запущенный таймер org с кнопками остановки и отмены</string>
+    <string name="widget_capture_label">Захват</string>
+    <string name="widget_capture_channel">Ярлык захвата</string>
+    <string name="widget_capture_notification_text">Захватить заметку</string>
+    <string name="widget_view_agenda">Повестка</string>
+    <string name="widget_view_caret">▾</string>
+    <string name="widget_view_picker_title">Показать в виджете</string>
+    <string name="widget_view_change">Сменить вид виджета</string>
+    <string name="widget_view_current">Текущий вид</string>
+    <string name="widget_open_agenda">Открыть повестку в %1$s</string>
+    <string name="widget_no_results">Ничего не найдено</string>
+    <string name="widget_load_more" tools:ignore="PluralsCandidate">Ещё %1$d</string>
+    <string name="widget_more_separator">·</string>
+    <string name="widget_view_all">все</string>
+    <plurals name="widget_view_agenda_window">
+        <item quantity="one">Просрочено + следующий %1$d день</item>
+        <item quantity="few">Просрочено + следующие %1$d дня</item>
+        <item quantity="many">Просрочено + следующие %1$d дней</item>
+        <item quantity="other">Overdue + next %1$d days</item>
+    </plurals>
+    <plurals name="widget_result_count">
+        <item quantity="one">%1$d результат</item>
+        <item quantity="few">%1$d результата</item>
+        <item quantity="many">%1$d результатов</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="widget_agenda_subtitle">%1$s · %2$s</string>
+    <plurals name="widget_agenda_today_count">
+        <item quantity="one">%1$d сегодня</item>
+        <item quantity="few">%1$d сегодня</item>
+        <item quantity="many">%1$d сегодня</item>
+        <item quantity="other">%1$d today</item>
+    </plurals>
+    <plurals name="widget_agenda_window_count">
+        <item quantity="one">%1$d за %2$d день</item>
+        <item quantity="few">%1$d за %2$d дня</item>
+        <item quantity="many">%1$d за %2$d дней</item>
+        <item quantity="other">%1$d in %2$d days</item>
+    </plurals>
+    <string name="widget_day_today">Сегодня · %1$s</string>
+    <string name="widget_day_tomorrow">Завтра · %1$s</string>
+    <string name="widget_quick_add_placeholder">Что нужно сделать?</string>
+    <string name="widget_quick_add_date_today">Сегодня</string>
+    <string name="widget_quick_add_date_tomorrow">Завтра</string>
+    <string name="widget_quick_add_date_weekend">В эти выходные</string>
+    <string name="widget_quick_add_date_next_week">На следующей неделе</string>
+    <string name="widget_quick_add_date_none">Без даты</string>
+    <string name="widget_quick_add_date_custom">Другая дата…</string>
+    <string name="widget_quick_add_priority">Приоритет</string>
+    <string name="widget_quick_add_new_task">Новая задача</string>
+    <string name="widget_quick_add_added">Добавлено в %1$s</string>
+    <string name="widget_quick_add_heading_missing">Заголовок «%1$s» не найден. Добавлено в конец %2$s</string>
+    <string name="widget_clock_not_clocked_in">Таймер не запущен</string>
+    <string name="widget_clock_out">Завершить</string>
+    <string name="widget_clock_cancel">Отмена</string>
+    <string name="widget_clock_cancel_description">Отменить учёт</string>
+    <string name="clock_notification_channel">Часы</string>
+    <string name="clock_notification_since">Таймер запущен с %1$s</string>
+    <string name="clock_notification_logged_since">%1$s записано · с %2$s</string>
+    <plurals name="clock_notification_others">
+        <item quantity="one">%1$s · ещё %2$d таймер</item>
+        <item quantity="few">%1$s · ещё %2$d таймера</item>
+        <item quantity="many">%1$s · ещё %2$d таймеров</item>
+        <item quantity="other">%1$s · %2$d other open clocks</item>
+    </plurals>
+    <string name="clock_notification_clock_out">Завершить</string>
+    <string name="clock_live_updates_prompt_title">Показывать таймер в строке состояния?</string>
+    <string name="clock_live_updates_prompt_body">Когда «Живые обновления» включены, запущенный таймер тикает в строке состояния. Нажмите на него, чтобы завершить или отменить его. На следующем экране включите «Живые обновления» для %1$s.</string>
+    <string name="clock_live_updates_prompt_turn_on">Включить</string>
+    <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Две недели календаря</string>
+    <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Месяц календаря</string>
+    <string name="calendar_two_weeks_widget_description">События ближайших двух недель из вашей повестки.</string>
+    <string name="calendar_month_widget_description">События этого месяца из вашей повестки.</string>
+</resources>
