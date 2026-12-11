@@ -68,7 +68,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 - Syncing many files refreshes the agenda, calendar and widgets in batches, using far less CPU.
 - Shares saved to your default become a titled page link, a highlight in a quote block, or a text note.
-- Opening the sidebar now smoothly shrinks and dims the page behind it; the sidebar gets rounded corners.
+- Opening the sidebar now smoothly shrinks, shadows and dims the page behind it; the sidebar gets rounded corners.
 
 ### Fixed
 - Agenda rows now show times in your phone's 12-hour or 24-hour format.

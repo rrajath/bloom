@@ -19,6 +19,13 @@ internal const val DRAWER_PUSH_BACK_SCALE = 0.92f
 /** Corner radius of the page behind a fully open drawer (the bottom-sheet radius). */
 internal val DRAWER_PUSH_BACK_CORNER = 24.dp
 
+/**
+ * Shadow elevation of the page behind a fully open drawer: the `NotebooksDock`'s 18dp,
+ * the design system's largest floating-surface shadow. Scaled with the fraction so it
+ * grows in rather than popping on.
+ */
+internal val DRAWER_PUSH_BACK_SHADOW = 18.dp
+
 /** End-side (right in LTR) corner radius of the drawer sheet itself. */
 internal val DRAWER_SHEET_CORNER = 16.dp
 
@@ -53,7 +60,7 @@ internal fun drawerOpenFraction(offset: Float, drawerWidthPx: Int): Float {
 /**
  * Pushes the page back as the drawer opens: it shrinks around its centre to
  * [DRAWER_PUSH_BACK_SCALE] and rounds its corners to [DRAWER_PUSH_BACK_CORNER] over a
- * [backdrop], tracking [fraction] frame by frame (open/close animations, swipes,
+ * [backdrop] with a [DRAWER_PUSH_BACK_SHADOW] shadow, tracking [fraction] frame by frame (open/close animations, swipes,
  * and scrim taps alike). The drawer's own scrim does the dimming.
  *
  * Cost per frame is kept to a recomposite of one cached layer:
@@ -76,10 +83,14 @@ internal fun Modifier.drawerPushBack(backdrop: Color, fraction: () -> Float): Mo
         if (p > 0f) {
             shape = FractionCornerShape.of(p)
             clip = true
+            // Cast from the rounded outline onto the backdrop; HWUI draws it outside the
+            // clip, from the outline alone, so the offscreen layer doesn't re-render for it.
+            shadowElevation = DRAWER_PUSH_BACK_SHADOW.toPx() * p
             compositingStrategy = CompositingStrategy.Offscreen
         } else {
             shape = RectangleShape
             clip = false
+            shadowElevation = 0f
             compositingStrategy = CompositingStrategy.Auto
         }
     }
