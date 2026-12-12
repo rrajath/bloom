@@ -24,6 +24,9 @@ import androidx.test.uiautomator.Until
  *                                and one running clock (the clock perf gate)
  *  - `grove_test_calendar_headings` — instead, N dated headings spread over
  *                                today ± 6 months (the calendar benchmark)
+ *  - `grove_test_vault_dir`    — instead, an already-pushed folder in the app's
+ *                                files dir, used as is (the Roam benchmarks)
+ *  - `grove_test_roam`         — turn the Roam settings on
  */
 object BenchmarkVault {
 
@@ -40,6 +43,8 @@ object BenchmarkVault {
     const val EXTRA_CLOCK = "grove_test_clock"
     const val EXTRA_SEED_SHARE_TEMPLATES = "grove_test_seed_share_templates"
     const val EXTRA_CALENDAR_HEADINGS = "grove_test_calendar_headings"
+    const val EXTRA_VAULT_DIR = "grove_test_vault_dir"
+    const val EXTRA_ROAM = "grove_test_roam"
 
     /** testTag → resource-id (MainActivity sets testTagsAsResourceId = true). */
     const val NOTEBOOKS_LIST = "notebooks_list"
@@ -57,6 +62,9 @@ object BenchmarkVault {
     const val SEARCH_FIELD = "search_field"
     const val SEARCH_RESULTS_LIST = "search_results_list"
     const val SEARCH_RESULT_ROW = "search_result_row"
+    const val LINKED_REFS_BAR = "linked_refs_bar"
+    const val LINKED_REFS_LIST = "linked_refs_list"
+    const val EDIT_REGION_FIELD = "edit_region_field"
 
     /**
      * Generous: the direct-directory test vault is seeded and fully indexed into
@@ -96,9 +104,9 @@ object BenchmarkVault {
     }
 
     /** Block until the Notebooks list is on screen; fail loudly if it never is. */
-    fun UiDevice.awaitNotebooks() {
-        check(wait(Until.hasObject(By.res(NOTEBOOKS_LIST)), LAUNCH_TIMEOUT_MS)) {
-            "Notebooks list ($NOTEBOOKS_LIST) never appeared within ${LAUNCH_TIMEOUT_MS}ms " +
+    fun UiDevice.awaitNotebooks(timeoutMs: Long = LAUNCH_TIMEOUT_MS) {
+        check(wait(Until.hasObject(By.res(NOTEBOOKS_LIST)), timeoutMs)) {
+            "Notebooks list ($NOTEBOOKS_LIST) never appeared within ${timeoutMs}ms " +
                 "— the seeded vault likely failed to index."
         }
     }

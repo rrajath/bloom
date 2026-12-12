@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.vault
 
 import com.rrajath.grove.AppDispatchers
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.IndexDao
 import com.rrajath.grove.data.NoteEntity
@@ -70,32 +71,36 @@ class LinkedReferencesLoader(
     fun load(fileName: String, lineIndex: Int, targetId: String?, title: String) {
         job?.cancel()
         job = scope.launch {
-            // Vault-wide body lookups that only the Backlinks bar uses: skip
-            // them entirely while that bar can't show.
-            if (!settings.settings.first().roamBacklinksActive) {
-                _result.value = LinkedReferencesResult.EMPTY
-                return@launch
-            }
-            _result.value = withContext(dispatchers.default) {
-                val dao = database.indexDao()
-                val linkCandidates = targetId
-                    ?.let { dao.notesWithBodyText("id:$it") }
-                    .orEmpty()
-                val mentionCandidates = title
-                    .takeIf { it.isNotBlank() }
-                    ?.let { dao.notesWithBodyText(it) }
-                    .orEmpty()
-                val bare = computeLinkedReferences(
-                    targetId, title, fileName to lineIndex, linkCandidates, mentionCandidates, emptyMap(),
-                )
-                // Crumbs only for the files that actually produced hits, not every heading in the vault.
-                val files = hitFiles(bare)
-                if (files.isEmpty()) {
-                    bare
-                } else {
-                    val outlines = files.chunked(OUTLINE_QUERY_CHUNK).flatMap { dao.headingOutlinesFor(it) }
-                    withCrumbs(bare, buildOwnPathCrumbs(outlines))
-                }
+            PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS) { loadNow(fileName, lineIndex, targetId, title) }
+        }
+    }
+
+    private suspend fun loadNow(fileName: String, lineIndex: Int, targetId: String?, title: String) {
+        // Vault-wide body lookups that only the Backlinks bar uses: skip
+        // them entirely while that bar can't show.
+        if (!settings.settings.first().roamBacklinksActive) {
+            _result.value = LinkedReferencesResult.EMPTY
+            return
+        }
+        _result.value = withContext(dispatchers.default) {
+            val dao = database.indexDao()
+            val linkCandidates = targetId
+                ?.let { dao.notesWithBodyText("id:$it") }
+                .orEmpty()
+            val mentionCandidates = title
+                .takeIf { it.isNotBlank() }
+                ?.let { dao.notesWithBodyText(it) }
+                .orEmpty()
+            val bare = computeLinkedReferences(
+                targetId, title, fileName to lineIndex, linkCandidates, mentionCandidates, emptyMap(),
+            )
+            // Crumbs only for the files that actually produced hits, not every heading in the vault.
+            val files = hitFiles(bare)
+            if (files.isEmpty()) {
+                bare
+            } else {
+                val outlines = files.chunked(OUTLINE_QUERY_CHUNK).flatMap { dao.headingOutlinesFor(it) }
+                withCrumbs(bare, buildOwnPathCrumbs(outlines))
             }
         }
     }

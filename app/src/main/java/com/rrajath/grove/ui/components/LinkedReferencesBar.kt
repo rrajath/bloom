@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +81,8 @@ fun LinkedReferencesBar(
             .background(c.surface)
             .border(1.dp, c.line)
             .padding(bottom = 15.dp)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .testTag("linked_refs_bar"),
     ) {
         // Centered chevron at the top edge, replacing the old trailing caret --
         // reads as a "pull up to expand" affordance instead of a stray glyph

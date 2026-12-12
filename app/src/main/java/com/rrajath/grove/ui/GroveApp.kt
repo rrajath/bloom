@@ -490,7 +490,12 @@ private fun GroveNavigation(
                     onClockCancel = viewModel::cancelClock,
                 )
             }
-            screen(Routes.OUTLINE) { entry ->
+            screen(
+                Routes.OUTLINE,
+                // Test builds only: bloom://outline/{file} lets the Roam macrobenchmark
+                // open a probe note directly instead of scrolling a 10k-file list.
+                deepLinks = if (com.rrajath.grove.BuildConfig.TEST_HOOKS) DeepLinks.navDeepLinks(Routes.OUTLINE) else emptyList(),
+            ) { entry ->
                 val notebookId = entry.arguments?.getString("notebookId").orEmpty()
                 val narrowTo = entry.arguments?.getString("narrowTo")?.toIntOrNull()
                 val autoOpen = entry.arguments?.getString("auto") == "true"

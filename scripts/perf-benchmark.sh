@@ -6,6 +6,7 @@
 #   scripts/perf-benchmark.sh                  # benchmark the working copy, as-is
 #   scripts/perf-benchmark.sh <commit>         # benchmark a git commit or jj revision
 #   scripts/perf-benchmark.sh --class StartupBenchmark main
+#   scripts/perf-benchmark.sh --roam-scale 2k  # the Roam benchmarks on a 2k-file vault
 #
 # A commit is exported into a temporary directory (git archive) and built there,
 # so the working copy is never touched. Commits from before the Performance
@@ -35,8 +36,16 @@ Usage: scripts/perf-benchmark.sh [options] [commit]
 Options:
   --class NAME     Run only this test class or method, for example
                    StartupBenchmark, ScrollBenchmark, or
-                   StartupBenchmark#coldBaselineProfile. Default: every benchmark.
+                   StartupBenchmark#coldBaselineProfile, or a Roam one such as
+                   RoamSearchBenchmark (with --roam-scale). Default: every benchmark.
   --label TEXT     Short tag appended to the results folder name (e.g. before, after).
+  --roam-scale S   Run the Roam benchmarks (Backlinks, search, link suggestions)
+                   on a generated org-roam vault of size S: 500, 2k, 5k or 10k,
+                   or a file count. Regenerates the vault with
+                   scripts/gen-roam-perf-vault.py, pushes it into the Performance
+                   build's own files folder (replacing the copy from an earlier
+                   run), and runs only the roam benchmarks unless --class says
+                   otherwise. Without it the Roam benchmarks are skipped.
   --keep-traces    Also copy the Perfetto traces (one per iteration, large).
   -h, --help       Show this help.
 
@@ -50,12 +59,14 @@ EOF
 
 CLASS_FILTER=""
 LABEL=""
+ROAM_SCALE=""
 KEEP_TRACES=0
 REV=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --class) [ $# -ge 2 ] || die "--class needs a value"; CLASS_FILTER="$2"; shift 2 ;;
     --label) [ $# -ge 2 ] || die "--label needs a value"; LABEL="$2"; shift 2 ;;
+    --roam-scale) [ $# -ge 2 ] || die "--roam-scale needs a value"; ROAM_SCALE="$2"; shift 2 ;;
     --keep-traces) KEEP_TRACES=1; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) die "unknown option $1 (see --help)" ;;
@@ -65,6 +76,19 @@ done
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
+
+ROAM_COUNT=""
+case "$ROAM_SCALE" in
+  "") ;;
+  500) ROAM_COUNT=500 ;;
+  2k) ROAM_COUNT=2000 ;;
+  5k) ROAM_COUNT=5000 ;;
+  10k) ROAM_COUNT=10000 ;;
+  *[!0-9]*) die "--roam-scale must be 500, 2k, 5k, 10k or a file count, got '$ROAM_SCALE'" ;;
+  *) ROAM_COUNT="$ROAM_SCALE" ;;
+esac
+ROAM_VAULT="${ROAM_COUNT:+BloomPerf-$ROAM_COUNT}"
+[ -z "$ROAM_VAULT" ] || [ -n "$LABEL" ] || LABEL="roam-$ROAM_SCALE"
 
 # ---------- tools ----------
 if [ -z "${JAVA_HOME:-}" ]; then
@@ -195,9 +219,29 @@ GRADLE_ARGS=(
 if [ -n "$CLASS_FILTER" ]; then
   case "$CLASS_FILTER" in
     *.*) FQ="$CLASS_FILTER" ;;
+    Roam*) FQ="$BENCH_PKG.roam.$CLASS_FILTER" ;;
     *) FQ="$BENCH_PKG.$CLASS_FILTER" ;;
   esac
   GRADLE_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.class=$FQ")
+elif [ -n "$ROAM_VAULT" ]; then
+  GRADLE_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.package=$BENCH_PKG.roam")
+fi
+
+# ---------- Roam vault ----------
+if [ -n "$ROAM_VAULT" ]; then
+  GRADLE_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.roamVault=$ROAM_VAULT")
+  # The vault goes into the Performance build's own files folder, which only
+  # exists for an installed package: install it first, from the same source.
+  echo "Installing the Performance build to receive the $ROAM_VAULT vault"
+  set +e
+  ( cd "$SRC" && ./gradlew :app:installPerf ) > "$OUT_DIR/install.log" 2>&1
+  INSTALL_STATUS=$?
+  set -e
+  [ "$INSTALL_STATUS" -eq 0 ] || die "installing the Performance build failed (see $OUT_DIR/install.log)"
+  python3 "$REPO_ROOT/scripts/gen-roam-perf-vault.py" --count "$ROAM_COUNT" --force \
+    --push --push-to "/sdcard/Android/data/$PERF_PACKAGE/files" --serial "$ANDROID_SERIAL" --yes \
+    || die "generating or pushing the $ROAM_VAULT vault failed"
+  cp "$REPO_ROOT/internal/perf-vaults/$ROAM_VAULT.manifest.md" "$OUT_DIR/"
 fi
 
 START_TS="$(date +%s)"

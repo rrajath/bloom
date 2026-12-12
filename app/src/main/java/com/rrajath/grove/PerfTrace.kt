@@ -1,6 +1,8 @@
 package com.rrajath.grove
 
+import android.os.Build
 import android.os.Trace
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.onEach
 
@@ -10,6 +12,11 @@ import kotlinx.coroutines.flow.onEach
  * (internal/perf-audit, 2026-12-09 plan, data item D2). Read them from a
  * Perfetto capture with `atrace_apps` set to this package; each [mark] is a
  * zero-length slice, so a count of slices by name is the count of events.
+ *
+ * The `Roam:` and `Search:` sections time the Roam features (Backlinks load,
+ * full-text search, link suggestions). They show by name in Perfetto and the
+ * Android Studio profiler, and `:macrobenchmark`'s `RoamBenchmark` reads them
+ * with `TraceSectionMetric` (internal/roam/roam-perf-test-plan.md).
  */
 internal object PerfTrace {
     // i18n-begin: systrace section names, never shown
@@ -20,7 +27,21 @@ internal object PerfTrace {
     const val CALENDAR_WIDGET_PROJECTION = "CalendarWidget:projection"
     const val CALENDAR_WIDGET_DRAW = "CalendarWidget:draw"
     const val LEDGER_WIDGET_DRAW = "LedgerWidget:draw"
+
+    /** One Backlinks load: both vault lookups, matching and crumbs (async, crosses threads). */
+    const val ROAM_BACKLINKS = "Roam:backlinks"
+
+    /** One search run after the debounce: candidates, matching and grouping (async). */
+    const val SEARCH_QUERY = "Search:query"
+
+    /** One filter of the link suggestion index, on the main thread, per keystroke. */
+    const val ROAM_SUGGEST_FILTER = "Roam:suggestFilter"
+
+    /** Building the link suggestion index, once per index snapshot. */
+    const val ROAM_SUGGEST_INDEX = "Roam:suggestIndex"
     // i18n-end
+
+    private val asyncCookie = AtomicInteger()
 
     /** A zero-length slice named [name]; a no-op unless the app is being traced. */
     fun mark(name: String) {
@@ -36,6 +57,33 @@ internal object PerfTrace {
         } finally {
             Trace.endSection()
         }
+    }
+
+    /**
+     * Runs [block], which may suspend, inside an async section named [name]. Unlike
+     * [section], the slice may begin and end on different threads, so it can
+     * wrap work that suspends or hops dispatchers. A cancelled [block] still
+     * ends its slice. Async sections need API 29; older devices skip the slice.
+     */
+    inline fun <T> asyncSection(name: String, block: () -> T): T {
+        val cookie = beginAsync(name)
+        try {
+            return block()
+        } finally {
+            endAsync(name, cookie)
+        }
+    }
+
+    @PublishedApi
+    internal fun beginAsync(name: String): Int {
+        val cookie = asyncCookie.incrementAndGet()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.beginAsyncSection(name, cookie)
+        return cookie
+    }
+
+    @PublishedApi
+    internal fun endAsync(name: String, cookie: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Trace.endAsyncSection(name, cookie)
     }
 }
 

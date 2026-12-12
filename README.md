@@ -95,8 +95,8 @@ git config core.hooksPath .githooks
 
 #### Performance benchmarks
 
-The Macrobenchmark suite (`:macrobenchmark`) measures cold/warm startup and
-scroll jank, and regenerates the Baseline Profile that ships in the APK. It is
+The Macrobenchmark suite (`:macrobenchmark`) measures cold/warm startup,
+scroll jank and the Roam features at vault sizes from 500 to 10k files, and regenerates the Baseline Profile that ships in the APK. It is
 **not** run in CI: benchmark numbers off a shared-runner emulator are noise, so
 run it locally on a real device instead.
 
@@ -107,6 +107,7 @@ to the release and debug builds instead of replacing them.
 ```bash
 scripts/perf-benchmark.sh                 # benchmark the working copy on the connected phone
 scripts/perf-benchmark.sh <commit>        # benchmark another commit (built in a temp dir)
+scripts/perf-benchmark.sh --roam-scale 2k # Roam benchmarks (Backlinks, search, link suggestions) on a generated 2k-file vault
 ./gradlew :app:installPerf                # install the Performance build by hand
 ./gradlew :app:generateBaselineProfile    # writes app/src/release/generated/baselineProfiles/
 ```

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.AppDispatchers
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.R
 import com.rrajath.grove.attach.AttachmentFollow
 import com.rrajath.grove.attach.FileRewrite
@@ -705,7 +706,10 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
+    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) =
+        PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes) }
+
+    private suspend fun runSearchNow(raw: String, filters: SearchFilters, scopes: Set<SearchScope>) {
         val textQuery = if (raw.isBlank()) null else QueryParser.parse(raw)
         // Scopes narrow where text terms match; a query with no text terms
         // (facets only) has nothing to narrow and runs unscoped.

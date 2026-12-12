@@ -730,6 +730,7 @@ internal fun WholeFileEditorBody(
                     scrollState = scrollState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .testTag("edit_region_field")
                         // Scrolls away like Read mode's top contentPadding (see EditNoteScreen).
                         .scrollAwareTopInset(scrollState, 18.dp)
                         .then(lineNumbers?.inputModifier ?: Modifier)

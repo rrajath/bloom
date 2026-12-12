@@ -13,6 +13,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -74,6 +75,24 @@ object DebugTestVault {
      * one tap, one that opens the Capture Editor) for the share-sheet journey.
      */
     const val EXTRA_SEED_SHARE_TEMPLATES = "grove_test_seed_share_templates"
+
+    /**
+     * String extra: use the folder of this name under the app's external files
+     * dir as the vault, exactly as it is: never seeded, wiped or marked. The
+     * Roam macrobenchmark points it at a `scripts/gen-roam-perf-vault.py` vault
+     * that `scripts/perf-benchmark.sh --roam-scale` pushed there. Takes
+     * precedence over every seed extra.
+     */
+    const val EXTRA_VAULT_DIR = "grove_test_vault_dir"
+
+    /**
+     * Boolean extra: turn on Roam Features, Backlinks and Suggestions, and set
+     * the dailies location to `daily` (the generated Roam vaults' layout).
+     */
+    const val EXTRA_ROAM = "grove_test_roam"
+
+    /** The dailies folder of a `gen-roam-perf-vault.py` vault. */
+    private const val ROAM_DAILIES_DIR = "daily"
 
     /** Fixture templates for `.maestro/scripts/14-share-intake.sh`; ids are what the journey taps. */
     object ShareTemplates {
@@ -143,6 +162,18 @@ object DebugTestVault {
         if (!BuildConfig.TEST_HOOKS || intent == null) return
         if (!intent.getBooleanExtra(EXTRA_DIRECT_VAULT, false)) return
 
+        if (intent.getBooleanExtra(EXTRA_ROAM, false)) enableRoam(context)
+        val existing = intent.getStringExtra(EXTRA_VAULT_DIR)
+        if (existing != null) {
+            // A bare folder name only: the vault must stay inside the app's own files dir.
+            require(existing.isNotBlank() && '/' !in existing && existing != "." && existing != "..") {
+                "$EXTRA_VAULT_DIR must be a folder name, got \"$existing\""
+            }
+            val dir = File(context.getExternalFilesDir(null), existing)
+            check(dir.isDirectory) { "$EXTRA_VAULT_DIR: ${dir.path} doesn't exist; push the vault first" }
+            TestVaultHook.useDirectory(dir)
+            return
+        }
         val root = File(context.getExternalFilesDir(null), VAULT_DIR).apply { mkdirs() }
         val size = intent.getIntExtra(EXTRA_VAULT_SIZE, 0)
         val calendarHeadings = intent.getIntExtra(EXTRA_CALENDAR_HEADINGS, 0)
@@ -155,6 +186,18 @@ object DebugTestVault {
         }
         if (intent.getBooleanExtra(EXTRA_SEED_SHARE_TEMPLATES, false)) seedShareTemplates(context)
         TestVaultHook.useDirectory(root)
+    }
+
+    /** See [EXTRA_ROAM]; blocking so the first screen already reads the Roam settings. Writes only what differs. */
+    private fun enableRoam(context: Context) {
+        val repo = (context.applicationContext as GroveApplication).settingsRepository
+        runBlocking {
+            val s = repo.settings.first()
+            if (!s.roamFeaturesEnabled) repo.setRoamFeaturesEnabled(true)
+            if (!s.roamShowBacklinks) repo.setRoamShowBacklinks(true)
+            if (!s.roamShowSuggestions) repo.setRoamShowSuggestions(true)
+            if (s.dailiesDirectory != ROAM_DAILIES_DIR) repo.setDailiesDirectory(ROAM_DAILIES_DIR)
+        }
     }
 
     /** Upsert [ShareTemplates]; blocking so the templates exist before the journey shares. */

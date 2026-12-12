@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -110,7 +111,7 @@ fun LinkedReferencesSheet(
             }
             Spacer(Modifier.height(14.dp))
 
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f).testTag("linked_refs_list")) {
                 if (tab == 0 || result.unlinkedCount == 0) {
                     if (result.linkedByFile.isEmpty()) {
                         item {

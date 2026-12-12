@@ -29,8 +29,10 @@ Vault shape, matching what org-roam produces:
 The same --seed and scale always give the same notes; only the daily note
 dates move with the current date.
 
---push copies a vault to /sdcard/Download/BloomPerf-<N> over adb. It never
-writes anywhere else and asks before touching the device.
+--push copies a vault, and its manifest next to it, to
+/sdcard/Download/BloomPerf-<N> over adb, or into the folder --push-to names
+(scripts/perf-benchmark.sh --roam-scale uses the Performance build's own files
+folder). It never writes anywhere else and asks before touching the device.
 """
 
 from __future__ import annotations
@@ -433,7 +435,7 @@ def find_adb() -> str:
     sys.exit("error: adb not found (set ANDROID_HOME or put adb on PATH)")
 
 
-def push(vault: Path, serial: str | None, force: bool, assume_yes: bool) -> None:
+def push(vault: Path, serial: str | None, force: bool, assume_yes: bool, parent: str = REMOTE_PARENT) -> None:
     adb = find_adb()
     out = subprocess.run([adb, "devices"], capture_output=True, text=True, check=True).stdout
     devices = [line.split()[0] for line in out.splitlines()[1:] if line.strip().endswith("device")]
@@ -448,7 +450,7 @@ def push(vault: Path, serial: str | None, force: bool, assume_yes: bool) -> None
         return subprocess.run([adb, "-s", serial, "shell", cmd], capture_output=True, text=True, check=check)
 
     model = sh("getprop ro.product.model").stdout.strip()
-    remote = f"{REMOTE_PARENT}/{vault.name}"
+    remote = f"{parent}/{vault.name}"
     exists = sh(f"test -e '{remote}' && echo yes", check=False).stdout.strip() == "yes"
     if exists and not force:
         sys.exit(f"error: {remote} already exists on {model}; pass --force to replace it")
@@ -462,12 +464,15 @@ def push(vault: Path, serial: str | None, force: bool, assume_yes: bool) -> None
     device_tar = f"/data/local/tmp/{vault.name}.tar"
     with tempfile.TemporaryDirectory() as tmp:
         tar_path = Path(tmp) / f"{vault.name}.tar"
+        manifest = vault.parent / f"{vault.name}.manifest.md"
         with tarfile.open(tar_path, "w", format=tarfile.USTAR_FORMAT) as tar:
             tar.add(vault, arcname=vault.name)
+            # Next to the vault, never inside it: its text would add unlinked mentions.
+            tar.add(manifest, arcname=manifest.name)
         subprocess.run([adb, "-s", serial, "push", str(tar_path), device_tar], check=True, capture_output=True)
     if exists:
         sh(f"rm -rf '{remote}'")
-    sh(f"tar -xf '{device_tar}' -C '{REMOTE_PARENT}' && rm '{device_tar}'")
+    sh(f"mkdir -p '{parent}' && tar -xf '{device_tar}' -C '{parent}' && rm '{device_tar}'")
     count = sh(f"find '{remote}' -name '*.org' | wc -l").stdout.strip()
     print(f"Pushed {count} files to {remote}")
 
@@ -481,7 +486,11 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=repo / "internal" / "perf-vaults", help="output folder")
     ap.add_argument("--seed", type=int, default=42, help="random seed (default: 42)")
     ap.add_argument("--force", action="store_true", help="replace an existing vault, locally and on the device")
-    ap.add_argument("--push", action="store_true", help=f"copy each vault to {REMOTE_PARENT}/{VAULT_PREFIX}<N> over adb")
+    ap.add_argument("--push", action="store_true", help=f"copy each vault and its manifest to {REMOTE_PARENT} (or --push-to) over adb")
+    ap.add_argument(
+        "--push-to", default=REMOTE_PARENT, metavar="DIR",
+        help=f"device folder --push copies into (default: {REMOTE_PARENT})",
+    )
     ap.add_argument("--serial", help="adb device serial (needed when several devices are connected)")
     ap.add_argument("--yes", action="store_true", help="don't ask before pushing")
     args = ap.parse_args()
@@ -492,7 +501,7 @@ def main() -> None:
     for n in counts:
         vault = write_vault(args.out, n, args.seed, today, args.force)
         if args.push:
-            push(vault, args.serial, args.force, args.yes)
+            push(vault, args.serial, args.force, args.yes, args.push_to.rstrip("/"))
 
 
 if __name__ == "__main__":

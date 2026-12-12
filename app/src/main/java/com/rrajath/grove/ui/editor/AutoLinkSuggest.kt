@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.editor
 
 import androidx.compose.ui.text.TextRange
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.HeadingOutlineCache
 import com.rrajath.grove.data.NoteOutlineRow
 import com.rrajath.grove.data.NotebookEntity
@@ -72,7 +73,9 @@ private object AutoLinkIndexKey
 
 /** [buildAutoLinkIndex] over this snapshot, built once until the Room index changes. */
 fun HeadingOutlineCache.Snapshot.autoLinkIndex(): ImmutableList<AutoLinkSuggestion> =
-    derived(AutoLinkIndexKey) { buildAutoLinkIndex(it.notebooks, it.headings) }
+    derived(AutoLinkIndexKey) {
+        PerfTrace.section(PerfTrace.ROAM_SUGGEST_INDEX) { buildAutoLinkIndex(it.notebooks, it.headings) }
+    }
 
 /**
  * Case-insensitive substring match of [word] against [index], same semantics
@@ -85,7 +88,10 @@ fun filterAutoLinkSuggestions(
     limit: Int = 30,
 ): List<AutoLinkSuggestion> {
     if (word.length < 3) return emptyList()
-    val q = word.lowercase()
+    return PerfTrace.section(PerfTrace.ROAM_SUGGEST_FILTER) { filterAutoLinkIndex(index, word.lowercase(), limit) }
+}
+
+private fun filterAutoLinkIndex(index: List<AutoLinkSuggestion>, q: String, limit: Int): List<AutoLinkSuggestion> {
     val out = ArrayList<AutoLinkSuggestion>(limit.coerceAtMost(index.size))
     for (item in index) {
         if (item.titleLower.contains(q)) {
