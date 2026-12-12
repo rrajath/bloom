@@ -859,6 +859,7 @@ private fun GroveNavigation(
                             capitalizeHeadings = settings.capitalizeHeadings,
                             highlightCurrentLine = settings.highlightCurrentLine,
                             showLineNumbers = settings.showLineNumbers,
+                            roamSuggestionsEnabled = settings.roamSuggestionsActive,
                         )
                     } else if (mode == "edit") {
                         EditNoteScreen(

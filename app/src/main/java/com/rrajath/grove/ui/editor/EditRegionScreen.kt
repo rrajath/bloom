@@ -131,12 +131,22 @@ fun EditIntroScreen(
     highlightCurrentLine: Boolean = true,
     /** Settings § Notes: gutter of real file line numbers. */
     showLineNumbers: Boolean = false,
+    /** Settings § Roam Features: link suggestions while typing (see [EditRegionScreen]). */
+    roamSuggestionsEnabled: Boolean = false,
     viewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) = EditRegionScreen(
     fileName, EditRegion.INTRO, noteId = null, onBack = onBack,
     editModeFontSize = editModeFontSize, capitalizeHeadings = capitalizeHeadings,
-    highlightCurrentLine = highlightCurrentLine, showLineNumbers = showLineNumbers, viewModel = viewModel,
+    highlightCurrentLine = highlightCurrentLine, showLineNumbers = showLineNumbers,
+    roamSuggestionsEnabled = roamSuggestionsEnabled, viewModel = viewModel,
 )
+
+/**
+ * Regions whose editor offers Roam link suggestions while typing: the whole file
+ * and the Intro, both body text. The preface, drawers and blocks hold metadata.
+ */
+internal fun linkSuggestionsRegion(region: EditRegion): Boolean =
+    region == EditRegion.WHOLE_FILE || region == EditRegion.INTRO
 
 /**
  * The strings for one kind of region: its title bar label, the save-icon toasts and
@@ -239,8 +249,8 @@ fun EditRegionScreen(
      * Settings § Roam Features (experimental) "Show suggestions while typing"
      * ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the
      * Roam suggestion providers (file/heading link chips and roam-node chips) only.
-     * The suggestion strip slot itself is always present in the [EditRegion.WHOLE_FILE]
-     * editor while the keyboard is up; the other region editors have no strip.
+     * Link chips run in the [EditRegion.WHOLE_FILE] and [EditRegion.INTRO] editors
+     * (see [linkSuggestionsRegion]); roam-node chips in the whole-file editor only.
      */
     roamSuggestionsEnabled: Boolean = false,
     /** [EditRegion.WHOLE_FILE] only: the Backlinks sheet's "open" action. */
@@ -273,7 +283,7 @@ fun EditRegionScreen(
     var wholeFileMeta by remember(fileName) { mutableStateOf<Pair<String?, String>?>(null) }
     val linkedReferences by viewModel.linkedReferences.collectAsStateWithLifecycle()
     var linkedRefsOpen by remember { mutableStateOf(false) }
-    // Inline auto-link suggestion strip (whole-file editor only) -- same
+    // Inline auto-link suggestion strip (whole-file and Intro editors) -- same
     // mechanism as EditNoteScreen: an index loaded once, and a trigger word
     // recomputed on every text/selection change.
     val autoLinkIndex by viewModel.autoLinkIndex.collectAsStateWithLifecycle()
@@ -351,11 +361,11 @@ fun EditRegionScreen(
     LaunchedEffect(fileName, noteId, region) {
         if (!resumedDirty) viewModel.loadRegion(fileName, noteId, region, blockLine)
     }
-    LaunchedEffect(Unit) { if (region == EditRegion.WHOLE_FILE) viewModel.loadAutoLinkIndex() }
+    LaunchedEffect(Unit) { if (linkSuggestionsRegion(region)) viewModel.loadAutoLinkIndex() }
     // Recomputed on every text/selection change so it tracks whatever word is
     // being typed right now; see EditNoteScreen's identical wiring.
     LaunchedEffect(roamSuggestionsEnabled, region) {
-        if (!roamSuggestionsEnabled || region != EditRegion.WHOLE_FILE) {
+        if (!roamSuggestionsEnabled || !linkSuggestionsRegion(region)) {
             autoLinkTrigger = null
             return@LaunchedEffect
         }
@@ -513,8 +523,8 @@ fun EditRegionScreen(
                 onLink = { textState.applyToolbarLink(clipboard) },
                 modifier = Modifier.fillMaxSize(),
                 // Intro gets the slot too, for the block-template chip, and the property
-                // drawers for the property-key chips; the Roam providers below stay
-                // whole-file only.
+                // drawers for the property-key chips. Link chips run in the Intro too
+                // (linkSuggestionsRegion); roam-node chips stay whole-file only.
                 suggestionSlotEnabled = region == EditRegion.WHOLE_FILE || region == EditRegion.INTRO ||
                     region == EditRegion.FILE_PROPERTIES || region == EditRegion.HEADING_PROPERTIES,
                 roamNodeEnabled = roamSuggestionsEnabled && region == EditRegion.WHOLE_FILE && wholeFileMeta?.first != null,
