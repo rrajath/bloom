@@ -29,12 +29,12 @@ private const val INDEX_SECTION = "Roam:suggestIndex"
  * 3-letter match (fills 30 chips and stops early), the rarest (scans nearly the
  * whole index) and [RoamVault.NO_MATCH_WORD] (scans all of it on every key).
  *
- * - `suggestFilterMaxMs` / `SumMs` / `Count`: the per-keystroke filter. Each
+ * - `suggestFilterMaxMs` / `SumMs` / `Count` (Sum mode reports the count too): the per-keystroke filter. Each
  *   run blocks the main thread, so Max is the number to keep under a frame.
  * - `suggestIndexFirstMs`: building the index the first time the editor needs it.
  * - `FrameTimingMetric`: typing jank, plus the editor opening.
  *
- * It types into Probe Leaf's intro. Those words name no note, so they never
+ * It types under Probe Leaf's first heading (the intro editor has no strip). Those words name no note, so they never
  * change a probe's counts, but auto-save may write them to the pushed vault;
  * `perf-benchmark.sh --roam-scale` pushes a fresh copy every run.
  *
@@ -51,6 +51,7 @@ class RoamSuggestionBenchmark {
     fun typeWithSuggestions() {
         val manifest = RoamVault.requireVault()
         val probe = manifest.probe(RoamVault.PROBE_LEAF)
+        val editLink = RoamVault.editFirstHeadingLink(manifest, probe)
         val words = listOf(
             manifest.suggestionWords.first(),
             manifest.suggestionWords.last(),
@@ -63,7 +64,6 @@ class RoamSuggestionBenchmark {
             metrics = listOf(
                 TraceSectionMetric(FILTER_SECTION, TraceSectionMetric.Mode.Max, "suggestFilter"),
                 TraceSectionMetric(FILTER_SECTION, TraceSectionMetric.Mode.Sum, "suggestFilter"),
-                TraceSectionMetric(FILTER_SECTION, TraceSectionMetric.Mode.Count, "suggestFilter"),
                 TraceSectionMetric(INDEX_SECTION, TraceSectionMetric.Mode.First, "suggestIndex"),
                 FrameTimingMetric(),
             ),
@@ -71,10 +71,10 @@ class RoamSuggestionBenchmark {
             iterations = ITERATIONS,
             setupBlock = { launchRoamVault(manifest) },
         ) {
-            openDeepLink(RoamVault.editIntroLink(probe))
-            device.awaitObject(BenchmarkVault.EDIT_REGION_FIELD, "Probe Leaf intro editor")
+            openDeepLink(editLink)
+            device.awaitObject(BenchmarkVault.EDIT_NOTE_FIELD, "Probe Leaf heading editor")
             // Tap below the last line: the cursor lands at the end of the text, on body text.
-            val field = device.findObject(By.res(BenchmarkVault.EDIT_REGION_FIELD))
+            val field = device.findObject(By.res(BenchmarkVault.EDIT_NOTE_FIELD))
             val bounds = field.visibleBounds
             device.click(bounds.centerX(), bounds.bottom - bounds.height() / 10)
             device.waitForIdle()

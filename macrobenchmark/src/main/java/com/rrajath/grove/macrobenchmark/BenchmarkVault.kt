@@ -64,7 +64,7 @@ object BenchmarkVault {
     const val SEARCH_RESULT_ROW = "search_result_row"
     const val LINKED_REFS_BAR = "linked_refs_bar"
     const val LINKED_REFS_LIST = "linked_refs_list"
-    const val EDIT_REGION_FIELD = "edit_region_field"
+    const val EDIT_NOTE_FIELD = "edit_note_field"
 
     /**
      * Generous: the direct-directory test vault is seeded and fully indexed into

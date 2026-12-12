@@ -128,8 +128,17 @@ object RoamVault {
     /** A probe note's Outline (test builds register this deep link), where its Backlinks bar shows. */
     fun outlineLink(probe: Probe) = "bloom://outline/${probe.fileName}"
 
-    /** A probe note's file intro, opened straight in Edit mode. `%40` is the `@` of a note ref. */
-    fun editIntroLink(probe: Probe) = "bloom://note/${probe.fileName}%40-1?mode=edit&isNew=false"
+    /**
+     * [probe]'s first heading, opened straight in Edit mode (the heading editor shows the
+     * suggestion strip; the intro editor doesn't). `%40` is the `@` of a note ref.
+     */
+    fun editFirstHeadingLink(manifest: Manifest, probe: Probe): String {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        val text = device.executeShellCommand("cat $FILES_DIR/${manifest.vault}/${probe.fileName}")
+        val line = text.lines().indexOfFirst { it.startsWith("* ") }
+        check(line >= 0) { "${probe.title} has no heading to edit" }
+        return "bloom://note/${probe.fileName}%40$line?mode=edit&isNew=false"
+    }
 
     fun searchLink(query: String) = "bloom://search?q=$query"
 }
