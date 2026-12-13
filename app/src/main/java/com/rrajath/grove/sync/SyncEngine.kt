@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync
 
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
 import kotlinx.collections.immutable.ImmutableList
@@ -153,10 +154,13 @@ class SyncEngine(
         private const val PARSE_CONCURRENCY = 3
     }
 
-    suspend fun sync(log: (String) -> Unit = {}): SyncResult? {
+    suspend fun sync(log: (String) -> Unit = {}): SyncResult? =
+        PerfTrace.asyncSection(PerfTrace.SYNC_PASS) { syncPass(log) }
+
+    private suspend fun syncPass(log: (String) -> Unit): SyncResult? {
         _state.value = SyncState.Checking
         return try {
-            val entries = store.list()
+            val entries = PerfTrace.asyncSection(PerfTrace.SYNC_LIST) { store.list() }
 
             // Notebook file name -> conflict copy; non-.org conflict copies (an
             // image, a stray file Syncthing touched) are dropped here so they
@@ -221,20 +225,24 @@ class SyncEngine(
                 val semaphore = Semaphore(PARSE_CONCURRENCY)
                 val completed = AtomicInteger(0)
                 val parsed = Channel<PreparedNotebook>(INDEX_BATCH_SIZE)
-                val committer = launch { commitInBatches(parsed) { index.commitNotebooks(it) } }
+                val committer = launch {
+                    commitInBatches(parsed) { PerfTrace.asyncSection(PerfTrace.SYNC_COMMIT) { index.commitNotebooks(it) } }
+                }
                 try {
                     changed.map { entry ->
                         async {
                             semaphore.withPermit {
-                                parsed.send(
+                                val text = PerfTrace.asyncSection(PerfTrace.SYNC_READ) { store.read(entry.name) }
+                                val prepared = PerfTrace.asyncSection(PerfTrace.SYNC_PARSE) {
                                     index.prepareNotebook(
                                         fileName = entry.name,
                                         revision = current.getValue(entry.name),
-                                        text = store.read(entry.name),
+                                        text = text,
                                         lastModified = entry.lastModified,
                                         conflictFileName = conflicts[entry.name],
-                                    ),
-                                )
+                                    )
+                                }
+                                parsed.send(prepared)
                                 _state.value = SyncState.Pulling(entry.name, completed.incrementAndGet(), changed.size)
                                 log("pulled ${entry.name}")
                             }
@@ -287,14 +295,15 @@ class SyncEngine(
      * where the changed file and its new text are already in hand.
      * See PERFORMANCE_AUDIT_2026-08-27 #1. No-op if the file has since vanished.
      */
-    suspend fun reindexOne(fileName: String, text: String, conflictFileName: String?) {
-        val stat = store.stat(fileName) ?: return
-        index.indexNotebook(
-            fileName = fileName,
-            revision = revision(stat),
-            text = text,
-            lastModified = stat.lastModified,
-            conflictFileName = conflictFileName,
-        )
-    }
+    suspend fun reindexOne(fileName: String, text: String, conflictFileName: String?) =
+        PerfTrace.asyncSection(PerfTrace.SYNC_REINDEX_ONE) {
+            val stat = store.stat(fileName) ?: return@asyncSection
+            index.indexNotebook(
+                fileName = fileName,
+                revision = revision(stat),
+                text = text,
+                lastModified = stat.lastModified,
+                conflictFileName = conflictFileName,
+            )
+        }
 }

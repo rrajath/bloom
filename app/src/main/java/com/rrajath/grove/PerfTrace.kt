@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.onEach
  * full-text search, link suggestions). They show by name in Perfetto and the
  * Android Studio profiler, and `:macrobenchmark`'s `RoamBenchmark` reads them
  * with `TraceSectionMetric` (internal/roam/roam-perf-test-plan.md).
+ *
+ * The `Sync:` sections time indexing the vault: a full sync pass and its
+ * steps, and the single-file reindex after an in-app save. They measure the
+ * work inside the app, so a first index or a save can be timed without the
+ * delay an adb-injected tap adds before the work starts.
  */
 internal object PerfTrace {
     // i18n-begin: systrace section names, never shown
@@ -39,6 +44,28 @@ internal object PerfTrace {
 
     /** Building the link suggestion index, once per index snapshot. */
     const val ROAM_SUGGEST_INDEX = "Roam:suggestIndex"
+
+    /**
+     * One full sync pass ([com.rrajath.grove.sync.SyncEngine.sync]): list, diff,
+     * read, parse and index every changed file (async). A first index and a
+     * no-change re-sync are both one of these.
+     */
+    const val SYNC_PASS = "Sync:pass"
+
+    /** Listing the vault, once per sync pass: the part a no-change re-sync can't skip (async). */
+    const val SYNC_LIST = "Sync:list"
+
+    /** Reading one changed file's text from the vault, once per file (async, up to 3 at once). */
+    const val SYNC_READ = "Sync:read"
+
+    /** Parsing one changed file into index rows, once per file (async, up to 3 at once). */
+    const val SYNC_PARSE = "Sync:parse"
+
+    /** Writing one batch of parsed files to the index, one transaction each (async). */
+    const val SYNC_COMMIT = "Sync:commit"
+
+    /** Reindexing the one file an in-app save just wrote ([com.rrajath.grove.sync.SyncEngine.reindexOne], async). */
+    const val SYNC_REINDEX_ONE = "Sync:reindexOne"
     // i18n-end
 
     private val asyncCookie = AtomicInteger()
