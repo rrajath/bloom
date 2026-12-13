@@ -126,6 +126,7 @@ import com.rrajath.grove.ui.components.CollapsibleKvSection
 import com.rrajath.grove.ui.components.FabShadowColor
 import com.rrajath.grove.ui.components.FavoriteStar
 import com.rrajath.grove.ui.components.GroveDropdownMenu
+import com.rrajath.grove.ui.components.FitOrWrapTitle
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.GroveToast
 import com.rrajath.grove.ui.components.ProvideSheetToast
@@ -459,10 +460,12 @@ fun OutlineScreen(
                     },
                     title = {
                         Column(Modifier.padding(start = 4.dp)) {
-                            Text(
+                            // Shrinks to 13sp to stay on one line, then wraps at
+                            // delimiters onto at most 2 lines (RR-264).
+                            FitOrWrapTitle(
                                 breadcrumbFileLabel(notebookId),
                                 fontFamily = PlexMono, fontWeight = FontWeight.SemiBold,
-                                fontSize = 17.sp, color = c.ink,
+                                color = c.ink,
                                 modifier = Modifier.testTag("outline_file_label"),
                             )
                             if (narrowTarget != null) {
