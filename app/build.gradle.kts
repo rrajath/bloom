@@ -264,6 +264,13 @@ android {
                 // Slow, opt-in tests (e.g. the 2k-file cold re-index): -Pgrove.slowTests=true.
                 // release.sh turns them on.
                 it.systemProperty("grove.slowTests", providers.gradleProperty("grove.slowTests").getOrElse("false"))
+                // DocReferencesTest reads these, so a docs-only edit must rerun the suite.
+                it.inputs.dir(rootProject.file("docs"))
+                    .withPropertyName("techDocs")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                it.inputs.file(rootProject.file("CLAUDE.md"))
+                    .withPropertyName("claudeMd")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
                 // CI logs are the only record of a CI-only failure: print the
                 // message, cause chain and stack, not just "AssertionError at :67".
                 it.testLogging {
