@@ -15,6 +15,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 - [Storage](storage.md): `FileStore` and SAF, the `Vault` facade, notebook identity, storage providers, the write lock and guarded undo.
 - [Navigation](navigation.md): routes, `NoteRef`, deep links consumed once, transition tap gating, org-link following, and configuration changes.
 - [Capture](capture.md): templates and targets, the capture pipeline, drafts, and share intake.
+- [Search](search.md): parsing, superset narrowing in SQLite, matching in Kotlin, scopes, file-name matches and the agenda view.
 - [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
 
 More docs land here one at a time.

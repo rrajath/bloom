@@ -67,7 +67,7 @@ Search's text semantics are case-insensitive substring matching (`meet` matches 
 - its writes sit in the same `@Transaction` methods as the `notes` writes, so the mirror can't drift from the rows it indexes;
 - because `notes_fts.fileName` is `UNINDEXED`, a per-file delete would scan the whole table, so the Room-owned `notes_fts_map` (`FtsMapEntity`) records the rowid SQLite gave each mirror row and deletes target rowids instead.
 
-The mirror is optional by design. If creating it fails, `IndexDao.ftsAvailable` stays false and search falls back to its full scan, which gives the same results, only slower. The FTS lookup only narrows candidates; the Kotlin matcher decides every result (see the [search section](../architecture.md#search-search)).
+The mirror is optional by design. If creating it fails, `IndexDao.ftsAvailable` stays false and search falls back to its full scan, which gives the same results, only slower. The FTS lookup only narrows candidates; the Kotlin matcher decides every result (see [Search](search.md#narrowing-sqlite-proposes-kotlin-decides)).
 
 ## Read-side caches and projections
 
