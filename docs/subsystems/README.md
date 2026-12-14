@@ -20,6 +20,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 - [Clocking](clocking.md): Org-compatible clock reads and writes, `ClockService`, live surfaces, notification and widget.
 - [Attachments](attachments.md): org-attach folder resolution, imports, folders following notes, `:DIR:` edits, and rendering.
 - [Dailies](dailies.md): date-to-file resolution, the listing-free open path, in-memory day switching, and new-day seeding.
-- [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
+- [Editor and Read mode](editor.md): subtree, region and whole-file editors, saving and auto-save, the Read mode renderer, the pending buffer, and org tables.
+- [App shell](app-shell.md): composition root and state, Notebooks and Outline view models, theme and icon, the Roam gate, strings, and NEW dots.
 
 More docs land here one at a time.
