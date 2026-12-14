@@ -20,6 +20,17 @@ import org.junit.runners.Parameterized
 /** The app's search run section (`PerfTrace.SEARCH_QUERY`). */
 private const val SEARCH_SECTION = "Search:query"
 
+/**
+ * The steps inside [SEARCH_SECTION] (`PerfTrace.SEARCH_CANDIDATES` and the rest),
+ * each with its metric prefix: where a slow search spends its time.
+ */
+private val SEARCH_STEPS = listOf(
+    "Search:candidates" to "searchCandidates",
+    "Search:match" to "searchMatch",
+    "Search:group" to "searchGroup",
+    "Search:names" to "searchNames",
+)
+
 /** How long a broad query's results may take to show; the search itself is what's measured. */
 private const val RESULTS_TIMEOUT_MS = 30_000L
 
@@ -32,6 +43,9 @@ private const val RESULTS_TIMEOUT_MS = 30_000L
  * - `searchQueryCount`: search runs per iteration (an index change while the
  *   screen is up runs it again).
  * - `FrameTimingMetric`: showing and scrolling the results.
+ * - `searchCandidatesMaxMs`, `searchMatchMaxMs`, `searchGroupMaxMs`,
+ *   `searchNamesMaxMs`: the steps inside the search run (index load, match and
+ *   sort, rows and snippets, file names), slowest of the iteration each.
  *
  * `zyzzyva` (one file) should cost the same at every scale; `the` matches nearly
  * every file and `ab` is too short for the trigram index, so it scans.
@@ -54,7 +68,7 @@ class RoamSearchBenchmark(private val query: String) {
                 TraceSectionMetric(SEARCH_SECTION, TraceSectionMetric.Mode.Max, "searchQuery"),
                 TraceSectionMetric(SEARCH_SECTION, TraceSectionMetric.Mode.Count, "searchQuery"),
                 FrameTimingMetric(),
-            ),
+            ) + SEARCH_STEPS.map { (section, label) -> TraceSectionMetric(section, TraceSectionMetric.Mode.Max, label) },
             compilationMode = CompilationMode.Partial(),
             iterations = ITERATIONS,
             setupBlock = { launchRoamVault(manifest) },

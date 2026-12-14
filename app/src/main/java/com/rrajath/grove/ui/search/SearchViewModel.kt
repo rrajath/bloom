@@ -735,16 +735,22 @@ class SearchViewModel(
         }
 
         // Filenames alone never needs note rows: skip the index query entirely.
-        val notes = if (contentPass) loadCandidates(textQuery, filters, titleOnly = headingsOnly) else emptyList()
+        val notes = if (contentPass) {
+            PerfTrace.asyncSection(PerfTrace.SEARCH_CANDIDATES) { loadCandidates(textQuery, filters, titleOnly = headingsOnly) }
+        } else {
+            emptyList()
+        }
         val facetRows = facets.value.orEmpty()
 
         withContext(dispatchers.default) {
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
             val options = matchOptions().copy(titleOnly = headingsOnly)
-            val textMatched = textQuery?.let { QueryMatcher.filter(notes, it, today, options, now) } ?: notes
+            val filtered = PerfTrace.section(PerfTrace.SEARCH_MATCH) {
+                val textMatched = textQuery?.let { QueryMatcher.filter(notes, it, today, options, now) } ?: notes
+                textMatched.filter { matchesFilters(it, filters, today) }
+            }
             val terms = textQuery?.textTerms ?: emptyList()
-            val filtered = textMatched.filter { matchesFilters(it, filters, today) }
 
             val agendaDays = textQuery?.agendaDays
             if (agendaDays != null) {
@@ -774,37 +780,41 @@ class SearchViewModel(
             // nothing to show (its words only meet across lines) is dropped.
             val byFile = LinkedHashMap<String, MutableList<SearchRow>>()
             val fileLevel = mutableSetOf<String>()
-            filtered.forEach { note ->
-                ensureActive()
-                val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
-                // Headings scope: intro (heading-less) text is not a heading.
-                if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
-                val rows = byFile.getOrPut(note.fileName) { mutableListOf() }
-                if (note.lineIndex == INTRO_LINE_INDEX) {
-                    if (groups.any { it.textTerms().isEmpty() }) fileLevel += note.fileName
-                } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
-                    rows += SearchRow.Heading(toResult(note, today))
+            PerfTrace.section(PerfTrace.SEARCH_GROUP) {
+                filtered.forEach { note ->
+                    ensureActive()
+                    val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
+                    // Headings scope: intro (heading-less) text is not a heading.
+                    if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
+                    val rows = byFile.getOrPut(note.fileName) { mutableListOf() }
+                    if (note.lineIndex == INTRO_LINE_INDEX) {
+                        if (groups.any { it.textTerms().isEmpty() }) fileLevel += note.fileName
+                    } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
+                        rows += SearchRow.Heading(toResult(note, today))
+                    }
+                    if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
                 }
-                if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
+                byFile.entries.removeAll { (file, rows) -> rows.isEmpty() && file !in fileLevel }
             }
-            byFile.entries.removeAll { (file, rows) -> rows.isEmpty() && file !in fileLevel }
 
             // Additive pass: a file whose *name* matches the query's text floats
             // above every content-only group and gets its own tappable file row,
             // even when nothing inside it matched. Notebook scoping from the
             // Filters sheet still applies.
-            val nameHits = textQuery
-                ?.takeIf { namePass }
-                ?.let { FilenameMatcher.match(facetRows.map(NoteFacets::fileName), it) }
-                ?.filter { hit ->
-                    (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
-                        hit.fileName !in filters.excludedNotebooks
-                }
-                .orEmpty()
+            val (nameHits, nameFiles) = PerfTrace.section(PerfTrace.SEARCH_NAMES) {
+                val hits = textQuery
+                    ?.takeIf { namePass }
+                    ?.let { FilenameMatcher.match(facetRows.map(NoteFacets::fileName), it) }
+                    ?.filter { hit ->
+                        (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
+                            hit.fileName !in filters.excludedNotebooks
+                    }
+                    .orEmpty()
+                val lastModifiedByFile = facetRows.groupingBy { it.fileName }
+                    .fold(Long.MIN_VALUE) { acc, row -> maxOf(acc, row.lastModified) }
+                hits to SearchResultOrder.nameMatchedFiles(hits, lastModifiedByFile)
+            }
             val hitByFile = nameHits.associateBy { it.fileName }
-            val lastModifiedByFile = facetRows.groupingBy { it.fileName }
-                .fold(Long.MIN_VALUE) { acc, row -> maxOf(acc, row.lastModified) }
-            val nameFiles = SearchResultOrder.nameMatchedFiles(nameHits, lastModifiedByFile)
 
             val orderedFiles = (nameFiles + byFile.keys.filterNot { it in hitByFile }).distinct()
             val groups = orderedFiles.map { file ->

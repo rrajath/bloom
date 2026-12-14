@@ -39,6 +39,18 @@ internal object PerfTrace {
     /** One search run after the debounce: candidates, matching and grouping (async). */
     const val SEARCH_QUERY = "Search:query"
 
+    /** Inside [SEARCH_QUERY]: loading the candidate rows from the index and mapping them (async). */
+    const val SEARCH_CANDIDATES = "Search:candidates"
+
+    /** Inside [SEARCH_QUERY]: matching every candidate against the query and sorting the matches. */
+    const val SEARCH_MATCH = "Search:match"
+
+    /** Inside [SEARCH_QUERY]: grouping matches by file and building the heading and snippet rows. */
+    const val SEARCH_GROUP = "Search:group"
+
+    /** Inside [SEARCH_QUERY]: matching file names and ordering the name-matched files. */
+    const val SEARCH_NAMES = "Search:names"
+
     /** One filter of the link suggestion index, on the main thread, per keystroke. */
     const val ROAM_SUGGEST_FILTER = "Roam:suggestFilter"
 
