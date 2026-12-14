@@ -152,6 +152,7 @@ app/src/main/java/com/rrajath/grove/
 
 | Document | What it covers |
 |---|---|
+| [docs/README.md](docs/README.md) | Index of the technical docs, and how they are kept current |
 | [docs/architecture.md](docs/architecture.md) | Layers, data flow, threading, and the invariants that hold the app together |
 | [docs/concepts/terminology.md](docs/concepts/terminology.md) | Glossary of org-mode and Bloom-specific terms used throughout the code |
 | [docs/concepts/search-syntax.md](docs/concepts/search-syntax.md) | Full reference for the search query language |
