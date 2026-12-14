@@ -109,7 +109,7 @@ The Month and day agenda and Week strip lists render `AgendaViewModel.calendarDa
 
 ### Taps into the app
 
-A Month grid or 2-week grid cell, its "+N more", and every widget's icon and title open `DeepLinks.calendar` (see "Navigation" under [UI](../architecture.md#ui-ui)). Each intent carries its own data URI, so the PendingIntents of different cells don't collapse into one.
+A Month grid or 2-week grid cell, its "+N more", and every widget's icon and title open `DeepLinks.calendar` (see [Navigation](navigation.md#deep-links)). Each intent carries its own data URI, so the PendingIntents of different cells don't collapse into one.
 
 ## Shared refresh and data
 
