@@ -19,6 +19,7 @@ Dispatchers
 DocumentsContract
 ExifInterface
 FileObserver
+FontWeight
 ImmutableList
 Instant
 InvalidationTracker
