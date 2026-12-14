@@ -10,6 +10,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 - [Indexing](indexing.md): the rebuildable Room index, its FTS5 mirror, batched writes, and `relocateHeadline` for writes that start from an index row.
 - [Home-screen widgets](widgets.md): Glance data flow, widget writes, per-widget state, the view and byte budgets, and release-only pitfalls.
 - [Settings](settings.md): persistence, the import/export contract, the automatic backup, and what a new settings row needs for Settings search.
+- [Org parser and mutations](parser.md): the lossless document model, splice-based mutations, timestamps, locale and org IDs.
 - [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
 
 More docs land here one at a time.

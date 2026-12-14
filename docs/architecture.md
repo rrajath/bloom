@@ -32,7 +32,7 @@ Dependencies point downward only. `org/`, `capture/`, `search/`, and the `SyncEn
 
 Every top-level package under `app/src/main/java/com/rrajath/grove/`, in one line each. Packages with a detailed section below link to it.
 
-- `org/`: the hand-written org-mode parser, mutations and timestamps. See [The org engine](#the-org-engine-org).
+- `org/`: the hand-written org-mode parser, mutations and timestamps. See [Org parser and mutations](subsystems/parser.md).
 - `vault/`: the `Vault` facade, the write lock and undo over a `FileStore`. See [The vault](#the-vault-vault).
 - `sync/`: the sync engine, its triggers and conflict-copy detection. See [Sync](subsystems/sync.md).
 - `data/`: the Room index, a rebuildable cache over the vault, plus favorites. See [Indexing](subsystems/indexing.md).
@@ -57,20 +57,7 @@ Every top-level package under `app/src/main/java/com/rrajath/grove/`, in one lin
 
 ## The org engine (`org/`)
 
-`OrgParser.parse(text)` produces an `OrgDocument`:
-
-- `text` and `lines`: the verbatim file content. `serialize()` simply returns `text`.
-- `headlines`: a flat, document-ordered list of `OrgHeadline` values. Each headline records its `lineIndex`, `level` (star count), parsed keyword/priority/title/tags, planning timestamps, any bare active `<date>` timestamps in its own body (`activeTimestamps`, including inline-in-prose ones; `dedicatedActiveTimestamps` is the subset on a dedicated first body line, which the tabbed dates editor manages), properties drawer contents, and the line ranges of its own body (`bodyStart`..`contentEnd`).
-
-Tree structure (children, subtrees, parents, inherited tags) is *computed* from the flat list by comparing levels, not stored. This keeps the model trivially consistent with the text.
-
-All edits go through `OrgMutations` (move/delete/cut/paste subtrees, set keyword/priority/tags/planning, mark done with repeater advancement) or `CaptureInserter`. Both work the same way: compute a line range from the parsed view, splice new lines into the raw text, and re-parse. Lines outside the splice are preserved byte-for-byte.
-
-Clocking lives in `OrgClock` (see Clocking below): `CLOCK:` lines are not parsed into `OrgHeadline` but scanned once per document on first use (`OrgDocument.clocks(h)`), so the re-parse after every mutation pays nothing for them.
-
-Supporting pieces: `OrgTimestamp` (parse/format org timestamps incl. repeaters and native `<a>--<b>` ranges via `rangeEnd`; `parseAll` pulls every stamp out of a block of text), `OrgKeywords` (configurable TODO/DONE keyword sets, `"TODO IN-PROGRESS | DONE CANCELLED"` syntax), `InlineTokenizer` and `BlockParser` (inline markup and block structure for rendering), and `LineEditing` (pure cursor-aware helpers for list continuation, heading demotion, and new-note caret placement, shared by both editors).
-
-Locale: `OrgLocale.kt`'s `orgLocale()` (the device locale) names days and months wherever Bloom writes them into files (timestamp day abbreviations in the stand-alone form, so German writes `Mo` like glibc's `%a`; datetree headings; `%month`/`%day`), matching Emacs, which uses the system locale. The parser accepts a day name in any language. Reader-facing dates go through `LocalDates.formatter(skeleton, fallback)`, which resolves a CLDR skeleton (`EEEMMMd`) to the locale's word order via `DateFormat.getBestDateTimePattern`, installed in `GroveApplication.onCreate`; plain JVM tests get the English fallback pattern, and the unit-test JVM is pinned to `en-US`. Times stay `HH:mm` except where a 12-hour clock was already shown, which now follows the device's 24-hour setting.
+`OrgParser.parse(text)` returns an `OrgDocument`: the verbatim text plus a flat, document-ordered list of `OrgHeadline`s, from which tree structure is computed rather than stored. `serialize()` returns the original text, and every edit (`OrgMutations`, `CaptureInserter`) splices lines into the raw text and re-parses, so lines outside the edit are kept byte for byte. `org/` has no Android dependencies. See [Org parser and mutations](subsystems/parser.md).
 
 ## The vault (`vault/`)
 
@@ -293,7 +280,3 @@ A four-layer automated suite is being rolled out on top. **M1 (infra) is in plac
 Compose semantics gotcha the M4 tests hit: a row wrapped in a clickable container (`SwipeCommitRow`, `SwipeRevealRow`) merges its descendants, so a `testTag` on an inner element is only reachable with `useUnmergedTree = true`; assert on the row's visible text instead when you also need to click it. Real coroutine dispatchers are used (not a `TestDispatcher`) — a UI test drives async state through `composeRule.waitUntil { … }`, never `advanceUntilIdle()`.
 
 Note: `GroveDatabase.inMemory` uses `BundledSQLiteDriver`. Its native lib ships for Android only, but the desktop `sqlite-bundled` natives are on the unit-test runtime classpath (`testRuntimeOnly` `sqlite-bundled-jvm`), so the driver — with full FTS5 + the trigram tokenizer — loads under Robolectric too. `inMemory` / `RoomNoteIndex` take an optional query `CoroutineContext`; a JVM test passes its `TestDispatcher` so DAO queries settle under `advanceUntilIdle()` instead of on a real IO thread. A concrete `SettingsRepository` (or `SearchRepository`) is constructed with a `CoroutineScope` over that same dispatcher when a VM needs one.
-
-Org IDs: every `:ID:` Bloom writes (capture placeholders, Generate org-id, bulk generate, new notes, share intake, widget quick add, Roam nodes, dailies headers, attach owners, favorites' stable IDs) comes from `GroveApplication.orgIdAllocator` (`org/OrgId.kt`). `OrgIdAllocator` draws a UUID and discards it when `IndexDao.orgIdTaken` finds it as any heading `:ID:`/`:CUSTOM_ID:` or file-level `:ID:` (case-insensitive, indexed), and remembers what it issued this process so IDs handed out before the index catches up can't collide. ViewModels take it as an injected `orgIds` function; raw `newOrgId()` remains only as their default, for tests and previews.
-
-One device-specific trap worth knowing: Android's ICU regex engine is stricter than the JVM's (e.g. a bare `}` outside a character class throws). Regexes must escape `}`/`]`, and JVM tests will not catch violations; see the comment in `PlaceholderExpander`.

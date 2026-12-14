@@ -37,6 +37,7 @@ NavController
 NavHost
 OutputTransformation
 PackageManager
+PatternSyntaxException
 PreferencesGlanceStateDefinition
 ProcessLifecycleOwner
 RemoteViews
