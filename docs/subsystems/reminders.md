@@ -34,7 +34,7 @@ A system notification fires when a heading's SCHEDULED, DEADLINE or bare active 
 
 Whether a reminder is worded as a task ("due now") or an event ("starting now"), and which actions it carries, depends only on `ReminderEntity.isTask`: true when the heading has a live TODO keyword, whichever timestamp triggered the reminder (see [Tasks and events](../concepts/tasks-and-events.md)).
 
-- A **task** reminder always carries **Complete** and **Reschedule**, plus **Clock in** (see the [clocking section](../architecture.md#clocking-clock--orgorgclockkt); `ReminderClockInRefresh` re-posts showing reminders when the open clocks change, so the action never goes stale).
+- A **task** reminder always carries **Complete** and **Reschedule**, plus **Clock in** (see the [Clocking](clocking.md); `ReminderClockInRefresh` re-posts showing reminders when the open clocks change, so the action never goes stale).
 - An **event** reminder carries only **Reschedule**, unless its own timestamp repeats, in which case it also gets **Complete**, which advances just that timestamp without touching any keyword.
 
 ### Repeats and cookies

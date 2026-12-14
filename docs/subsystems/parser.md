@@ -33,7 +33,7 @@ An `OrgDocument` holds:
 
 Tree structure (children, subtrees, parents, inherited tags) is computed from the flat list by comparing levels, not stored. That keeps the model trivially consistent with the text: there is no tree to fall out of step.
 
-Clock lines are not parsed into `OrgHeadline`. `OrgClock` scans them once per document on first use (`OrgDocument.clocks`), so the re-parse after every mutation pays nothing for them (see the [clocking section](../architecture.md#clocking-clock--orgorgclockkt)).
+Clock lines are not parsed into `OrgHeadline`. `OrgClock` scans them once per document on first use (`OrgDocument.clocks`), so the re-parse after every mutation pays nothing for them (see the [Clocking](clocking.md)).
 
 ### The preamble: properties, preface and intro
 

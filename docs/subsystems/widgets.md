@@ -33,7 +33,7 @@ How Bloom's Glance widgets get their data, redraw, write to the vault, and stay 
 
 ## Overview
 
-Every widget is a Glance (`androidx.glance.appwidget`) widget: RemoteViews under the hood, drawn by the launcher outside the app's own process and lifecycle. The widgets are the Capture widget, the Agenda widget (`LedgerWidget`), the Clock widget (`ClockWidget`, see the [clocking section](../architecture.md#clocking-clock--orgorgclockkt)) and four calendar layouts.
+Every widget is a Glance (`androidx.glance.appwidget`) widget: RemoteViews under the hood, drawn by the launcher outside the app's own process and lifecycle. The widgets are the Capture widget, the Agenda widget (`LedgerWidget`), the Clock widget (`ClockWidget`, see the [Clocking](clocking.md)) and four calendar layouts.
 
 Glance is held at 1.2.0 or newer on purpose (`gradle/libs.versions.toml`): 1.1.1 could cross-wire the generated layouts of an app with more than one widget under update churn, so one widget rendered in another's slot (the Capture widget drawing as the Agenda widget, or the reverse).
 
