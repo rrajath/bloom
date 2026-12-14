@@ -132,6 +132,7 @@ Undo snapshots carry each file's text before and after the action (`vault/UndoRe
 - **Don't assume `stat` or `exists` is cheap on a non-local provider** before the first walk: it falls back to walking.
 - **Don't open a file for writing with plain `"w"`.** Some providers don't truncate.
 - **Don't take the vault lock inside a block that already holds it.** It isn't reentrant, which is why clock edits from the document screen skip the screen's own lock (`lockVault = false`) and let `ClockService` take it.
+- **An empty listing from another app's provider can mean "still loading".** A provider such as Seafile can answer a child-documents query with an empty cursor flagged `DocumentsContract.EXTRA_LOADING` and fill it in later; read as final, it looks as if every file vanished. `SafBackupWriter` retries while the flag is set (`SafBackupWriter.LOADING_RETRIES`); a new listing path that may run over such a provider needs the same check.
 - **Use the raw `FileStore` members for attachment files.** The normal members skip attachment shards by design.
 
 ## Related

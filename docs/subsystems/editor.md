@@ -136,7 +136,8 @@ Leaving for real (Back or the arrow, not the toggle) follows the editor's own de
 
 - **Don't make the editor's size depend on its own scroll.** `BasicTextField` snaps back to the cursor on every resize; `ui/editor/ScrollAwareTopInset.kt` slides and clips instead of shrinking.
 - **Don't save on the Read/Edit toggle.** Read mode must render the pending buffer; saving there loses the user's ability to discard.
-- **Give `Text` an explicit `fontFamily`.** M3 roles that aren't set fall back to Roboto.
+- **Give `Text` an explicit `fontFamily`.** M3 roles that aren't set fall back to Roboto. A text field needs both a `textStyle` and a `fontFamily` on its placeholder and label `Text`: without them the typed text renders in Roboto and the placeholder in `bodyLarge`, which is the serif Read-mode face (`ui/theme/Type.kt`).
+- **Inside a `horizontalScroll`, `fillMaxWidth` and dividers collapse to zero width,** because the parent's width is unbounded. `OrgTableView` gives its scrolling grid an explicit width (the sum of its column widths) for that reason.
 - **Read-mode long-press targets and dialogs need `DisableSelection`** inside the per-section `SelectionContainer`, or the selection sort can crash.
 - **The whole-file editor is one text field.** Keep the line-count gate when changing it.
 

@@ -96,6 +96,7 @@ The UI holds only the sheet's day (`sheetDay`); rows are derived again from `cal
 
 - **Don't make the Calendar reuse `AgendaBuckets`** (or the reverse). The two answer different questions, and mixing them brings carry-over into the calendar or drops repeats from it.
 - **A sheet or dialog must hold a key, not the row.** The Day Detail sheet keeps only its day and re-derives rows each emission; holding a row object shows stale data after a write.
+- **`shareIn` after `flowOn` buffers up to 64 values.** `shareIn` fuses with the `flowOn` channel's default buffer, so while a subscriber is slow the shared flow holds dozens of full snapshots at once; during a large sync this once ran the Agenda out of memory. Put `.conflate()` after `flowOn`, and `distinctUntilChanged()` on the raw rows before mapping, as `plannedSnapshots` and `widgetNotesFlow` do.
 - **Keep the calendar flow separate from the list state,** or every lever change and page swipe rebuilds both.
 
 ## Related
