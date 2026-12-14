@@ -303,6 +303,19 @@ data class FileRecency(val fileName: String, val lastModified: Long)
  * for headings without one), used by the inline auto-link suggester
  * (`buildAutoLinkIndex`) to filter down to headings an `[[id:…]]` link can target.
  */
+/**
+ * The columns Backlinks reads from a candidate note, so its lookups skip the
+ * rest of the row (tags, timestamps, property keys) instead of `SELECT *`.
+ */
+data class BacklinkRow(
+    val fileName: String,
+    val lineIndex: Int,
+    val title: String,
+    val body: String,
+    val orgId: String? = null,
+    val customId: String? = null,
+)
+
 data class NoteOutlineRow(
     val fileName: String,
     val lineIndex: Int,
@@ -501,10 +514,16 @@ abstract class IndexDao {
      * `%`/`_`/`\` escaped by the caller (see `escapeLikeNeedle`).
      */
     @Query(
-        "SELECT * FROM notes WHERE title LIKE '%' || :needle || '%' ESCAPE '\\' " +
+        "SELECT fileName, lineIndex, title, body, orgId, customId FROM notes " +
+            "WHERE title LIKE '%' || :needle || '%' ESCAPE '\\' " +
             "OR body LIKE '%' || :needle || '%' ESCAPE '\\'"
     )
-    abstract suspend fun notesWithTextContaining(needle: String): List<NoteEntity>
+    abstract suspend fun notesWithTextContaining(needle: String): List<BacklinkRow>
+
+    /** [BacklinkRow]s for a statement built by `notesWithText` (an FTS probe). */
+    @SkipQueryVerification
+    @RawQuery
+    abstract suspend fun backlinkRowsMatching(query: RoomRawQuery): List<BacklinkRow>
 
     @Query(
         "SELECT fileName, keyword, isDone, inheritedTags, scheduled, deadline, " +

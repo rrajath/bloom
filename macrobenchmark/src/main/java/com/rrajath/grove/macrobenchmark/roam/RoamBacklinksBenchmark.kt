@@ -34,6 +34,7 @@ private val BACKLINKS_STEPS = listOf(
     "Roam:backlinksMentionQuery" to "backlinksMentionQuery",
     "Roam:backlinksLinked" to "backlinksLinked",
     "Roam:backlinksUnlinked" to "backlinksUnlinked",
+    "Roam:backlinksUnlinkedDeferred" to "backlinksUnlinkedDeferred",
     "Roam:backlinksCrumbs" to "backlinksCrumbs",
 )
 

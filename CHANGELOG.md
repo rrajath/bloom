@@ -64,6 +64,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 
 - Search shows its first results sooner in large vaults; the result count follows a moment later.
+- Backlinks load faster in large vaults, about a quarter quicker for notes with many links.
 - A long file name in the Outline top bar now shrinks to fit on one line, then wraps onto a second line at `-`, `_`, `/`, spaces or before the extension instead of being cut off.
 
 ## [1.19.0] - 2026-12-11

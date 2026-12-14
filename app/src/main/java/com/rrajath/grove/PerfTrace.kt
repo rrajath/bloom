@@ -48,6 +48,9 @@ internal object PerfTrace {
     /** Inside [ROAM_BACKLINKS]: finding the title in each mention candidate's plain text. */
     const val ROAM_BACKLINKS_UNLINKED = "Roam:backlinksUnlinked"
 
+    /** Unlinked matching for the mention rows holding `id:<target>`, after the linked half. */
+    const val ROAM_BACKLINKS_UNLINKED_DEFERRED = "Roam:backlinksUnlinkedDeferred"
+
     /** Inside [ROAM_BACKLINKS]: loading the hit files' outlines and filling every hit's crumb (async). */
     const val ROAM_BACKLINKS_CRUMBS = "Roam:backlinksCrumbs"
 

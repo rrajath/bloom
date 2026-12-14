@@ -1,7 +1,7 @@
 package com.rrajath.grove.ui.vault
 
 import com.rrajath.grove.PerfTrace
-import com.rrajath.grove.data.NoteEntity
+import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NoteOutlineRow
 import com.rrajath.grove.org.OrgLinkParser
 import com.rrajath.grove.org.OrgLinkTarget
@@ -120,21 +120,52 @@ fun escapeLikeNeedle(s: String): String =
  * substring -- this does the precise parse (via [OrgLinkParser]) that turns a
  * substring hit into a real backlink, filtering out coincidental matches
  * (e.g. an unrelated `id:` fragment that isn't actually inside `[[ ]]`).
+ *
+ * The same steps the loader runs, minus the concurrency: [splitMentionCandidates],
+ * [linkedHits] and [unlinkedHits], joined by [mergeLinkedReferences].
  */
 fun computeLinkedReferences(
     targetId: String?,
     title: String,
     selfKey: Pair<String, Int>,
-    linkCandidates: List<NoteEntity>,
-    mentionCandidates: List<NoteEntity>,
+    linkCandidates: List<BacklinkRow>,
+    mentionCandidates: List<BacklinkRow>,
     crumbs: Map<Pair<String, Int>, String>,
 ): LinkedReferencesResult {
+    val split = splitMentionCandidates(targetId, mentionCandidates)
+    val linked = linkedHits(targetId, selfKey, linkCandidates, crumbs)
+    val plain = unlinkedHits(title, selfKey, split.plain, crumbs)
+    return mergeLinkedReferences(linked, plain, unlinkedHits(title, selfKey, split.maybeLinked, crumbs), mentionCandidates)
+}
+
+/**
+ * [candidates] split by whether their raw text holds `id:<targetId>`: only
+ * those ([maybeLinked]) can turn out to be linked, so the unlinked pass can
+ * match the rest ([plain]) without waiting for the linked half.
+ */
+class MentionCandidates(val plain: List<BacklinkRow>, val maybeLinked: List<BacklinkRow>)
+
+fun splitMentionCandidates(targetId: String?, candidates: List<BacklinkRow>): MentionCandidates {
+    if (targetId == null) return MentionCandidates(candidates, emptyList())
+    val needle = "id:$targetId" // i18n: org link syntax
+    val (maybe, plain) = candidates.partition {
+        it.body.contains(needle, ignoreCase = true) || it.title.contains(needle, ignoreCase = true)
+    }
+    return MentionCandidates(plain, maybe)
+}
+
+/** The linked half of [computeLinkedReferences]: rows of [candidates] holding a link that resolves to [targetId]. */
+fun linkedHits(
+    targetId: String?,
+    selfKey: Pair<String, Int>,
+    candidates: List<BacklinkRow>,
+    crumbs: Map<Pair<String, Int>, String>,
+): List<LinkedReferenceHit> {
     val linked = mutableListOf<LinkedReferenceHit>()
-    val linkedKeys = HashSet<Pair<String, Int>>()
     // Each step always emits its section, even with nothing to do, so the
     // benchmark sees every step on every load.
     PerfTrace.section(PerfTrace.ROAM_BACKLINKS_LINKED) {
-        if (targetId != null) for (row in linkCandidates) {
+        if (targetId != null) for (row in candidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey) continue
             fun linkIn(text: String) = orgInlineLinks(text).firstOrNull { inline ->
@@ -155,39 +186,66 @@ fun computeLinkedReferences(
                 title = row.title,
                 inTitle = bodyLink == null,
             )
-            linkedKeys += key
         }
     }
+    return linked
+}
 
+/**
+ * The unlinked half of [computeLinkedReferences]: rows of [candidates] whose
+ * plain text mentions [title]. Doesn't know the linked half: the caller
+ * runs it on [splitMentionCandidates]'s plain rows beside the linked half,
+ * then on the maybe-linked rest, and [mergeLinkedReferences] drops those that link.
+ */
+fun unlinkedHits(
+    title: String,
+    selfKey: Pair<String, Int>,
+    candidates: List<BacklinkRow>,
+    crumbs: Map<Pair<String, Int>, String>,
+): List<UnlinkedMentionHit> {
     val unlinked = mutableListOf<UnlinkedMentionHit>()
-    PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED) {
-        if (title.isNotBlank()) for (row in mentionCandidates) {
-            val key = row.fileName to row.lineIndex
-            if (key == selfKey || key in linkedKeys) continue
-            var inTitle = false
-            var idx = orgInlinePlainText(row.body).indexOf(title, ignoreCase = true)
-            if (idx < 0) {
-                idx = orgInlinePlainText(row.title).indexOf(title, ignoreCase = true)
-                if (idx < 0) continue
-                inTitle = true
-            }
-            unlinked += UnlinkedMentionHit(
-                fileName = row.fileName,
-                lineIndex = row.lineIndex,
-                orgId = row.orgId,
-                customId = row.customId,
-                crumb = crumbs[key].orEmpty(),
-                body = row.body,
-                plainTextRange = idx until (idx + title.length),
-                title = row.title,
-                inTitle = inTitle,
-            )
+    if (title.isNotBlank()) for (row in candidates) {
+        val key = row.fileName to row.lineIndex
+        if (key == selfKey) continue
+        var inTitle = false
+        var idx = orgInlinePlainText(row.body).indexOf(title, ignoreCase = true)
+        if (idx < 0) {
+            idx = orgInlinePlainText(row.title).indexOf(title, ignoreCase = true)
+            if (idx < 0) continue
+            inTitle = true
         }
+        unlinked += UnlinkedMentionHit(
+            fileName = row.fileName,
+            lineIndex = row.lineIndex,
+            orgId = row.orgId,
+            customId = row.customId,
+            crumb = crumbs[key].orEmpty(),
+            body = row.body,
+            plainTextRange = idx until (idx + title.length),
+            title = row.title,
+            inTitle = inTitle,
+        )
     }
+    return unlinked
+}
 
+/**
+ * Groups [linked] by file and joins the unlinked mentions: all of [plain],
+ * plus those of [maybeLinked] from notes that turned out not to link.
+ * Mentions keep the order of [candidates], the mention lookup's rows.
+ */
+fun mergeLinkedReferences(
+    linked: List<LinkedReferenceHit>,
+    plain: List<UnlinkedMentionHit>,
+    maybeLinked: List<UnlinkedMentionHit>,
+    candidates: List<BacklinkRow>,
+): LinkedReferencesResult {
+    val linkedKeys = linked.mapTo(HashSet()) { it.fileName to it.lineIndex }
     val linkedByFile = linked.groupBy { it.fileName }
         .toSortedMap()
         .map { (file, hits) -> LinkedReferenceFileGroup(file, hits) }
-
-    return LinkedReferencesResult(linkedByFile, unlinked)
+    val unlinked = plain + maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }
+    val order = HashMap<Pair<String, Int>, Int>(candidates.size * 2)
+    candidates.forEachIndexed { i, row -> order.putIfAbsent(row.fileName to row.lineIndex, i) }
+    return LinkedReferencesResult(linkedByFile, unlinked.sortedBy { order[it.fileName to it.lineIndex] ?: Int.MAX_VALUE })
 }

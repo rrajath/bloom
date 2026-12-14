@@ -4,13 +4,15 @@ import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.IndexDao
-import com.rrajath.grove.data.NoteEntity
+import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NotesFts
 import com.rrajath.grove.data.rawQuery
 import com.rrajath.grove.search.FtsQuery
 import com.rrajath.grove.settings.SettingsSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -32,12 +34,12 @@ private const val OUTLINE_QUERY_CHUNK = 500
  * returns at least every row the scan did. Falls back to the scan when [text]
  * is under three characters (no trigram to look up) or FTS5 is unavailable.
  */
-internal suspend fun IndexDao.notesWithText(text: String): List<NoteEntity> {
+internal suspend fun IndexDao.notesWithText(text: String): List<BacklinkRow> {
     val match = if (ftsAvailable) FtsQuery.titleOrBodyContains(text) else null
     return if (match != null) {
-        notesMatching(
+        backlinkRowsMatching(
             rawQuery(
-                "SELECT * FROM notes WHERE (fileName, lineIndex) IN " +
+                "SELECT fileName, lineIndex, title, body, orgId, customId FROM notes WHERE (fileName, lineIndex) IN " +
                     "(SELECT fileName, lineIndex FROM ${NotesFts.TABLE} WHERE ${NotesFts.TABLE} MATCH ?)", // i18n: SQL
                 listOf(match),
             ),
@@ -85,20 +87,45 @@ class LinkedReferencesLoader(
         }
         _result.value = withContext(dispatchers.default) {
             val dao = database.indexDao()
-            val linkCandidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_LINK_QUERY) {
-                targetId
-                    ?.let { dao.notesWithText("id:$it") }
-                    .orEmpty()
+            // The two halves are independent until the merge, so they run side
+            // by side: each query on its own pooled reader connection, each
+            // parse on its own thread.
+            val bare = coroutineScope {
+                val linked = async {
+                    val candidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_LINK_QUERY) {
+                        targetId
+                            ?.let { dao.notesWithText("id:$it") }
+                            .orEmpty()
+                    }
+                    linkedHits(targetId, fileName to lineIndex, candidates, emptyMap())
+                }
+                val mentions = async {
+                    val candidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_MENTION_QUERY) {
+                        title
+                            .takeIf { it.isNotBlank() }
+                            ?.let { dao.notesWithText(it) }
+                            .orEmpty()
+                    }
+                    val split = splitMentionCandidates(targetId, candidates)
+                    val plain = PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED) {
+                        unlinkedHits(title, fileName to lineIndex, split.plain, emptyMap())
+                    }
+                    Triple(candidates, split, plain)
+                }
+                val linkedList = linked.await()
+                val (candidates, split, plain) = mentions.await()
+                // Rows holding `id:<target>` wait for the linked half: most
+                // of them link, and the merge drops those anyway.
+                val linkedKeys = linkedList.mapTo(HashSet()) { it.fileName to it.lineIndex }
+                val maybe = PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED_DEFERRED) {
+                    unlinkedHits(
+                        title, fileName to lineIndex,
+                        split.maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }, emptyMap(),
+                    )
+                }
+                mergeLinkedReferences(linkedList, plain, maybe, candidates)
             }
-            val mentionCandidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_MENTION_QUERY) {
-                title
-                    .takeIf { it.isNotBlank() }
-                    ?.let { dao.notesWithText(it) }
-                    .orEmpty()
-            }
-            val bare = computeLinkedReferences(
-                targetId, title, fileName to lineIndex, linkCandidates, mentionCandidates, emptyMap(),
-            )
+
             // Crumbs only for the files that actually produced hits, not every heading in the vault.
             val files = hitFiles(bare)
             PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_CRUMBS) {

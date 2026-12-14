@@ -1,6 +1,6 @@
 package com.rrajath.grove.ui.vault
 
-import com.rrajath.grove.data.NoteEntity
+import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NoteOutlineRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,25 +15,13 @@ class LinkedReferencesTest {
         body: String,
         orgId: String? = null,
         customId: String? = null,
-    ) = NoteEntity(
+    ) = BacklinkRow(
         fileName = fileName,
         lineIndex = lineIndex,
-        level = 1,
         title = title,
-        keyword = null,
-        priority = null,
-        tags = "",
-        inheritedTags = "",
-        scheduled = null,
-        deadline = null,
-        closed = null,
-        activeTimestamps = null,
+        body = body,
         orgId = orgId,
         customId = customId,
-        createdAt = null,
-        body = body,
-        isDone = false,
-        lastModified = 0L,
     )
 
     @Test
@@ -86,6 +74,25 @@ class LinkedReferencesTest {
         )
         assertEquals(1, result.linkedCount)
         assertEquals(0, result.unlinkedCount)
+    }
+
+    @Test
+    fun `a mention holding a coincidental id stays unlinked, in lookup order`() {
+        val first = note("a.org", 0, "First", "Kyoto again.")
+        val coincidental = note("b.org", 0, "Second", "Kyoto, see id:ABC123 in the drawer, no brackets.")
+        val linking = note("c.org", 0, "Third", "[[id:ABC123][Kyoto]] trip.")
+        val last = note("d.org", 0, "Fourth", "Kyoto at last.")
+        val mentions = listOf(first, coincidental, linking, last)
+        val result = computeLinkedReferences(
+            targetId = "ABC123",
+            title = "Kyoto",
+            selfKey = "kyoto.org" to 0,
+            linkCandidates = listOf(coincidental, linking),
+            mentionCandidates = mentions,
+            crumbs = emptyMap(),
+        )
+        assertEquals(listOf("c.org"), result.linkedByFile.map { it.fileName })
+        assertEquals(listOf("a.org", "b.org", "d.org"), result.unlinked.map { it.fileName })
     }
 
     @Test
