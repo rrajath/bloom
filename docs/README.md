@@ -15,6 +15,7 @@ How Bloom works inside: the architecture, the concepts the code is built on, eac
   - [The /update-tech-docs command](#the-update-tech-docs-command)
   - [What CI checks](#what-ci-checks)
 - [Writing rules](#writing-rules)
+- [Overview-only packages](#overview-only-packages)
 
 ## Layout
 
@@ -114,3 +115,12 @@ UPDATE_DOCS_REFERENCE=1 ./gradlew testDebugUnitTest --tests "*DocsReferenceGener
 - Name code as backticked paths (`sync/SyncEngine.kt`) or symbols (`Vault.withWriteLock`), so `DocReferencesTest` can check them. Paths may be short, relative to `app/src/main/java/com/rrajath/grove/`.
 - Keep a table of contents at the top of each doc.
 - No em dashes.
+
+## Overview-only packages
+
+These packages are small enough that the [architecture overview](architecture.md#packages) describes them in a paragraph, and they get no subsystem doc. `/update-tech-docs` doesn't report them as uncovered.
+
+- `icon/`
+- `whatsnew/`
+- `debug/`
+- `ui/theme/`

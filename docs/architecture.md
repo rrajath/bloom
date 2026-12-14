@@ -28,6 +28,33 @@ Bloom is a single-module Android app (`:app`) organized into layered packages, p
 
 Dependencies point downward only. `org/`, `capture/`, `search/`, and the `SyncEngine` are pure Kotlin with no Android imports, which is what makes the ~150-test JVM unit suite possible.
 
+## Packages
+
+Every top-level package under `app/src/main/java/com/rrajath/grove/`, in one line each. Packages with a detailed section below link to it.
+
+- `org/`: the hand-written org-mode parser, mutations and timestamps. See [The org engine](#the-org-engine-org).
+- `vault/`: the `Vault` facade, the write lock and undo over a `FileStore`. See [The vault](#the-vault-vault).
+- `sync/`: the sync engine, its triggers and conflict-copy detection. See [Sync](#sync-sync--data).
+- `data/`: the Room index, a rebuildable cache over the vault, plus favorites. See [Sync](#sync-sync--data).
+- `capture/`: capture templates, placeholders, insertion and share intake. See [Capture](#capture-capture).
+- `search/`: query parsing, matching, ranking and snippets. See [Search](#search-search).
+- `widget/`: the home-screen Glance widgets. See [Home-screen widgets](#home-screen-widgets-widget).
+- `clock/`: the running clock's service, notification and receivers. See [Clocking](#clocking-clock--orgorgclockkt).
+- `reminders/`: alarms, notifications and the digest. See [Reminders](#reminders-reminders).
+- `settings/`: DataStore preferences and the settings backup. See [Settings backup](#settings-backup-settingsbackup).
+- `attach/`: org-attach: resolving a heading's attachment directory, copying and importing files, inserting links, and loading images.
+- `dailies/`: daily notes. `DailiesRepository` maps a date to its file through the Dailies settings, and `DailyNoteLookup` opens one day's note with a single `Vault.open`, without listing the folder (see "Dailies open path" under [UI](#ui-ui)).
+- `ui/`: every screen, ViewModel and shared composable. See [UI](#ui-ui).
+- `icon/`, `whatsnew/`, `debug/` and `ui/theme/`: small packages described only here, below.
+
+**Launcher icon and notification appearance (`icon/`).** `AppIconManager` switches the launcher icon to match the theme by enabling one `activity-alias`, and `NotificationAppearance` ties the notification accent color to the same setting. See "Launcher icon sync" under [UI](#ui-ui) for why the switch waits for the app to go to the background, and why Android 16+ notifications can't follow it.
+
+**What's New (`whatsnew/`).** `ChangelogParser` parses the repo's `CHANGELOG.md`, which the build bundles into the APK as an asset, so the What's New dialog and the Settings history page can't drift from the release notes. It is pure Kotlin, tested against the real file. `AppViewModel` compares each release's version code with the last one the user saw (`lastSeenChangelogBuild`) to decide what to show after an update.
+
+**Test hooks (`debug/`).** `DebugTestVault` and `DebugTestAttachments` let Maestro flows and the macrobenchmarks start from a seeded vault, with no folder picker and no onboarding, driven by extras on `MainActivity`'s launch intent. Every entry point is a no-op unless `BuildConfig.TEST_HOOKS` is set, which is off in `release`, where R8 strips the code.
+
+**Theme (`ui/theme/`).** `GroveColors` holds every design token for each theme, exposed to composables as `MaterialTheme.grove` next to the Material color scheme. `GroveTheme` applies the resolved theme, and `ThemeResolution.kt` resolves the stored selection against the phone's night mode (see "Theme mode" under [UI](#ui-ui)). The fonts are the IBM Plex families in `Type.kt`; every `Text` sets its font family explicitly, because a Material text role left unset falls back to Roboto. `ContentFontScale` scales note text by the user's text-size settings by overriding the density's font scale, so hardcoded `sp` sizes scale too.
+
 ## The org engine (`org/`)
 
 `OrgParser.parse(text)` produces an `OrgDocument`:
