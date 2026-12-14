@@ -25,7 +25,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
 
 ## What sync means here
 
-Only the Local Directory backend exists: a folder picked through the Storage Access Framework, usually kept in step with other devices by Syncthing. The `.org` files are already the truth and Syncthing moves the bytes, so for Bloom "sync" means **re-indexing**: noticing which files changed on disk and bringing the Room index up to date (see the [architecture overview](../architecture.md#sync-sync--data)). Nothing is uploaded. Remote backends (WebDAV, Dropbox) are unbuilt ideas; nothing in the code implements them.
+Only the Local Directory backend exists: a folder picked through the Storage Access Framework, usually kept in step with other devices by Syncthing. The `.org` files are already the truth and Syncthing moves the bytes, so for Bloom "sync" means **re-indexing**: noticing which files changed on disk and bringing the Room index up to date (see [Indexing](indexing.md)). Nothing is uploaded. Remote backends (WebDAV, Dropbox) are unbuilt ideas; nothing in the code implements them.
 
 ## The state machine
 
@@ -126,5 +126,6 @@ After each full pass `SyncManager` posts one notification for the set of conflic
 
 ## Related
 
+- [Indexing](indexing.md): what a pass writes into Room.
 - [Write lock](../concepts/write-lock.md): the lock conflict resolution takes.
 - [Architecture overview](../architecture.md#sync-sync--data): where sync sits among the layers.
