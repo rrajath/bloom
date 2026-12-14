@@ -54,13 +54,32 @@ object InlineTokenizer {
     private val STRIKETHROUGH = emphasis('+')
 
     /** Tokenize [line] into non-overlapping spans covering the whole string. */
-    fun tokenize(line: String): List<InlineToken> {
+    fun tokenize(line: String): List<InlineToken> = tokenize(line, skipImpossiblePasses = true)
+
+    /**
+     * [skipImpossiblePasses] skips a regex pass when the characters still
+     * unclaimed can't hold a match: a match may not overlap a claimed char,
+     * so it needs its required character (a marker, `:`, a bracket, ten
+     * digits) among the unclaimed ones. The output is the same either way
+     * (`InlineTokenizerTest` checks); false exists only for that check.
+     */
+    internal fun tokenize(line: String, skipImpossiblePasses: Boolean): List<InlineToken> {
         val found = mutableListOf<InlineToken>()
         // Chars already claimed by an earlier (higher-priority) token: O(1)
         // overlap test instead of scanning the accumulated token list per match.
         val claimed = BooleanArray(line.length)
 
-        fun addAll(regex: Regex, build: (MatchResult) -> InlineToken?) {
+        // How many unclaimed chars satisfy [test], counting no further than [enough].
+        fun unclaimed(enough: Int, test: (Char) -> Boolean): Boolean {
+            var n = 0
+            for (i in line.indices) {
+                if (!claimed[i] && test(line[i]) && ++n >= enough) return true
+            }
+            return false
+        }
+
+        fun addAll(regex: Regex, possible: () -> Boolean, build: (MatchResult) -> InlineToken?) {
+            if (skipImpossiblePasses && !possible()) return
             matches@ for (m in regex.findAll(line)) {
                 for (i in m.range) if (claimed[i]) continue@matches
                 build(m)?.let { token ->
@@ -70,30 +89,30 @@ object InlineTokenizer {
             }
         }
 
-        addAll(LINK) { m ->
+        addAll(LINK, { "[[" in line }) { m -> // i18n: org syntax
             val target = m.groupValues[1]
             val label = m.groupValues[2].takeIf { it.isNotEmpty() }
             InlineToken(m.range, InlineType.LINK, label ?: target, target)
         }
-        addAll(TIMESTAMP) { m ->
+        addAll(TIMESTAMP, { unclaimed(1) { it == '<' || it == '[' } }) { m ->
             OrgTimestamp.parse(m.value)?.let {
                 InlineToken(m.range, InlineType.TIMESTAMP, m.value)
             }
         }
-        addAll(BARE_URL) { m ->
+        addAll(BARE_URL, { unclaimed(1) { it == ':' } }) { m ->
             InlineToken(m.range, InlineType.LINK, m.value, m.value)
         }
-        addAll(PHONE) { m ->
+        addAll(PHONE, { unclaimed(10) { it in '0'..'9' } }) { m ->
             val (display, target) = formatPhone(m.value)
             InlineToken(m.range, InlineType.LINK, display, target)
         }
-        addAll(BOLD) { m -> InlineToken(m.range, InlineType.BOLD, m.groupValues[1]) }
-        addAll(ITALIC) { m -> InlineToken(m.range, InlineType.ITALIC, m.groupValues[1]) }
-        addAll(UNDERLINE) { m -> InlineToken(m.range, InlineType.UNDERLINE, m.groupValues[1]) }
-        addAll(STRIKETHROUGH) { m -> InlineToken(m.range, InlineType.STRIKETHROUGH, m.groupValues[1]) }
-        addAll(CODE_TILDE) { m -> InlineToken(m.range, InlineType.CODE, m.groupValues[1]) }
-        addAll(CODE_BACKTICK) { m -> InlineToken(m.range, InlineType.CODE, m.groupValues[1]) }
-        addAll(VERBATIM) { m -> InlineToken(m.range, InlineType.VERBATIM, m.groupValues[1]) }
+        addAll(BOLD, { unclaimed(2) { it == '*' } }) { m -> InlineToken(m.range, InlineType.BOLD, m.groupValues[1]) }
+        addAll(ITALIC, { unclaimed(2) { it == '/' } }) { m -> InlineToken(m.range, InlineType.ITALIC, m.groupValues[1]) }
+        addAll(UNDERLINE, { unclaimed(2) { it == '_' } }) { m -> InlineToken(m.range, InlineType.UNDERLINE, m.groupValues[1]) }
+        addAll(STRIKETHROUGH, { unclaimed(2) { it == '+' } }) { m -> InlineToken(m.range, InlineType.STRIKETHROUGH, m.groupValues[1]) }
+        addAll(CODE_TILDE, { unclaimed(2) { it == '~' } }) { m -> InlineToken(m.range, InlineType.CODE, m.groupValues[1]) }
+        addAll(CODE_BACKTICK, { unclaimed(2) { it == '`' } }) { m -> InlineToken(m.range, InlineType.CODE, m.groupValues[1]) }
+        addAll(VERBATIM, { unclaimed(2) { it == '=' } }) { m -> InlineToken(m.range, InlineType.VERBATIM, m.groupValues[1]) }
 
         found.sortBy { it.range.first }
 

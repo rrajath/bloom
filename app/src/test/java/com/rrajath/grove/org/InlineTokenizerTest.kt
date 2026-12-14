@@ -3,6 +3,8 @@ package com.rrajath.grove.org
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import kotlin.random.Random
 
 class InlineTokenizerTest {
 
@@ -128,5 +130,47 @@ class InlineTokenizerTest {
         val link = tokens.first { it.type == InlineType.LINK }
         assertEquals("https://example.com/path/to/thing", link.target)
         assertTrue(tokens.none { it.type == InlineType.ITALIC })
+    }
+
+    private fun assertSameAsUnskipped(text: String) {
+        assertEquals(
+            "tokens differ for: $text",
+            InlineTokenizer.tokenize(text, skipImpossiblePasses = false),
+            InlineTokenizer.tokenize(text, skipImpossiblePasses = true),
+        )
+    }
+
+    @Test
+    fun `skipping impossible passes never changes the tokens of the golden corpus`() {
+        val files = File("src/test/resources/golden").walkTopDown().filter { it.isFile }.toList()
+        assertTrue("golden corpus not found", files.size > 10)
+        for (file in files) {
+            val text = file.readText()
+            assertSameAsUnskipped(text)
+            text.lines().forEach(::assertSameAsUnskipped)
+        }
+    }
+
+    @Test
+    fun `skipping impossible passes never changes the tokens of crafted lines`() {
+        listOf(
+            "Prose [[id:3344640e-111e-4ef0-9bd7-61c1e1cfd4ea][Linear quality]] on 2025-01-01 at 10:30.",
+            "[[https://x.io/a_b_c][label]] then _real underline_ and *bold*",
+            "[[id:abc]] call 833-806-1627 or [[tel:833-806-1627][desk]]",
+            "<2025-01-01 Wed> [2025-01-02 Thu] [[file:notes.org][notes]] =code= ~tilde~",
+            "see https://example.com/path_with_underscores and /italic/ +strike+ `tick`",
+            "digits in a link [[id:1234567890][x]] then 12 34",
+            "[[a][b]][[c]] *x* *y*",
+        ).forEach(::assertSameAsUnskipped)
+    }
+
+    @Test
+    fun `skipping impossible passes never changes the tokens of random markup`() {
+        val alphabet = "ab 1234567890[]<>:/*_~`=+-.()'\"{}\nhttps:id"
+        val random = Random(20261214)
+        repeat(20_000) {
+            val text = buildString { repeat(random.nextInt(1, 60)) { append(alphabet[random.nextInt(alphabet.length)]) } }
+            assertSameAsUnskipped(text)
+        }
     }
 }
