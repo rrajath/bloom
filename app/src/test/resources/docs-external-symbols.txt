@@ -44,6 +44,7 @@ RoomDatabase
 SavedStateHandle
 SelectionContainer
 Service
+SharedPreferences
 SharingStarted
 SingletonImageLoader
 SizeMode
