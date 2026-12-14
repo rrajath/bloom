@@ -77,4 +77,4 @@ A notification's Complete action and the Agenda/widget's done affordance are the
 ## Related
 
 - [Terminology](terminology.md): definitions of timestamp, repeater, planning line, and other org-mode terms used above.
-- [Architecture](architecture.md): how `org/`, `ui/agenda/`, `widget/`, and `reminders/` fit into the rest of the codebase.
+- [Architecture](../architecture.md): how `org/`, `ui/agenda/`, `widget/`, and `reminders/` fit into the rest of the codebase.

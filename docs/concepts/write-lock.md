@@ -1,6 +1,6 @@
 # The vault write lock
 
-How Bloom keeps concurrent edits to `.org` files from overwriting each other: what the lock does, what it cannot do, and the rules every write path follows. The short version lives in [architecture.md](architecture.md) (Write lock, Guarded undo, Capture drafts); this page explains the reasoning with examples.
+How Bloom keeps concurrent edits to `.org` files from overwriting each other: what the lock does, what it cannot do, and the rules every write path follows. The short version lives in [architecture.md](../architecture.md) (Write lock, Guarded undo, Capture drafts); this page explains the reasoning with examples.
 
 ## Table of contents
 

@@ -51,7 +51,7 @@ Bloom edits plain `.org` files in a folder you choose. There is no account, no p
 - **Outline operations**: collapsible heading tree with body previews, expand/collapse all, move/cut/copy/paste subtrees, cycle state by swipe, narrow to a subtree.
 - **Heading-less content is first-class**: text before a file's first heading (or a whole org-roam note with no headings) shows as its own row above the outline, opens in a read view, is counted as a note, and is searchable. Adding metadata to it inserts a blank heading above the content first.
 - **Nested vault folders**: subdirectories inside the vault are first-class. The Notebooks screen shows the whole vault as an inline tree (a folder with more than 20 files becomes a tappable drill-down instead), a notebook's identity is its vault-relative path, and `＋` / "Move to folder…" create and relocate notebooks across folders.
-- **Orgzly-compatible search**: `i.todo s.7d t.work .b.archive OR p.a`, saved searches, and an `ad.N` agenda view. Backed by a SQLite FTS5 trigram index, so substring search stays instant as the vault grows and covers full note bodies. See [docs/search-syntax.md](docs/search-syntax.md).
+- **Orgzly-compatible search**: `i.todo s.7d t.work .b.archive OR p.a`, saved searches, and an `ad.N` agenda view. Backed by a SQLite FTS5 trigram index, so substring search stays instant as the vault grows and covers full note bodies. See [docs/concepts/search-syntax.md](docs/concepts/search-syntax.md).
 - **Sync that respects your tools**: change detection by file revision, Syncthing `.sync-conflict-*` detection with a keep-local / keep-remote / keep-both picker, manual through continuous sync modes, `.orgzlyignore` support.
 - **A calm, deliberate design**: IBM Plex Sans/Serif/Mono, 20 light and dark themes (Bloom Light by default, plus Bloom Dark, Catppuccin, Rosé Pine, Tokyo Night and more), and org syntax tokens colored the way an Emacs theme would.
 
@@ -153,8 +153,8 @@ app/src/main/java/com/rrajath/grove/
 | Document | What it covers |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | Layers, data flow, threading, and the invariants that hold the app together |
-| [docs/terminology.md](docs/terminology.md) | Glossary of org-mode and Bloom-specific terms used throughout the code |
-| [docs/search-syntax.md](docs/search-syntax.md) | Full reference for the search query language |
+| [docs/concepts/terminology.md](docs/concepts/terminology.md) | Glossary of org-mode and Bloom-specific terms used throughout the code |
+| [docs/concepts/search-syntax.md](docs/concepts/search-syntax.md) | Full reference for the search query language |
 
 ## Translations
 
