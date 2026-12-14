@@ -81,20 +81,26 @@ Bloom is a native Android org-mode note-taking app for Emacs org-mode users. `.o
 
 The app was renamed from Grove to Bloom in 1.11.0. Code identifiers (`com.rrajath.grove`, `Grove*` classes, the `grove://` deep-link alias, persisted names like `grove-index.db`) intentionally keep the old name; user-visible text must come from `R.string.app_name` (`NoHardcodedAppNameTest` enforces this). The "Grove Light" / "Grove Dark" theme names are theme names and stay.
 
-**Reference docs** (check before assuming; these are the source of truth, not this file):
-- `internal-docs/prd-android-orgmode-app.md`: full PRD (gitignored, local only)
-- `internal-docs/DESIGN_SYSTEM.md`: design tokens, typography, component specs. Read before touching any UI element; don't invent colors/spacing it doesn't cover; ask instead.
-- `docs/architecture.md`: architecture writeup (tracked, kept current)
-- `gradle/libs.versions.toml` / `app/build.gradle.kts`: exact stack versions; don't trust a hardcoded version number in this file, check there instead
+**Reference docs** are the source of truth, not this file. Read one only when its trigger applies, and if a doc you read is wrong, fix it in the same change.
+- Before planning a feature or checking product intent, read `internal-docs/prd-android-orgmode-app.md` (the PRD; gitignored, local only).
+- Before adding, changing or styling any UI element, read `internal-docs/DESIGN_SYSTEM.md`. Don't invent colors or spacing it doesn't cover; ask instead.
+- Before adding a package or changing how packages depend on each other, read `docs/architecture.md`.
+- Before changing a subsystem, look for its doc in `docs/subsystems/README.md` and read it.
+- Before changing the editor or Read mode rendering, read `docs/subsystems/editor.md`.
+- Before adding or changing a vault write, read `docs/concepts/write-lock.md`.
+- Before changing what counts as a task or an event, or how a surface completes one, read `docs/concepts/tasks-and-events.md`.
+- Before changing search query parsing or matching, read `docs/concepts/search-syntax.md`.
+- Before reversing or revisiting a past design choice, read `docs/decisions/README.md`.
+- Before quoting or changing a dependency version, check `gradle/libs.versions.toml` / `app/build.gradle.kts`; never trust a version number written in a doc.
+- Routes, settings and vault write paths are tabulated in `docs/reference/` (generated, may lag the code until the next `/update-tech-docs`).
 
 ## Architecture
 
 ### Layers
-**Data**: `.org` files in the vault directory are the sole source of truth. Room (`data/GroveDatabase.kt`) is a rebuildable index only (notes table, FTS-backed search cache, sync log, reminders); never treat it as authoritative.
-
-**Sync** (`sync/`, `vault/`): `WorkManager` for periodic/boot sync, a 10 s poll and foreground `Service` when Continuous mode is active. There is no `FileObserver`: outside changes are found only by listing the vault in a sync pass. All I/O on `Dispatchers.IO`. State machine: Idle → Checking → Pulling → Merging → Pushing → Done/Conflict/Error. **Only the Local Directory backend (SAF, pairs with Syncthing) is implemented.** WebDAV/Dropbox are unbuilt v2 ideas mentioned only in a doc comment; don't assume they work.
-
-**UI**: Jetpack Compose only, no XML layouts. `ModalNavigationDrawer`/`ModalBottomSheet` (M3) for drawer/capture picker. ViewModels + `StateFlow`. Dark mode follows system with manual override. `NavHost` lives in `ui/GroveApp.kt`; the route table is `ui/nav/Routes.kt`; treat that file as the source of truth for routes, not any list here (it grows with almost every feature).
+Invariants only; `docs/architecture.md` has the details.
+- **Data**: `.org` files in the vault are the sole source of truth. Room (`data/GroveDatabase.kt`) is a rebuildable index only; never treat it as authoritative.
+- **Sync** (`sync/`, `vault/`): there is no `FileObserver`; outside changes are found only by listing the vault in a sync pass. All I/O runs on `Dispatchers.IO`. Only the Local Directory backend (SAF, pairs with Syncthing) is implemented; WebDAV/Dropbox are unbuilt ideas, don't assume they work.
+- **UI**: Jetpack Compose only, no XML layouts; ViewModels expose `StateFlow`. `NavHost` lives in `ui/GroveApp.kt`, and `ui/nav/Routes.kt` is the source of truth for routes.
 
 ### Where things live (`app/src/main/java/com/rrajath/grove/`)
 
@@ -123,11 +129,6 @@ The app was renamed from Grove to Bloom in 1.11.0. Code identifiers (`com.rrajat
 
 When a feature isn't in this table, grep inside the closest matching package before searching the whole tree.
 
-## Editor Implementation Notes
-- Edit mode: `BasicTextField` + `OrgSyntaxHighlight` (an `OutputTransformation`) tokenizes org lines and applies `SpanStyle` per syntax token.
-- Read mode: a custom `AnnotatedString`/composable renderer maps the org AST to `Text`/`Column` etc.; no `WebView`.
-- Org tables in Read mode: `OrgTableView` (`ui/components/OrgTableView.kt`) + `parseOrgTable` (`org/OrgTable.kt`): pinned bold header row, shared horizontal scroll, height-capped scrolling body. Edit mode still shows raw `| a | b |` text. Cell-level inline markup and column alignment are unimplemented.
-
 ## Conventions
 - After making code changes the user asked for, commit them (via `jj`, per the global VCS convention) before ending the turn; don't leave uncommitted changes sitting around unless the user says otherwise.
 - Settings pages and the Import/Export Settings workflow must be updated together: any add/change/delete in Settings needs a matching change to import/export.
@@ -140,6 +141,7 @@ When a feature isn't in this table, grep inside the closest matching package bef
   - Changes a design-system component: re-record its Roborazzi plate. Changes the parser: add golden cases and run `:app:pitestOrg`.
 - **Preview soak rule:** features that hold live state or touch more than one surface (screen, widget, notification, share sheet) must ship behind a preview build/tag and run on the maintainer's own device for at least 7 days before cutting a public release tag.
 - When a user-facing feature is added, changed, or removed, update its page under `docs-site/src/content/docs/features/` and refresh any affected screenshots as part of the same work, not as a follow-up.
+- When a planned change alters behavior a technical doc describes (its `covers:` paths, or any doc named by a trigger line under Reference docs), include a task to update that doc in the plan.
 - Make sure any UI changes you make with respect to positioning of the components, or even text, is compatible with RTL layouts as well. Don't hardcode new components to be LTR layout. If you're unsure, pause and ask the user.
 - Release blog posts (`docs-site/src/content/docs/blog/bloom-X-Y-Z.mdx`, starlight-blog). When asked to create one, follow these rules; `bloom-1-11-0.mdx` is the reference post:
   - Write it as a real blog post, not a changelog restatement. Build the story from the commit messages behind each CHANGELOG entry (`git log --no-merges vPREV..vX.Y.Z`): what changed, why, and what it means for the user. Skip internal-only details (tests, CI, refactors) unless they change what users see.
@@ -155,8 +157,4 @@ When a feature isn't in this table, grep inside the closest matching package bef
 - No ktlint/detekt/Spotless is configured; match surrounding style by hand.
 
 ## Key Design Decisions
-| Decision | Resolution |
-|---|---|
-| Org parser | Custom hand-written parser (`org/`); no external org-mode library is used |
-| Sync v1 | Local Directory backend only; conflict picker UI (keep local / keep remote / keep both), no auto-merge |
-| Template "under heading" target | Offer both exact heading name and `CUSTOM_ID`; `CUSTOM_ID` is recommended |
+Recorded as ADRs in `docs/decisions/`; start from the index, `docs/decisions/README.md`.

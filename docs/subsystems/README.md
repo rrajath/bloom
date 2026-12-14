@@ -6,4 +6,6 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 
 ## Index
 
-None yet. Docs land here one at a time, in risk order: sync, indexing, widgets and settings first.
+- [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
+
+More docs land here one at a time, in risk order: sync, indexing, widgets and settings first.
