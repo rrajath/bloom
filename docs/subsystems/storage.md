@@ -1,0 +1,142 @@
+---
+covers:
+  - app/src/main/java/com/rrajath/grove/vault/
+reviewed-at: 2f0230e9
+---
+
+# Storage
+
+How Bloom reads and writes the vault: the `FileStore` abstraction and its SAF implementation, the `Vault` facade over it, how notebooks and folders are identified, and what keeps concurrent writers from losing each other's edits.
+
+- [Layers](#layers)
+- [FileStore](#filestore)
+  - [What a walk skips](#what-a-walk-skips)
+  - [SafFileStore](#saffilestore)
+  - [JvmFileStore](#jvmfilestore)
+  - [Line endings](#line-endings)
+- [Storage providers](#storage-providers)
+- [The Vault facade](#the-vault-facade)
+  - [Identity and revisions](#identity-and-revisions)
+  - [Pinned items and the flat list](#pinned-items-and-the-flat-list)
+  - [Archiving](#archiving)
+- [Write safety](#write-safety)
+  - [The write lock](#the-write-lock)
+  - [Guarded undo](#guarded-undo)
+- [Invariants](#invariants)
+- [Pitfalls](#pitfalls)
+- [Related](#related)
+
+## Layers
+
+```
+Vault                 parse cache, notebook and folder operations, write lock
+  └ LineEndingFileStore   CRLF in, CRLF out; everything else is "\n"
+      └ SafFileStore      production: a persisted SAF tree URI
+        JvmFileStore      tests and Maestro/benchmark test vaults: plain java.io
+```
+
+`GroveApplication.fileStore` builds the store from the vault URI, the ignore list and the attachment-folder configuration, and builds a new one whenever any of them changes: a new store starts with fresh listing caches, and attaching it to `SyncManager` runs the sync that reindexes under the new rules. `GroveApplication.vault` wraps the current store in a `Vault`.
+
+## FileStore
+
+`FileStore` is a small `suspend` interface over a tree of files: `list`, `listDir`, `read`, `write`, `create`, `rename`, `delete`, `exists`, `stat`, `canonicalName` and `pruneEmptyDirs`. Every path is vault-relative with `/` separators (`projects/clients/acme.org`); a root-level file's path is just its name.
+
+- `list` walks the whole tree; `listDir` answers for one folder without a walk. Per-folder features (Dailies) use `listDir`.
+- `create` makes missing intermediate folders and refuses to overwrite an existing file.
+- `pruneEmptyDirs(dir)` removes `dir` and any ancestors left empty (collapsing empty subfolders first, never touching the vault root). `Vault` calls it after a delete or a folder move empties a directory.
+- `canonicalName` returns a path's real spelling on a case-insensitive provider.
+
+A second set of "raw" members (`openInput`, `createBinary`, `openOutput`, `statRaw`, `renameRaw`, `deleteRaw`, `dirExists`, `listDirRaw`, `listSubdirs`, `deleteDir`, `moveDir`, `contentUri`) address files by explicit path and ignore every skip rule. They exist for attachments (see the [attachments section](../architecture.md#attachments-attach)), which live in folders the walk deliberately never enters.
+
+### What a walk skips
+
+Traversal skips, in every implementation (`isSkippedVaultDir`):
+
+- dot-directories (`.stversions`, `.stfolder`, `.git` and any other name starting with `.`), so Syncthing's version history never shows up as notebooks;
+- org-attach shard folders inside an attachment folder, so syncs, the index and the notebook tree never walk attachment content;
+- folders matching the user's ignore list (`IgnorePatterns`, one glob per line, set in Settings). The ignore list replaced the old `.orgzlyignore` file: its lines are imported into the setting once, and the file is never read again.
+
+### SafFileStore
+
+`SafFileStore` is the production store over a persisted Storage Access Framework tree URI.
+
+- **Walks** go breadth-first, one child-documents query per folder. Path-to-document-id caches for files and folders (`DocIdMap`, which also indexes case-folded paths on case-insensitive providers) keep repeat lookups cheap.
+- **Single lookups before the first walk** are one direct document query on the device's own storage provider, whose document ids are path-shaped (`<volume>:<path>`). Other providers fall back to a full walk, so on those `stat` and `exists` are not cheap until the vault has been listed.
+- **`listDir`** resolves a folder segment by segment from the nearest cached ancestor, runs one children query, and warms the file-id cache so the follow-up `stat` or `read` doesn't walk either.
+- **Writes** use mode `"wt"` (write and truncate). Plain `"w"` does not truncate on every provider, which would leave the tail of a longer old file behind.
+- **Renames** split a same-folder rename from a cross-folder move (`DocumentsContract.moveDocument`, with a copy-then-delete fallback for providers that refuse it).
+- Provider quirks (name mangling on create, providers that throw from rename or delete) are absorbed here, not in callers.
+
+The JVM suite drives `SafFileStore` against `FakeDocumentsProvider`, a java.io-backed documents provider registered with Robolectric.
+
+### JvmFileStore
+
+`JvmFileStore` is plain `java.io` (`walkTopDown`, `mkdirs` on create and rename) with the same skip rules. Unit tests use it, and so do the debug-only test vaults that Maestro flows and macrobenchmarks start from.
+
+### Line endings
+
+`LineEndingFileStore` normalizes line endings at the vault boundary. `read` turns `\r\n` into `\n` (the parser, editors and mutations all assume `\n`) and remembers which files were CRLF; `write` converts back for those files, so editing a Windows-saved note doesn't rewrite every line of it. Every other file is written with `\n`. A file counts as CRLF when its first line ends in `\r\n`; the flag follows `rename` and is dropped on `delete`.
+
+## Storage providers
+
+Only the device's own storage (`VaultProvider.LOCAL_STORAGE_AUTHORITY`, where a Syncthing folder lives) is fully supported. A vault served by another app's documents provider (Seafile, Nextcloud and other cloud apps) gets a one-time warning dialog and a dismissible Notebooks banner (`VaultProvider`), because such providers can list, read and write in ways that lose edits: stale or empty listings while they load, writes that land late, or operations they don't implement. Both acknowledgements are stored per vault URI and are device-local.
+
+## The Vault facade
+
+`Vault` is what the rest of the app uses:
+
+- it lists notebooks recursively, keeping only `.org` files and leaving out Syncthing conflict copies (see [Sync](sync.md#conflicts));
+- it opens files as parsed `OrgDocument`s through a parse cache keyed by `(name, mtime, size)`, which concurrent opens of the same revision share;
+- it creates notebooks in any folder (making missing folders), renames them, moves them between folders keeping the file name (`moveNotebook`), renames or deletes whole folders by moving or deleting every descendant `.org` file and pruning the emptied folder (`renameFolder`, `deleteFolder`), and saves.
+
+`Vault.save` primes the parse cache with the document the caller already holds, so a screen reloading its own write doesn't re-parse.
+
+**Delete is permanent.** SAF exposes no OS trash, so `deleteNotebook` and `deleteFolder` remove files outright and prune the emptied folders. Recovery relies on the sync tool's own history (Syncthing file versioning).
+
+### Identity and revisions
+
+- A notebook's **identity** is its vault-relative path. It is the key everywhere: the index (`fileName`), notebook colors, favorites, the pin list, and every route and deep link (`Routes.encode` percent-encodes `/`). A root-level file's path equals its bare name, so keys from before nested folders stay valid.
+- A **folder's** identity is its vault-relative directory path. Folder colors are keyed by it, and `SettingsRepository.renameFolderStyle` and `SettingsRepository.deleteFolderStyle` re-key or drop those entries (and every descendant file's) alongside the file moves.
+- A file's **revision** is `"mtime:size"`: cheap to read from a listing and enough to notice an external edit.
+
+### Pinned items and the flat list
+
+Pinned notebooks and folders share one ordered list, `GroveSettings.pinnedItems`: `;`-joined tokens of a type tag (`f` for a file, `d` for a folder) and a path. List order is the Notebooks screen's pinned-strip order, so a folder pinned after a file stays below it. A pinned folder is lifted out of the tree with its whole subtree and shown only in the strip, where it can expand in place. The older per-type keys are folded into the list on first read and dropped on the next write; settings import reads them from an older export too.
+
+The "flatten notebook folders" setting swaps the tree for one flat, path-grouped list (`NotebookTree.kt`). It is a view toggle only: folder identity, moves and the pin list don't change.
+
+### Archiving
+
+`AutoArchive` (`vault/AutoArchive.kt`) is the one "mark done, maybe archive" mutation every surface uses (Outline, Agenda, Search, the metadata sheet), so auto-archive behaves the same everywhere: any done-type keyword triggers it, and the destination resolves the way org resolves `:ARCHIVE:` (heading property, ancestor property, the file's `#+ARCHIVE:`, then the Settings default). The state change and the refile are computed as one mutation before anything is saved, so one undo snapshot reverts both.
+
+## Write safety
+
+### The write lock
+
+`Vault.withWriteLock` is one vault-wide lock for every read-modify-write of vault files. A writer takes it, re-reads the file inside it, edits and saves, so two writers can't both build on the same text and drop each other's change. It is vault-wide rather than per file because some writes span files (archiving) and only learn the second file partway through. It is not reentrant. Screen-local mutexes (`EditorViewModel.saveMutex`, `CaptureViewModel.writeMutex`) are always taken before the vault lock, never after. Every writer is listed in [Reference: vault write paths](../reference/write-paths.md), and `WritePathRegistryTest` fails when code gains or loses a vault write without a registry update. See [Write lock](../concepts/write-lock.md) for the rules and examples.
+
+### Guarded undo
+
+Undo snapshots carry each file's text before and after the action (`vault/UndoRestore.kt`, `UndoFile`). Undo runs under the write lock and restores only when every file still reads as the after-text (`Vault.restoreUnchanged`); otherwise it writes nothing and says the file changed. That stops an undo from wiping an edit another writer made in between.
+
+## Invariants
+
+- **The files are the only durable state.** Everything `Vault` caches (parse cache, id caches) is keyed by revision or rebuilt from a listing.
+- **Paths are vault-relative with `/` separators** at every layer above the store.
+- **Every read-modify-write takes `Vault.withWriteLock` and re-reads under it.**
+- **Writes truncate** (`"wt"`), and line endings round-trip per file.
+
+## Pitfalls
+
+- **Don't walk the vault for one folder.** Use `listDir`; a full `list` is one query per folder in the whole vault.
+- **Don't assume `stat` or `exists` is cheap on a non-local provider** before the first walk: it falls back to walking.
+- **Don't open a file for writing with plain `"w"`.** Some providers don't truncate.
+- **Don't take the vault lock inside a block that already holds it.** It isn't reentrant, which is why clock edits from the document screen skip the screen's own lock (`lockVault = false`) and let `ClockService` take it.
+- **Use the raw `FileStore` members for attachment files.** The normal members skip attachment shards by design.
+
+## Related
+
+- [Write lock](../concepts/write-lock.md): the rules every vault writer follows.
+- [Reference: vault write paths](../reference/write-paths.md): every file that writes to the vault.
+- [Sync](sync.md): how changes made outside Bloom are found.
+- [Indexing](indexing.md): the cache built over the files.

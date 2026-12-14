@@ -41,7 +41,7 @@ There are no Merging, Pushing or Conflict states. Conflicts are reported inside 
 
 `SyncEngine.sync`:
 
-1. Lists the whole vault once (`FileStore.list`). The store already skips dot-directories, Syncthing's own folders and attachment shards (see [the vault](../architecture.md#the-vault-vault)).
+1. Lists the whole vault once (`FileStore.list`). The store already skips dot-directories, Syncthing's own folders and attachment shards (see [Storage](storage.md#what-a-walk-skips)).
 2. Splits the listing into notebooks (`.org` files that aren't conflict copies) and conflict copies (`SyncConflicts.detect`). Conflict copies of non-`.org` files are dropped here, because the UI only understands notebooks.
 3. Diffs each notebook's revision (`"mtime:size"`) against `NoteIndex.knownNotebooks`. A file is re-read when it is new, its revision moved, or its row is only a stub (`KnownNotebook.isIndexed` is false, e.g. after a pass interrupted mid-parse). Files in the index but no longer on disk are removed.
 4. Writes a stub row for every newly seen file in one batch, so the notebook list shows the whole vault at once and fills in titles and counts as parsing lands.
