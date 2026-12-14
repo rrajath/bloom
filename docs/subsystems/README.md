@@ -11,6 +11,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 - [Home-screen widgets](widgets.md): Glance data flow, widget writes, per-widget state, the view and byte budgets, and release-only pitfalls.
 - [Settings](settings.md): persistence, the import/export contract, the automatic backup, and what a new settings row needs for Settings search.
 - [Org parser and mutations](parser.md): the lossless document model, splice-based mutations, timestamps, locale and org IDs.
+- [Reminders](reminders.md): alarms and notifications from timestamps, reconciliation, the daily digest, and headless notification actions.
 - [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
 
 More docs land here one at a time.

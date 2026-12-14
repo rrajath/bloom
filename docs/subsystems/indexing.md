@@ -27,7 +27,7 @@ The Room database Bloom keeps beside the vault: what it holds, how it is written
 
 - schema changes use `fallbackToDestructiveMigration(dropAllTables = true)` with `exportSchema = false`: a version bump drops every table and the next sync rebuilds it;
 - recovering from a bad index is "wipe and resync" (`SyncManager.clearAndResync`, also used when the todo-keyword configuration changes);
-- nothing user-authored lives only here. The other tables hold expendable or reconstructable state: `sync_log` is a trimmed diagnostic list, and the `reminders` rows are reconciled from each file as it is indexed (see the [reminders section](../architecture.md#reminders-reminders)).
+- nothing user-authored lives only here. The other tables hold expendable or reconstructable state: `sync_log` is a trimmed diagnostic list, and the `reminders` rows are reconciled from each file as it is indexed (see [Reminders](reminders.md#reconciliation)).
 
 Favorites (`data/FavoritesRepository.kt`) sit in this package but aren't in Room. They are user state, kept in their own DataStore.
 
