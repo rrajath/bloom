@@ -7,7 +7,23 @@ Architecture decision records (ADRs): why Bloom is built the way it is. Each rec
 
 ## Index
 
-None yet.
+| # | Decision | Status |
+|---|---|---|
+| 1 | [Files first, database never](0001-files-first-database-never.md) | Accepted |
+| 2 | [A custom lossless org parser](0002-custom-lossless-parser.md) | Accepted |
+| 3 | [SAF tree URI behind a FileStore interface](0003-saf-tree-uri-filestore.md) | Accepted; flat vault dropped |
+| 4 | [Sync is a re-index; Syncthing moves the bytes](0004-sync-is-reindex.md) | Accepted |
+| 5 | [Conflict picker, no automatic merge](0005-conflict-picker-no-auto-merge.md) | Accepted; "keep both" changed |
+| 6 | [Permanent delete, no trash rename](0006-permanent-delete.md) | Accepted |
+| 7 | [Search matching in Kotlin, not in SQL](0007-search-matching-in-kotlin.md) | Accepted; FTS5 narrowing added |
+| 8 | [Subtree editing with highlight-only styling](0008-subtree-editing-highlight-only.md) | Accepted |
+| 9 | [Capture shows what will land in the file](0009-capture-wysiwyg.md) | Accepted; date-only rule changed |
+| 10 | [A note is a top-level headline](0010-notes-are-top-level-headlines.md) | Accepted; intro added |
+| 11 | [Manual dependency injection in GroveApplication](0011-manual-dependency-injection.md) | Accepted |
+| 12 | [Pure-Kotlin core, Android at the edges](0012-pure-kotlin-core.md) | Accepted |
+| 13 | [Design tokens as a parallel palette](0013-design-tokens-parallel-palette.md) | Accepted |
+
+When a later change alters part of a decision without reversing it, the record's Status says so and its Consequences describe the change, with a link to the subsystem doc that holds the current behavior.
 
 ## Adding a decision
 
