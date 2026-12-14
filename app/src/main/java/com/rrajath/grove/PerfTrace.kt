@@ -39,6 +39,13 @@ internal object PerfTrace {
     /** One search run after the debounce: candidates, matching and grouping (async). */
     const val SEARCH_QUERY = "Search:query"
 
+    /**
+     * From the start of a search run until its first results are on screen: the
+     * first page of files on a large search, the whole result otherwise (async).
+     * [SEARCH_QUERY] still runs on until every row and the exact counts are built.
+     */
+    const val SEARCH_FIRST_PAGE = "Search:firstPage"
+
     /** Inside [SEARCH_QUERY]: loading the candidate rows from the index and mapping them (async). */
     const val SEARCH_CANDIDATES = "Search:candidates"
 
@@ -109,6 +116,22 @@ internal object PerfTrace {
         try {
             return block()
         } finally {
+            endAsync(name, cookie)
+        }
+    }
+
+    /**
+     * An async section that starts now and ends at the first [end] call: for a
+     * span whose end is somewhere inside other work, not at the end of a block.
+     * Later [end] calls do nothing, so a `finally` can close it safely too.
+     */
+    class Span(private val name: String) {
+        private val cookie = beginAsync(name)
+        private var ended = false
+
+        fun end() {
+            if (ended) return
+            ended = true
             endAsync(name, cookie)
         }
     }

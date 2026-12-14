@@ -110,4 +110,6 @@
     <string name="search_notebook_name_match">Notebook name match</string>
     <!-- A notebook result: it matched a filter (such as its file tags), not its name. -->
     <string name="search_notebook_level_match">Notebook-level match</string>
+    <!-- Filters sheet button while a large search is still counting its results; the count replaces it a moment later. -->
+    <string name="search_filters_show_results_pending">Show results</string>
 </resources>

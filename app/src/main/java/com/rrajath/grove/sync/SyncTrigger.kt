@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * Narrow interface over the sync side-effects that ViewModels invoke, so a test
  * can hand a VM a recording fake instead of the real [SyncManager] (which stands
- * up WorkManager, a FileObserver and a foreground Service). [SyncManager]
+ * up WorkManager, the continuous-mode poll and a foreground Service). [SyncManager]
  * implements it; every member below already exists there.
  */
 interface SyncTrigger {

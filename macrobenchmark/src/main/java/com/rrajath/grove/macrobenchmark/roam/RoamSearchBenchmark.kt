@@ -25,6 +25,7 @@ private const val SEARCH_SECTION = "Search:query"
  * each with its metric prefix: where a slow search spends its time.
  */
 private val SEARCH_STEPS = listOf(
+    "Search:firstPage" to "searchFirstPage",
     "Search:candidates" to "searchCandidates",
     "Search:match" to "searchMatch",
     "Search:group" to "searchGroup",
@@ -43,6 +44,9 @@ private const val RESULTS_TIMEOUT_MS = 30_000L
  * - `searchQueryCount`: search runs per iteration (an index change while the
  *   screen is up runs it again).
  * - `FrameTimingMetric`: showing and scrolling the results.
+ * - `searchFirstPageMaxMs`: from the start of the search run until its first
+ *   results are on screen. On a large search that's the first page of files;
+ *   `searchQueryMaxMs` still runs on until every row and the counts are built.
  * - `searchCandidatesMaxMs`, `searchMatchMaxMs`, `searchGroupMaxMs`,
  *   `searchNamesMaxMs`: the steps inside the search run (index load, match and
  *   sort, rows and snippets, file names), slowest of the iteration each.

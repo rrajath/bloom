@@ -265,6 +265,12 @@ data class SearchUiState(
     val days: ImmutableList<SearchDayGroup>? = null,
     val resultCount: Int = 0,
     val notebookCount: Int = 0,
+    /**
+     * True while a large search shows only its first page of files: [groups] is
+     * the top of the final list, in final order, and [resultCount] and
+     * [notebookCount] aren't known yet. The full result follows in the same run.
+     */
+    val countsPending: Boolean = false,
     val isBlank: Boolean = true,
     val catalog: SearchCatalog = SearchCatalog(),
     val quickCounts: QuickCounts = QuickCounts(),
@@ -706,10 +712,25 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) =
-        PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes) }
+    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
+        val firstPage = PerfTrace.Span(PerfTrace.SEARCH_FIRST_PAGE)
+        try {
+            PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes, firstPage::end) }
+        } finally {
+            firstPage.end()
+        }
+    }
 
-    private suspend fun runSearchNow(raw: String, filters: SearchFilters, scopes: Set<SearchScope>) {
+    /**
+     * [onFirstPage] runs once a large search's first page is on screen; a search
+     * that publishes only once leaves it to [runSearch]'s `finally`.
+     */
+    private suspend fun runSearchNow(
+        raw: String,
+        filters: SearchFilters,
+        scopes: Set<SearchScope>,
+        onFirstPage: () -> Unit = {},
+    ) {
         val textQuery = if (raw.isBlank()) null else QueryParser.parse(raw)
         // Scopes narrow where text terms match; a query with no text terms
         // (facets only) has nothing to narrow and runs unscoped.
@@ -728,6 +749,7 @@ class SearchViewModel(
                 days = null,
                 resultCount = vaultNoteCount,
                 notebookCount = vaultNotebookCount,
+                countsPending = false,
                 isBlank = true,
                 matchedTerms = persistentListOf(),
             )
@@ -770,31 +792,20 @@ class SearchViewModel(
                     days = days.toImmutableList(),
                     resultCount = days.sumOf { it.results.size },
                     notebookCount = days.flatMap { d -> d.results.map { it.fileName } }.distinct().size,
+                    countsPending = false,
                     isBlank = false,
                     matchedTerms = terms.toImmutableList(),
                 )
                 return@withContext
             }
 
-            // Group by file, preserving first-seen file order. A note with
-            // nothing to show (its words only meet across lines) is dropped.
-            val byFile = LinkedHashMap<String, MutableList<SearchRow>>()
-            val fileLevel = mutableSetOf<String>()
-            PerfTrace.section(PerfTrace.SEARCH_GROUP) {
-                filtered.forEach { note ->
-                    ensureActive()
-                    val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
-                    // Headings scope: intro (heading-less) text is not a heading.
-                    if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
-                    val rows = byFile.getOrPut(note.fileName) { mutableListOf() }
-                    if (note.lineIndex == INTRO_LINE_INDEX) {
-                        if (groups.any { it.textTerms().isEmpty() }) fileLevel += note.fileName
-                    } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
-                        rows += SearchRow.Heading(toResult(note, today))
-                    }
-                    if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
-                }
-                byFile.entries.removeAll { (file, rows) -> rows.isEmpty() && file !in fileLevel }
+            // Each file's matching notes, files in first-seen order (the order of
+            // the ranked note list) and notes in ranked order within a file.
+            // Headings scope: intro (heading-less) text is not a heading.
+            val notesByFile = LinkedHashMap<String, MutableList<NoteMeta>>()
+            filtered.forEach { note ->
+                if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
+                notesByFile.getOrPut(note.fileName) { mutableListOf() } += note
             }
 
             // Additive pass: a file whose *name* matches the query's text floats
@@ -816,27 +827,66 @@ class SearchViewModel(
             }
             val hitByFile = nameHits.associateBy { it.fileName }
 
-            val orderedFiles = (nameFiles + byFile.keys.filterNot { it in hitByFile }).distinct()
-            val groups = orderedFiles.map { file ->
-                SearchFileGroup(
-                    fileName = file,
-                    rows = byFile[file].orEmpty().toImmutableList(),
-                    nameMatch = hitByFile[file]?.let { hit ->
-                        FilenameMatch(hit.ranges.toImmutableList(), hit.quality.ordinal)
-                    },
-                    fileLevelMatch = file in fileLevel,
-                )
-            }.toImmutableList()
+            // Name-matched files first, then every other file in first-seen order.
+            val orderedFiles = (nameFiles + notesByFile.keys.filterNot { it in hitByFile }).distinct()
 
-            _state.value = _state.value.copy(
-                filters = filters,
-                groups = groups,
-                days = null,
-                resultCount = groups.sumOf { it.rows.size + if (it.hasFileRow) 1 else 0 },
-                notebookCount = groups.size,
-                isBlank = false,
-                matchedTerms = terms.toImmutableList(),
-            )
+            /**
+             * [file]'s group, or null when it has nothing to show: no row (its
+             * words only meet across lines), no name match and no file-level match.
+             */
+            fun buildGroup(file: String): SearchFileGroup? {
+                val rows = mutableListOf<SearchRow>()
+                var fileLevel = false
+                notesByFile[file].orEmpty().forEach { note ->
+                    val groups = textQuery?.let { QueryMatcher.satisfiedGroups(note, it, today, options, now) } ?: listOf(emptyList())
+                    if (note.lineIndex == INTRO_LINE_INDEX) {
+                        if (groups.any { it.textTerms().isEmpty() }) fileLevel = true
+                    } else if (groups.any { g -> g.textTerms().all { note.matchesInHeading(it) } }) {
+                        rows += SearchRow.Heading(toResult(note, today))
+                    }
+                    if (!headingsOnly) rows += lineSnippets(note, groups, ordinalFrom = rows.size)
+                }
+                val hit = hitByFile[file]
+                if (rows.isEmpty() && !fileLevel && hit == null) return null
+                return SearchFileGroup(
+                    fileName = file,
+                    rows = rows.toImmutableList(),
+                    nameMatch = hit?.let { FilenameMatch(it.ranges.toImmutableList(), it.quality.ordinal) },
+                    fileLevelMatch = fileLevel,
+                )
+            }
+
+            fun publish(groups: List<SearchFileGroup>, countsPending: Boolean) {
+                _state.value = _state.value.copy(
+                    filters = filters,
+                    groups = groups.toImmutableList(),
+                    days = null,
+                    resultCount = if (countsPending) 0 else groups.sumOf { it.rows.size + if (it.hasFileRow) 1 else 0 },
+                    notebookCount = if (countsPending) 0 else groups.size,
+                    countsPending = countsPending,
+                    isBlank = false,
+                    matchedTerms = terms.toImmutableList(),
+                )
+            }
+
+            // Building rows and snippets is most of a broad search's cost, so a
+            // large result shows its first page of files as soon as that page is
+            // built, then the rest and the exact counts. The order is fixed before
+            // any row is built, so the first page is exactly the top of the final list.
+            val built = mutableListOf<SearchFileGroup>()
+            var firstPageShown = false
+            PerfTrace.section(PerfTrace.SEARCH_GROUP) {
+                orderedFiles.forEachIndexed { i, file ->
+                    ensureActive()
+                    buildGroup(file)?.let { built += it }
+                    if (!firstPageShown && built.size == FIRST_PAGE_FILES && i < orderedFiles.lastIndex) {
+                        firstPageShown = true
+                        publish(built.toList(), countsPending = true)
+                        onFirstPage()
+                    }
+                }
+            }
+            publish(built, countsPending = false)
         }
     }
 
@@ -1135,6 +1185,13 @@ class SearchViewModel(
     )
 
     companion object {
+        /**
+         * Files built before a large search first shows results: well over a
+         * screenful even when every file has one row, and small enough that a
+         * broad 2k-file search puts it on screen in about a quarter of its time.
+         */
+        internal const val FIRST_PAGE_FILES = 50
+
         val Factory = factory {
             SearchViewModel(
                 it.vault, it.syncManager, it.searchRepository, it.database,

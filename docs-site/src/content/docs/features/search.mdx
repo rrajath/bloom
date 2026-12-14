@@ -159,6 +159,8 @@ Results are backed by a SQLite FTS5 full-text index (`RoomNoteIndex`) for speed.
 
 File-name matching is a separate, lightweight pass over the vault's file list that the search screen already keeps in memory; it never changes how note content is matched.
 
+In a large vault, a broad search shows its first notebooks as soon as they're ready and fills in the rest a moment later. The result count appears once everything is in. The order never changes when the rest arrives.
+
 The Headings scope keeps the index lookup but restricts it to heading titles, so a scoped search reads less than a full one. The Filenames scope skips the note index entirely.
 
 ## Related

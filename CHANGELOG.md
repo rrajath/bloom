@@ -57,6 +57,10 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Changed
+
+- Search shows its first results sooner in large vaults; the result count follows a moment later.
+
 ## [1.19.0] - 2026-12-11
 
 ### Added

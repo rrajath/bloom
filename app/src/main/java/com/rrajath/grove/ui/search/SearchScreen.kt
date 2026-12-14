@@ -322,7 +322,9 @@ fun SearchScreen(
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!state.isBlank) {
+                // Counts are left out while a large search shows its first page:
+                // the exact numbers follow a moment later in the same run.
+                if (!state.isBlank && !state.countsPending) {
                     val summary = stringResource(
                         R.string.search_result_summary,
                         pluralStringResource(R.plurals.search_result_count, state.resultCount, state.resultCount),
@@ -404,7 +406,7 @@ fun SearchScreen(
         FilterPanel(
             filters = state.filters,
             catalog = state.catalog,
-            resultCount = state.resultCount,
+            resultCount = state.resultCount.takeUnless { state.countsPending },
             onToggleTag = viewModel::toggleTag,
             onToggleState = viewModel::toggleState,
             onTogglePriority = viewModel::togglePriority,
@@ -1380,7 +1382,8 @@ private fun SearchResultRow(result: SearchResult, matchedTerms: List<String>, is
 private fun FilterPanel(
     filters: SearchFilters,
     catalog: SearchCatalog,
-    resultCount: Int,
+    /** Null while a large search's counts are still being built. */
+    resultCount: Int?,
     onToggleTag: (String) -> Unit,
     onToggleState: (String) -> Unit,
     onTogglePriority: (String) -> Unit,
@@ -1611,7 +1614,11 @@ private fun FilterPanel(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (resultCount > 0) pluralStringResource(R.plurals.search_filters_show_results, resultCount, resultCount) else stringResource(R.string.search_filters_no_matches),
+                        when {
+                            resultCount == null -> stringResource(R.string.search_filters_show_results_pending)
+                            resultCount > 0 -> pluralStringResource(R.plurals.search_filters_show_results, resultCount, resultCount)
+                            else -> stringResource(R.string.search_filters_no_matches)
+                        },
                         fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = c.accentInk,
                     )
                 }
