@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * [notesWithBodyText] (the Backlinks candidate lookup) through the FTS trigram
+ * [notesWithText] (the Backlinks candidate lookup) through the FTS trigram
  * index must return at least every row the old `LIKE` scan did, and fall back
  * to that scan when the index can't answer.
  */
@@ -61,10 +61,10 @@ class BacklinkCandidatesTest {
     }
 
     private suspend fun GroveDatabase.viaIndex(text: String): Set<String> =
-        indexDao().notesWithBodyText(text).map { it.title }.toSet()
+        indexDao().notesWithText(text).map { it.title }.toSet()
 
     private suspend fun GroveDatabase.viaScan(text: String): Set<String> =
-        indexDao().notesWithBodyContaining(escapeLikeNeedle(text)).map { it.title }.toSet()
+        indexDao().notesWithTextContaining(escapeLikeNeedle(text)).map { it.title }.toSet()
 
     @Test
     fun `ascii needles return exactly what the scan did`() = runTest {
@@ -84,8 +84,11 @@ class BacklinkCandidatesTest {
                 setOf("Links it", "Lowercase link"),
                 db.viaIndex("id:21F14F07-DF4A-4468-8197-CF8CEA5BFDF2"),
             )
-            // Body only: a heading whose title (not body) says it isn't a candidate.
-            assertEquals(setOf("Mentions project", "Mentions project lowercase"), db.viaIndex("Project Phoenix"))
+            // Titles count too: org-roam finds links and mentions anywhere in the file.
+            assertEquals(
+                setOf("Mentions project", "Mentions project lowercase", "Title only Project Phoenix"),
+                db.viaIndex("Project Phoenix"),
+            )
         } finally {
             db.close()
         }

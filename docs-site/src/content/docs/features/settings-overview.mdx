@@ -70,6 +70,8 @@ The master toggle also gates the capture-template editor's **New node file** typ
 
 The Backlinks bar only ever appears for an org-roam file (one with a file-level `:ID:`) — in its outline, its whole-file Read and Edit views, and Dailies — and only when **Show backlinks** is on. It never appears for a file without a file-level `:ID:`. It also doesn't appear on a single heading opened from the outline.
 
+Like org-roam, Backlinks looks at heading titles as well as body text: an `[[id:…]]` link in another note's heading title counts as a backlink, and a plain mention of the note's title there counts as an unlinked mention.
+
 **Open roam files directly in read mode** is a separate lever: it only decides whether opening a notebook lands on the outline or skips straight to the whole file. It's for org-roam style vaults, where most files are short and have few or no headings. With it on, opening an org-roam notebook of up to 1,000 lines (from the Notebooks list, a `[[file:]]` link or a search file match) skips the outline and lands on the whole file as a single Read/Edit note, in your default note mode. Larger notebooks, and non-roam notebooks, keep opening in the outline, where the same whole-file view is available from the `⋮` menu's **View file** (see [Outline View](/features/outline-view#viewing-the-whole-file)). Turning it off sends roam files back through the outline too, regardless of size.
 
 ## Keeping settings in sync with backup

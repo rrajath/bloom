@@ -21,7 +21,8 @@ import kotlinx.coroutines.withContext
 private const val OUTLINE_QUERY_CHUNK = 500
 
 /**
- * Candidate notes whose body contains [text] (case-insensitive), for the
+ * Candidate notes whose heading title or body contains [text]
+ * (case-insensitive), for the
  * Linked (`id:…`) and Unlinked (title) halves of Backlinks. A superset only:
  * [computeLinkedReferences] decides every hit.
  *
@@ -31,8 +32,8 @@ private const val OUTLINE_QUERY_CHUNK = 500
  * returns at least every row the scan did. Falls back to the scan when [text]
  * is under three characters (no trigram to look up) or FTS5 is unavailable.
  */
-internal suspend fun IndexDao.notesWithBodyText(text: String): List<NoteEntity> {
-    val match = if (ftsAvailable) FtsQuery.bodyContains(text) else null
+internal suspend fun IndexDao.notesWithText(text: String): List<NoteEntity> {
+    val match = if (ftsAvailable) FtsQuery.titleOrBodyContains(text) else null
     return if (match != null) {
         notesMatching(
             rawQuery(
@@ -42,7 +43,7 @@ internal suspend fun IndexDao.notesWithBodyText(text: String): List<NoteEntity> 
             ),
         )
     } else {
-        notesWithBodyContaining(escapeLikeNeedle(text))
+        notesWithTextContaining(escapeLikeNeedle(text))
     }
 }
 
@@ -85,11 +86,11 @@ class LinkedReferencesLoader(
         _result.value = withContext(dispatchers.default) {
             val dao = database.indexDao()
             val linkCandidates = targetId
-                ?.let { dao.notesWithBodyText("id:$it") }
+                ?.let { dao.notesWithText("id:$it") }
                 .orEmpty()
             val mentionCandidates = title
                 .takeIf { it.isNotBlank() }
-                ?.let { dao.notesWithBodyText(it) }
+                ?.let { dao.notesWithText(it) }
                 .orEmpty()
             val bare = computeLinkedReferences(
                 targetId, title, fileName to lineIndex, linkCandidates, mentionCandidates, emptyMap(),

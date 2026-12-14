@@ -493,15 +493,18 @@ abstract class IndexDao {
     abstract suspend fun noteLocationByCustomId(customId: String): NoteKey?
 
     /**
-     * Every note whose own body text contains [needle] as a literal substring
-     * (ASCII case-insensitive), by scanning every body. Only the fallback for
-     * Backlinks' `notesWithBodyText` (`ui/vault/LinkedReferencesLoader.kt`),
+     * Every note whose own heading title or body text contains [needle] as a
+     * literal substring (ASCII case-insensitive), by scanning every row. Only
+     * the fallback for Backlinks' `notesWithText` (`ui/vault/LinkedReferencesLoader.kt`),
      * which uses the FTS trigram index instead whenever the needle has at least
      * three characters and FTS5 is available. [needle] must already have
      * `%`/`_`/`\` escaped by the caller (see `escapeLikeNeedle`).
      */
-    @Query("SELECT * FROM notes WHERE body LIKE '%' || :needle || '%' ESCAPE '\\'")
-    abstract suspend fun notesWithBodyContaining(needle: String): List<NoteEntity>
+    @Query(
+        "SELECT * FROM notes WHERE title LIKE '%' || :needle || '%' ESCAPE '\\' " +
+            "OR body LIKE '%' || :needle || '%' ESCAPE '\\'"
+    )
+    abstract suspend fun notesWithTextContaining(needle: String): List<NoteEntity>
 
     @Query(
         "SELECT fileName, keyword, isDone, inheritedTags, scheduled, deadline, " +

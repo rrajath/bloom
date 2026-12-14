@@ -19,7 +19,14 @@ data class LinkedReferenceHit(
     val body: String,
     /** The raw `[[target]]` string that resolved here, so the UI can find + highlight its rendered range via `orgInlineLinks`. */
     val matchedTarget: String,
-)
+    /** Raw org title of the referencing note. */
+    val title: String = "",
+    /** The link sits in the heading title, not the body (org-roam counts both). */
+    val inTitle: Boolean = false,
+) {
+    /** The raw org text the link sits in: the title or the body. */
+    val snippet: String get() = if (inTitle) title else body
+}
 
 /** A plain-text mention of the note's title elsewhere, with no link syntax around it. */
 data class UnlinkedMentionHit(
@@ -29,9 +36,16 @@ data class UnlinkedMentionHit(
     val customId: String?,
     val crumb: String,
     val body: String,
-    /** Character range of the mention within `orgInlinePlainText(body)`. */
+    /** Character range of the mention within `orgInlinePlainText(snippet)`. */
     val plainTextRange: IntRange,
-)
+    /** Raw org title of the mentioning note. */
+    val title: String = "",
+    /** The mention sits in the heading title, not the body. */
+    val inTitle: Boolean = false,
+) {
+    /** The raw org text the mention sits in: the title or the body. */
+    val snippet: String get() = if (inTitle) title else body
+}
 
 data class LinkedReferenceFileGroup(val fileName: String, val hits: List<LinkedReferenceHit>)
 
@@ -64,8 +78,10 @@ fun buildOwnPathCrumbs(headings: List<NoteOutlineRow>): Map<Pair<String, Int>, S
         while (i < headings.size && headings[i].fileName == file) {
             val row = headings[i]
             while (stack.isNotEmpty() && stack.last().first >= row.level) stack.removeLast()
-            out[file to row.lineIndex] = (stack.map { it.second } + row.title).joinToString(" › ")
-            stack.addLast(row.level to row.title)
+            // A title holding a link (`* See [[id:…][Kyoto]]`) shows as its text, not the raw link.
+            val title = if ("[[" in row.title) orgInlinePlainText(row.title) else row.title
+            out[file to row.lineIndex] = (stack.map { it.second } + title).joinToString(" › ")
+            stack.addLast(row.level to title)
             i++
         }
     }
@@ -92,9 +108,11 @@ fun escapeLikeNeedle(s: String): String =
 /**
  * Every `[[id:targetId]]` link elsewhere in the vault that actually resolves
  * to this note (heading or whole file), grouped by source file, plus every
- * other note whose body plainly mentions [title] without linking to it.
- * [selfKey] excludes the note's own body from both. Pure over pre-fetched
- * data (see `IndexDao.notesWithBodyContaining`) so it's JVM-testable without
+ * other note whose heading title or body plainly mentions [title] without
+ * linking to it. Both halves look at the title as well as the body, as
+ * org-roam does (it scans the whole file). [selfKey] excludes the note itself
+ * from both. Pure over pre-fetched
+ * data (see `IndexDao.notesWithTextContaining`) so it's JVM-testable without
  * a database.
  *
  * [linkCandidates] and [mentionCandidates] only need to contain the
@@ -116,10 +134,13 @@ fun computeLinkedReferences(
         for (row in linkCandidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey) continue
-            val link = orgInlineLinks(row.body).firstOrNull { inline ->
+            fun linkIn(text: String) = orgInlineLinks(text).firstOrNull { inline ->
                 val parsed = OrgLinkParser.parse(inline.target, row.fileName)
                 parsed is OrgLinkTarget.Id && parsed.id == targetId
-            } ?: continue
+            }
+            val bodyLink = linkIn(row.body)
+            val titleLink = if (bodyLink == null) linkIn(row.title) else null
+            val link = bodyLink ?: titleLink ?: continue
             linked += LinkedReferenceHit(
                 fileName = row.fileName,
                 lineIndex = row.lineIndex,
@@ -128,6 +149,8 @@ fun computeLinkedReferences(
                 crumb = crumbs[key].orEmpty(),
                 body = row.body,
                 matchedTarget = link.target,
+                title = row.title,
+                inTitle = bodyLink == null,
             )
             linkedKeys += key
         }
@@ -138,9 +161,13 @@ fun computeLinkedReferences(
         for (row in mentionCandidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey || key in linkedKeys) continue
-            val plain = orgInlinePlainText(row.body)
-            val idx = plain.indexOf(title, ignoreCase = true)
-            if (idx < 0) continue
+            var inTitle = false
+            var idx = orgInlinePlainText(row.body).indexOf(title, ignoreCase = true)
+            if (idx < 0) {
+                idx = orgInlinePlainText(row.title).indexOf(title, ignoreCase = true)
+                if (idx < 0) continue
+                inTitle = true
+            }
             unlinked += UnlinkedMentionHit(
                 fileName = row.fileName,
                 lineIndex = row.lineIndex,
@@ -149,6 +176,8 @@ fun computeLinkedReferences(
                 crumb = crumbs[key].orEmpty(),
                 body = row.body,
                 plainTextRange = idx until (idx + title.length),
+                title = row.title,
+                inTitle = inTitle,
             )
         }
     }

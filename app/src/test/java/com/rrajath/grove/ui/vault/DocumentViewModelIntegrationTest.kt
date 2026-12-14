@@ -921,6 +921,37 @@ class DocumentViewModelIntegrationTest {
         assertEquals("Weekly notes", result.unlinked.first { it.fileName == "mentions.org" }.crumb)
     }
 
+    /**
+     * Found on the 2k Roam vault: a link inserted into a heading title
+     * (`* Research boundary [[id:…][Probe Hub Small]]`) never counted, because
+     * Backlinks only searched and parsed note bodies. org-roam counts it.
+     */
+    @Test
+    fun `links and mentions in another heading's title count as backlinks`() = runTest {
+        settingsRepository.setRoamFeaturesEnabled(true)
+        settingsRepository.setRoamShowBacklinks(true)
+        val hubId = "950cde69-1f0e-4c4b-9a4e-2b1d6c7e8f90"
+        store.write("hub.org", "* Probe Hub\n:PROPERTIES:\n:ID: $hubId\n:END:\nThe hub.\n")
+        store.write("body-link.org", "* Day log\nRead [[id:$hubId][Probe Hub]] today.\n")
+        store.write("title-link.org", "* Research boundary [[id:$hubId][Probe Hub]]\nNo link in the body.\n")
+        store.write("title-mention.org", "* Why Probe Hub matters\nNothing here.\n")
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("hub.org")
+        val hub = headline(vm, "Probe Hub")
+        vm.loadLinkedReferences("hub.org", hub.lineIndex, hub.id, hub.title)
+        settleUntil { vm.linkedReferences.value != LinkedReferencesResult.EMPTY }
+        advanceUntilIdle()
+
+        val result = vm.linkedReferences.value
+        assertEquals(listOf("body-link.org", "title-link.org"), result.linkedByFile.map { it.fileName })
+        assertEquals(listOf("title-mention.org"), result.unlinked.map { it.fileName })
+        // The title hit's crumb shows the heading as text, not the raw link.
+        assertEquals(
+            "Research boundary Probe Hub",
+            result.linkedByFile.single { it.fileName == "title-link.org" }.hits.single().crumb,
+        )
+    }
+
     // --- refile ------------------------------------------------------
 
     @Test

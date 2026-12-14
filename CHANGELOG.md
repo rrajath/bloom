@@ -57,6 +57,10 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Fixed
+
+- Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
+
 ### Changed
 
 - Search shows its first results sooner in large vaults; the result count follows a moment later.

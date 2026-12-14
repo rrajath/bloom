@@ -105,6 +105,69 @@ class LinkedReferencesTest {
     }
 
     @Test
+    fun `a link in a heading title counts as linked, shown from the title`() {
+        val referrer = note("research.org", 4, "Research boundary [[id:ABC123][Kyoto]]", "Nothing about it here.")
+        val result = computeLinkedReferences(
+            targetId = "ABC123",
+            title = "Kyoto",
+            selfKey = "kyoto.org" to 0,
+            linkCandidates = listOf(referrer),
+            mentionCandidates = listOf(referrer),
+            crumbs = emptyMap(),
+        )
+        val hit = result.linkedByFile.single().hits.single()
+        assertTrue(hit.inTitle)
+        assertEquals(referrer.title, hit.snippet)
+        assertEquals("id:ABC123", hit.matchedTarget)
+        // Already linked, so not also an unlinked mention.
+        assertEquals(0, result.unlinkedCount)
+    }
+
+    @Test
+    fun `a link in both title and body is shown from the body`() {
+        val referrer = note("research.org", 4, "About [[id:ABC123][Kyoto]]", "More on [[id:ABC123][Kyoto]].")
+        val result = computeLinkedReferences(
+            targetId = "ABC123",
+            title = "Kyoto",
+            selfKey = "kyoto.org" to 0,
+            linkCandidates = listOf(referrer),
+            mentionCandidates = emptyList(),
+            crumbs = emptyMap(),
+        )
+        val hit = result.linkedByFile.single().hits.single()
+        assertEquals(false, hit.inTitle)
+        assertEquals(referrer.body, hit.snippet)
+    }
+
+    @Test
+    fun `a plain mention in a heading title is unlinked, ranged within the title text`() {
+        val referrer = note("trip.org", 2, "Notes on *Kyoto* temples", "")
+        val result = computeLinkedReferences(
+            targetId = "ABC123",
+            title = "kyoto",
+            selfKey = "kyoto.org" to 0,
+            linkCandidates = emptyList(),
+            mentionCandidates = listOf(referrer),
+            crumbs = emptyMap(),
+        )
+        val hit = result.unlinked.single()
+        assertTrue(hit.inTitle)
+        // Within orgInlinePlainText(title) = "Notes on Kyoto temples".
+        assertEquals(9 until 14, hit.plainTextRange)
+    }
+
+    @Test
+    fun `a crumb shows a linked heading title as its text`() {
+        val crumbs = buildOwnPathCrumbs(
+            listOf(
+                NoteOutlineRow("trip.org", 0, level = 1, title = "Japan", orgId = null),
+                NoteOutlineRow("trip.org", 1, level = 2, title = "See [[id:ABC123][Kyoto]]", orgId = null),
+            ),
+        )
+        assertEquals("Japan › See Kyoto", crumbs["trip.org" to 1])
+    }
+
+    @Test
     fun `own path crumb includes ancestors down to and including the row itself`() {
         val headings = listOf(
             NoteOutlineRow("trip.org", 0, level = 1, title = "Japan", orgId = null),

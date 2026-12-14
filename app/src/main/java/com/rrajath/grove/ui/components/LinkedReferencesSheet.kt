@@ -294,10 +294,10 @@ private fun UnlinkedMentionRow(
     HorizontalDivider(color = c.line)
 }
 
-/** [hit]'s body rendered with org markup, plus a soft background over the link that resolved it. */
+/** [hit]'s title or body (wherever the link sits) rendered with org markup, plus a soft background over the link. */
 private fun highlightedOrgLinkSnippet(hit: LinkedReferenceHit, c: GroveColors): AnnotatedString {
-    val base = annotateOrgInline(hit.body, c)
-    val link = orgInlineLinks(hit.body).firstOrNull { it.target == hit.matchedTarget } ?: return base
+    val base = annotateOrgInline(hit.snippet, c)
+    val link = orgInlineLinks(hit.snippet).firstOrNull { it.target == hit.matchedTarget } ?: return base
     val end = (link.range.last + 1).coerceAtMost(base.length)
     if (link.range.first >= end) return base
     return buildAnnotatedString {
@@ -309,9 +309,9 @@ private fun highlightedOrgLinkSnippet(hit: LinkedReferenceHit, c: GroveColors): 
     }
 }
 
-/** [hit]'s plain-text body (markup stripped), with a soft highlight over the mentioned title. */
+/** [hit]'s plain-text title or body (markup stripped), with a soft highlight over the mentioned title. */
 private fun highlightedPlainSnippet(hit: UnlinkedMentionHit, c: GroveColors): AnnotatedString {
-    val plain = orgInlinePlainText(hit.body)
+    val plain = orgInlinePlainText(hit.snippet)
     val end = (hit.plainTextRange.last + 1).coerceAtMost(plain.length)
     val start = hit.plainTextRange.first.coerceAtMost(end)
     return buildAnnotatedString {
