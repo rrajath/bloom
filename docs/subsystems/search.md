@@ -87,7 +87,7 @@ A query with no text terms runs unscoped, since there is nothing to narrow.
 
 ### The agenda view
 
-An `ad.N` query swaps the by-notebook layout for day sections: `SearchAgenda` (`ui/search/`, pure and JVM-tested) places each match on its days, reusing the Agenda's placement rule and day labels (see the [agenda section](../architecture.md#agenda-uiagenda)), and `SearchUiState.days` carries the result (null for every other query). It doesn't apply the Agenda's repeat previews or delays. The Agenda widget's saved-search views reuse this pipeline (see [Home-screen widgets](widgets.md#per-widget-views)).
+An `ad.N` query swaps the by-notebook layout for day sections: `SearchAgenda` (`ui/search/`, pure and JVM-tested) places each match on its days, reusing the Agenda's placement rule and day labels (see [Agenda and calendar](agenda.md#one-day-per-heading)), and `SearchUiState.days` carries the result (null for every other query). It doesn't apply the Agenda's repeat previews or delays. The Agenda widget's saved-search views reuse this pipeline (see [Home-screen widgets](widgets.md#per-widget-views)).
 
 ### Result rows
 
