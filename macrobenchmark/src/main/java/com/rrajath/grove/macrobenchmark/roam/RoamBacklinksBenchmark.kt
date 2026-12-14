@@ -23,6 +23,20 @@ import org.junit.runners.Parameterized
 /** The app's Backlinks load section (`PerfTrace.ROAM_BACKLINKS`). */
 private const val BACKLINKS_SECTION = "Roam:backlinks"
 
+/**
+ * The steps inside one Backlinks load (`PerfTrace.ROAM_BACKLINKS_*`), each
+ * reported as its fastest occurrence in the iteration (`<label>MinMs`), like
+ * the warm total: the two candidate queries, link parsing, mention matching,
+ * and crumbs.
+ */
+private val BACKLINKS_STEPS = listOf(
+    "Roam:backlinksLinkQuery" to "backlinksLinkQuery",
+    "Roam:backlinksMentionQuery" to "backlinksMentionQuery",
+    "Roam:backlinksLinked" to "backlinksLinked",
+    "Roam:backlinksUnlinked" to "backlinksUnlinked",
+    "Roam:backlinksCrumbs" to "backlinksCrumbs",
+)
+
 /** How long a probe's Backlinks bar may take to show its counts; the load itself is what's measured. */
 private const val BAR_TIMEOUT_MS = 30_000L
 
@@ -35,6 +49,7 @@ private const val BAR_TIMEOUT_MS = 30_000L
  *   (warm) is normally that one.
  * - `roamBacklinksCount`: loads per iteration. More than 2 means the screen
  *   reloaded Backlinks on its own, which is worth a look.
+ * - `backlinks<Step>MinMs`: the steps inside a load (see [BACKLINKS_STEPS]).
  *
  * Each iteration also checks the bar's counts against the manifest, so a
  * wrong count fails the run (a correctness bug, not a perf one).
@@ -58,7 +73,7 @@ class RoamBacklinksBenchmark(private val probeTitle: String) {
                 TraceSectionMetric(BACKLINKS_SECTION, TraceSectionMetric.Mode.First, "roamBacklinks"),
                 TraceSectionMetric(BACKLINKS_SECTION, TraceSectionMetric.Mode.Min, "roamBacklinks"),
                 TraceSectionMetric(BACKLINKS_SECTION, TraceSectionMetric.Mode.Count, "roamBacklinks"),
-            ),
+            ) + BACKLINKS_STEPS.map { (section, label) -> TraceSectionMetric(section, TraceSectionMetric.Mode.Min, label) },
             compilationMode = CompilationMode.Partial(),
             iterations = ITERATIONS,
             // See ScrollBenchmark: kill in setupBlock rather than StartupMode.COLD.

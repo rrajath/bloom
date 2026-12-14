@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.vault
 
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.NoteEntity
 import com.rrajath.grove.data.NoteOutlineRow
 import com.rrajath.grove.org.OrgLinkParser
@@ -130,8 +131,10 @@ fun computeLinkedReferences(
 ): LinkedReferencesResult {
     val linked = mutableListOf<LinkedReferenceHit>()
     val linkedKeys = HashSet<Pair<String, Int>>()
-    if (targetId != null) {
-        for (row in linkCandidates) {
+    // Each step always emits its section, even with nothing to do, so the
+    // benchmark sees every step on every load.
+    PerfTrace.section(PerfTrace.ROAM_BACKLINKS_LINKED) {
+        if (targetId != null) for (row in linkCandidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey) continue
             fun linkIn(text: String) = orgInlineLinks(text).firstOrNull { inline ->
@@ -157,8 +160,8 @@ fun computeLinkedReferences(
     }
 
     val unlinked = mutableListOf<UnlinkedMentionHit>()
-    if (title.isNotBlank()) {
-        for (row in mentionCandidates) {
+    PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED) {
+        if (title.isNotBlank()) for (row in mentionCandidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey || key in linkedKeys) continue
             var inTitle = false

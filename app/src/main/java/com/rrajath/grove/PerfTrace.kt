@@ -36,6 +36,21 @@ internal object PerfTrace {
     /** One Backlinks load: both vault lookups, matching and crumbs (async, crosses threads). */
     const val ROAM_BACKLINKS = "Roam:backlinks"
 
+    /** Inside [ROAM_BACKLINKS]: loading the notes whose title or body has `id:<target>` (async). */
+    const val ROAM_BACKLINKS_LINK_QUERY = "Roam:backlinksLinkQuery"
+
+    /** Inside [ROAM_BACKLINKS]: loading the notes whose title or body has the target's title (async). */
+    const val ROAM_BACKLINKS_MENTION_QUERY = "Roam:backlinksMentionQuery"
+
+    /** Inside [ROAM_BACKLINKS]: parsing the link candidates for links that resolve to the target. */
+    const val ROAM_BACKLINKS_LINKED = "Roam:backlinksLinked"
+
+    /** Inside [ROAM_BACKLINKS]: finding the title in each mention candidate's plain text. */
+    const val ROAM_BACKLINKS_UNLINKED = "Roam:backlinksUnlinked"
+
+    /** Inside [ROAM_BACKLINKS]: loading the hit files' outlines and filling every hit's crumb (async). */
+    const val ROAM_BACKLINKS_CRUMBS = "Roam:backlinksCrumbs"
+
     /** One search run after the debounce: candidates, matching and grouping (async). */
     const val SEARCH_QUERY = "Search:query"
 

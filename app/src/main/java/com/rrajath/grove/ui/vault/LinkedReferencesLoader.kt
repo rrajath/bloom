@@ -85,23 +85,29 @@ class LinkedReferencesLoader(
         }
         _result.value = withContext(dispatchers.default) {
             val dao = database.indexDao()
-            val linkCandidates = targetId
-                ?.let { dao.notesWithText("id:$it") }
-                .orEmpty()
-            val mentionCandidates = title
-                .takeIf { it.isNotBlank() }
-                ?.let { dao.notesWithText(it) }
-                .orEmpty()
+            val linkCandidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_LINK_QUERY) {
+                targetId
+                    ?.let { dao.notesWithText("id:$it") }
+                    .orEmpty()
+            }
+            val mentionCandidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_MENTION_QUERY) {
+                title
+                    .takeIf { it.isNotBlank() }
+                    ?.let { dao.notesWithText(it) }
+                    .orEmpty()
+            }
             val bare = computeLinkedReferences(
                 targetId, title, fileName to lineIndex, linkCandidates, mentionCandidates, emptyMap(),
             )
             // Crumbs only for the files that actually produced hits, not every heading in the vault.
             val files = hitFiles(bare)
-            if (files.isEmpty()) {
-                bare
-            } else {
-                val outlines = files.chunked(OUTLINE_QUERY_CHUNK).flatMap { dao.headingOutlinesFor(it) }
-                withCrumbs(bare, buildOwnPathCrumbs(outlines))
+            PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_CRUMBS) {
+                if (files.isEmpty()) {
+                    bare
+                } else {
+                    val outlines = files.chunked(OUTLINE_QUERY_CHUNK).flatMap { dao.headingOutlinesFor(it) }
+                    withCrumbs(bare, buildOwnPathCrumbs(outlines))
+                }
             }
         }
     }
