@@ -46,7 +46,7 @@ Vault                 parse cache, notebook and folder operations, write lock
 - `pruneEmptyDirs(dir)` removes `dir` and any ancestors left empty (collapsing empty subfolders first, never touching the vault root). `Vault` calls it after a delete or a folder move empties a directory.
 - `canonicalName` returns a path's real spelling on a case-insensitive provider.
 
-A second set of "raw" members (`openInput`, `createBinary`, `openOutput`, `statRaw`, `renameRaw`, `deleteRaw`, `dirExists`, `listDirRaw`, `listSubdirs`, `deleteDir`, `moveDir`, `contentUri`) address files by explicit path and ignore every skip rule. They exist for attachments (see the [attachments section](../architecture.md#attachments-attach)), which live in folders the walk deliberately never enters.
+A second set of "raw" members (`openInput`, `createBinary`, `openOutput`, `statRaw`, `renameRaw`, `deleteRaw`, `dirExists`, `listDirRaw`, `listSubdirs`, `deleteDir`, `moveDir`, `contentUri`) address files by explicit path and ignore every skip rule. They exist for attachments (see the [Attachments](attachments.md#rendering-and-hand-off)), which live in folders the walk deliberately never enters.
 
 ### What a walk skips
 

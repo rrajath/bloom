@@ -69,7 +69,7 @@ If any AND-group of a query has no usable text term, narrowing is abandoned for 
 
 `QueryMatcher` evaluates the query against candidate `NoteEntity` rows, and `Snippets` produces highlighted excerpts from the bodies. `LineProbe` skips rendering body lines that can't contain a term: rendering only drops emphasis markers and reformats phone numbers, so a term whose letter and digit runs aren't all in the raw line can't be in the rendered one (lines with bracket links are always rendered, since links can join words).
 
-Attachment links in body lines render as chips (see the [attachments section](../architecture.md#attachments-attach)): Search renders each line to plain text first so a term can match inside a chip's label, and `Snippets.windowRanges` widens a context window so it never cuts a chip in half.
+Attachment links in body lines render as chips (see the [Attachments](attachments.md#rendering-and-hand-off)): Search renders each line to plain text first so a term can match inside a chip's label, and `Snippets.windowRanges` widens a context window so it never cuts a chip in half.
 
 ### File-name matches
 

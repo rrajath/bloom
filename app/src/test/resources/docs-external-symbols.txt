@@ -19,6 +19,7 @@ Dispatchers
 DocumentsContract
 ExifInterface
 FileObserver
+FileProvider
 FontWeight
 ImmutableList
 Instant

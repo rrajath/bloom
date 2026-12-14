@@ -18,6 +18,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 - [Search](search.md): parsing, superset narrowing in SQLite, matching in Kotlin, scopes, file-name matches and the agenda view.
 - [Agenda and calendar](agenda.md): the one-day-per-heading model, Emacs agenda rules, Agenda writes, and the Calendar tab's own engine.
 - [Clocking](clocking.md): Org-compatible clock reads and writes, `ClockService`, live surfaces, notification and widget.
+- [Attachments](attachments.md): org-attach folder resolution, imports, folders following notes, `:DIR:` edits, and rendering.
 - [Editor and Read mode](editor.md): the syntax-highlighted Edit mode field, the Read mode renderer, and org tables.
 
 More docs land here one at a time.
