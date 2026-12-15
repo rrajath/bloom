@@ -120,6 +120,16 @@
     <string name="template_preview">Preview</string>
     <!-- Stand-in for the captured note in the date-tree preview. -->
     <string name="template_datetree_preview_entry">your entry</string>
+    <!-- Section for blank lines kept around each new entry, like Emacs org-capture :empty-lines. -->
+    <string name="template_field_spacing">Spacing</string>
+    <string name="template_empty_lines_before">Empty lines before</string>
+    <string name="template_empty_lines_after">Empty lines after</string>
+    <!-- Content descriptions for the minus / plus stepper buttons. -->
+    <string name="template_empty_lines_before_fewer">Fewer empty lines before</string>
+    <string name="template_empty_lines_before_more">More empty lines before</string>
+    <string name="template_empty_lines_after_fewer">Fewer empty lines after</string>
+    <string name="template_empty_lines_after_more">More empty lines after</string>
+    <string name="template_empty_lines_help">The blank lines around each new entry are set to this many, like Emacs :empty-lines. 0 leaves them as they are.</string>
     <string name="template_field_template">Template</string>
     <!-- %1$s = comma-separated list of unknown placeholders, e.g. "%foo, %bar". -->
     <plurals name="template_unsupported_placeholders">

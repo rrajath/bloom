@@ -4,6 +4,7 @@ import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -222,6 +225,8 @@ fun TemplateEditScreen(
         PlaceholderExpander.findInvalid(newFileTemplate.text).map { it.token }.distinct()
     }
     var showPlaceholderHelp by remember { mutableStateOf(false) }
+    var emptyLinesBefore by remember(existing) { mutableIntStateOf(existing?.emptyLinesBefore ?: 0) }
+    var emptyLinesAfter by remember(existing) { mutableIntStateOf(existing?.emptyLinesAfter ?: 0) }
 
     fun buildLocation(): TargetLocation = when (locationIdx) {
         0 -> TargetLocation.TopOfFile
@@ -241,6 +246,8 @@ fun TemplateEditScreen(
         roamDirectory = roamDirectory.trim(),
         filenamePattern = filenamePattern.trim(),
         newFileTemplate = newFileTemplate.text,
+        emptyLinesBefore = emptyLinesBefore,
+        emptyLinesAfter = emptyLinesAfter,
     )
     val canSave = name.isNotBlank() && when (kind) {
         TemplateKind.PLAIN -> targetFileError == null && (locationIdx != 2 || underHeading != null)
@@ -439,11 +446,19 @@ fun TemplateEditScreen(
                         }
                     }
                     Text(
-                        orgCaptureTarget(fileName, buildLocation()),
+                        orgCaptureTarget(fileName, buildLocation(), emptyLinesBefore, emptyLinesAfter),
                         fontFamily = PlexMono, fontSize = 12.sp, color = c.ink3,
                         modifier = Modifier.padding(top = 2.dp).testTag("template_org_target"),
                     )
                 }
+
+                FieldLabel(stringResource(R.string.template_field_spacing))
+                EmptyLinesSection(
+                    before = emptyLinesBefore,
+                    after = emptyLinesAfter,
+                    onBeforeChange = { emptyLinesBefore = it },
+                    onAfterChange = { emptyLinesAfter = it },
+                )
 
                 FieldLabel(stringResource(R.string.template_field_template))
                 OutlinedTextField(
@@ -705,6 +720,95 @@ private fun InsertAtRow(label: String, selected: Boolean, onClick: () -> Unit) {
             fontSize = 15.sp,
             color = if (selected) c.accent else c.ink,
         )
+    }
+}
+
+/** Most empty lines a template can ask for on either side of its entry. */
+private const val MAX_EMPTY_LINES = 9
+
+/**
+ * The "Spacing" section: empty lines before / after the entry (Emacs's
+ * `:empty-lines-before` / `:empty-lines-after`), each an outlined `− N +`
+ * stepper over 0..[MAX_EMPTY_LINES], then a helper line.
+ */
+@Composable
+internal fun EmptyLinesSection(
+    before: Int,
+    after: Int,
+    onBeforeChange: (Int) -> Unit,
+    onAfterChange: (Int) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        EmptyLinesRow(
+            label = stringResource(R.string.template_empty_lines_before),
+            value = before,
+            fewerLabel = stringResource(R.string.template_empty_lines_before_fewer),
+            moreLabel = stringResource(R.string.template_empty_lines_before_more),
+            tagPrefix = "template_empty_before",
+            onChange = onBeforeChange,
+        )
+        EmptyLinesRow(
+            label = stringResource(R.string.template_empty_lines_after),
+            value = after,
+            fewerLabel = stringResource(R.string.template_empty_lines_after_fewer),
+            moreLabel = stringResource(R.string.template_empty_lines_after_more),
+            tagPrefix = "template_empty_after",
+            onChange = onAfterChange,
+        )
+        SubOptionHelp(stringResource(R.string.template_empty_lines_help))
+    }
+}
+
+/** One Spacing row: label, then the stepper at the end (10dp radius, 1dp `line2`, like Attachments › width). */
+@Composable
+private fun EmptyLinesRow(
+    label: String,
+    value: Int,
+    fewerLabel: String,
+    moreLabel: String,
+    tagPrefix: String,
+    onChange: (Int) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            label,
+            fontFamily = PlexSans, fontSize = 14.5.sp, color = c.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .border(1.dp, c.line2, RoundedCornerShape(10.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EmptyLinesStep("−", fewerLabel, enabled = value > 0, tag = "${tagPrefix}_minus") { onChange(value - 1) } // i18n: math glyph
+            Text(
+                value.toString(),
+                fontFamily = PlexMono, fontSize = 13.sp, color = c.ink,
+                modifier = Modifier.padding(horizontal = 10.dp).testTag("${tagPrefix}_value"),
+            )
+            EmptyLinesStep("+", moreLabel, enabled = value < MAX_EMPTY_LINES, tag = "${tagPrefix}_plus") { onChange(value + 1) } // i18n: math glyph
+        }
+    }
+}
+
+@Composable
+private fun EmptyLinesStep(glyph: String, label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+    val c = MaterialTheme.grove
+    Box(
+        Modifier
+            .size(width = 36.dp, height = 34.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(glyph, fontFamily = PlexSans, fontSize = 15.sp, color = if (enabled) c.ink2 else c.ink3)
     }
 }
 
