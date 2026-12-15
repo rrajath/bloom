@@ -1,3 +1,118 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    </resources>
+    <string name="tips_intro">Несколько жестов и сочетаний, о которых интерфейс не рассказывает прямо. Коснитесь подсказки, чтобы прочитать её.</string>
+    <string name="tips_expand_all">Развернуть все подсказки</string>
+    <string name="tips_collapse_all">Свернуть все подсказки</string>
+    <string name="tips_readlink_word">ссылка</string>
+    <string name="tips_group_sync_saving">Синхронизация и сохранение</string>
+    <string name="tip_sync_title">Посмотреть время последней синхронизации</string>
+    <string name="tip_sync_body">На экране «Блокноты» коснитесь галочки <xliff:g id="markup">{{check}}</xliff:g> на верхней панели, чтобы увидеть, когда ваше хранилище синхронизировалось в последний раз.</string>
+    <string name="tip_autosave_title">Автосохранение и два способа сохранить сейчас</string>
+    <string name="tip_autosave_body">Редактор сохраняет сам примерно через пять секунд после того, как вы перестаёте печатать. Ещё два действия сохраняют сразу:</string>
+    <string name="tip_autosave_step_1">Коснитесь значка сохранения <xliff:g id="markup">{{save}}</xliff:g> на верхней панели</string>
+    <string name="tip_autosave_step_2">Переключитесь в режим чтения</string>
+    <string name="tip_saved_title">Узнать, когда заметка была сохранена в последний раз</string>
+    <string name="tip_saved_body">Пока в заметке есть несохранённые изменения, значок сохранения <xliff:g id="markup">{{save}}</xliff:g> выделен; коснитесь его, чтобы сохранить сейчас. Как только он станет серым, заметка совпадает с тем, что на диске, и нажатие на него покажет время последнего сохранения.</string>
+    <string name="tips_group_writing">Работа с текстом</string>
+    <string name="tip_date_title">Вставить сегодняшнюю дату или время</string>
+    <string name="tip_date_body">Кнопка <xliff:g id="markup">{{clock}}</xliff:g> на панели форматирования вставляет в позицию курсора неактивную метку времени на сегодня. Долгое нажатие открывает выбор даты и времени, уже заполненный текущим моментом.</string>
+    <string name="tip_stars_title">Переключайте уровни заголовков звёздочкой</string>
+    <string name="tip_stars_body">Кнопка <xliff:g id="markup">{{star}}</xliff:g> на панели форматирования начинает подзаголовок со следующей строки, на уровень ниже текущего заголовка. Нажмите ещё раз, пока этот заголовок пуст, чтобы поднимать его на один уровень за раз. Выше верхнего уровня он снова становится подзаголовком.</string>
+    <string name="tip_double_tap_title">Двойное касание — редактирование при чтении</string>
+    <string name="tip_double_tap_body">Дважды коснитесь в любом месте заметки, которую читаете, чтобы сразу перейти в режим редактирования. Работает только в эту сторону, так что случайное касание в редакторе не вернёт вас обратно.</string>
+    <string name="tip_drawers_title">Редактируйте блоки и drawer на месте</string>
+    <string name="tip_drawers_body">Блок ключевых слов в начале файла и любой drawer <xliff:g id="markup">:PROPERTIES:</xliff:g> или <xliff:g id="markup">:LOGBOOK:</xliff:g> открываются в собственном маленьком редакторе. Дважды коснитесь строки «ключ/значение», чтобы отредактировать только этот блок.</string>
+    <string name="tip_block_shorthand_title">Вставьте блок quote, example или src</string>
+    <string name="tip_block_shorthand_body">В начале строки или после пробела введите сокращение (в любом регистре). Чип над клавиатурой предложит заменить его на блок, с курсором внутри:</string>
+    <string name="tip_block_shorthand_step_1">&lt;q — для <xliff:g id="markup">#+BEGIN_QUOTE</xliff:g></string>
+    <string name="tip_block_shorthand_step_2">&lt;e — для <xliff:g id="markup">#+BEGIN_EXAMPLE</xliff:g></string>
+    <string name="tip_block_shorthand_step_3">&lt;s — для <xliff:g id="markup">#+BEGIN_SRC</xliff:g>, курсор готов для указания языка</string>
+    <string name="tip_drawer_shorthand_title">Вставьте drawer свойств или logbook</string>
+    <string name="tip_drawer_shorthand_body">Введите :PRO или :LOG (в любом регистре) и коснитесь чипа над клавиатурой, чтобы вставить drawer <xliff:g id="markup">:PROPERTIES:</xliff:g> или <xliff:g id="markup">:LOGBOOK:</xliff:g>, закрытый <xliff:g id="markup">:END:</xliff:g>, с курсором на его пустой строке. Чип остаётся, пока вы дописываете слово.</string>
+    <string name="tip_property_keys_title">Выбирайте ключи свойств по мере ввода</string>
+    <string name="tip_property_keys_body">Внутри drawer <xliff:g id="markup">:PROPERTIES:</xliff:g> введите : в начале строки. Чипы над клавиатурой предложат ключи свойств, начиная с самых используемых; продолжайте вводить, чтобы сузить список (:c показывает <xliff:g id="markup">:CUSTOM_ID:</xliff:g>, <xliff:g id="markup">:CREATED:</xliff:g> и так далее). Коснитесь одного, чтобы вставить полный ключ, готовый для значения. Ключи, уже имеющиеся в drawer, больше не предлагаются.</string>
+    <string name="tip_line_number_select_title">Выделяйте строки по номерам строк</string>
+    <string name="tip_line_number_select_body">Когда включено «Настройки › Заметки › Показывать номера строк», можно использовать номера строк в редакторе, чтобы выделять целые строки сразу:</string>
+    <string name="tip_line_number_select_step_1">Коснитесь номера строки, чтобы выделить всю строку вместе с её переносом — так «Вырезать» уберёт её целиком.</string>
+    <string name="tip_line_number_select_step_2">Проведите вверх или вниз по номерам строк, чтобы выделить диапазон строк; проведите за верхний или нижний край, чтобы прокручивать во время выделения.</string>
+    <string name="tips_group_outline">Структура</string>
+    <string name="tip_outline_view_file_title">Дважды коснитесь под структурой, чтобы открыть весь файл</string>
+    <string name="tip_outline_view_file_body">В структуре блокнота дважды коснитесь пустого места под последним заголовком, чтобы открыть весь файл как одну заметку — так же, как «Открыть файл» в меню <xliff:g id="markup">{{menu}}</xliff:g>.</string>
+    <string name="tips_group_checklists">Чек-листы</string>
+    <string name="tip_checkbox_title">Долгое нажатие на чекбокс в режиме чтения</string>
+    <string name="tip_checkbox_body">В режиме чтения флажок чек-листа отзывается на два жеста:</string>
+    <string name="tip_checkbox_step_1">Коснитесь, чтобы отметить выполненным. Пустой или начатый флажок становится <xliff:g id="markup">[X]</xliff:g>; отмеченный возвращается в <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tip_checkbox_step_2">Коснитесь и удерживайте (с короткой вибрацией), чтобы отметить его как выполняемый <xliff:g id="markup">[-]</xliff:g>. Удержите ещё раз, чтобы снова вернуть <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tips_group_links">Ссылки</string>
+    <string name="tip_link_follow_title">Коснитесь ссылки, чтобы перейти по ней</string>
+    <string name="tip_link_follow_body">В режиме чтения коснитесь любой <xliff:g id="markup">{{readlink}}</xliff:g>, чтобы перейти к её цели. Ссылка на заголовок открывает этот заголовок; ссылка на весь файл открывает структуру этого файла. Веб-, почтовые и телефонные ссылки открываются в подходящем приложении. Если ничего не подходит, появится короткое сообщение, и вы останетесь на месте.</string>
+    <string name="tip_link_build_title">Пусть панель инструментов пишет ссылки за вас</string>
+    <string name="tip_link_build_body">Кнопка <xliff:g id="markup">{{link}}</xliff:g> на панели форматирования собирает синтаксис ссылки, так что вам никогда не придётся вводить скобки.</string>
+    <string name="tip_link_build_step_1">Сначала скопируйте ссылку, затем выделите текст и коснитесь <xliff:g id="markup">{{link}}</xliff:g>: скопированная ссылка станет целью, а ваш текст — подписью, печатать ничего не нужно</string>
+    <string name="tip_link_build_step_2">Ссылка не скопирована? Выделите текст и коснитесь <xliff:g id="markup">{{link}}</xliff:g>, чтобы получить заготовку <xliff:g id="markup">https://</xliff:g>, а затем просто вставьте свой URL поверх неё — вместе с <xliff:g id="markup">https://</xliff:g></string>
+    <string name="tip_link_build_step_3">Коснитесь без выделения, чтобы вставить пустой шаблон <xliff:g id="markup">[[link][description]]</xliff:g></string>
+    <string name="tip_link_build_step_4">Долгое нажатие на <xliff:g id="markup">{{link}}</xliff:g> ищет по всему хранилищу на лету и ссылается сразу на файл или заголовок</string>
+    <string name="tip_link_picker_title">Ищите по хранилищу, чтобы собрать ссылку</string>
+    <string name="tip_link_picker_body">Долгое нажатие на <xliff:g id="markup">{{link}}</xliff:g> открывает выбор во всю высоту с уже активным полем поиска, начиная со списка блокнотов.</string>
+    <string name="tip_link_picker_step_1">Введите текст, чтобы фильтровать файлы и заголовки по всему хранилищу на лету, или просматривайте без ввода, касаясь блокнота, чтобы перейти к его заголовкам.</string>
+    <string name="tip_link_picker_step_2">Касание заголовка без подзаголовков сразу ссылается на него; дальше раскрывается только заголовок с подзаголовками.</string>
+    <string name="tip_link_id_title">Ссылка по ID переживёт перемещение</string>
+    <string name="tip_link_id_body">Когда у выбранного файла или заголовка есть ID (или CUSTOM_ID), %1$s предлагает ссылаться по нему, а не по имени. Выберите этот вариант: ссылка по ID продолжает работать после того, как цель переименовали, переместили или переложили в другой файл. Чтобы ID добавлялся в каждый новый заголовок автоматически, включите «Настройки › Заметки › Добавлять ID в новые заметки».</string>
+    <string name="tips_group_search">Поиск</string>
+    <string name="tip_swipe_title">Смахивайте результаты поиска</string>
+    <string name="tip_swipe_body">Результат поиска, который является заголовком TODO, можно смахнуть. Смахните вправо, чтобы изменить его состояние TODO или добавить заметку; смахните влево, чтобы запланировать его.</string>
+    <string name="tip_queries_title">Меняйте быстрый старт и сохранённые запросы</string>
+    <string name="tip_queries_body">Карточки быстрого старта и сохранённые поиски не заданы жёстко. Коснитесь звёздочки рядом с полем поиска, чтобы назначить на ячейку другой сохранённый запрос или сохранить новый.</string>
+    <string name="tips_group_capture_automation">Захват и автоматизация</string>
+    <string name="tip_launcher_title">Захват с иконки на главном экране</string>
+    <string name="tip_launcher_body">Долгое нажатие на иконку %1$s на главном экране открывает шаблон захвата, не заходя сначала в приложение.</string>
+    <string name="tip_archive_title">Автоархивируйте задачи по завершении</string>
+    <string name="tip_archive_body">Включите автоархивацию в разделе «Настройки › Заметки», и задача будет автоматически перекладываться в место архива в момент отметки о выполнении — если только файл или заголовок уже не указывает на другое место.</string>
+    <string name="tip_archive_location_title">Выберите, куда архивируется файл</string>
+    <string name="tip_archive_location_body">Задайте свойство <xliff:g id="markup">`ARCHIVE`</xliff:g> на заголовке или в верхнем drawer свойств файла, либо строку <xliff:g id="markup">`#+ARCHIVE:`</xliff:g>. <xliff:g id="markup">`%1$s`</xliff:g> означает текущий файл, поэтому <xliff:g id="markup">`%1$s_archive::`</xliff:g> архивирует <xliff:g id="markup">{{file:agenda.org}}</xliff:g> в <xliff:g id="markup">{{file:agenda.org_archive}}</xliff:g>. Ближайшее значение имеет приоритет над местом из настроек.</string>
+    <string name="tips_group_clocking">Учёт времени</string>
+    <string name="tip_clock_title">Засекайте время на задаче</string>
+    <string name="tip_clock_body">Нажмите на чип таймера в режиме чтения или выберите «Запустить таймер» в листе метаданных заголовка. Время записывается в drawer (блок) <xliff:g id="markup">:LOGBOOK:</xliff:g> заголовка в виде строки <xliff:g id="markup">CLOCK</xliff:g> — точно так, как это делает Emacs, причём одновременно идёт только один таймер: запуск в другом месте сначала предложит остановить предыдущий. Остановить таймер можно из уведомления, из drawer, из виджета «Запуск/остановка таймера» или отметив задачу выполненной.</string>
+    <string name="tip_clock_step_1">В «Настройки › Повестка» можно назначить смахивание для действия «Запуск/остановка таймера»</string>
+    <string name="tip_clock_step_2">В «Настройки › Учёт времени» можно настроить переключение состояния задачи при запуске или остановке таймера</string>
+    <string name="bug_report_intro">Расскажите, что произошло. Всё ниже необязательно, кроме описания. Любая из кнопок копирует отчёт в буфер обмена, а затем открывает почтовое приложение или GitHub; ничего не отправляется, пока вы не отошлёте письмо или не создадите issue.</string>
+    <string name="bug_report_what_went_wrong">Что пошло не так</string>
+    <string name="bug_report_steps">Шаги воспроизведения</string>
+    <string name="bug_report_required">обязательно</string>
+    <string name="bug_report_optional">необязательно</string>
+    <string name="bug_report_description_hint">напр. Приложение упало, когда я открыл сохранённую заметку без сети</string>
+    <string name="bug_report_steps_hint">1. Откройте заметку\n2. Включите режим полёта\n3. …</string>
+    <string name="bug_report_what_we_include">Что мы прикладываем</string>
+    <string name="bug_report_device_info">Данные об устройстве и приложении</string>
+    <string name="bug_report_device_info_desc">Версия Android, модель устройства, версия приложения (помогает воспроизвести проблему)</string>
+    <string name="bug_report_error_log">Недавний журнал ошибок</string>
+    <string name="bug_report_error_log_desc">Последние ~50 строк только из этого сеанса. По умолчанию выключено.</string>
+    <string name="bug_report_show_payload">Показать, что именно отправляется</string>
+    <string name="bug_report_row_app_version">Версия приложения</string>
+    <string name="bug_report_row_build_number">Номер сборки</string>
+    <string name="bug_report_row_android_version">Версия Android</string>
+    <string name="bug_report_row_device_model">Модель устройства</string>
+    <string name="bug_report_row_locale">Локаль</string>
+    <string name="bug_report_row_report_time">Время отчёта</string>
+    <string name="bug_report_row_error_log">Журнал ошибок</string>
+    <string name="bug_report_log_unavailable">не удалось записать (недоступно на этом устройстве)</string>
+    <string name="bug_report_log_empty">записано, но в этом сеансе ещё нет строк журнала</string>
+    <plurals name="bug_report_log_captured">
+        <item quantity="one">%1$d строка записана из этого сеанса</item>
+        <item quantity="few">%1$d строки записано из этого сеанса</item>
+        <item quantity="many">%1$d строк записано из этого сеанса</item>
+        <item quantity="other">%1$d lines captured from this session</item>
+    </plurals>
+    <string name="bug_report_never_included">никогда не включается: %1$s</string>
+    <string name="bug_report_never_included_items">имя, электронная почта, ID аккаунта, местоположение, контакты, содержимое файлов</string>
+    <string name="bug_report_privacy">Отправляется напрямую разработчику — по электронной почте или как issue на GitHub, которую вы создадите. Никогда не отправляется в Google и никуда не попадает автоматически.</string>
+    <string name="bug_report_send_email">Отправить отчёт по электронной почте</string>
+    <string name="bug_report_opening_mail">Открываем почтовое приложение…</string>
+    <string name="bug_report_open_github">Создать issue на GitHub</string>
+    <string name="bug_report_copied_note">Сведения об ошибке будут скопированы в буфер обмена.</string>
+    <string name="bug_report_chooser_title">Отправить отчёт об ошибке</string>
+    <string name="bug_report_toast_mail_opened">Почтовое приложение открыто. Отчёт также скопирован в буфер обмена.</string>
+    <string name="bug_report_toast_no_mail">Почтовое приложение не найдено. Отчёт скопирован в буфер обмена.</string>
+    <string name="bug_report_toast_github_opened">Отчёт скопирован. Открываем GitHub — вставьте его в issue.</string>
+    <string name="bug_report_toast_no_browser">Не удалось открыть браузер. Отчёт скопирован в буфер обмена.</string>
+</resources>
