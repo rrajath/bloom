@@ -28,6 +28,8 @@ data class DailiesNavState(
     val exists: Boolean,
     val isToday: Boolean,
     val nextDate: LocalDate,
+    /** [nextDate] is today: the forward pill reads "Today" instead of a date. */
+    val nextIsToday: Boolean,
     val previousDate: LocalDate,
     val existingDates: Set<LocalDate>,
 )
@@ -56,6 +58,7 @@ class DailiesViewModel(
     private val lookup: DailyNoteLookup? = null,
     /** [count] fresh vault-unique IDs ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
     private val orgIds: suspend (count: Int) -> List<String> = { n -> List(n) { newOrgId() } },
+    private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DailiesNavState?>(null)
@@ -177,23 +180,15 @@ class DailiesViewModel(
     private fun navFor(idx: DayIndex, date: LocalDate): DailiesNavState {
         val s = idx.config
         val existing = idx.existing
-        val today = LocalDate.now()
-        // Forward from today always lands on tomorrow, existing or not -- today is
-        // the one date the user is always actively adding to, so skip-to-next-existing
-        // would trap them on today's own note. From any other date (including a future
-        // one already reached this way), forward instead jumps to the nearest existing
-        // entry ahead of it, only falling back to a plain +1 day when there isn't one.
-        val next = if (date == today) {
-            date.plusDays(1)
-        } else {
-            existing.firstOrNull { it > date } ?: date.plusDays(1)
-        }
+        val today = today()
+        val next = dailiesForwardTarget(date, today, existing)
         return DailiesNavState(
             date = date,
             fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
             exists = date in idx.existingSet,
             isToday = date == today,
             nextDate = next,
+            nextIsToday = next == today,
             previousDate = existing.lastOrNull { it < date } ?: date.minusDays(1),
             existingDates = idx.existingSet,
         )
@@ -217,8 +212,9 @@ class DailiesViewModel(
             date = r.date,
             fileName = r.fileName,
             exists = r.exists,
-            isToday = r.date == LocalDate.now(),
+            isToday = r.date == today(),
             nextDate = r.date.plusDays(1),
+            nextIsToday = r.date.plusDays(1) == today(),
             previousDate = r.date.minusDays(1),
             existingDates = if (r.exists) setOf(r.date) else emptySet(),
         )
@@ -237,8 +233,9 @@ class DailiesViewModel(
                     date = date,
                     fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
                     exists = idx.repo.existsForDate(s.directory, s.fileNamePattern, date),
-                    isToday = date == LocalDate.now(),
+                    isToday = date == today(),
                     nextDate = date.plusDays(1),
+                    nextIsToday = date.plusDays(1) == today(),
                     previousDate = idx.repo.previousExistingDate(s.directory, s.fileNamePattern, date),
                     existingDates = emptySet(),
                 )
@@ -268,5 +265,25 @@ class DailiesViewModel(
         val Factory = factory {
             DailiesViewModel(it.vault, it.dailiesConfig, it.dispatchers, it.dailyNoteLookup, it.orgIdAllocator::allocate)
         }
+    }
+}
+
+/**
+ * Where the forward pill (and a forward swipe) goes from [date], given the sorted
+ * days that have a note.
+ *
+ * - From today: tomorrow, note or not. Today is the day the user is adding to, so
+ *   skipping to the next existing note would trap them on it.
+ * - From a past day: the nearest later note, but never past today. With no note
+ *   between [date] and today, that is today itself, so walking forward through
+ *   the past always comes back to today instead of stepping one empty day at a time.
+ * - From a future day: the nearest later note, or the next day when there is none.
+ */
+internal fun dailiesForwardTarget(date: LocalDate, today: LocalDate, existing: List<LocalDate>): LocalDate {
+    val nextNote = existing.firstOrNull { it > date }
+    return when {
+        date == today -> date.plusDays(1)
+        date < today -> if (nextNote != null && nextNote < today) nextNote else today
+        else -> nextNote ?: date.plusDays(1)
     }
 }

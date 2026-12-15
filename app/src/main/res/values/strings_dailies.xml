@@ -9,6 +9,8 @@
     <string name="dailies_saved">Saved</string>
     <!-- Screen reader label for the button that jumps to today's daily note. -->
     <string name="dailies_today">Today</string>
+    <!-- Forward date pill at the bottom of the Dailies screen when the next stop is today's note (in place of a date like "Tue 15"). -->
+    <string name="dailies_nav_today">Today</string>
     <string name="dailies_no_sync_folder">No sync folder configured</string>
     <!-- Leaving the screen with unsaved edits. -->
     <string name="dailies_unsaved_title">Save changes?</string>

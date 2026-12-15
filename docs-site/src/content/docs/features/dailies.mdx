@@ -23,11 +23,15 @@ With Roam Features and Dailies both configured, a **Dailies** row appears in the
 Inside Dailies, move between days three ways:
 
 - **Swipe left or right** on the note body, in both Read and Edit mode, to move to the next or previous day. Swiping right goes to the previous day, swiping left to the next.
-- **Prev / next pills**, floating over the bottom-left and bottom-right corners of the screen (hidden while the keyboard is up), give the same navigation with an explicit tap target, each labeled with its date.
+- **Prev / next pills**, floating over the bottom-left and bottom-right corners of the screen (hidden while the keyboard is up), give the same navigation with an explicit tap target, each labeled with its date (or **Today** when the next stop is today).
 - **Tap the calendar icon**, always visible in the top bar, to jump straight back to today.
 - **Long-press the calendar icon** to open a date-picker sheet and jump to any date directly. The sheet keeps the same height for every month, with weekday letters above the days. Its weeks start on the day set in Settings → Agenda → Start of week.
 
-"Next" always moves exactly one day forward. "Previous" (the pill and swipe-right) instead jumps to the most recent day that actually has a note — it's not always exactly one day back. On a vault with gaps between daily notes, this can skip over empty days.
+Both directions skip over days without a note:
+
+- **Previous** (the pill and swipe-right) jumps to the most recent earlier day that has a note. With no earlier note, it goes back one day.
+- **Next** from a past day jumps to the next day that has a note, but never past today. When no note lies between that day and today, the pill reads **Today** and takes you straight back to today.
+- **Next** from today moves exactly one day forward, so you can step into tomorrow and beyond. From a future day it jumps to the next note, or one day forward when there is none.
 
 If you're mid-edit with unsaved changes, navigating away with a swipe, a pill, the calendar icon, or the date picker all route through the same dirty-edit leave-confirmation guard as backing out of the screen, so a swipe can never silently discard changes.
 

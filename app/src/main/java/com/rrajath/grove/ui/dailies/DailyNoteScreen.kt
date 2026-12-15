@@ -744,7 +744,7 @@ private fun shortLabel(date: LocalDate): String =
     LocalDates.format(date, "EEEd", "EEE d")
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.DateNavPills(n: DailiesNavState, onNavigate: (LocalDate) -> Unit) {
+internal fun androidx.compose.foundation.layout.BoxScope.DateNavPills(n: DailiesNavState, onNavigate: (LocalDate) -> Unit) {
     Box(
         Modifier.align(androidx.compose.ui.Alignment.BottomStart)
             .padding(start = 16.dp, bottom = 16.dp),
@@ -752,7 +752,10 @@ private fun androidx.compose.foundation.layout.BoxScope.DateNavPills(n: DailiesN
     Box(
         Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
             .padding(end = 16.dp, bottom = 16.dp),
-    ) { DateNavPill(label = shortLabel(n.nextDate), leading = false) { onNavigate(n.nextDate) } }
+    ) {
+        val label = if (n.nextIsToday) stringResource(R.string.dailies_nav_today) else shortLabel(n.nextDate)
+        DateNavPill(label = label, leading = false) { onNavigate(n.nextDate) }
+    }
 }
 
 @Composable

@@ -36,6 +36,8 @@ Until the index exists, `DailiesViewModel.select` returns a provisional `Dailies
 
 The Dailies screen switches days in place: one screen instance and one ViewModel, not a navigation per date. Nothing on the switching path touches the disk. The sorted list of existing days is built once per `refresh` (called on every resume), and every `select` derives the new `DailiesNavState` from it synchronously. The documents for the selected day and both neighbours are parsed ahead of time into a small LRU cache, so the next or previous day renders from memory the moment it is selected.
 
+Previous is the nearest earlier day with a note, or the day before when there is none. Next comes from `dailiesForwardTarget` (`ui/dailies/DailiesViewModel.kt`): from today it is always tomorrow, so the user can step past today's note into new days; from a past day it is the nearest later note but never past today, so walking forward through old notes returns to today instead of stepping through empty days; from a future day it is the nearest later note or the next day. `DailiesNavState.nextIsToday` makes the forward pill read "Today" instead of a date. The provisional and unparseable-pattern states have no index, so their Next is a plain one-day step.
+
 Horizontal swipes change the day only when they are deliberate: `isDeliberateSwipe` requires both a minimum share of the screen width and a minimum release velocity, so dragging a text-selection handle across the screen or a short flick never turns the page. A rightward drag reveals the previous day. `DailyDatePickerSheet` jumps to any date, with dots on the days that have a note.
 
 ## A new day
