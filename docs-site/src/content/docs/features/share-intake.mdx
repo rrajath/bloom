@@ -37,7 +37,7 @@ The sheet shows where the share will go (your [Shared content target](#shared-co
 
 - **Save to the default**: tap anywhere outside the templates, swipe the sheet down, press Back, or switch away. Any way of leaving the sheet saves the share, so nothing is lost by accident.
 - **Don't Save**: the button at the top discards the share. Nothing is written.
-- **Pick a capture template**: the row of templates at the bottom lists every [capture template](/features/capture-templates) that uses `%shared_url` or `%shared_text`. Templates that don't use them never appear here.
+- **Pick a capture template**: the row of templates at the bottom lists every [capture template](/features/capture-templates) that uses `%shared_url` or `%shared_text` (for a Roam node or Dailies template, in its new file template), section by section: Org capture, then Roam nodes, then Dailies. Templates that don't use them never appear here.
 
 If none of your templates use those placeholders, the sheet shows a card that explains how to add one. Tapping it saves the share to the default and opens Settings › Capture templates.
 
@@ -45,8 +45,8 @@ If none of your templates use those placeholders, the sheet shows a card that ex
 
 What happens when you pick a template depends on whether it needs anything from you:
 
-- A template with no prompts (`%^{...}`), no `%?` or `%cursor`, and that isn't a Roam node saves **in one tap**. The sheet confirms "Saved to" followed by the template name and shows the entry, with **Open in Editor** (jumps into Bloom on that entry, even if the file changed since) and **Done**.
-- Any other template opens the **Capture Editor** right over the sharing app, prefilled with the shared content. Save or discard returns you to the sharing app. The prefilled draft counts as content: leaving the editor without typing still keeps it.
+- A template with no prompts (`%^{...}`), no `%?` or `%cursor`, and that isn't a Roam node or Dailies template saves **in one tap**. The sheet confirms "Saved to" followed by the template name and shows the entry, with **Open in Editor** (jumps into Bloom on that entry, even if the file changed since) and **Done**.
+- Any other template opens the **Capture Editor** right over the sharing app, prefilled with the shared content. A Dailies template opens on today's daily note. Save or discard returns you to the sharing app. The prefilled draft counts as content: leaving the editor without typing still keeps it.
 
 <ThemeShot
   light={shareSheetSavedLight}

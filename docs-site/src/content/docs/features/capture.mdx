@@ -21,7 +21,7 @@ Capture is Bloom's fast path for adding a note without navigating into a noteboo
   sizes="340px"
 />
 
-Each row shows the template name, its target file, and where new entries are inserted (top of file, bottom of file, under a heading, or into a datetree). Tapping a template either opens the capture editor directly, or (if the template has a `%^{prompt}` placeholder) first asks for that input:
+Templates are listed section by section, as in [Capture Templates](/features/capture-templates#sections): Org capture first, then Roam nodes, then Dailies (the last two only with Roam Features on). Each row shows the template name, its target file, and where new entries are inserted (top of file, bottom of file, under a heading, or into a datetree). Tapping a template either opens the capture editor directly, or (if the template has a `%^{prompt}` placeholder) first asks for that input:
 
 ![A "Title" prompt dialog with a text field and Cancel/Continue buttons, triggered by opening a template that uses a %^{prompt} placeholder](../assets/capture-title-prompt.png)
 
@@ -45,6 +45,7 @@ A bar above the editor always shows where the entry will land, so you know befor
 - **Under a heading**: the file plus the target heading's full outline path (for example `inbox.org › Projects › Work › Meetings`), with a pill for where it goes: `first child`, `last child`, or `under heading` for templates that add text to the heading itself. If the heading can't be found, the pill turns red and reads `not found`. Long paths are shortened in the middle so the file and the target heading both stay visible.
 - **Datetree**: the file, the heading the tree grows inside (if any), and the date chain (Year › Month › Day, Year › Week › Day, or Year › Month), with an `auto-created` pill. If the heading can't be found, the pill turns red and reads `not found`.
 - **Roam node**: the new file's path, updating as you type the title, with a `new file` pill (or `existing` when the title matches a file that's already there).
+- **Dailies**: today's daily note, with a `new file` pill for the day's first capture or `existing` once the day has a note.
 
 The heading you're writing is never part of the path; the bar only shows what it will sit under.
 
