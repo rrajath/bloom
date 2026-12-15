@@ -60,6 +60,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Fixed
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
+- Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
 
 ### Changed
 
