@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -394,8 +396,7 @@ fun DailyNoteScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
+                .dailyBodyInsets(padding)
                 // On-device swipe-gesture risk checklist (no automated test can cover these --
                 // see DailySwipeGesture.kt's KDoc for the authoritative, expanded list):
                 // 1. A rightward swipe starting at the screen's left edge can be intercepted by
@@ -834,3 +835,15 @@ private fun DateNavPill(label: String, leading: Boolean, onClick: () -> Unit) {
         )
     }
 }
+
+/**
+ * The day body's bottom insets: the Scaffold's padding (which reserves the
+ * backlinks bar when it shows), then the nav bar or keyboard. The Scaffold padding
+ * is consumed first, so a shown bar already covers the nav bar inset; without that
+ * the nav bar height was added again and left a gap above the bar (RR-324).
+ */
+@Composable
+internal fun Modifier.dailyBodyInsets(scaffoldPadding: PaddingValues): Modifier =
+    padding(scaffoldPadding)
+        .consumeWindowInsets(scaffoldPadding)
+        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))
