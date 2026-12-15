@@ -72,6 +72,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 
 - The capture picker shows Org capture, Roam nodes and Dailies headers when it offers more than one kind.
+- The capture picker opens fully expanded, so every template is visible without dragging the sheet up.
 - Search shows its first results sooner in large vaults; the result count follows a moment later.
 - Backlinks load about twice as fast in large vaults.
 - A long file name in the Outline top bar now shrinks to fit on one line, then wraps onto a second line at `-`, `_`, `/`, spaces or before the extension instead of being cut off.

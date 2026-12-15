@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -73,7 +75,10 @@ fun CapturePickerSheet(
     }
 
     val c = MaterialTheme.grove
-    val sheetState = rememberModalBottomSheetState()
+    // Open fully, never at Material3's half-screen partial anchor, so every
+    // template is visible without dragging the sheet up first. The column
+    // scrolls when there are more templates than the screen can hold.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     com.rrajath.grove.ui.components.GroveModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -84,7 +89,12 @@ fun CapturePickerSheet(
         // scrim token, so the notebooks list stays faintly visible behind it.
         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.8f),
     ) {
-        Column(Modifier.padding(bottom = 26.dp).testTag("capture_sheet")) {
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 26.dp)
+                .testTag("capture_sheet"),
+        ) {
             Row(
                 Modifier
                     .fillMaxWidth()

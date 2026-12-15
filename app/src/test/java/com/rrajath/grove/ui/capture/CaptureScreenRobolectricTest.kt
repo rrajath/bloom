@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplateKind
@@ -25,6 +26,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -148,6 +150,29 @@ class CaptureScreenRobolectricTest {
         composeRule.onNodeWithText("ORG CAPTURE").assertIsDisplayed()
         composeRule.onNodeWithText("ROAM NODES").assertIsDisplayed()
         composeRule.onNodeWithText("DAILIES").assertIsDisplayed()
+    }
+
+    @Test
+    fun pickerOpensExpandedWithEveryTemplateOnScreen() {
+        // Nine rows are taller than Material3's half-screen partial-expand
+        // anchor but fit the 891dp screen, so the last row is fully inside the
+        // window only if the sheet opens all the way.
+        val names = (1..9).map { "Template $it" }
+        runBlocking { env.templatesRepository.save(names.map { template(it, TemplateKind.PLAIN) }) }
+        picker()
+        awaitRows(names.size)
+        composeRule.waitForIdle()
+
+        val screenBottom = with(composeRule.density) { 891.dp.toPx() }
+        // Unclipped position + size: boundsInWindow is clipped, so an
+        // off-screen row would still report a bottom at the window edge.
+        val lastRow = composeRule.onAllNodesWithTag("capture_template_row").fetchSemanticsNodes()
+            .single { it.config[SemanticsProperties.Text][1].text == "Template 9" }
+        val lastRowBottom = lastRow.positionInWindow.y + lastRow.size.height
+        assertTrue(
+            "last row bottom $lastRowBottom is below the screen ($screenBottom)",
+            lastRowBottom <= screenBottom,
+        )
     }
 
     @Test
