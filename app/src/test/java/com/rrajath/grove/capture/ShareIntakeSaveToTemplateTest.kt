@@ -85,6 +85,19 @@ class ShareIntakeSaveToTemplateTest {
     }
 
     @Test
+    fun `a template's empty lines land in the stored file around the entry`() = runTest {
+        val spaced = template("* [[%shared_url][%shared_text]]").copy(emptyLinesBefore = 1, emptyLinesAfter = 1)
+        val saved = ShareIntake.saveToTemplate(deps(), spaced, payload)
+
+        assertEquals(
+            bookmarksOriginal + "\n* [[https://example.com/a][A good read]]\n\n",
+            store.read("bookmarks.org"),
+        )
+        // The saved entry still points at the new heading, not the empty line above it.
+        assertEquals(3, saved?.lineIndex)
+    }
+
+    @Test
     fun `the clipboard is read only for a template that uses it`() = runTest {
         ShareIntake.saveToTemplate(
             deps(readClipboard = { "clip text" }),

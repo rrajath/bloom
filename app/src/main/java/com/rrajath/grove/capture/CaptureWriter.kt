@@ -44,6 +44,8 @@ object CaptureWriter {
                 entry = entryText,
                 today = today,
                 bodyOnly = bodyOnly,
+                emptyLinesBefore = template.emptyLinesBefore,
+                emptyLinesAfter = template.emptyLinesAfter,
             ).also { vault.save(template.targetFile, it.newText) }
         }
     }

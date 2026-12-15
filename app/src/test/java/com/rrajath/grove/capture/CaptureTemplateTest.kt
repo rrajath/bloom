@@ -49,6 +49,27 @@ class CaptureTemplateTest {
     }
 
     @Test
+    fun `empty lines settings round-trip through json and the settings backup array`() {
+        val templates = listOf(
+            CaptureTemplate(
+                id = "spaced", name = "Spaced", targetFile = "inbox.org",
+                location = TargetLocation.BottomOfFile, template = "* %?",
+                emptyLinesBefore = 1, emptyLinesAfter = 2,
+            ),
+        )
+        assertEquals(templates, TemplateSerializer.decode(TemplateSerializer.encode(templates)))
+        assertEquals(templates, TemplateSerializer.fromJsonArray(TemplateSerializer.toJsonArray(templates)))
+    }
+
+    @Test
+    fun `templates saved before empty lines existed decode with none`() {
+        val stored = """{"templates":[{"id":"t","name":"T","targetFile":"a.org","location":{"type":"bottom"},"template":"* %?"}]}"""
+        val decoded = TemplateSerializer.decode(stored).single()
+        assertEquals(0, decoded.emptyLinesBefore)
+        assertEquals(0, decoded.emptyLinesAfter)
+    }
+
+    @Test
     fun `legacy date-only datetree templates migrate to Datetree with date-only stamps`() {
         // Stored by builds that had separate Datetree (date) / (datetime) locations.
         val stored = """{"templates":[""" +

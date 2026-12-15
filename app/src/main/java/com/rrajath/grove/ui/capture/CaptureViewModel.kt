@@ -396,7 +396,10 @@ class CaptureViewModel(
             val currentText = vault.open(template.targetFile)?.text ?: ""
             val baseText = draftInsertion?.let { CaptureInserter.removeInsertion(currentText, it) } ?: currentText
             val insertion = runCatching {
-                CaptureInserter.insert(baseText, template.location, entryText, LocalDate.from(context.now), bodyOnly = bodyOnly)
+                CaptureInserter.insert(
+                    baseText, template.location, entryText, LocalDate.from(context.now), bodyOnly = bodyOnly,
+                    emptyLinesBefore = template.emptyLinesBefore, emptyLinesAfter = template.emptyLinesAfter,
+                )
             }.getOrNull() ?: return@withContext null
             val start = insertion.insertedAtLine
             AttachFileContext(insertion.newText, start until start + maxOf(1, insertion.entryLineCount), placed = true)

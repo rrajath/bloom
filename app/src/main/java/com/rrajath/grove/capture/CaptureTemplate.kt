@@ -127,6 +127,13 @@ data class CaptureTemplate(
      * The file-level `:ID:` drawer is added automatically ([RoamFileId]), not written here.
      */
     val newFileTemplate: String = "#+title: %?",
+    /**
+     * Empty lines kept above / below a plain capture's entry, like Emacs's
+     * `:empty-lines-before` / `:empty-lines-after`: the blank run on that side
+     * becomes exactly this many. 0 leaves the file's spacing as it is.
+     */
+    val emptyLinesBefore: Int = 0,
+    val emptyLinesAfter: Int = 0,
 )
 
 /**
