@@ -14,6 +14,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.dailiesPatternMismatch
+import com.rrajath.grove.capture.sectionLabel
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.capture.TemplatesViewModel
 
@@ -98,13 +99,7 @@ private fun TemplateSection(
     onMove: (id: String, delta: Int) -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    val title = stringResource(
-        when (kind) {
-            TemplateKind.PLAIN -> R.string.settings_templates_section_org
-            TemplateKind.ROAM_NODE -> R.string.settings_templates_section_roam
-            TemplateKind.DAILY -> R.string.settings_templates_section_dailies
-        },
-    )
+    val title = stringResource(kind.sectionLabel)
     SectionLabel(
         text = title,
         action = {

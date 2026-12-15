@@ -2,6 +2,9 @@ package com.rrajath.grove.ui.capture
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -90,6 +93,97 @@ class CaptureScreenRobolectricTest {
         }
         composeRule.onNodeWithText("Quick Note").assertIsDisplayed()
         composeRule.onNodeWithText("Journal Entry").assertIsDisplayed()
+    }
+
+    private fun template(id: String, kind: TemplateKind) = CaptureTemplate(
+        id = id, name = id, targetFile = "inbox.org", location = TargetLocation.TopOfFile,
+        template = "* %?", kind = kind,
+    )
+
+    private fun awaitRows(count: Int) = composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.onAllNodesWithTag("capture_template_row").fetchSemanticsNodes().size == count
+    }
+
+    /** The picker's tags and row names, top to bottom. */
+    private fun sheetOrder(): List<String> =
+        composeRule.onAllNodes(
+            SemanticsMatcher("picker row or section header") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)
+                    ?.let { it == "capture_template_row" || it.startsWith("capture_section_") } == true
+            },
+        ).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { node ->
+            val tag = node.config[SemanticsProperties.TestTag]
+            if (tag == "capture_template_row") {
+                node.config[SemanticsProperties.Text][1].text // [0] is the monogram letter
+            } else {
+                tag
+            }
+        }
+
+    @Test
+    fun pickerGroupsTemplatesUnderOneHeaderPerKindInSectionOrder() {
+        env.fakeSettings.update { it.copy(roamFeaturesEnabled = true) }
+        // Saved interleaved: the sheet must group them, keeping each kind's own order.
+        runBlocking {
+            env.templatesRepository.save(
+                listOf(
+                    template("Journal", TemplateKind.DAILY),
+                    template("Note A", TemplateKind.PLAIN),
+                    template("Person", TemplateKind.ROAM_NODE),
+                    template("Note B", TemplateKind.PLAIN),
+                ),
+            )
+        }
+        picker()
+        awaitRows(4)
+
+        assertEquals(
+            listOf(
+                "capture_section_PLAIN", "Note A", "Note B",
+                "capture_section_ROAM_NODE", "Person",
+                "capture_section_DAILY", "Journal",
+            ),
+            sheetOrder(),
+        )
+        composeRule.onNodeWithText("ORG CAPTURE").assertIsDisplayed()
+        composeRule.onNodeWithText("ROAM NODES").assertIsDisplayed()
+        composeRule.onNodeWithText("DAILIES").assertIsDisplayed()
+    }
+
+    @Test
+    fun pickerOmitsSectionsWithNoTemplates() {
+        env.fakeSettings.update { it.copy(roamFeaturesEnabled = true) }
+        runBlocking {
+            env.templatesRepository.save(
+                listOf(template("Note A", TemplateKind.PLAIN), template("Journal", TemplateKind.DAILY)),
+            )
+        }
+        picker()
+        awaitRows(2)
+
+        assertEquals(
+            listOf("capture_section_PLAIN", "Note A", "capture_section_DAILY", "Journal"),
+            sheetOrder(),
+        )
+    }
+
+    @Test
+    fun pickerShowsNoHeadersWhenOnlyOneKindIsOffered() {
+        // Roam features off hide the Roam node, leaving only Org capture templates.
+        env.fakeSettings.update { it.copy(roamFeaturesEnabled = false) }
+        runBlocking {
+            env.templatesRepository.save(
+                listOf(
+                    template("Note A", TemplateKind.PLAIN),
+                    template("Person", TemplateKind.ROAM_NODE),
+                    template("Note B", TemplateKind.PLAIN),
+                ),
+            )
+        }
+        picker()
+        awaitRows(2)
+
+        assertEquals(listOf("Note A", "Note B"), sheetOrder())
     }
 
     @Test

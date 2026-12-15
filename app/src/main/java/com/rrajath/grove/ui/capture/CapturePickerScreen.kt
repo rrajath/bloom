@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.capture
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TemplateValidator
+import com.rrajath.grove.capture.pickerSections
+import com.rrajath.grove.capture.sectionLabel
+import com.rrajath.grove.ui.screens.settings.SectionLabel
 import com.rrajath.grove.ui.components.MonogramTile
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.monogramLetter
@@ -103,8 +107,24 @@ fun CapturePickerSheet(
                         .padding(6.dp),
                 )
             }
-            templates.forEach { template ->
-                TemplateRow(template, onClick = { onPickTemplate(template) })
+            val sections = remember(templates) { templates.pickerSections() }
+            // Headers only when there is more than one kind to tell apart (RR-316).
+            val showHeaders = sections.size > 1
+            sections.forEachIndexed { i, (kind, sectionTemplates) ->
+                if (showHeaders) {
+                    // SectionLabel's own 4dp start inset + 18dp lines the label up with
+                    // the rows' 22dp content inset.
+                    Box(
+                        Modifier
+                            .padding(start = 18.dp, end = 22.dp, top = if (i == 0) 4.dp else 12.dp)
+                            .testTag("capture_section_${kind.name}"),
+                    ) {
+                        SectionLabel(text = stringResource(kind.sectionLabel))
+                    }
+                }
+                sectionTemplates.forEach { template ->
+                    TemplateRow(template, onClick = { onPickTemplate(template) })
+                }
             }
         }
     }

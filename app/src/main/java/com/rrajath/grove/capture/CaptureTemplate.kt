@@ -157,6 +157,21 @@ data class CaptureTemplate(
  */
 fun List<CaptureTemplate>.inSectionOrder(): List<CaptureTemplate> = sortedBy { it.kind.ordinal }
 
+/** The section header text for this kind, shared by Settings > Capture Templates and the capture picker. */
+val TemplateKind.sectionLabel: Int
+    get() = when (this) {
+        TemplateKind.PLAIN -> R.string.settings_templates_section_org
+        TemplateKind.ROAM_NODE -> R.string.settings_templates_section_roam
+        TemplateKind.DAILY -> R.string.settings_templates_section_dailies
+    }
+
+/**
+ * The capture picker's sections: one per kind that has at least one template, in
+ * section order, each keeping its configured order.
+ */
+fun List<CaptureTemplate>.pickerSections(): List<Pair<TemplateKind, List<CaptureTemplate>>> =
+    groupBy { it.kind }.toList().sortedBy { it.first.ordinal }
+
 /**
  * The templates the capture picker offers: all of them in section order, without the Roam
  * node and Dailies ones while [roamEnabled] is off.
