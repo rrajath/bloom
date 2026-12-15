@@ -57,6 +57,10 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Added
+
+- Capture templates can keep empty lines before and after each entry, like Emacs `:empty-lines`.
+
 ### Fixed
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.

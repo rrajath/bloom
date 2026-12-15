@@ -40,6 +40,10 @@ The target file is a vault-relative path (`FilenameValidation` accepts `/`-separ
 
 `orgCaptureTarget()` renders the matching Emacs `:target` form for the editor, so a template can be copied into an Emacs configuration.
 
+### Spacing
+
+`emptyLinesBefore` / `emptyLinesAfter` (default 0) match Emacs's `:empty-lines-before` / `:empty-lines-after`: `CaptureInserter.insert` replaces the run of blank (whitespace-only) lines on that side of the entry with exactly N, adds none above an entry at the start of the file, and leaves a side set to 0 alone (Emacs would collapse it, but that would change every existing template). Date-tree headings a capture creates get no spacing. The `Insertion` records `padBefore`, `padAfter` and the `replacedLines`, so `removeInsertion` takes the padding out with the draft and puts the file's own blank lines back; a pad line the user typed into stays.
+
 ### Stored format and migrations
 
 `TemplateSerializer.decode` migrates retired formats before decoding, so old templates keep producing identical captures. For example, a template saved with the old "Datetree (date)" location becomes a `Datetree` with `%T` and `%U` rewritten to `%t` and `%u`. Add a migration there, with a test, whenever a template field changes meaning.
@@ -83,7 +87,7 @@ All share writes run on `GroveApplication.appScope`, so finishing the activity c
 ## Invariants
 
 - **Every capture surface inserts through `CaptureInserter`** and writes under the vault write lock, so formatting and conflict behavior are the same everywhere.
-- **Inserted entries change only their own lines.** The rest of the target file is kept byte for byte.
+- **Inserted entries change only their own lines,** plus the blank lines next to them when the template sets spacing. The rest of the target file is kept byte for byte.
 - **A draft is removed only where its exact lines still are.**
 - **A share is never silently dropped:** leaving the sheet saves to the default destination unless the user chose not to save.
 
