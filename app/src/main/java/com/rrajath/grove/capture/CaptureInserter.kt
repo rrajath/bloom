@@ -37,6 +37,15 @@ object CaptureInserter {
          * [removeInsertion] can take them out again when they're still empty.
          */
         val createdHeadings: List<String> = emptyList(),
+        /** Empty lines added directly above the entry (a template's empty lines before). */
+        val padBefore: Int = 0,
+        /** Empty lines added directly below the entry (a template's empty lines after). */
+        val padAfter: Int = 0,
+        /**
+         * The blank lines the padding replaced, so [removeInsertion] can put the
+         * file's own spacing back.
+         */
+        val replacedLines: List<String> = emptyList(),
     )
 
     private val STARS = Regex("""^(\*+)\s+(.*)$""")
@@ -47,6 +56,10 @@ object CaptureInserter {
      * [bodyOnly] (only meaningful for [TargetLocation.UnderHeading]; see
      * [isBodyOnly]) inserts [entry] verbatim into the target heading's own
      * body instead of re-leveling its first line into a child heading.
+     *
+     * [emptyLinesBefore] / [emptyLinesAfter] work like Emacs's
+     * `:empty-lines-before` / `:empty-lines-after`: the run of blank lines on
+     * that side of the entry becomes exactly that many. 0 leaves it alone.
      */
     fun insert(
         docText: String,
@@ -55,15 +68,19 @@ object CaptureInserter {
         today: LocalDate,
         keywords: OrgKeywords = OrgKeywords.DEFAULT,
         bodyOnly: Boolean = false,
+        emptyLinesBefore: Int = 0,
+        emptyLinesAfter: Int = 0,
     ): Insertion {
+        fun splice(text: String, at: Int, lines: List<String>) =
+            spliceSpaced(text, at, lines, emptyLinesBefore, emptyLinesAfter)
         return when (location) {
             is TargetLocation.TopOfFile -> {
                 val doc = OrgParser.parse(docText, keywords)
-                spliceEntry(docText, doc.preambleEnd, normalizeEntry(entry, 1))
+                splice(docText, doc.preambleEnd, normalizeEntry(entry, 1))
             }
 
             is TargetLocation.BottomOfFile ->
-                spliceEntry(docText, endOfFileLine(docText), normalizeEntry(entry, 1))
+                splice(docText, endOfFileLine(docText), normalizeEntry(entry, 1))
 
             is TargetLocation.UnderHeading -> {
                 val doc = OrgParser.parse(docText, keywords)
@@ -78,10 +95,10 @@ object CaptureInserter {
                     // Body text must sit above the target's first child heading,
                     // or it would belong to that child instead.
                     val line = if (location.appendLast) bodyEnd(doc, target) else target.bodyStart
-                    spliceEntry(docText, line, entry.trimEnd('\n').split("\n"))
+                    splice(docText, line, entry.trimEnd('\n').split("\n"))
                 } else {
                     val line = if (location.appendLast) subtreeEnd(doc, target) else firstChildLine(doc, target)
-                    spliceEntry(docText, line, normalizeEntry(entry, target.level + 1))
+                    splice(docText, line, normalizeEntry(entry, target.level + 1))
                 }
             }
 
@@ -93,7 +110,7 @@ object CaptureInserter {
                                 ?: UiText.res(R.string.capture_target_no_path, location.path.joinToString(" / "))
                         )
                 } else null
-                insertDatetree(docText, entry, today, keywords, parent, location.treeType)
+                insertDatetree(docText, entry, today, keywords, parent, location.treeType, ::splice)
             }
         }
     }
@@ -213,7 +230,19 @@ object CaptureInserter {
         val entry = insertion.entryLines
         val lines = text.split("\n").toMutableList()
         val start = findLines(lines, entry, insertion.insertedAtLine) ?: return text
-        repeat(entry.size) { lines.removeAt(start) }
+        val from = start - insertion.padBefore
+        val to = start + entry.size + insertion.padAfter
+        // The padding goes too, and the file's own blank lines come back, but
+        // only while the pad lines are still blank: one typed into stays.
+        val padIntact = from >= 0 && to <= lines.size &&
+            (from until start).all { lines[it].isBlank() } &&
+            (start + entry.size until to).all { lines[it].isBlank() }
+        if (padIntact) {
+            repeat(to - from) { lines.removeAt(from) }
+            lines.addAll(from, insertion.replacedLines)
+        } else {
+            repeat(entry.size) { lines.removeAt(start) }
+        }
         removeEmptyCreatedHeadings(lines, insertion.createdHeadings)
         return lines.joinToString("\n")
     }
@@ -349,6 +378,7 @@ object CaptureInserter {
         keywords: OrgKeywords,
         parent: OrgHeadline?,
         type: DatetreeType,
+        splice: (String, Int, List<String>) -> Insertion,
     ): Insertion {
         var text = docText
         // Parsed once, and again only after a level adds a node: a date tree
@@ -371,7 +401,7 @@ object CaptureInserter {
             parentLine = node.second
         }
         val leaf = doc.headlines.first { it.lineIndex == parentLine }
-        return spliceEntry(text, subtreeEnd(doc, leaf), normalizeEntry(entry, level + 1))
+        return splice(text, subtreeEnd(doc, leaf), normalizeEntry(entry, level + 1))
             .copy(createdHeadings = created)
     }
 
@@ -463,6 +493,38 @@ object CaptureInserter {
         val stars = HEADING_STARS.find(line)?.value ?: return line
         val level = (stars.length + shift).coerceAtLeast(minLevel)
         return "*".repeat(level) + line.substring(stars.length)
+    }
+
+    /**
+     * [spliceEntry] with a template's empty lines around the entry: the blank
+     * run above [atLine] becomes [before] empty lines (none at the start of the
+     * file, as in Emacs) and the one below becomes [after]. A side set to 0 is
+     * left untouched; with both 0 this is [spliceEntry].
+     */
+    private fun spliceSpaced(text: String, atLine: Int, entryLines: List<String>, before: Int, after: Int): Insertion {
+        if (before <= 0 && after <= 0) return spliceEntry(text, atLine, entryLines)
+        val lines = if (text.isEmpty()) mutableListOf() else text.split("\n").toMutableList()
+        // A trailing empty element is the final newline, never a blank line.
+        val terminated = text.isEmpty() || lines.last().isEmpty()
+        if (text.isNotEmpty() && terminated) lines.removeAt(lines.lastIndex)
+        val at = atLine.coerceIn(0, lines.size)
+        var start = at
+        if (before > 0) while (start > 0 && lines[start - 1].isBlank()) start--
+        var end = at
+        if (after > 0) while (end < lines.size && lines[end].isBlank()) end++
+        val entry = if (after > 0) entryLines.dropLastWhile { it.isBlank() }.ifEmpty { entryLines } else entryLines
+        val padBefore = if (before > 0 && start > 0) before else 0
+        val padAfter = maxOf(after, 0)
+        val replaced = lines.subList(start, end).toList()
+        repeat(end - start) { lines.removeAt(start) }
+        lines.addAll(start, List(padBefore) { "" } + entry + List(padAfter) { "" })
+        // Trailing empty lines need a final newline after them to be lines at all.
+        val endsFile = start + padBefore + entry.size + padAfter == lines.size
+        val newText = lines.joinToString("\n") + if (terminated || (endsFile && padAfter > 0)) "\n" else ""
+        return Insertion(
+            newText, start + padBefore, entry.size,
+            padBefore = padBefore, padAfter = padAfter, replacedLines = replaced,
+        )
     }
 
     private fun spliceEntry(text: String, atLine: Int, entryLines: List<String>): Insertion {
