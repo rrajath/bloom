@@ -47,4 +47,15 @@ class OrgCaptureTargetTest {
             orgCaptureTarget("a.org", TargetLocation.UnderHeading(path = listOf("Say \"hi\" \\ bye"))),
         )
     }
+
+    @Test
+    fun `empty lines use the shorthand when both sides match`() {
+        val bottom = """:target (file "t.org")"""
+        fun target(before: Int, after: Int) = orgCaptureTarget("t.org", TargetLocation.BottomOfFile, before, after)
+        assertEquals("$bottom :empty-lines 1", target(1, 1))
+        assertEquals("$bottom :empty-lines-before 2", target(2, 0))
+        assertEquals("$bottom :empty-lines-after 1", target(0, 1))
+        assertEquals("$bottom :empty-lines-before 1 :empty-lines-after 2", target(1, 2))
+        assertEquals(bottom, target(0, 0))
+    }
 }

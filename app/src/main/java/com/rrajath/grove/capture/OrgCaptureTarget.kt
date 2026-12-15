@@ -2,13 +2,28 @@
 package com.rrajath.grove.capture
 
 /**
- * The Emacs org-capture `:target` (plus `:prepend` / `:tree-type`) equivalent
- * to [location] in [file], shown under the template editor's "Insert at"
- * options so org users can see what a template does in their own terms.
+ * The Emacs org-capture `:target` (plus `:prepend` / `:tree-type` and the
+ * `:empty-lines` options) equivalent to [location] in [file], shown under the
+ * template editor's "Insert at" options so org users can see what a template
+ * does in their own terms.
  */
-fun orgCaptureTarget(file: String, location: TargetLocation): String {
+fun orgCaptureTarget(
+    file: String,
+    location: TargetLocation,
+    emptyLinesBefore: Int = 0,
+    emptyLinesAfter: Int = 0,
+): String {
     val f = orgString(file)
     fun olp(path: List<String>) = path.joinToString(" ") { orgString(it) }
+    val spacing = when {
+        emptyLinesBefore > 0 && emptyLinesBefore == emptyLinesAfter -> " :empty-lines $emptyLinesBefore"
+        else -> (if (emptyLinesBefore > 0) " :empty-lines-before $emptyLinesBefore" else "") +
+            (if (emptyLinesAfter > 0) " :empty-lines-after $emptyLinesAfter" else "")
+    }
+    return targetPart(f, location, ::olp) + spacing
+}
+
+private fun targetPart(f: String, location: TargetLocation, olp: (List<String>) -> String): String {
     return when (location) {
         is TargetLocation.TopOfFile -> ":target (file $f) :prepend t"
         is TargetLocation.BottomOfFile -> ":target (file $f)"
