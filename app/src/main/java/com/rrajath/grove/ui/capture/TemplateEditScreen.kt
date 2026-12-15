@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -727,9 +728,9 @@ private fun InsertAtRow(label: String, selected: Boolean, onClick: () -> Unit) {
 private const val MAX_EMPTY_LINES = 9
 
 /**
- * The "Spacing" section: empty lines before / after the entry (Emacs's
- * `:empty-lines-before` / `:empty-lines-after`), each an outlined `− N +`
- * stepper over 0..[MAX_EMPTY_LINES], then a helper line.
+ * The "Blank lines" section: empty lines before / after the entry (Emacs's
+ * `:empty-lines-before` / `:empty-lines-after`), two equal-width labeled
+ * `− N +` steppers side by side over 0..[MAX_EMPTY_LINES], then a helper line.
  */
 @Composable
 internal fun EmptyLinesSection(
@@ -738,59 +739,63 @@ internal fun EmptyLinesSection(
     onBeforeChange: (Int) -> Unit,
     onAfterChange: (Int) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        EmptyLinesRow(
-            label = stringResource(R.string.template_empty_lines_before),
-            value = before,
-            fewerLabel = stringResource(R.string.template_empty_lines_before_fewer),
-            moreLabel = stringResource(R.string.template_empty_lines_before_more),
-            tagPrefix = "template_empty_before",
-            onChange = onBeforeChange,
-        )
-        EmptyLinesRow(
-            label = stringResource(R.string.template_empty_lines_after),
-            value = after,
-            fewerLabel = stringResource(R.string.template_empty_lines_after_fewer),
-            moreLabel = stringResource(R.string.template_empty_lines_after_more),
-            tagPrefix = "template_empty_after",
-            onChange = onAfterChange,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            EmptyLinesStepper(
+                label = stringResource(R.string.template_empty_lines_before),
+                value = before,
+                fewerLabel = stringResource(R.string.template_empty_lines_before_fewer),
+                moreLabel = stringResource(R.string.template_empty_lines_before_more),
+                tagPrefix = "template_empty_before",
+                onChange = onBeforeChange,
+                modifier = Modifier.weight(1f),
+            )
+            EmptyLinesStepper(
+                label = stringResource(R.string.template_empty_lines_after),
+                value = after,
+                fewerLabel = stringResource(R.string.template_empty_lines_after_fewer),
+                moreLabel = stringResource(R.string.template_empty_lines_after_more),
+                tagPrefix = "template_empty_after",
+                onChange = onAfterChange,
+                modifier = Modifier.weight(1f),
+            )
+        }
         SubOptionHelp(stringResource(R.string.template_empty_lines_help))
     }
 }
 
-/** One Spacing row: label, then the stepper at the end (10dp radius, 1dp `line2`, like Attachments › width). */
+/**
+ * One labeled stepper: the label above a full-width `− N +` box
+ * (48dp, 12dp radius, 1dp `line2`, like the heading picker field).
+ */
 @Composable
-private fun EmptyLinesRow(
+private fun EmptyLinesStepper(
     label: String,
     value: Int,
     fewerLabel: String,
     moreLabel: String,
     tagPrefix: String,
     onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.grove
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            label,
-            fontFamily = PlexSans, fontSize = 14.5.sp, color = c.ink,
-            modifier = Modifier.weight(1f),
-        )
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SubOptionLabel(label)
         Row(
             Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .border(1.dp, c.line2, RoundedCornerShape(10.dp)),
+                .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .border(1.dp, c.line2, RoundedCornerShape(12.dp))
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EmptyLinesStep("−", fewerLabel, enabled = value > 0, tag = "${tagPrefix}_minus") { onChange(value - 1) } // i18n: math glyph
             Text(
                 value.toString(),
-                fontFamily = PlexMono, fontSize = 13.sp, color = c.ink,
-                modifier = Modifier.padding(horizontal = 10.dp).testTag("${tagPrefix}_value"),
+                fontFamily = PlexMono, fontSize = 16.sp, color = c.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f).testTag("${tagPrefix}_value"),
             )
             EmptyLinesStep("+", moreLabel, enabled = value < MAX_EMPTY_LINES, tag = "${tagPrefix}_plus") { onChange(value + 1) } // i18n: math glyph
         }
@@ -802,13 +807,14 @@ private fun EmptyLinesStep(glyph: String, label: String, enabled: Boolean, tag: 
     val c = MaterialTheme.grove
     Box(
         Modifier
-            .size(width = 36.dp, height = 34.dp)
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Text(glyph, fontFamily = PlexSans, fontSize = 15.sp, color = if (enabled) c.ink2 else c.ink3)
+        Text(glyph, fontFamily = PlexSans, fontSize = 18.sp, color = if (enabled) c.ink2 else c.ink3)
     }
 }
 

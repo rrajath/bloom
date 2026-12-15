@@ -121,9 +121,10 @@
     <!-- Stand-in for the captured note in the date-tree preview. -->
     <string name="template_datetree_preview_entry">your entry</string>
     <!-- Section for blank lines kept around each new entry, like Emacs org-capture :empty-lines. -->
-    <string name="template_field_spacing">Spacing</string>
-    <string name="template_empty_lines_before">Empty lines before</string>
-    <string name="template_empty_lines_after">Empty lines after</string>
+    <string name="template_field_spacing">Blank lines</string>
+    <!-- Label above the stepper for blank lines before / after each new entry. -->
+    <string name="template_empty_lines_before">Before</string>
+    <string name="template_empty_lines_after">After</string>
     <!-- Content descriptions for the minus / plus stepper buttons. -->
     <string name="template_empty_lines_before_fewer">Fewer empty lines before</string>
     <string name="template_empty_lines_before_more">More empty lines before</string>
