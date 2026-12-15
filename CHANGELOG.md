@@ -65,6 +65,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
 - Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
+- Long-pressing the link button now opens the link picker in roam notes, the whole-file editor and the Intro editor.
 
 ### Changed
 

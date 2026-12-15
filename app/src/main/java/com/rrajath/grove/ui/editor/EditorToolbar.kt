@@ -59,9 +59,10 @@ fun EditorToolbar(
     onHeading: () -> Unit,
     onIndent: (Int) -> Unit,
     /**
-     * Long-press on the `[[]]` button. Supplied by the note editor and Dailies,
-     * where it opens the file/heading link picker; null elsewhere (the button is
-     * then tap-only).
+     * Long-press on the `[[]]` button. Supplied by the note editor, Dailies and the
+     * [EditRegionScreen] editors (whole file, Intro, preface, drawers, blocks; see
+     * [toolbarLinkPicker]), where it opens the file/heading link picker; null in
+     * capture (the button is then tap-only).
      */
     onLinkLongPress: (() -> Unit)? = null,
     /**
