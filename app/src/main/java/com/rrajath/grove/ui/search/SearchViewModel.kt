@@ -12,6 +12,7 @@ import com.rrajath.grove.attach.FileRewrite
 import com.rrajath.grove.attach.FollowAction
 import com.rrajath.grove.attach.rewritesFor
 import com.rrajath.grove.data.GroveDatabase
+import com.rrajath.grove.data.NotebookName
 import com.rrajath.grove.data.NoteEntity
 import com.rrajath.grove.data.NoteFacetRow
 import com.rrajath.grove.data.toNoteMeta
@@ -236,6 +237,10 @@ data class FilenameMatch(
     val ranges: ImmutableList<IntRange>,
     /** [FilenameMatcher.Quality] ordinal; higher sorts higher. */
     val quality: Int,
+    /** The notebook's `#+title:`, set only when the title matched part of the query. */
+    val title: String? = null,
+    /** Offsets within [title] to emphasise. Empty when [title] is null. */
+    val titleRanges: ImmutableList<IntRange> = persistentListOf(),
 )
 
 /** One day section of the `ad.N` view (see [SearchAgenda]). */
@@ -346,6 +351,11 @@ class SearchViewModel(
     // never resident for the whole vault.
     private val facets = MutableStateFlow<List<NoteFacets>?>(null)
 
+    // Every indexed notebook's path and #+title, for the name pass. Read from the
+    // notebooks table, not facets, so a file with no notes (a fresh org-roam node
+    // is only a property drawer and #+ keywords) can still match by name or title.
+    private val notebookNames = MutableStateFlow<List<NotebookName>>(emptyList())
+
     /** Whole-vault totals, for the Filters sheet's count while nothing is narrowed. */
     private var vaultNoteCount = 0
     private var vaultNotebookCount = 0
@@ -372,13 +382,24 @@ class SearchViewModel(
                     updateCatalogAndCounts(rows, saved)
                 }
         }
+        viewModelScope.launch {
+            database.indexDao().notebookNamesFlow()
+                .flowOn(dispatchers.default)
+                .collect { notebookNames.value = it }
+        }
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
             // Re-runs on new keystrokes, filter taps, and when the index
             // changes under an active query (e.g. a sync finishing while the
             // search screen is up). collectLatest cancels a search the next
             // trigger has made outdated instead of letting it run to the end.
-            combine(queryFlow.debounce(300), facets.filterNotNull(), filtersFlow, scopesFlow) { q, _, f, s -> Triple(q, f, s) }
+            combine(
+                queryFlow.debounce(300),
+                facets.filterNotNull(),
+                notebookNames,
+                filtersFlow,
+                scopesFlow,
+            ) { q, _, _, f, s -> Triple(q, f, s) }
                 .collectLatest { (q, f, s) -> runSearch(q, f, s) }
         }
         viewModelScope.launch {
@@ -762,7 +783,7 @@ class SearchViewModel(
         } else {
             emptyList()
         }
-        val facetRows = facets.value.orEmpty()
+        val names = notebookNames.value
 
         withContext(dispatchers.default) {
             val now = LocalDateTime.now()
@@ -815,14 +836,13 @@ class SearchViewModel(
             val (nameHits, nameFiles) = PerfTrace.section(PerfTrace.SEARCH_NAMES) {
                 val hits = textQuery
                     ?.takeIf { namePass }
-                    ?.let { FilenameMatcher.match(facetRows.map(NoteFacets::fileName), it) }
+                    ?.let { q -> FilenameMatcher.match(names.map { FilenameMatcher.Candidate(it.fileName, it.title) }, q) }
                     ?.filter { hit ->
                         (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
                             hit.fileName !in filters.excludedNotebooks
                     }
                     .orEmpty()
-                val lastModifiedByFile = facetRows.groupingBy { it.fileName }
-                    .fold(Long.MIN_VALUE) { acc, row -> maxOf(acc, row.lastModified) }
+                val lastModifiedByFile = names.associate { it.fileName to it.lastModified }
                 hits to SearchResultOrder.nameMatchedFiles(hits, lastModifiedByFile)
             }
             val hitByFile = nameHits.associateBy { it.fileName }
@@ -851,7 +871,14 @@ class SearchViewModel(
                 return SearchFileGroup(
                     fileName = file,
                     rows = rows.toImmutableList(),
-                    nameMatch = hit?.let { FilenameMatch(it.ranges.toImmutableList(), it.quality.ordinal) },
+                    nameMatch = hit?.let {
+                        FilenameMatch(
+                            ranges = it.ranges.toImmutableList(),
+                            quality = it.quality.ordinal,
+                            title = it.title?.takeIf { _ -> it.titleRanges.isNotEmpty() },
+                            titleRanges = it.titleRanges.toImmutableList(),
+                        )
+                    },
                     fileLevelMatch = fileLevel,
                 )
             }

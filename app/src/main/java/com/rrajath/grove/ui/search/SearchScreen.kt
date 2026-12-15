@@ -1203,13 +1203,28 @@ private fun FileMatchRow(
                     fontSize = 13.sp,
                     color = c.ink,
                 )
-                Text(
-                    stringResource(if (nameMatch != null) R.string.search_notebook_name_match else R.string.search_notebook_level_match),
-                    fontFamily = PlexSans,
-                    fontSize = 11.5.sp,
-                    color = c.ink3,
-                    modifier = Modifier.padding(top = 1.dp),
-                )
+                // A title hit shows the matched #+title: (highlighted) in place of
+                // the generic subtitle, since the base name may not contain the words.
+                val titled = nameMatch?.takeIf { it.title != null }
+                if (titled != null) {
+                    Text(
+                        highlightedText(titled.title.orEmpty(), titled.titleRanges, c),
+                        fontFamily = PlexSans,
+                        fontSize = 11.5.sp,
+                        color = c.ink3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                } else {
+                    Text(
+                        stringResource(if (nameMatch != null) R.string.search_notebook_name_match else R.string.search_notebook_level_match),
+                        fontFamily = PlexSans,
+                        fontSize = 11.5.sp,
+                        color = c.ink3,
+                        modifier = Modifier.padding(top = 1.dp),
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
             Text("›", fontFamily = PlexMono, fontSize = 15.sp, color = c.ink3)
@@ -1223,8 +1238,14 @@ private fun highlightedFileName(
     fileName: String,
     ranges: List<IntRange>,
     c: com.rrajath.grove.ui.theme.GroveColors,
+): AnnotatedString = highlightedText(fileName.substringAfterLast('/'), ranges, c)
+
+/** [base] with the query-matched offsets [ranges] emphasised. */
+private fun highlightedText(
+    base: String,
+    ranges: List<IntRange>,
+    c: com.rrajath.grove.ui.theme.GroveColors,
 ): AnnotatedString {
-    val base = fileName.substringAfterLast('/')
     return buildAnnotatedString {
         append(base)
         ranges.forEach { range ->

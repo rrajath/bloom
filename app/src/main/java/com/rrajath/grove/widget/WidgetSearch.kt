@@ -59,7 +59,7 @@ internal object WidgetSearch {
         val query = QueryParser.parse(rawQuery)
         val dao = app.database.indexDao()
         val rows = loadSearchCandidates(app.database, query)
-        val recency = if (query.agendaDays == null) dao.fileRecency() else emptyList()
+        val names = if (query.agendaDays == null) dao.notebookNames() else emptyList()
         return withContext(Dispatchers.Default) {
             val notes = rows.map { it.toNoteMeta() }
             val now = LocalDateTime.now()
@@ -75,8 +75,8 @@ internal object WidgetSearch {
                 return@withContext Results.Days(SearchAgenda.build(headings, today, agendaDays), agendaDays)
             }
             val nameFiles = SearchResultOrder.nameMatchedFiles(
-                FilenameMatcher.match(recency.map { it.fileName }, query),
-                recency.associate { it.fileName to it.lastModified },
+                FilenameMatcher.match(names.map { FilenameMatcher.Candidate(it.fileName, it.title) }, query),
+                names.associate { it.fileName to it.lastModified },
             )
             Results.Flat(SearchResultOrder.flatHeadings(matched, query, today, nameFiles))
         }

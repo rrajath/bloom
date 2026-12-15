@@ -23,7 +23,7 @@ Opening Search with an empty query shows:
 While the search field is focused, a **Search scope** row sits under it with two pills:
 
 - **Headings**: match heading titles only. Body text and tags are ignored, and results show heading rows without body snippets.
-- **Filenames**: match notebook file names only. Results are file rows that open the notebook.
+- **Filenames**: match notebook file names and `#+title:` only. Results are file rows that open the notebook.
 
 Select both to match either. With no pill selected, search covers everything as usual. Scopes only narrow the text you type; a filter-only query such as `i.TODO` ignores them. Filters from the Filters panel still apply, though only the notebook filter applies to file names.
 
@@ -101,7 +101,7 @@ Without `o.`, a search with words in it ranks the best title matches first. A fi
 
 Putting it together: `b.shopping t.tigros (it.todo OR (it.done c.eq.today)) o.p o.st o.t` lists open items in the shopping notebook tagged `tigros`, plus anything checked off today, sorted by priority, then state, then title.
 
-As you type, matches highlight inline and results group by notebook under collapsible, sticky-header sections (file name on top, folder and match count beneath). A free-text term is also matched against notebook **file names** (the full vault-relative path, so `work` finds `work/planning.org`): a file whose name matches floats above every content-only result as a tappable row that opens its outline, even when nothing inside that file matched the query.
+As you type, matches highlight inline and results group by notebook under collapsible, sticky-header sections (file name on top, folder and match count beneath). A free-text term is also matched against notebook **file names** (the full vault-relative path, so `work` finds `work/planning.org`) and **titles** (`#+title:`, so `systems thinking` finds a roam node titled "Systems Thinking as a Language" whatever its file is called): a file whose name or title matches floats above every content-only result as a tappable row that opens its outline, even when nothing inside that file matched the query, or the file has no headings or text at all, like a roam node you just created. When the title matched, the row shows it under the file name with the matched words highlighted.
 
 Each result is one of two kinds:
 

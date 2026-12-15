@@ -73,14 +73,14 @@ Attachment links in body lines render as chips (see the [Attachments](attachment
 
 ### File-name matches
 
-`FilenameMatcher` is an additive pass, not part of the matcher: it matches a query's plain-text terms against notebook file names and paths straight off the `NoteFacetRow` projection the ViewModel already holds, with no query and no effect on `QueryMatcher` or the parity guarantee. A file whose name matches floats above every content-only group (exact base name, then prefix, then substring, then most recently modified) and gets a synthetic row that opens its outline, even when nothing inside it matched.
+`FilenameMatcher` is an additive pass, not part of the matcher: it matches a query's plain-text terms against each notebook's vault-relative path and `#+title:` (each term may hit either), with no effect on `QueryMatcher` or the parity guarantee. Its candidates come from the `notebooks` table (`IndexDao.notebookNamesFlow`, held by the ViewModel), not from note rows, so a file with no notes at all still matches: a fresh org-roam node is only a property drawer and `#+` keywords, which index as a `notebooks` row and zero `notes` rows. A file that matches floats above every content-only group (exact base name or title, then prefix, then substring, then most recently modified) and gets a synthetic row that opens its outline, even when nothing inside it matched. When the title matched, the row shows the highlighted title under the file name. The Agenda widget's saved-search view reads the same candidates (`IndexDao.notebookNames`) so its order agrees with the screen's.
 
 ### Search scopes
 
 Scopes (`ui/search/SearchScope.kt`) narrow where text terms match. `SearchViewModel` keeps the selected set in memory (reset each visit, not saved with searches):
 
 - **Headings** sets `MatchOptions.titleOnly`, so the matcher tests the heading title only (no body, no tags), and the candidate query qualifies every FTS term with the `title` column so the lookup stays on the index. Intro rows and body snippets are dropped.
-- **Filenames** skips the candidate query and runs only `FilenameMatcher`.
+- **Filenames** skips the candidate query and runs only `FilenameMatcher` (file names and `#+title:`).
 - **Both** is the union; **none** is the unscoped search.
 
 A query with no text terms runs unscoped, since there is nothing to narrow.

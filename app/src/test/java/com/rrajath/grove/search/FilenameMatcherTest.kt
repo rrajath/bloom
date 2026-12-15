@@ -90,4 +90,47 @@ class FilenameMatcherTest {
     fun `case-insensitive`() {
         assertEquals("journal.org", hits("JOURNAL").single { it.fileName == "journal.org" }.fileName)
     }
+
+    private val roam = listOf(
+        FilenameMatcher.Candidate("org-roam/20261215122246-benchmarking_bloom.org", "Benchmarking Bloom"),
+        FilenameMatcher.Candidate("org-roam/20240101090000-old_slug.org", "Systems Thinking as a Language"),
+        FilenameMatcher.Candidate("journal.org", null),
+    )
+
+    private fun roamHits(query: String) = FilenameMatcher.match(roam, QueryParser.parse(query))
+
+    @Test
+    fun `title words match when the file name has none of them`() {
+        val hit = roamHits("thinking language").single()
+        assertEquals("org-roam/20240101090000-old_slug.org", hit.fileName)
+        assertEquals(listOf(8..15, 22..29), hit.titleRanges)
+        assertTrue(hit.ranges.isEmpty())
+    }
+
+    @Test
+    fun `terms may split between file name and title`() {
+        assertEquals(
+            listOf("org-roam/20240101090000-old_slug.org"),
+            roamHits("slug systems").map { it.fileName },
+        )
+    }
+
+    @Test
+    fun `whole title ranks EXACT, title prefix ranks PREFIX`() {
+        assertEquals(FilenameMatcher.Quality.EXACT, roamHits("benchmarking bloom").single().quality)
+        assertEquals(FilenameMatcher.Quality.PREFIX, roamHits("systems").single().quality)
+    }
+
+    @Test
+    fun `negated term in the title excludes the file`() {
+        assertTrue(roamHits("org-roam .language").none { it.fileName.endsWith("old_slug.org") })
+    }
+
+    @Test
+    fun `path-only overload behaves as before`() {
+        assertEquals(
+            FilenameMatcher.match(vault, QueryParser.parse("journal")),
+            FilenameMatcher.match(vault.map { FilenameMatcher.Candidate(it) }, QueryParser.parse("journal")),
+        )
+    }
 }

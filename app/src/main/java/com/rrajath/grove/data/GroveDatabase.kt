@@ -294,7 +294,12 @@ data class IndexedAttachOwner(
 data class NoteKey(val fileName: String, val lineIndex: Int)
 
 /** One notebook's most recent note mtime, for recency-ranking filename matches. */
-data class FileRecency(val fileName: String, val lastModified: Long)
+/**
+ * A notebook's path, `#+title:` and mtime, for matching a search's text against
+ * notebook names and titles (see `FilenameMatcher`). Read from `notebooks`, not
+ * `notes`, so a file with no notes at all (a fresh org-roam node) still counts.
+ */
+data class NotebookName(val fileName: String, val title: String?, val lastModified: Long)
 
 /**
  * One heading's outline position + title, for the editor's link-picker search
@@ -541,9 +546,13 @@ abstract class IndexDao {
     @Query("SELECT COUNT(*) FROM notes")
     abstract fun notesChanged(): Flow<Int>
 
-    /** Every notebook with indexed notes, plus its latest note mtime (see [FileRecency]). */
-    @Query("SELECT fileName, MAX(lastModified) AS lastModified FROM notes GROUP BY fileName")
-    abstract suspend fun fileRecency(): List<FileRecency>
+    /** Every indexed notebook's [NotebookName], re-emitted on every `notebooks` write. */
+    @Query("SELECT fileName, title, lastModified FROM notebooks") // i18n: SQL
+    abstract fun notebookNamesFlow(): Flow<List<NotebookName>>
+
+    /** One-shot [notebookNamesFlow]. */
+    @Query("SELECT fileName, title, lastModified FROM notebooks") // i18n: SQL
+    abstract suspend fun notebookNames(): List<NotebookName>
 
     /**
      * Rows the agenda can possibly show. `QueryMatcher.agenda` buckets notes by

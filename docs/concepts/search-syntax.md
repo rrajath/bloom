@@ -28,7 +28,7 @@ An empty query matches everything.
 
 | Syntax | Matches notes that… | Example |
 |---|---|---|
-| `word` | contain the text in their heading, body or own tags (case-insensitive substring, anywhere in the word: `meet` matches `committee`). A `word` is also matched against notebook **file names** / vault-relative paths: a file whose name matches is listed first, above the content results, and opens its outline when tapped | `meeting` |
+| `word` | contain the text in their heading, body or own tags (case-insensitive substring, anywhere in the word: `meet` matches `committee`). A `word` is also matched against notebook **file names** / vault-relative paths and `#+title:` values, including files with no headings or body: a file whose name or title matches is listed first, above the content results, and opens its outline when tapped | `meeting` |
 | `i.STATE` | have that TODO keyword (case-insensitive); `i.none` = no keyword | `i.todo`, `i.in-progress`, `.i.done` |
 | `it.TYPE` | have a keyword of that type: `todo` = any not-done keyword, `done` = any done keyword, `none` = no keyword | `it.todo`, `.it.done` |
 | `b.NAME` | live in that notebook (`.org` suffix optional; quote names with spaces) | `b.inbox`, `b."My Notebook"` |
