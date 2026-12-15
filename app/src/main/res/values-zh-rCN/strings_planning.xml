@@ -79,4 +79,10 @@
     <string name="planning_make_inactive">改为非活动时间戳？</string>
     <string name="planning_make_active">改为活动时间戳？</string>
     <string name="planning_apply_date">应用日期</string>
+    <string name="planning_delay">延迟显示</string>
+    <string name="planning_warning">提前提醒</string>
+    <string name="planning_delay_hint">推迟至此日期后%1$s再显示。</string>
+    <string name="planning_delay_hint_first_only">仅此日期推迟%1$s显示，之后的重复不受影响。</string>
+    <string name="planning_warning_hint">在截止日期前%1$s提醒你。</string>
+    <string name="planning_delay_first_only">仅延迟首次</string>
 </resources>

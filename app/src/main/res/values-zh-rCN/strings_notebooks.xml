@@ -97,4 +97,10 @@
     <string name="conflict_other_device_version">另一个设备的版本</string>
     <string name="conflict_restore">恢复笔记本</string>
     <string name="conflict_discard">丢弃</string>
+    <string name="notebooks_indexing">正在索引笔记本</string>
+    <string name="notebooks_orphaned_conflict_banner">%1$s 已在此设备删除，但在另一台设备上有所更改。</string>
+    <string name="notebooks_orphaned_conflict_review">查看</string>
+    <string name="conflict_discard_confirm_title">丢弃另一台设备的版本？</string>
+    <string name="conflict_discard_confirm_text">%1$s 将保持删除状态，另一台设备上的更改将会丢失。</string>
+    <string name="conflict_discard_confirm_warning">此操作无法撤销。</string>
 </resources>

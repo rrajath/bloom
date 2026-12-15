@@ -192,4 +192,5 @@
     <string name="links_no_backlinks">暂无反向链接</string>
     <string name="links_no_unlinked">暂无未链接提及</string>
     <string name="links_tap_to_jump">点按任意引用即可跳转</string>
+    <string name="outline_edit_file_gone">此笔记本已在其他位置删除或移动，未能应用此编辑</string>
 </resources>

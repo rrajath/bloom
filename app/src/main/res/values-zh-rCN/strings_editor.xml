@@ -138,4 +138,5 @@
     <string name="clock_switch_tag_in">开始计时</string>
     <string name="clock_switch_keep">保持当前</string>
     <string name="clock_switch_confirm">切换计时</string>
+    <string name="editor_delete_note_changed">此笔记在文件中已更改，未能删除。请重新打开后再试。</string>
 </resources>

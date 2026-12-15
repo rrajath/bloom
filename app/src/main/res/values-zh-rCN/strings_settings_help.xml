@@ -109,4 +109,8 @@
     <string name="bug_report_toast_no_mail">未找到邮件应用。报告已改为复制到剪贴板。</string>
     <string name="bug_report_toast_github_opened">报告已复制。正在打开 GitHub，请把它粘贴到 issue 中。</string>
     <string name="bug_report_toast_no_browser">无法打开浏览器。报告已改为复制到剪贴板。</string>
+    <string name="tip_line_number_select_title">通过行号选中整行</string>
+    <string name="tip_line_number_select_body">开启“设置 › 笔记 › 显示行号”后，即可在编辑器中通过行号一次选中整行：</string>
+    <string name="tip_line_number_select_step_1">点按行号即可选中整行（包含换行符），这样剪切后不会留下空行。</string>
+    <string name="tip_line_number_select_step_2">沿行号上下拖动可选中连续多行；拖过顶部或底部边缘时会自动滚动并继续选中。</string>
 </resources>
