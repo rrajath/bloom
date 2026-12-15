@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.TemplateValidator
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.MonogramTile
@@ -69,7 +72,7 @@ import com.rrajath.grove.ui.util.uppercaseForUi
 internal fun SettingsPageScaffold(
     title: String,
     onBack: () -> Unit,
-    /** Drawn right after the title, e.g. the "Experimental" pill. */
+    /** Drawn right after the title, e.g. the "Preview" pill. */
     titleBadge: (@Composable () -> Unit)? = null,
     content: @Composable (ScrollState) -> Unit,
 ) {
@@ -123,9 +126,12 @@ internal fun SectionLabel(
     /** Normal case; drawn in capitals with the UI language's rules. */
     text: String,
     trailing: (@Composable () -> Unit)? = null,
+    /** Pushed to the row's end, e.g. a [SectionAddAction]; the label row then fills the width. */
+    action: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        Modifier.padding(start = 4.dp, top = 4.dp, bottom = 10.dp),
+        (if (action != null) Modifier.fillMaxWidth() else Modifier)
+            .padding(start = 4.dp, top = 4.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -135,6 +141,33 @@ internal fun SectionLabel(
             color = MaterialTheme.grove.accent,
         )
         if (trailing != null) Box(Modifier.padding(start = 8.dp)) { trailing() }
+        if (action != null) {
+            Spacer(Modifier.weight(1f))
+            action()
+        }
+    }
+}
+
+/**
+ * A section header's text action (PlexSans SemiBold 13sp `accent`, the editor's
+ * "+ Add note" style). Its 7dp end inset plus 8dp touch padding put the label's end
+ * 15dp in from the card edge, in line with the card rows' content.
+ */
+@Composable
+internal fun SectionAddAction(label: String, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .padding(end = 7.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    ) {
+        Text(
+            label,
+            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp, color = MaterialTheme.grove.accent,
+        )
     }
 }
 
@@ -349,11 +382,16 @@ internal fun TemplateSettingsRow(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onDelete: () -> Unit,
+    /** Settings' Dailies location, the folder a Dailies template writes to. */
+    dailiesDirectory: String = "",
+    /** An amber line under the target, e.g. the Dailies pattern mismatch warning. */
+    warning: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.grove
     var confirmDelete by remember { mutableStateOf(false) }
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clickable(onClick = onEdit)
             .padding(horizontal = 15.dp, vertical = 10.dp),
@@ -377,12 +415,21 @@ internal fun TemplateSettingsRow(
             Text(
                 if (template.isFilePerTarget) {
                     val stem = "${template.filenamePattern}.org"
-                    if (template.roamDirectory.isBlank()) stem else "${template.roamDirectory}/$stem"
+                    // A Dailies template writes to Settings' Dailies location, never its own folder.
+                    val dir = (if (template.kind == TemplateKind.DAILY) dailiesDirectory else template.roamDirectory).trim('/')
+                    if (dir.isBlank()) stem else "$dir/$stem"
                 } else {
                     "${template.targetFile} · ${template.location.describe().asString()}"
                 },
                 fontFamily = PlexMono, fontSize = 12.sp, color = c.ink2,
             )
+            if (warning != null) {
+                Text(
+                    warning,
+                    fontFamily = PlexSans, fontSize = 12.sp, color = c.amber,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
         }
         val issues = remember(template) { TemplateValidator.validate(template) }
         if (issues.hasErrors) {

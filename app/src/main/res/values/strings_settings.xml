@@ -104,8 +104,6 @@
     <string name="settings_page_developer_title">Developer tools</string>
     <!-- "New badges" are the dots marking features the user hasn't seen yet. -->
     <string name="settings_page_developer_summary">Reset New badges and other debug actions</string>
-    <!-- Pill next to a settings page that may still change a lot. -->
-    <string name="settings_badge_experimental">Experimental</string>
     <!-- Pill next to a settings page whose feature is an early preview. -->
     <string name="settings_badge_preview">Preview</string>
     <!-- Note at the top of a settings page whose feature is an early preview. -->
@@ -338,7 +336,7 @@
     <string name="settings_attach_move_failed">Couldn\'t move the attachments. They\'re still in their old folders.</string>
 
     <!-- Settings > Roam Features. -->
-    <string name="settings_roam_experimental_note">These are experimental features and are subject to change.</string>
+    <string name="settings_roam_preview_note">These are preview features and are subject to change.</string>
     <string name="settings_roam_enable_hint">Adds backlinks (a Backlinks bar showing notes that reference this one) and auto suggestions for files or headings as you type.</string>
     <string name="settings_roam_backlinks">Show backlinks</string>
     <!-- ID is an org-mode property name; keep it as is. -->
@@ -347,17 +345,11 @@
     <string name="settings_roam_suggestions_hint">Suggest matching files or headings to link to as you type in Edit mode.</string>
     <string name="settings_roam_whole_file">Open roam files directly in read mode</string>
     <!-- %1$d = line limit, e.g. 1000. :ID: is org-mode syntax; keep it as is. -->
-    <string name="settings_roam_whole_file_hint">For org-roam files (ones with a file-level :ID:) of up to %1$d lines, opening the notebook skips the outline and shows the whole file in your default note mode, like a single note. Larger and non-roam files still open in the outline. Turning this off opens roam files in the outline too, regardless of size.</string>
+    <string name="settings_roam_whole_file_hint">Open org-roam files (file-level :ID:) of up to %1$d lines as one note instead of an outline.</string>
     <!-- Section header, shown in capitals; write it in normal case. -->
     <string name="settings_roam_section_dailies">Dailies</string>
     <string name="settings_roam_dailies_location">Dailies location</string>
     <string name="settings_roam_dailies_location_hint">Where daily notes are created; blank = vault root.</string>
-    <string name="settings_roam_dailies_pattern">File name pattern</string>
-    <!-- FilenamePattern is the name of the token syntax; %<%Y-%m-%d>.org is an example pattern. Keep both as is. -->
-    <string name="settings_roam_dailies_pattern_hint">FilenamePattern tokens, e.g. %1$s.</string>
-    <string name="settings_roam_dailies_header">Header template</string>
-    <!-- %1$s = the cursor placeholder %?. -->
-    <string name="settings_roam_dailies_header_hint">Expanded into a new day\'s file. %1$s marks the cursor.</string>
 
     <!-- Settings > Backup. -->
     <string name="settings_backup_intro">Import or export your preferences, capture templates, favorites and saved searches as a JSON file. The sync folder isn\'t included; it stays on this device.</string>
@@ -488,7 +480,14 @@
     <string name="settings_whats_new_installed">installed</string>
 
     <!-- Settings > Capture Templates. -->
-    <string name="settings_templates_new">＋ New template</string>
+    <!-- Section headers, shown in capitals; write them in normal case. "Roam" is org-roam. -->
+    <string name="settings_templates_section_org">Org capture</string>
+    <string name="settings_templates_section_roam">Roam nodes</string>
+    <string name="settings_templates_section_dailies">Dailies</string>
+    <!-- Text button at the end of a section header; adds a template to that section. -->
+    <string name="settings_templates_add">＋ Add</string>
+    <!-- Screen-reader label for the Add button. %1$s = the section name, e.g. "Roam nodes". -->
+    <string name="settings_templates_add_description">Add a template to %1$s</string>
     <string name="settings_templates_notification">Capture from notification</string>
 
     <!-- Settings > Widget live preview: sample task titles. -->

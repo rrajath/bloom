@@ -1,0 +1,159 @@
+package com.rrajath.grove.ui.capture
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.LayoutDirection
+import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.TargetLocation
+import com.rrajath.grove.capture.TemplateKind
+import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
+import com.rrajath.grove.ui.theme.GroveTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/**
+ * The template editor for each kind (spec: capture-templates "Add button fixes the template
+ * kind", "Dailies template defaults", "Dailies file name pattern rules", "Mismatched Dailies
+ * pattern warns"), and the Save button lining up with the content inset in LTR and RTL.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestGroveApplication::class, qualifiers = "w411dp-h2400dp")
+class TemplateEditorKindRobolectricTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val env = RobolectricScreenTestEnv(vaultFiles = emptyMap(), index = false)
+    private val vm by lazy { env.templatesViewModel() }
+
+    @After
+    fun tearDown() = env.close()
+
+    private val journal = CaptureTemplate(
+        "journal", "Journal", targetFile = "", location = TargetLocation.BottomOfFile, template = "",
+        kind = TemplateKind.DAILY, filenamePattern = "%<%Y-%m-%d>", newFileTemplate = "#+title: %date\n\n* %time %?",
+    )
+
+    private val literature = CaptureTemplate(
+        "lit", "Literature note", targetFile = "", location = TargetLocation.BottomOfFile, template = "",
+        kind = TemplateKind.ROAM_NODE, roamDirectory = "roam", filenamePattern = "%(slug)", newFileTemplate = "#+title: %?",
+    )
+
+    private fun open(
+        templateId: String = "new",
+        kind: TemplateKind = TemplateKind.PLAIN,
+        dailiesDirectory: String = "",
+    ) {
+        // Load the stored list before composing, so an existing template opens filled in.
+        runBlocking { env.templatesRepository.templates.first() }
+        composeRule.setContent {
+            GroveTheme {
+                TemplateEditScreen(
+                    templateId = templateId, newKind = kind, dailiesDirectory = dailiesDirectory,
+                    onBack = {}, viewModel = vm,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun orgAddShowsTargetFieldsAndNoTypeControl() {
+        open(kind = TemplateKind.PLAIN)
+        composeRule.onNodeWithText("Target file", ignoreCase = true).assertExists()
+        composeRule.onNodeWithText("Insert at", ignoreCase = true).assertExists()
+        composeRule.onNodeWithText("Type").assertDoesNotExist()
+    }
+
+    @Test
+    fun editingARoamNodeKeepsTheRoamFieldsWithNoWayToSwitch() {
+        runBlocking { env.templatesRepository.upsert(literature) }
+        open(templateId = "lit")
+        composeRule.onNodeWithTag("template_filename_pattern").assert(hasText("%(slug)"))
+        composeRule.onNodeWithText("Target file", ignoreCase = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Type").assertDoesNotExist()
+    }
+
+    @Test
+    fun newDailiesTemplateShowsTheSettingsFolderReadOnlyAndTheDefaultPattern() {
+        open(kind = TemplateKind.DAILY, dailiesDirectory = "org-roam/dailies")
+        composeRule.onNodeWithTag("template_dailies_folder").assertTextContains("org-roam/dailies").assertIsNotEnabled()
+        composeRule.onNodeWithText("Settings › Roam Features › Dailies location", substring = true).assertExists()
+        composeRule.onNodeWithText("first template in the Dailies section", substring = true).assertExists()
+        composeRule.onNodeWithTag("template_filename_pattern").assert(hasText("%<%Y-%m-%d>"))
+    }
+
+    @Test
+    fun eachBrokenDailiesPatternShowsAnErrorAndDisablesSave() {
+        open(kind = TemplateKind.DAILY)
+        composeRule.onNodeWithTag("template_name").performTextInput("Standup")
+        composeRule.onNodeWithTag("template_save").assertIsEnabled()
+        for (bad in listOf("%<%Y-%m>", "%<%Y-%m-%d>-%(slug)", "%<%Y-%m-%d-%H>")) {
+            composeRule.onNodeWithTag("template_filename_pattern").performTextReplacement(bad)
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("template_save").assertIsNotEnabled()
+            // The error is the field's supporting text, merged into the field node.
+            val field = composeRule.onNodeWithTag("template_filename_pattern").fetchSemanticsNode()
+            val texts = field.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }
+            assertEquals("no error under '$bad'", true, texts.size > 1)
+        }
+        composeRule.onNodeWithTag("template_filename_pattern").performTextReplacement("%<%Y%m%d>")
+        composeRule.onNodeWithTag("template_save").assertIsEnabled()
+    }
+
+    @Test
+    fun secondDailiesTemplateWithAnotherPatternWarnsButStillSaves() {
+        runBlocking { env.templatesRepository.upsert(journal) }
+        open(kind = TemplateKind.DAILY)
+        composeRule.onNodeWithTag("template_name").performTextInput("Log")
+        composeRule.onNodeWithTag("template_dailies_mismatch").assertDoesNotExist()
+        composeRule.onNodeWithTag("template_filename_pattern").performTextReplacement("%<%Y%m%d>")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("template_dailies_mismatch").assertExists()
+        composeRule.onNodeWithTag("template_save").assertIsEnabled()
+    }
+
+    @Test
+    fun saveEndEdgeLinesUpWithTheFieldsInLtrAndRtl() {
+        var dir by mutableStateOf(LayoutDirection.Ltr)
+        composeRule.setContent {
+            GroveTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides dir) {
+                    TemplateEditScreen(templateId = "new", onBack = {}, viewModel = vm)
+                }
+            }
+        }
+        for (direction in LayoutDirection.entries) {
+            dir = direction
+            composeRule.waitForIdle()
+            val save = composeRule.onNodeWithTag("template_save").fetchSemanticsNode().boundsInRoot
+            val name = composeRule.onNodeWithTag("template_name").fetchSemanticsNode().boundsInRoot
+            val (saveEdge, fieldEdge) = if (direction == LayoutDirection.Ltr) save.right to name.right else save.left to name.left
+            assertEquals("Save end edge vs field edge in $direction (px)", 0f, abs(saveEdge - fieldEdge), 1f)
+        }
+    }
+}

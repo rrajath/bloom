@@ -135,6 +135,10 @@ class RobolectricScreenTestEnv(
         clock = clock,
     )
 
+    fun templatesViewModel() = com.rrajath.grove.ui.capture.TemplatesViewModel(
+        templatesRepository, database, vaultFlow, dispatchers,
+    )
+
     fun captureViewModel() = CaptureViewModel(
         templatesRepository = templatesRepository,
         database = database,

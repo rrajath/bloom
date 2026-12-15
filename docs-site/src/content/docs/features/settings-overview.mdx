@@ -12,7 +12,7 @@ Settings is reachable from the navigation drawer. It's a single hub screen linki
 <ThemeShot
   light={settingsLight}
   dark={settingsDark}
-  alt="Settings hub listing Look and Feel, Notebooks, Capture Templates, Sync, Notes, Agenda, Widget, Reminders, Roam Features (Experimental), Attachments (Preview), and Sharing"
+  alt="Settings hub listing Look and Feel, Notebooks, Capture Templates, Sync, Notes, Agenda, Widget, Reminders, Roam Features (Preview), Attachments (Preview), and Sharing"
   widths={[340, 680]}
   sizes="340px"
 />
@@ -32,7 +32,7 @@ Settings is reachable from the navigation drawer. It's a single hub screen linki
 | **Reminders** | Enable toggle, lead time, notify for tasks without a time, daily digest, default reminder time | [Reminders](/features/reminders) |
 | **Attachments** | Photo size, default inline image width, attachment folder | [Attachments](/features/attachments#settings) |
 | **Sharing** | Target file or heading for shared content, top or bottom placement, link-title fetching | [Share Intake](/features/share-intake) |
-| **Roam Features** *(Experimental)* | Master toggle plus backlinks / typing-suggestions / open-roam-files-in-read-mode sub-toggles | See below |
+| **Roam Features** *(Preview)* | Master toggle plus backlinks / typing-suggestions / open-roam-files-in-read-mode sub-toggles | See below |
 | **Backup** | Export/import all preferences as JSON | [Backup](/features/backup-export-import) |
 
 Below the pages, the hub has three more sections:
@@ -54,19 +54,19 @@ A **Search settings** field sits at the top of the hub. As you type, the page li
 
 Your search stays in place when you open a result and come back, so you can change several settings in a row. Clear it with the `×` in the field.
 
-## Roam Features (experimental)
+## Roam Features (preview)
 
 Roam Features are currently available only in debug builds. Release builds hide this page and treat every Roam feature as off: Dailies, Backlinks, link suggestions, and roam node templates.
 
-An opt-in page, badged **Experimental** in the hub, for features that are still settling: the Backlinks bar, inline auto-link suggestions while typing, and **Open roam files directly in read mode**. A master toggle enables the feature area; the sub-toggles then choose which of them are active, each also requiring the master toggle to be on. Backlinks and typing-suggestions default off; **Open roam files directly in read mode** defaults on.
+An opt-in page, badged **Preview** in the hub and on the page, for features that are still settling: the Backlinks bar, inline auto-link suggestions while typing, and **Open roam files directly in read mode**. A master toggle enables the feature area; the sub-toggles then choose which of them are active, each also requiring the master toggle to be on. Backlinks and typing-suggestions default off; **Open roam files directly in read mode** defaults on.
 
 Turning a feature off also stops its background work, not just its UI: with backlinks off, Bloom never scans the vault for references when you open a note, and with typing suggestions off, editors don't load the file and heading list used for suggestions. The search index is unaffected, since search, the agenda, and link following use it too.
 
 Suggestion strips only appear while the keyboard is up; lowering the keyboard hides them. Neither roam link nor roam node suggestions trigger while the cursor is in a file's preface (its leading `#+KEY:` lines).
 
-**Show suggestions while typing** also governs a second, selection-based suggestion: in a roam file, selecting a run of text offers to turn it into a link to a new or existing roam node — see [Roam node templates](/features/capture-templates#roam-node-templates-experimental).
+**Show suggestions while typing** also governs a second, selection-based suggestion: in a roam file, selecting a run of text offers to turn it into a link to a new or existing roam node — see [Roam node templates](/features/capture-templates#roam-node-templates-preview).
 
-The master toggle also gates the capture-template editor's **New node file** type — see [Roam node templates](/features/capture-templates#roam-node-templates-experimental).
+The master toggle also shows the **Roam nodes** and **Dailies** sections in Settings → Capture Templates; see [Roam node templates](/features/capture-templates#roam-node-templates-preview). The Dailies section here holds only the **Dailies location**: day file names and headers come from the first Dailies capture template.
 
 The Backlinks bar only ever appears for an org-roam file (one with a file-level `:ID:`) — in its outline, its whole-file Read and Edit views, and Dailies — and only when **Show backlinks** is on. It never appears for a file without a file-level `:ID:`. It also doesn't appear on a single heading opened from the outline.
 

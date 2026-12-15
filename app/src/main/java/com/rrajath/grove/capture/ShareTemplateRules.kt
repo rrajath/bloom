@@ -26,6 +26,14 @@ object ShareTemplateRules {
      * file, which the Capture Editor resolves), or a body with a `%^{prompt}`,
      * `%?` or `%cursor`.
      */
+    /**
+     * The share sheet's list: the share-capable templates in section order (Org capture,
+     * Roam nodes, Dailies), each section in its configured order. Roam node and Dailies
+     * templates are left out while [roamEnabled] is off.
+     */
+    fun sheetTemplates(all: List<CaptureTemplate>, roamEnabled: Boolean): List<CaptureTemplate> =
+        all.filter { isShareCapable(it) && (roamEnabled || !it.isFilePerTarget) }.inSectionOrder()
+
     fun needsInput(template: CaptureTemplate): Boolean =
         template.isFilePerTarget ||
             PlaceholderExpander.tokens(body(template)).any { it in INPUT_KEYS }

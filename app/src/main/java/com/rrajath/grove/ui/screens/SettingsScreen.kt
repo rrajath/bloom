@@ -153,7 +153,7 @@ fun SettingsScreen(
             R.string.settings_page_roam_summary,
             onClick = onOpenRoam,
             badge = {
-                Pill(text = stringResource(R.string.settings_badge_experimental), fg = c.amber, bg = c.amberSoft)
+                Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
                 NewDot(NewAnchors.SETTINGS_ROAM, Modifier.padding(start = 6.dp))
             },
         ),

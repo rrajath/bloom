@@ -213,7 +213,7 @@ class ComponentScreenshotTest(
                 Pill(text = "Modified", fg = c.amber, bg = c.amberSoft)
                 Pill(text = "Synced", fg = c.green, bg = c.greenSoft)
                 Pill(text = "1 conflict", fg = c.red, bg = c.redSoft)
-                Pill(text = "Experimental", fg = c.amber, bg = c.amberSoft)
+                Pill(text = "Preview", fg = c.amber, bg = c.amberSoft)
                 Pill(text = "trip", fg = c.accent, bg = c.accentSoft, outline = true)
                 Pill(text = "work", fg = c.accent, bg = c.accentSoft, outline = true)
             }
@@ -390,7 +390,7 @@ class ComponentScreenshotTest(
                 SettingsRow(
                     label = "Attachments",
                     description = "Copy files into org-attach folders",
-                    labelBadge = { Pill(text = "Experimental", fg = c.amber, bg = c.amberSoft) },
+                    labelBadge = { Pill(text = "Preview", fg = c.amber, bg = c.amberSoft) },
                     onClick = {},
                 ) {
                     Text("data/", fontFamily = PlexMono, fontSize = 12.sp, color = c.ink2)

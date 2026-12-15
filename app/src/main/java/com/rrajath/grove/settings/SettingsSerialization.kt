@@ -201,8 +201,6 @@ data class SettingsExport(
     val roamShowSuggestions: Boolean = false,
     val roamOpenWholeFile: Boolean = false,
     val dailiesDirectory: String = "",
-    val dailiesFilenamePattern: String = "%<%Y-%m-%d>.org",
-    val dailiesHeaderTemplate: String = ":PROPERTIES:\n:ID: %(id)\n:END:\n#+title: %date\n%?",
     val attachPhotoSize: String = AttachPhotoSize.ORIGINAL.storageKey,
     val attachImageWidth: String = AttachImageWidth.FIT.storageKey,
     val attachImageWidthPx: Int = AttachImageWidth.DEFAULT_PX,
@@ -308,8 +306,6 @@ data class SettingsExport(
         roamShowSuggestions = roamShowSuggestions,
         roamOpenWholeFile = roamOpenWholeFile,
         dailiesDirectory = dailiesDirectory,
-        dailiesFilenamePattern = dailiesFilenamePattern,
-        dailiesHeaderTemplate = dailiesHeaderTemplate,
         attachPhotoSize = AttachPhotoSize.fromStorage(attachPhotoSize),
         attachImageWidth = AttachImageWidth.fromStorage(attachImageWidth),
         attachImageWidthPx = AttachImageWidth.clampPx(attachImageWidthPx),
@@ -337,6 +333,9 @@ data class SettingsExport(
         // v9: added the Dailies fields (dailiesDirectory/dailiesFilenamePattern/
         // dailiesHeaderTemplate). Additive — older exports omit them and import
         // at their defaults (vault root, %<%Y-%m-%d>.org, the ID+title template).
+        // dailiesFilenamePattern/dailiesHeaderTemplate were later dropped (the
+        // first Dailies capture template owns them now); exports that still carry
+        // them import fine because unknown keys are ignored.
         // v10: added the widget quick-add target (quickAddTargetFile/
         // quickAddHeadingPath). Additive: older exports omit them and import as
         // null/empty, which keeps quick-add following the share target.
@@ -463,8 +462,6 @@ data class SettingsExport(
             roamShowSuggestions = s.roamShowSuggestions,
             roamOpenWholeFile = s.roamOpenWholeFile,
             dailiesDirectory = s.dailiesDirectory,
-            dailiesFilenamePattern = s.dailiesFilenamePattern,
-            dailiesHeaderTemplate = s.dailiesHeaderTemplate,
             attachPhotoSize = s.attachPhotoSize.storageKey,
             attachImageWidth = s.attachImageWidth.storageKey,
             attachImageWidthPx = s.attachImageWidthPx,

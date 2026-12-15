@@ -165,7 +165,6 @@ object SettingSpecs {
     )
 
     // Capture templates
-    val TemplatesNew = s("templates.new", SettingsPageId.CAPTURE_TEMPLATES, R.string.settings_templates_new)
     val TemplatesNotification = s(
         "templates.notification", SettingsPageId.CAPTURE_TEMPLATES, R.string.settings_templates_notification, kind = TOGGLE,
     )
@@ -348,14 +347,6 @@ object SettingSpecs {
         "roam.dailiesLocation", SettingsPageId.ROAM,
         R.string.settings_roam_dailies_location, R.string.settings_roam_dailies_location_hint, fallback = "roam.enable",
     )
-    val RoamDailiesPattern = s(
-        "roam.dailiesPattern", SettingsPageId.ROAM, R.string.settings_roam_dailies_pattern, R.string.settings_roam_dailies_pattern_hint,
-        args = listOf("%<%Y-%m-%d>.org"), fallback = "roam.enable", // i18n: org-roam filename pattern
-    )
-    val RoamDailiesHeader = s(
-        "roam.dailiesHeader", SettingsPageId.ROAM, R.string.settings_roam_dailies_header, R.string.settings_roam_dailies_header_hint,
-        args = listOf("%?"), fallback = "roam.enable", // i18n: template placeholder
-    )
 
     // Attachments
     val AttachPhotoSize = s(
@@ -412,7 +403,7 @@ object SettingSpecs {
     val all: List<SettingSpec> = listOf(
         AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize, AppearanceDateLanguage,
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
-        TemplatesNew, TemplatesNotification,
+        TemplatesNotification,
         SyncFolder, SyncAuto, SyncInterval, SyncLog,
         NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
@@ -423,7 +414,7 @@ object SettingSpecs {
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
-        RoamEnable, RoamBacklinks, RoamSuggestions, RoamWholeFile, RoamDailiesLocation, RoamDailiesPattern, RoamDailiesHeader,
+        RoamEnable, RoamBacklinks, RoamSuggestions, RoamWholeFile, RoamDailiesLocation,
         AttachPhotoSize, AttachImageWidth, AttachFolder, AttachTag,
         SharingTarget, SharingPlacement, SharingFetchTitles,
         BackupAuto, BackupFolder, BackupRestore, BackupFile,

@@ -82,6 +82,8 @@ import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.ShortcutSyncer
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplateKind
+import com.rrajath.grove.capture.blank
+import com.rrajath.grove.capture.dailiesPatternMismatch
 import com.rrajath.grove.capture.orgCaptureTarget
 import com.rrajath.grove.capture.templateSlug
 import com.rrajath.grove.org.OrgDocument
@@ -91,7 +93,6 @@ import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.HeadingTag
 import com.rrajath.grove.ui.components.MonogramTile
 import com.rrajath.grove.ui.components.NotebookFileField
-import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.components.monogramLetter
 import com.rrajath.grove.ui.components.nameHashPaletteKey
 import com.rrajath.grove.ui.nav.DeepLinks
@@ -141,6 +142,13 @@ private val FILENAME_PATTERN_CHIPS = listOf(
     "-" to "-",
 )
 
+/** A Dailies template's pattern chips: date parts only, no time or slug (see FilenamePattern.dailyErrorFor). */
+private val DAILY_PATTERN_CHIPS = listOf(
+    "%<%Y-%m-%d>" to "%<%Y-%m-%d>",
+    "%<%Y%m%d>" to "%<%Y%m%d>",
+    "-" to "-",
+)
+
 /** Chips appended to the "New file template" field on tap: (label shown, text inserted). */
 private val NEW_FILE_TEMPLATE_CHIPS = listOf(
     "#+title:" to "#+title: ",
@@ -148,13 +156,20 @@ private val NEW_FILE_TEMPLATE_CHIPS = listOf(
     "%?" to "%?",
 )
 
-/** Template editor (design spec / PRD §7.6). templateId "new" creates one. */
+/**
+ * Template editor (design spec / PRD §7.6). templateId "new" creates a template of
+ * [newKind], the section whose "+ Add" opened the editor. A template's kind never
+ * changes here: an org template shows the target file fields, a Roam node or Dailies
+ * template the file-per-target ones. [dailiesDirectory] is Settings' Dailies location,
+ * shown read-only for a Dailies template.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TemplateEditScreen(
     templateId: String,
     onBack: () -> Unit,
-    roamFeaturesEnabled: Boolean = false,
+    newKind: TemplateKind = TemplateKind.PLAIN,
+    dailiesDirectory: String = "",
     viewModel: TemplatesViewModel = viewModel(factory = TemplatesViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -170,16 +185,15 @@ fun TemplateEditScreen(
     // Fixed for this editor session so the monogram colour stays stable while the
     // name is still being typed, and so a new template's id matches what is saved.
     val editingId = remember(existing) { existing?.id ?: viewModel.newId() }
+    // What a new template starts from; an existing one's own values win below.
+    val blank = remember(editingId, newKind) { CaptureTemplate.blank(editingId, newKind) }
 
     var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
     var colorKey by remember(existing) { mutableStateOf(existing?.color) }
     var showColorDialog by remember { mutableStateOf(false) }
-    // A stale ROAM_NODE template still edits safely with the flag off; new
-    // templates always start PLAIN when the switch below is hidden.
-    var kind by remember(existing) { mutableStateOf(existing?.kind ?: TemplateKind.PLAIN) }
-    // The switch only toggles PLAIN <-> ROAM_NODE; a Dailies template keeps its kind.
-    val showKindSwitch = kind != TemplateKind.DAILY && (roamFeaturesEnabled || kind == TemplateKind.ROAM_NODE)
-    var targetFile by remember(existing) { mutableStateOf(existing?.targetFile ?: "inbox.org") }
+    // Fixed: set by the "+ Add" that created the template, never edited.
+    val kind = existing?.kind ?: newKind
+    var targetFile by remember(existing) { mutableStateOf(existing?.targetFile ?: blank.targetFile) }
     val targetFileError = FilenameValidation.errorFor(targetFile)
     var locationIdx by remember(existing) {
         mutableIntStateOf(existing?.location?.let { locationIndex(it) } ?: 1)
@@ -208,19 +222,19 @@ fun TemplateEditScreen(
     var pickerFor by remember { mutableStateOf<HeadingPickerFor?>(null) }
     var pickerState by remember { mutableStateOf<RefileUiState?>(null) }
     val previewDate = remember { LocalDate.now() }
-    var templateText by remember(existing) { mutableStateOf(existing?.template ?: "* %^{Title}\n%cursor") } // i18n: template syntax
+    var templateText by remember(existing) { mutableStateOf(existing?.template ?: blank.template) }
     val invalidPlaceholders = remember(templateText) {
         PlaceholderExpander.findInvalid(templateText).map { it.token }.distinct()
     }
     var roamDirectory by remember(existing) { mutableStateOf(existing?.roamDirectory ?: "") }
     val directoryError = FilenameValidation.errorForDirectory(roamDirectory)
     var filenamePattern by remember(existing) {
-        mutableStateOf(existing?.filenamePattern ?: "%<%Y%m%d%H%M%S>-%(slug)")
+        mutableStateOf(existing?.filenamePattern ?: blank.filenamePattern)
     }
     val filenamePatternError =
         if (kind == TemplateKind.DAILY) FilenamePattern.dailyErrorFor(filenamePattern) else FilenamePattern.errorFor(filenamePattern)
     var newFileTemplate by remember(existing) {
-        mutableStateOf(TextFieldValue(existing?.newFileTemplate ?: "#+title: %?"))
+        mutableStateOf(TextFieldValue(existing?.newFileTemplate ?: blank.newFileTemplate))
     }
     // The :ID: drawer is added automatically (RoamFileId); one written here is ignored.
     val roamTemplateDefinesId = remember(newFileTemplate.text) { RoamFileId.templateDefinesId(newFileTemplate.text) }
@@ -252,6 +266,7 @@ fun TemplateEditScreen(
         emptyLinesBefore = emptyLinesBefore,
         emptyLinesAfter = emptyLinesAfter,
     )
+    val dailiesMismatch = kind == TemplateKind.DAILY && dailiesPatternMismatch(currentTemplate(), templates)
     val canSave = name.isNotBlank() && when (kind) {
         TemplateKind.PLAIN -> targetFileError == null && (locationIdx != 2 || underHeading != null)
         TemplateKind.ROAM_NODE -> directoryError == null && filenamePatternError == null
@@ -279,6 +294,10 @@ fun TemplateEditScreen(
                 actions = {
                     Box(
                         Modifier
+                            // GroveTopBar insets its row 8dp; 8dp more puts Save's end edge on
+                            // the 16dp content inset, in line with the fields. `end` mirrors in RTL.
+                            .padding(end = 8.dp)
+                            .testTag("template_save")
                             .clip(RoundedCornerShape(11.dp))
                             .background(if (canSave) c.accent else c.line)
                             .clickable(enabled = canSave) {
@@ -322,20 +341,10 @@ fun TemplateEditScreen(
                 Spacer(Modifier.width(10.dp))
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    singleLine = true, modifier = Modifier.weight(1f),
+                    singleLine = true, modifier = Modifier.weight(1f).testTag("template_name"),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     textStyle = TextStyle(fontFamily = PlexSans),
                     placeholder = { Text(stringResource(R.string.template_name_placeholder), fontFamily = PlexSans, color = c.ink3) },
-                )
-            }
-
-            if (showKindSwitch) {
-                FieldLabel(stringResource(R.string.template_field_type))
-                SegmentedControl(
-                    options = listOf(stringResource(R.string.template_kind_plain), stringResource(R.string.template_kind_roam)),
-                    selectedIndex = if (kind == TemplateKind.PLAIN) 0 else 1,
-                    onSelect = { kind = if (it == 0) TemplateKind.PLAIN else TemplateKind.ROAM_NODE },
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
@@ -493,17 +502,22 @@ fun TemplateEditScreen(
                 )
             } else {
                 FieldLabel(stringResource(R.string.template_field_directory))
-                DirectoryField(
-                    value = roamDirectory,
-                    onValueChange = { roamDirectory = it },
-                    directories = directories,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (kind == TemplateKind.DAILY) {
+                    DailiesFolderField(dailiesDirectory)
+                    EditorNote(stringResource(R.string.template_dailies_folder_note), Modifier.padding(top = 6.dp))
+                } else {
+                    DirectoryField(
+                        value = roamDirectory,
+                        onValueChange = { roamDirectory = it },
+                        directories = directories,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
 
                 FieldLabel(stringResource(R.string.template_field_filename_pattern))
                 OutlinedTextField(
                     value = filenamePattern, onValueChange = { filenamePattern = it },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
                     isError = filenamePatternError != null,
                     supportingText = {
                         if (filenamePatternError != null) {
@@ -512,8 +526,21 @@ fun TemplateEditScreen(
                     },
                     textStyle = TextStyle(fontFamily = PlexMono),
                     suffix = { Text(".org", fontFamily = PlexMono, color = c.ink3) },
+                    modifier = Modifier.fillMaxWidth().testTag("template_filename_pattern"),
                 )
-                InsertChipsRow(FILENAME_PATTERN_CHIPS) { insertText -> filenamePattern += insertText }
+                if (kind == TemplateKind.DAILY) {
+                    if (dailiesMismatch) {
+                        Text(
+                            stringResource(R.string.template_dailies_pattern_mismatch),
+                            fontFamily = PlexSans, fontSize = 12.sp, color = c.amber,
+                            modifier = Modifier.padding(bottom = 6.dp).testTag("template_dailies_mismatch"),
+                        )
+                    }
+                    EditorNote(stringResource(R.string.template_dailies_first_drives), Modifier.padding(bottom = 6.dp))
+                }
+                InsertChipsRow(if (kind == TemplateKind.DAILY) DAILY_PATTERN_CHIPS else FILENAME_PATTERN_CHIPS) { insertText ->
+                    filenamePattern += insertText
+                }
 
                 FieldLabel(stringResource(R.string.template_field_new_file_template))
                 Text(
@@ -1013,4 +1040,29 @@ private fun FieldLabel(text: String, badge: (@Composable () -> Unit)? = null) {
             badge()
         }
     }
+}
+
+/** Small `ink3` explanatory text under a field, as the "ID added automatically" note. */
+@Composable
+private fun EditorNote(text: String, modifier: Modifier = Modifier) {
+    Text(text, fontFamily = PlexSans, fontSize = 12.sp, color = MaterialTheme.grove.ink3, modifier = modifier)
+}
+
+/**
+ * A Dailies template's folder: Settings' Dailies location, shown in a disabled field
+ * (the same outline as the Roam node folder field) since it can't be edited here.
+ */
+@Composable
+private fun DailiesFolderField(dailiesDirectory: String) {
+    val c = MaterialTheme.grove
+    val dir = dailiesDirectory.trim('/')
+    OutlinedTextField(
+        value = dir.ifEmpty { stringResource(R.string.template_dailies_folder_root) },
+        onValueChange = {},
+        readOnly = true,
+        enabled = false,
+        singleLine = true,
+        textStyle = TextStyle(fontFamily = if (dir.isEmpty()) PlexSans else PlexMono, color = c.ink2),
+        modifier = Modifier.fillMaxWidth().testTag("template_dailies_folder"),
+    )
 }

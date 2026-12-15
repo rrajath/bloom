@@ -2,7 +2,6 @@ package com.rrajath.grove.ui.screens.settings
 
 import com.rrajath.grove.R
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -26,22 +25,23 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
-import com.rrajath.grove.ui.util.asString
 import kotlinx.coroutines.delay
 
 /**
- * Settings § Roam Features (experimental): a master toggle plus three sub-toggles
+ * Settings § Roam Features (preview): a master toggle plus three sub-toggles
  * for the Backlinks bar, inline auto-link suggestions, and
  * opening small files as one note. Every sub-toggle is gated on
  * [GroveSettings.roamFeaturesEnabled] as well as its own stored value — see call
  * sites in `GroveApp` (all `settings.roamFeaturesEnabled && settings.roamX`).
- * A separate "Dailies" section below it holds the per-day-note settings, gated
- * on the same master toggle.
+ * A separate "Dailies" section below it holds only the Dailies location, gated
+ * on the same master toggle. The day file name pattern and header come from the
+ * first Dailies capture template (see `dailies/DailiesConfig`).
  */
 @Composable
 fun SettingsRoamScreen(
@@ -53,8 +53,6 @@ fun SettingsRoamScreen(
     onSetRoamShowSuggestions: (Boolean) -> Unit,
     onSetRoamOpenWholeFile: (Boolean) -> Unit,
     onSetDailiesDirectory: (String) -> Unit,
-    onSetDailiesFilenamePattern: (String) -> Unit,
-    onSetDailiesHeaderTemplate: (String) -> Unit,
 ) {
     val c = MaterialTheme.grove
 
@@ -64,19 +62,19 @@ fun SettingsRoamScreen(
     // still sees the pre-write value can undo what was just typed. Same rationale as
     // Settings § Notebooks' ignore-list field and § Notes' todoKeywords field.
     var dailiesDirectoryText by remember(settings.dailiesDirectory) { mutableStateOf(settings.dailiesDirectory) }
-    var dailiesPatternText by remember(settings.dailiesFilenamePattern) { mutableStateOf(settings.dailiesFilenamePattern) }
-    var dailiesHeaderText by remember(settings.dailiesHeaderTemplate) { mutableStateOf(settings.dailiesHeaderTemplate) }
     var dailiesFieldFocused by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
             if (dailiesDirectoryText != settings.dailiesDirectory) onSetDailiesDirectory(dailiesDirectoryText)
-            if (dailiesPatternText != settings.dailiesFilenamePattern) onSetDailiesFilenamePattern(dailiesPatternText)
-            if (dailiesHeaderText != settings.dailiesHeaderTemplate) onSetDailiesHeaderTemplate(dailiesHeaderText)
         }
     }
 
-    SettingsPageScaffold(title = stringResource(R.string.settings_page_roam_title), onBack = onBack) { scrollState ->
+    SettingsPageScaffold(
+        title = stringResource(R.string.settings_page_roam_title),
+        onBack = onBack,
+        titleBadge = { Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft) },
+    ) { scrollState ->
         // Leaving this screen retires the "Open roam files directly in read mode"
         // dot from its whole trail (menu glyph, drawer, Settings hub row, the row itself).
         MarkNewFeatureSeen(NewAnchors.SETTINGS_ROAM_WHOLE_FILE)
@@ -99,7 +97,7 @@ fun SettingsRoamScreen(
 
         Column(Modifier.padding(bottom = 10.dp)) {
             Text(
-                stringResource(R.string.settings_roam_experimental_note),
+                stringResource(R.string.settings_roam_preview_note),
                 fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
             )
@@ -143,61 +141,10 @@ fun SettingsRoamScreen(
                         value = dailiesDirectoryText,
                         onValueChange = { dailiesDirectoryText = it },
                         directories = directories,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                RowDivider()
-                SettingsRow(spec = SettingSpecs.RoamDailiesPattern) {}
-                Box(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
-                    val patternError = com.rrajath.grove.capture.FilenamePattern.errorFor(dailiesPatternText)
-                    androidx.compose.material3.OutlinedTextField(
-                        value = dailiesPatternText,
-                        onValueChange = { dailiesPatternText = it },
-                        singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
                             .onFocusChanged { dailiesFieldFocused = it.isFocused },
-                        isError = patternError != null,
-                        supportingText = {
-                            if (patternError != null) {
-                                Text(patternError.asString(), color = c.red, fontFamily = PlexSans, fontSize = 12.sp)
-                            }
-                        },
-                        textStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.rrajath.grove.ui.theme.PlexMono),
                     )
-                }
-                RowDivider()
-                SettingsRow(spec = SettingSpecs.RoamDailiesHeader) {}
-                Box(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 6.dp)) {
-                    val headerInvalid = remember(dailiesHeaderText) {
-                        com.rrajath.grove.capture.PlaceholderExpander.findInvalid(dailiesHeaderText)
-                            .map { it.token }.distinct()
-                    }
-                    Column {
-                        androidx.compose.material3.OutlinedTextField(
-                            value = dailiesHeaderText,
-                            onValueChange = { dailiesHeaderText = it },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(120.dp)
-                                .onFocusChanged { dailiesFieldFocused = it.isFocused },
-                            isError = headerInvalid.isNotEmpty(),
-                            textStyle = androidx.compose.ui.text.TextStyle(
-                                fontFamily = com.rrajath.grove.ui.theme.PlexMono, fontSize = 13.5.sp,
-                            ),
-                        )
-                        if (headerInvalid.isNotEmpty()) {
-                            Text(
-                                pluralStringResource(
-                                    R.plurals.template_unsupported_placeholders,
-                                    headerInvalid.size,
-                                    headerInvalid.joinToString(", "),
-                                ),
-                                fontFamily = PlexSans, fontSize = 12.sp, color = c.red,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
                 }
             }
         }

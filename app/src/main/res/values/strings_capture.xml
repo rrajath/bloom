@@ -92,10 +92,14 @@
     <string name="template_field_name">Name</string>
     <!-- Example template name. -->
     <string name="template_name_placeholder">Meeting Note</string>
-    <string name="template_field_type">Type</string>
-    <!-- Template kinds: add an entry to an existing file, or create a new org-roam note file. -->
-    <string name="template_kind_plain">Add to a file</string>
-    <string name="template_kind_roam">New node file</string>
+    <!-- Dailies template editor: the folder field is read-only. "Roam Features" and "Dailies location" name a settings page and row. -->
+    <string name="template_dailies_folder_note">Set in Settings › Roam Features › Dailies location.</string>
+    <!-- Dailies template editor: shown in the read-only folder field when Dailies files go in the top folder. -->
+    <string name="template_dailies_folder_root">Vault root</string>
+    <!-- Dailies template editor note. -->
+    <string name="template_dailies_first_drives">The Dailies screen finds and starts day files with the first template in the Dailies section.</string>
+    <!-- Warning on a Dailies template (in the editor and on its row) whose file name pattern differs from the first Dailies template's. -->
+    <string name="template_dailies_pattern_mismatch">The Dailies screen won\'t show this template\'s files: its file name pattern differs from the first Dailies template.</string>
     <string name="template_field_target_file">Target file</string>
     <!-- Where in the target file the note goes. -->
     <string name="template_field_insert_at">Insert at</string>

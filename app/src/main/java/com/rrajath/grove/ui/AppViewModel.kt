@@ -657,11 +657,6 @@ class AppViewModel(
     fun setDailiesDirectory(dir: String) =
         viewModelScope.launch { settingsRepository.setDailiesDirectory(dir) }
 
-    fun setDailiesFilenamePattern(pattern: String) =
-        viewModelScope.launch { settingsRepository.setDailiesFilenamePattern(pattern) }
-
-    fun setDailiesHeaderTemplate(template: String) =
-        viewModelScope.launch { settingsRepository.setDailiesHeaderTemplate(template) }
 
     // --- location picker (Settings § Notes' archive location, Settings § Widget's
     // quick-add target): same drill-down flow as RefileSheet, just picking a

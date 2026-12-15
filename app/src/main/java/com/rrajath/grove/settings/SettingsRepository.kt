@@ -369,10 +369,6 @@ data class GroveSettings(
     val roamOpenWholeFile: Boolean = true,
     /** Roam Features § Dailies: vault-relative folder daily notes are created in; "" = vault root. */
     val dailiesDirectory: String = "",
-    /** Roam Features § Dailies: filename pattern (FilenamePattern tokens), including the `.org` suffix. */
-    val dailiesFilenamePattern: String = "%<%Y-%m-%d>.org",
-    /** Roam Features § Dailies: expanded (PlaceholderExpander) into a new day file's initial content. */
-    val dailiesHeaderTemplate: String = ":PROPERTIES:\n:ID: %(id)\n:END:\n#+title: %date\n%?",
     /** Settings § Attachments (experimental): resize target for Camera and Photos images. */
     val attachPhotoSize: AttachPhotoSize = AttachPhotoSize.ORIGINAL,
     /** Settings § Attachments: default read-mode image width mode. */
@@ -557,8 +553,6 @@ class SettingsRepository(
         val roamShowSuggestions = booleanPreferencesKey("roam_show_suggestions")
         val roamOpenWholeFile = booleanPreferencesKey("roam_open_whole_file")
         val dailiesDirectory = stringPreferencesKey("dailies_directory")
-        val dailiesFilenamePattern = stringPreferencesKey("dailies_filename_pattern")
-        val dailiesHeaderTemplate = stringPreferencesKey("dailies_header_template")
         val attachPhotoSize = stringPreferencesKey("attach_photo_size")
         val attachImageWidth = stringPreferencesKey("attach_image_width")
         val attachImageWidthPx = intPreferencesKey("attach_image_width_px")
@@ -712,8 +706,6 @@ class SettingsRepository(
             roamShowSuggestions = prefs[Keys.roamShowSuggestions] ?: false,
             roamOpenWholeFile = prefs[Keys.roamOpenWholeFile] ?: true,
             dailiesDirectory = prefs[Keys.dailiesDirectory] ?: "",
-            dailiesFilenamePattern = prefs[Keys.dailiesFilenamePattern] ?: GroveSettings().dailiesFilenamePattern,
-            dailiesHeaderTemplate = prefs[Keys.dailiesHeaderTemplate] ?: GroveSettings().dailiesHeaderTemplate,
             attachPhotoSize = AttachPhotoSize.fromStorage(prefs[Keys.attachPhotoSize]),
             attachImageWidth = AttachImageWidth.fromStorage(prefs[Keys.attachImageWidth]),
             attachImageWidthPx = AttachImageWidth.clampPx(prefs[Keys.attachImageWidthPx] ?: AttachImageWidth.DEFAULT_PX),
@@ -873,8 +865,6 @@ class SettingsRepository(
             p[Keys.roamShowSuggestions] = s.roamShowSuggestions
             p[Keys.roamOpenWholeFile] = s.roamOpenWholeFile
             p[Keys.dailiesDirectory] = s.dailiesDirectory
-            p[Keys.dailiesFilenamePattern] = s.dailiesFilenamePattern
-            p[Keys.dailiesHeaderTemplate] = s.dailiesHeaderTemplate
             p[Keys.attachPhotoSize] = s.attachPhotoSize.storageKey
             p[Keys.attachImageWidth] = s.attachImageWidth.storageKey
             p[Keys.attachImageWidthPx] = AttachImageWidth.clampPx(s.attachImageWidthPx)
@@ -1364,14 +1354,6 @@ class SettingsRepository(
 
     suspend fun setDailiesDirectory(dir: String) {
         editSettings { it[Keys.dailiesDirectory] = dir }
-    }
-
-    suspend fun setDailiesFilenamePattern(pattern: String) {
-        editSettings { it[Keys.dailiesFilenamePattern] = pattern }
-    }
-
-    suspend fun setDailiesHeaderTemplate(template: String) {
-        editSettings { it[Keys.dailiesHeaderTemplate] = template }
     }
 
     suspend fun setAutoArchiveDoneItems(enabled: Boolean) {

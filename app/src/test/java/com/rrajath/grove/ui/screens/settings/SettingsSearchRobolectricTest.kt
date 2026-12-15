@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.screens.settings
 
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.SettingsScreen
@@ -109,5 +111,30 @@ class SettingsSearchRobolectricTest {
         showHub()
         search("zzqx")
         composeRule.onNodeWithText("No settings match", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun dailiesSearchListsOnlyTheLocationOnTheRoamPage() {
+        // The day file name pattern and header moved to the first Dailies capture
+        // template, so Roam Features search must no longer offer them.
+        showHub()
+        search("dailies")
+        val roamTags = composeRule.onAllNodes(
+            SemanticsMatcher("search result on the Roam page") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:roam.") == true
+            },
+        ).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.toSet()
+        assertEquals(setOf("settings_search_result:${SettingSpecs.RoamDailiesLocation.id}"), roamTags)
+        for (removed in listOf("header template", "file name pattern")) {
+            composeRule.onNode(hasSetTextAction().and(hasAnyAncestor(hasTestTag("settings_search_field"))))
+                .performTextReplacement(removed)
+            composeRule.waitForIdle()
+            val hits = composeRule.onAllNodes(
+                SemanticsMatcher("search result on the Roam page") { node ->
+                    node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:roam.") == true
+                },
+            ).fetchSemanticsNodes()
+            assertEquals("'$removed' still lists a Roam setting", 0, hits.size)
+        }
     }
 }

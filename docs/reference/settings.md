@@ -111,12 +111,10 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | Id | Label | Kind | Description |
 |---|---|---|---|
 | `roam.backlinks` | Show backlinks | toggle, inline | Show the Backlinks bar on roam files (file-level ID) in the Outline and the whole-file Read and Edit views. |
-| `roam.dailiesHeader` | Header template | other | Expanded into a new day's file. %? marks the cursor. |
 | `roam.dailiesLocation` | Dailies location | other | Where daily notes are created; blank = vault root. |
-| `roam.dailiesPattern` | File name pattern | other | FilenamePattern tokens, e.g. %<%Y-%m-%d>.org. |
 | `roam.enable` | Roam Features | toggle, inline | Adds backlinks (a Backlinks bar showing notes that reference this one) and auto suggestions for files or headings as you type. |
 | `roam.suggestions` | Show suggestions while typing | toggle, inline | Suggest matching files or headings to link to as you type in Edit mode. |
-| `roam.wholeFile` | Open roam files directly in read mode | toggle, inline | For org-roam files (ones with a file-level :ID:) of up to 1000 lines, opening the notebook skips the outline and shows the whole file in your default note mode, like a single note. Larger and non-roam files still open in the outline. Turning this off opens roam files in the outline too, regardless of size. |
+| `roam.wholeFile` | Open roam files directly in read mode | toggle, inline | Open org-roam files (file-level :ID:) of up to 1000 lines as one note instead of an outline. |
 
 ## Attachments
 

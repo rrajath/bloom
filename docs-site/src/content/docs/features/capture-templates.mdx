@@ -14,18 +14,26 @@ Capture Templates define what shows up in the [Capture](/features/capture) picke
 <ThemeShot
   light={settingsCaptureTemplatesLight}
   dark={settingsCaptureTemplatesDark}
-  alt="Capture Templates settings listing Journal Entry, Quick Note, and TODO templates with reorder/delete controls, a New template action, and a Capture from notification toggle"
+  alt="Capture Templates settings with Org capture, Roam nodes and Dailies sections, each with an Add button and reorder/delete controls on its rows, then a Capture from notification toggle"
   widths={[340, 680]}
   sizes="340px"
 />
+
+## Sections
+
+Templates are listed in three sections, the way Emacs splits `org-capture-templates`, `org-roam-capture-templates` and `org-roam-dailies-capture-templates`:
+
+- **Org capture**: templates that add an entry to an existing file
+- **Roam nodes**: templates that create a new [Roam node](#roam-node-templates-preview) file
+- **Dailies**: templates that capture into the day's [daily note](#dailies-templates-preview)
+
+Each section has its own **＋ Add** button, and a template's section is fixed by the button that created it: there is no switch to change it later. With [Roam Features](/features/settings-overview#roam-features-preview) off, only Org capture is shown. Roam node and Dailies templates are kept, not deleted, and come back when you turn Roam Features on again. The **Capture from notification** toggle sits in its own group at the bottom.
 
 ## Creating and editing a template
 
 A template's **Name** also drives the monogram icon (its first letter) shown as the tile in the Capture picker; long-press the tile on the edit screen to pick its color.
 
-With [Roam Features](/features/settings-overview#roam-features-experimental) on, a **Type** switch chooses what the template captures:
-
-- **Add to a file** (the default, and the only option with Roam Features off):
+An **Org capture** template has:
   - **Target file**: which notebook the entry gets written to
   - **Insert location**:
     - **Top of file**: prepended right after any file-level preface
@@ -41,21 +49,22 @@ With [Roam Features](/features/settings-overview#roam-features-experimental) on,
   - **Blank lines**: **Before** and **After** (0 to 9) set how many blank lines sit above and below each new entry, like Emacs's `:empty-lines-before` and `:empty-lines-after`. As in Emacs, the blank lines already there are replaced, so the gap is always exactly that many; none are added at the very top of the file. 0 leaves the file's spacing as it is. A capture you discard puts the original blank lines back
   - Under the options, the equivalent Emacs org-capture target is shown in grey (for example `:target (file+olp+datetree "work.org" "Meetings")`, plus the `:empty-lines` options when Blank lines is set), so you can mirror the template in your Emacs config
   - **Template body**: the org text to insert, including any [placeholder](/features/placeholders) tokens
-- **New node file**: see [Roam node templates](#roam-node-templates-experimental) below
 
-Templates are reorderable: drag to change the order they appear in the Capture picker.
+Use the `↑` and `↓` on a row to reorder templates within their section; the first row of a section can't move up and the last can't move down. The Capture picker and the share sheet list templates section by section (Org capture, then Roam nodes, then Dailies), each in the order set here.
 
 Deleting a template (the `✕` on its row in Settings) asks you to confirm first. Notes you already captured with that template are untouched; only the template definition goes away.
 
 ## Built-in templates
 
-Bloom ships with three, all editable or deletable like any other:
+Bloom ships with these, all editable or deletable like any other:
 
 | Name | Target file | Location | Body |
 |---|---|---|---|
 | Journal Entry | `journal.org` | Date tree | `%U %cursor` |
 | Quick Note | `inbox.org` | Bottom of file | `* %cursor` |
 | TODO | `tasks.org` | Bottom of file | `* TODO %^{Title}` then `%cursor` |
+
+With Roam Features on, a **Roam node** template (file name pattern `%<%Y%m%d%H%M%S>-%(slug)`, new file `#+title: %?`) and a **Journal** Dailies template (pattern `%<%Y-%m-%d>`, a `#+title:` line, then an empty first heading) are added once if their section is empty. Delete one and it stays deleted.
 
 <ThemeShot
   light={templateEditLight}
@@ -65,9 +74,9 @@ Bloom ships with three, all editable or deletable like any other:
   sizes="340px"
 />
 
-## Roam node templates (experimental)
+## Roam node templates (preview)
 
-Gated behind [Roam Features](/features/settings-overview#roam-features-experimental): instead of inserting into a fixed target file, a **New node file** template computes its target filename from the note's own title, so each capture can land in its own file.
+Gated behind [Roam Features](/features/settings-overview#roam-features-preview): instead of inserting into a fixed target file, a Roam node template computes its target filename from the note's own title, so each capture can land in its own file.
 
 - **Directory**: vault-relative folder the file is created in; blank means the vault root. An unseen folder is created on the first capture into it — nothing to set up ahead of time.
 - **File name pattern**: the filename's stem (`.org` is appended automatically), built from `%<...>` strftime tokens (`%Y` `%m` `%d` `%H` `%M` `%S`) and `%(slug)` — the title, lowercase-preserving, with whitespace collapsed to underscores.
@@ -86,11 +95,21 @@ Saving (not autosaving) a node closes the capture screen and shows a "Saved" sna
 
 ### Creating a node from a text selection
 
-With [Roam Features](/features/settings-overview#roam-features-experimental)' **Show suggestions while typing** on, selecting a run of text in a roam file's body — the main note editor, the whole-file editor, a daily note, or a Roam-kind capture draft (including one appending to an existing file, like a daily note), with or without the keyboard up — offers a chip per eligible **New node file** template (one whose title line is actually typed, not derived or fixed). Tapping a chip either links the selection to an already-existing node with that exact title, or creates a brand-new node from the template and links to it — no dialog, no extra screen.
+With [Roam Features](/features/settings-overview#roam-features-preview)' **Show suggestions while typing** on, selecting a run of text in a roam file's body — the main note editor, the whole-file editor, a daily note, or a Roam-kind capture draft (including one appending to an existing file, like a daily note), with or without the keyboard up — offers a chip per eligible Roam node template (one whose title line is actually typed, not derived or fixed). Tapping a chip either links the selection to an already-existing node with that exact title, or creates a brand-new node from the template and links to it — no dialog, no extra screen.
+
+## Dailies templates (preview)
+
+A Dailies template captures into the day's daily note. It uses the same editor as a Roam node template, with these differences:
+
+- **Directory** is read-only: it is the **Dailies location** from Settings → Roam Features, so changing that setting moves where every Dailies template writes.
+- **File name pattern** starts as `%<%Y-%m-%d>` and must contain `%Y`, `%m` and `%d`. It can't contain `%(slug)`, `%H`, `%M` or `%S`, since one day must map to one file. A pattern that breaks these rules shows an error and can't be saved.
+- **New file template** is split in two: the `#+KEY:` lines at the top form the day file's header, and the rest is the entry. The first capture of a day writes the whole template; later captures that day append only the entry. As with Roam nodes, the `:ID:` drawer is added for you, and a header that already has one doesn't get a second.
+
+The **first** template in the Dailies section also decides how the [Dailies](/features/dailies) screen names day files and how it starts an empty day. Reorder the section to change it. A later Dailies template whose pattern differs from the first's shows a warning, on its row and in the editor, that the Dailies screen won't show its files. It still saves.
 
 ## Templates in the share sheet
 
-A template that uses `%shared_url` or `%shared_text` also appears in the sheet that opens when you [share to Bloom](/features/share-intake). If it needs no input (no `%^{...}` prompts, no `%?` or `%cursor`, not a Roam node) it saves in one tap; otherwise the Capture Editor opens over the sharing app.
+A template that uses `%shared_url` or `%shared_text` also appears in the sheet that opens when you [share to Bloom](/features/share-intake). If it needs no input (no `%^{...}` prompts, no `%?` or `%cursor`, not a Roam node or Dailies template) it saves in one tap; otherwise the Capture Editor opens over the sharing app. For a Roam node or Dailies template, its new file template is what's checked for the placeholders.
 
 ## Notification toggle
 

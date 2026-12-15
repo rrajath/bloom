@@ -58,7 +58,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun captureTemplates() = assertPageTagsItsSpecs(SettingsPageId.CAPTURE_TEMPLATES) {
-        SettingsCaptureTemplatesScreen(settings, {}, {}, {})
+        SettingsCaptureTemplatesScreen(settings, {}, {}, {}, {})
     }
 
     @Test
@@ -100,7 +100,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun roam() = assertPageTagsItsSpecs(SettingsPageId.ROAM) {
-        SettingsRoamScreen(settings, emptyList(), {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsRoamScreen(settings, emptyList(), {}, {}, {}, {}, {}, {})
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.capture
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.lifecycle.Lifecycle
 import com.rrajath.grove.capture.CaptureContext
@@ -65,13 +66,27 @@ class ShareCaptureEditorTest {
         newFileTemplate = "#+title: %?\n\nSource: %shared_url",
     )
 
+    private val journalLink = CaptureTemplate(
+        id = "journal-link",
+        name = "Journal link",
+        targetFile = "",
+        location = TargetLocation.BottomOfFile,
+        template = "",
+        kind = TemplateKind.DAILY,
+        filenamePattern = "%<%Y-%m-%d>",
+        newFileTemplate = "#+title: Daily\n\n* [[%shared_url][%shared_text]]",
+    )
+
     @Before
     fun setUp() {
         env = RobolectricScreenTestEnv()
-        env.fakeSettings.update { it.copy(vaultTreeUri = "content://grove-test-vault", roamFeaturesEnabled = true) }
+        env.fakeSettings.update {
+            it.copy(vaultTreeUri = "content://grove-test-vault", roamFeaturesEnabled = true, dailiesDirectory = "journal")
+        }
         runBlocking {
             env.templatesRepository.upsert(literature)
             env.templatesRepository.upsert(roamNote)
+            env.templatesRepository.upsert(journalLink)
         }
     }
 
@@ -149,5 +164,27 @@ class ShareCaptureEditorTest {
         assertEquals(before + "reading.org", files())
         assertEquals(inboxBefore, runBlocking { runCatching { env.store.read("inbox.org") }.getOrNull() })
         assertTrue(files().none { it.startsWith("roam/") })
+    }
+
+    @Test
+    fun aDailiesTemplateFromAShareTargetsTodaysDailyFileWithTheUrl() {
+        // Spec share-intake "Dailies template from a share": the editor opens on today's
+        // day file in the Dailies location, and saving writes the shared URL there.
+        val today = java.time.LocalDate.now().toString()
+        var saved = false
+        editor("journal-link", onSaved = { saved = true })
+
+        composeRule.onNode(
+            androidx.compose.ui.test.hasTestTag("capture_target_path"),
+            useUnmergedTree = true,
+        ).assert(androidx.compose.ui.test.hasText("journal/$today.org", substring = true))
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitUntilRealTime { saved }
+        val day = "journal/$today.org"
+        composeRule.waitUntilRealTime { runBlocking { runCatching { env.store.read(day) }.getOrNull() } != null }
+        val bytes = runBlocking { env.store.read(day) }
+        assertTrue(bytes, bytes.contains("* [[https://example.com/a][A good read]]"))
+        assertTrue(bytes, bytes.contains("#+title: Daily"))
     }
 }

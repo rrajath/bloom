@@ -147,6 +147,35 @@ data class CaptureTemplate(
      */
     val isFilePerTarget: Boolean
         get() = kind == TemplateKind.ROAM_NODE || kind == TemplateKind.DAILY
+
+    companion object
+}
+
+/**
+ * [templates] grouped in Settings > Capture Templates section order (Org capture, Roam
+ * nodes, Dailies). The sort is stable, so each section keeps its configured order.
+ */
+fun List<CaptureTemplate>.inSectionOrder(): List<CaptureTemplate> = sortedBy { it.kind.ordinal }
+
+/**
+ * The templates the capture picker offers: all of them in section order, without the Roam
+ * node and Dailies ones while [roamEnabled] is off.
+ */
+fun List<CaptureTemplate>.forPicker(roamEnabled: Boolean): List<CaptureTemplate> =
+    (if (roamEnabled) this else filterNot { it.isFilePerTarget }).inSectionOrder()
+
+/**
+ * A blank template of [kind], as "+ Add" in that section of Settings > Capture Templates
+ * opens it: an org template targets `inbox.org`; a Roam node is named from its title; a
+ * Dailies template starts from the built-in Journal's pattern and header.
+ */
+fun CaptureTemplate.Companion.blank(id: String, kind: TemplateKind): CaptureTemplate = when (kind) {
+    TemplateKind.PLAIN -> CaptureTemplate(
+        id = id, name = "", targetFile = "inbox.org", location = TargetLocation.BottomOfFile,
+        template = "* %^{Title}\n%cursor", // i18n: template syntax
+    )
+    TemplateKind.ROAM_NODE -> DefaultTemplates.all.first { it.kind == TemplateKind.ROAM_NODE }.copy(id = id, name = "")
+    TemplateKind.DAILY -> DefaultTemplates.all.first { it.kind == TemplateKind.DAILY }.copy(id = id, name = "")
 }
 
 /**

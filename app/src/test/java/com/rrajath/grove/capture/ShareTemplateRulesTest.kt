@@ -75,4 +75,26 @@ class ShareTemplateRulesTest {
             PlaceholderExpander.tokens("50% %shared_text %^{A %? label} %idea %?"),
         )
     }
+
+    @Test
+    fun `the sheet lists share-capable templates in section order`() {
+        // Configured Dailies, org, Roam node; the sheet shows org, Roam node, Dailies.
+        val journalLink = plain("").copy(
+            id = "journal-link", name = "Journal link", kind = TemplateKind.DAILY,
+            filenamePattern = "%<%Y-%m-%d>", newFileTemplate = "* %time [[%shared_url]] %?",
+        )
+        val readingList = plain("* [[%shared_url][%shared_text]]").copy(id = "reading", name = "Reading List")
+        val literature = roam("#+title: %?\n%shared_url").copy(id = "lit", name = "Literature note")
+        val todo = plain("* TODO %?").copy(id = "todo", name = "Todo")
+        val sheet = ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, todo, literature), roamEnabled = true)
+        assertEquals(listOf("Reading List", "Literature note", "Journal link"), sheet.map { it.name })
+        assertEquals(listOf("Reading List"), ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, literature), roamEnabled = false).map { it.name })
+    }
+
+    @Test
+    fun `a dailies template is judged by its new-file template and always opens the editor`() {
+        val daily = plain("").copy(kind = TemplateKind.DAILY, newFileTemplate = "#+title: %date\n* [[%shared_url]]")
+        assertTrue(ShareTemplateRules.isShareCapable(daily))
+        assertTrue(ShareTemplateRules.needsInput(daily))
+    }
 }

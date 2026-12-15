@@ -31,6 +31,7 @@ import com.rrajath.grove.capture.CaptureWriter
 import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.RoamHead
 import com.rrajath.grove.capture.withDailiesFolder
+import com.rrajath.grove.capture.forPicker
 import com.rrajath.grove.capture.RoamNodeCreator
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.TemplateKind
@@ -178,7 +179,7 @@ class CaptureViewModel(
         captureTemplates,
         settings.settings.map { it.roamFeaturesEnabled },
     ) { all, roamEnabled ->
-        if (roamEnabled) all else all.filterNot { it.isFilePerTarget }
+        all.forPicker(roamEnabled)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)

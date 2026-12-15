@@ -80,7 +80,12 @@ object Routes {
 
     /** Debug-only: reset the "NEW" feature badges and other dev actions (see [SETTINGS] gate). */
     const val SETTINGS_DEVELOPER = "settings/developer"
-    const val TEMPLATE_EDIT = "template/{templateId}"
+    /**
+     * Template editor. [kind] (a [com.rrajath.grove.capture.TemplateKind] name) is read only
+     * when templateId is [NEW_TEMPLATE_ID]: it is the section whose "+ Add" opened the editor,
+     * and the template keeps that kind for good. An existing template's kind comes from it.
+     */
+    const val TEMPLATE_EDIT = "template/{templateId}?kind={kind}"
     const val SYNC_LOG = "settings/synclog"
     /**
      * Tapping a reminder notification's *body*: the heading is identified by its
@@ -141,6 +146,7 @@ object Routes {
         if (templateId == null) CAPTURE else "capture/${encode(templateId)}"
     fun conflict(notebookId: String) = "conflict/${encode(notebookId)}"
     fun templateEdit(templateId: String) = "template/${encode(templateId)}"
+    fun newTemplate(kind: com.rrajath.grove.capture.TemplateKind) = "template/$NEW_TEMPLATE_ID?kind=${kind.name}"
     /**
      * [notebook] pins the search's notebook facet to one file: used by the
      * Outline's search action, which searches inside the notebook you're

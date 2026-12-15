@@ -39,3 +39,16 @@ object TemplateValidator {
         invalidPlaceholders = PlaceholderExpander.findInvalid(templateText).map { it.token }.distinct(),
     )
 }
+
+/**
+ * True when [template] is a Dailies template other than the first one in [templates] and
+ * its file name pattern differs from the first's. The Dailies screen names day files by
+ * the first template's pattern, so it won't show files this template creates. A warning,
+ * not a [TemplateValidator] error: such a template still saves. [template] may be a new,
+ * unsaved one (not in [templates]).
+ */
+fun dailiesPatternMismatch(template: CaptureTemplate, templates: List<CaptureTemplate>): Boolean {
+    if (template.kind != TemplateKind.DAILY) return false
+    val first = templates.firstOrNull { it.kind == TemplateKind.DAILY } ?: return false
+    return first.id != template.id && first.filenamePattern.trim() != template.filenamePattern.trim()
+}

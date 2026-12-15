@@ -1019,8 +1019,11 @@ private fun GroveNavigation(
             screen(Routes.TEMPLATE_EDIT) { entry ->
                 TemplateEditScreen(
                     templateId = entry.arguments?.getString("templateId").orEmpty(),
+                    newKind = entry.arguments?.getString("kind")
+                        ?.let { k -> com.rrajath.grove.capture.TemplateKind.entries.firstOrNull { it.name == k } }
+                        ?: com.rrajath.grove.capture.TemplateKind.PLAIN,
+                    dailiesDirectory = settings.dailiesDirectory,
                     onBack = { navController.popBackStack() },
-                    roamFeaturesEnabled = settings.roamFeaturesEnabled,
                 )
             }
             screen(Routes.SYNC_LOG) {
@@ -1116,9 +1119,8 @@ private fun GroveNavigation(
                 SettingsCaptureTemplatesScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
-                    onEditTemplate = { id ->
-                        navController.navigate(Routes.templateEdit(id ?: Routes.NEW_TEMPLATE_ID))
-                    },
+                    onEditTemplate = { id -> navController.navigate(Routes.templateEdit(id)) },
+                    onAddTemplate = { kind -> navController.navigate(Routes.newTemplate(kind)) },
                     onSetCaptureNotification = viewModel::setCaptureNotification,
                 )
             }
@@ -1281,8 +1283,6 @@ private fun GroveNavigation(
                     onSetRoamShowSuggestions = viewModel::setRoamShowSuggestions,
                     onSetRoamOpenWholeFile = viewModel::setRoamOpenWholeFile,
                     onSetDailiesDirectory = viewModel::setDailiesDirectory,
-                    onSetDailiesFilenamePattern = viewModel::setDailiesFilenamePattern,
-                    onSetDailiesHeaderTemplate = viewModel::setDailiesHeaderTemplate,
                 )
             }
             screen(Routes.ATTACHMENT_VIEWER) { entry ->

@@ -47,6 +47,7 @@ Import layers the file over the current settings (`SettingsSerialization.parse` 
 - **Every user-facing setting is exported and imported.** Adding, changing or removing a setting means changing `SettingsExport` (its field, `SettingsExport.fromSettings` and `SettingsExport.applyTo`) in the same change, with a round-trip case in `SettingsSerializationTest`. Nothing enforces this automatically; it is a project convention in `CLAUDE.md`.
 - **Device-local state never travels.** The vault folder, onboarding state, the automatic backup's own folder and status, and per-device permission and provider flags are neither exported nor overwritten on import, so restoring on a new phone doesn't point it at a folder it can't open. `SettingsSerializationTest` pins each of these.
 - **Old exports stay importable.** When a field changes shape, keep reading the old key and add a test for an export from before the change.
+- **A removed setting is just ignored on import.** The decoder skips unknown keys, so dropping a field (as the Dailies file name pattern and header were, when the first Dailies capture template took them over) needs no mapping, only a test that an export still carrying it imports.
 - **Per-widget choices aren't settings.** A widget's saved view lives in its own Glance state (see [Home-screen widgets](widgets.md#per-widget-views)).
 
 ## Automatic backup

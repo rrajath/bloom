@@ -7,11 +7,12 @@ Dailies gives you one note per calendar day, separate from browsing notebook-by-
 
 ## Enabling Dailies
 
-Dailies lives under Settings → Roam Features → Dailies, and only appears once Roam Features are turned on. Three fields configure it, and all three have working defaults — Dailies works with zero configuration beyond turning Roam Features on:
+Dailies only appears once Roam Features are turned on, and works with zero configuration beyond that:
 
-- **Dailies location** — the vault-relative folder new daily notes are created in. Leave it blank to create them at the vault root.
-- **File name pattern** — the `FilenamePattern` tokens used to name each day's file, for example `%<%Y-%m-%d>.org`.
-- **Header template** — the content a brand-new day's file is seeded with, expanded through the same placeholder syntax as capture templates. `%?` marks where the cursor lands after creation.
+- **Dailies location**, under Settings → Roam Features → Dailies, is the vault-relative folder daily notes live in. Leave it blank to use the vault root.
+- How a day's file is named and how a new one starts come from the **first template in the Dailies section** of Settings → [Capture Templates](/features/capture-templates#dailies-templates-preview). A fresh setup has a **Journal** template there, naming files like `2026-12-14.org`. With no Dailies template at all, Dailies uses that same built-in pattern and header.
+
+The same Dailies templates also appear in the Capture picker, so you can capture straight into today's note without opening Dailies.
 
 ## Opening Dailies
 
@@ -41,7 +42,7 @@ If you're mid-edit with unsaved changes, navigating away with a swipe, a pill, t
 
 ## Empty days
 
-A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately — it seeds an in-memory editor buffer from the header template and drops you straight into editing. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
+A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately — it seeds an in-memory editor buffer from the first Dailies template's header (its `#+KEY:` lines, with date placeholders such as `%date` filled in for the day you're viewing, not today) and drops you straight into editing. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
 
 ## Backlinks
 
@@ -50,4 +51,5 @@ If Roam Features' backlinks are turned on and the day's note is a roam-linked fi
 ## Related
 
 - [Agenda](/features/agenda): the cross-vault view of scheduled and overdue tasks, complementary to Dailies' per-day journaling
-- [Settings Overview](/features/settings-overview): where Roam Features and the Dailies fields live
+- [Settings Overview](/features/settings-overview): where Roam Features and the Dailies location live
+- [Capture Templates](/features/capture-templates#dailies-templates-preview): Dailies templates and how the first one drives this screen
