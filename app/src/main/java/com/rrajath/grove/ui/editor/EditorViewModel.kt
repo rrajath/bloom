@@ -1314,6 +1314,7 @@ class EditorViewModel(
         settings.settings.map { it.roamSuggestionsActive },
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
+        // ROAM_NODE only: a suggestion creates a node named by the selection (not a Dailies day).
         else all.filter { it.kind == TemplateKind.ROAM_NODE && it.hasUserDefinedTitle() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

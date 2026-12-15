@@ -3,6 +3,7 @@ package com.rrajath.grove.capture
 import com.rrajath.grove.R
 import com.rrajath.grove.ui.util.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,8 +126,42 @@ class CaptureTemplateTest {
     }
 
     @Test
-    fun `default templates decode as PLAIN kind`() {
-        assertTrue(DefaultTemplates.all.all { it.kind == TemplateKind.PLAIN })
+    fun `dailies templates round-trip through json and the settings backup array`() {
+        val templates = listOf(
+            CaptureTemplate(
+                id = "daily1",
+                name = "Journal",
+                targetFile = "unused.org",
+                location = TargetLocation.BottomOfFile,
+                template = "unused",
+                kind = TemplateKind.DAILY,
+                filenamePattern = "%<%Y-%m-%d>",
+                newFileTemplate = "#+title: %date\n\n* %time %?",
+            ),
+        )
+        val encoded = TemplateSerializer.encode(templates)
+        assertTrue(encoded, encoded.contains("\"DAILY\""))
+        assertEquals(templates, TemplateSerializer.decode(encoded))
+        assertEquals(templates, TemplateSerializer.fromJsonArray(TemplateSerializer.toJsonArray(templates)))
+    }
+
+    @Test
+    fun `roam node and dailies templates are file-per-target, plain ones are not`() {
+        val base = CaptureTemplate(id = "t", name = "T", targetFile = "a.org", location = TargetLocation.BottomOfFile, template = "")
+        assertFalse(base.isFilePerTarget)
+        assertTrue(base.copy(kind = TemplateKind.ROAM_NODE).isFilePerTarget)
+        assertTrue(base.copy(kind = TemplateKind.DAILY).isFilePerTarget)
+        // A Dailies capture always writes the file :ID:, like a Roam node.
+        assertEquals(1, base.copy(kind = TemplateKind.DAILY, newFileTemplate = "#+title: x").captureIdCount())
+    }
+
+    @Test
+    fun `default templates are three org templates, then a Roam node and a Dailies template`() {
+        assertEquals(
+            listOf(TemplateKind.PLAIN, TemplateKind.PLAIN, TemplateKind.PLAIN, TemplateKind.ROAM_NODE, TemplateKind.DAILY),
+            DefaultTemplates.all.map { it.kind },
+        )
+        assertTrue(DefaultTemplates.all.none { TemplateValidator.validate(it).hasErrors })
     }
 
     @Test
@@ -138,7 +173,11 @@ class CaptureTemplateTest {
     @Test
     fun `default templates match the PRD`() {
         val byName = DefaultTemplates.all.associateBy { it.name }
-        assertEquals(3, byName.size)
+        assertEquals(5, byName.size)
+        assertEquals("%<%Y%m%d%H%M%S>-%(slug)", byName["Roam node"]!!.filenamePattern)
+        assertEquals("#+title: %?", byName["Roam node"]!!.newFileTemplate)
+        assertEquals("%<%Y-%m-%d>", byName["Journal"]!!.filenamePattern)
+        assertEquals("#+title: %date\n\n* %?", byName["Journal"]!!.newFileTemplate)
         assertEquals("journal.org", byName["Journal Entry"]!!.targetFile)
         assertTrue(byName["Journal Entry"]!!.location.isDatetree)
         assertEquals("inbox.org", byName["Quick Note"]!!.targetFile)

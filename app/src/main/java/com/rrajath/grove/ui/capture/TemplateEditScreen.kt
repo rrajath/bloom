@@ -177,7 +177,8 @@ fun TemplateEditScreen(
     // A stale ROAM_NODE template still edits safely with the flag off; new
     // templates always start PLAIN when the switch below is hidden.
     var kind by remember(existing) { mutableStateOf(existing?.kind ?: TemplateKind.PLAIN) }
-    val showKindSwitch = roamFeaturesEnabled || kind == TemplateKind.ROAM_NODE
+    // The switch only toggles PLAIN <-> ROAM_NODE; a Dailies template keeps its kind.
+    val showKindSwitch = kind != TemplateKind.DAILY && (roamFeaturesEnabled || kind == TemplateKind.ROAM_NODE)
     var targetFile by remember(existing) { mutableStateOf(existing?.targetFile ?: "inbox.org") }
     val targetFileError = FilenameValidation.errorFor(targetFile)
     var locationIdx by remember(existing) {
@@ -216,7 +217,8 @@ fun TemplateEditScreen(
     var filenamePattern by remember(existing) {
         mutableStateOf(existing?.filenamePattern ?: "%<%Y%m%d%H%M%S>-%(slug)")
     }
-    val filenamePatternError = FilenamePattern.errorFor(filenamePattern)
+    val filenamePatternError =
+        if (kind == TemplateKind.DAILY) FilenamePattern.dailyErrorFor(filenamePattern) else FilenamePattern.errorFor(filenamePattern)
     var newFileTemplate by remember(existing) {
         mutableStateOf(TextFieldValue(existing?.newFileTemplate ?: "#+title: %?"))
     }
@@ -253,6 +255,7 @@ fun TemplateEditScreen(
     val canSave = name.isNotBlank() && when (kind) {
         TemplateKind.PLAIN -> targetFileError == null && (locationIdx != 2 || underHeading != null)
         TemplateKind.ROAM_NODE -> directoryError == null && filenamePatternError == null
+        TemplateKind.DAILY -> filenamePatternError == null
     }
 
     Scaffold(

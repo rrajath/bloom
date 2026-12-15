@@ -101,9 +101,13 @@ enum class DatetreeType {
 fun templateSlug(name: String): String =
     name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
-/** What a capture template produces: an insert into an existing file, or a Roam node. */
+/**
+ * What a capture template produces: an insert into an existing file ([PLAIN]), a Roam
+ * node file named from its title ([ROAM_NODE]), or a day file in the Dailies folder
+ * ([DAILY]). Each kind is one section of Settings > Capture Templates, in this order.
+ */
 @Serializable
-enum class TemplateKind { PLAIN, ROAM_NODE }
+enum class TemplateKind { PLAIN, ROAM_NODE, DAILY }
 
 @Serializable
 data class CaptureTemplate(
@@ -134,16 +138,25 @@ data class CaptureTemplate(
      */
     val emptyLinesBefore: Int = 0,
     val emptyLinesAfter: Int = 0,
-)
+) {
+    /**
+     * True for the kinds that capture into a file computed from [filenamePattern] and
+     * expand [newFileTemplate] (a Roam node or a Dailies day file), rather than
+     * inserting [template] into [targetFile]. Only target-folder resolution and
+     * validation tell [TemplateKind.ROAM_NODE] and [TemplateKind.DAILY] apart.
+     */
+    val isFilePerTarget: Boolean
+        get() = kind == TemplateKind.ROAM_NODE || kind == TemplateKind.DAILY
+}
 
 /**
  * How many vault-unique org IDs one capture with this template needs: one per
- * `%id` / `%(id)` in the body it expands, and always at least one for a Roam node
- * (its file `:ID:`). Zero means the capture editor can open without querying the
+ * `%id` / `%(id)` in the body it expands, and always at least one for a Roam node or
+ * Dailies file (its file `:ID:`). Zero means the capture editor can open without querying the
  * index for IDs.
  */
 fun CaptureTemplate.captureIdCount(): Int =
-    if (kind == TemplateKind.ROAM_NODE) maxOf(1, PlaceholderExpander.idCount(newFileTemplate))
+    if (isFilePerTarget) maxOf(1, PlaceholderExpander.idCount(newFileTemplate))
     else PlaceholderExpander.idCount(template)
 
 object TemplateSerializer {
@@ -239,12 +252,40 @@ object DefaultTemplates {
             location = TargetLocation.BottomOfFile,
             template = "* TODO %^{Title}\n%cursor",
         ),
+        // A Roam node file named from its #+title:, as org-roam's default template.
+        CaptureTemplate(
+            id = "builtin-roam-node",
+            name = "Roam node",
+            targetFile = "",
+            location = TargetLocation.BottomOfFile,
+            template = "",
+            kind = TemplateKind.ROAM_NODE,
+            filenamePattern = "%<%Y%m%d%H%M%S>-%(slug)",
+            newFileTemplate = "#+title: %?",
+        ),
+        // Today's daily note: a new day gets the title and an empty first heading.
+        // First in the Dailies section, so it also names the Dailies screen's files.
+        CaptureTemplate(
+            id = "builtin-daily-journal",
+            name = "Journal",
+            targetFile = "",
+            location = TargetLocation.BottomOfFile,
+            template = "",
+            kind = TemplateKind.DAILY,
+            filenamePattern = DAILY_PATTERN,
+            newFileTemplate = "#+title: %date\n\n* %?",
+        ),
     )
     // i18n-end
+
+    /** A new Dailies template's file name pattern, and the Dailies screen's when there is no Dailies template. */
+    const val DAILY_PATTERN = "%<%Y-%m-%d>" // i18n: pattern syntax
 
     private val NAME_RES = mapOf(
         "builtin-journal" to R.string.capture_default_journal,
         "builtin-quick-note" to R.string.capture_default_quick_note,
+        "builtin-roam-node" to R.string.capture_default_roam_node,
+        "builtin-daily-journal" to R.string.capture_default_daily_journal,
     )
 
     /** [all] with names in [context]'s language. The TODO template keeps its keyword name. */

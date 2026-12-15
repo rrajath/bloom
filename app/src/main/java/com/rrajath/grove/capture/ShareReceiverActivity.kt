@@ -130,7 +130,7 @@ class ShareReceiverActivity : ComponentActivity() {
         val ui by viewModel.ui.collectAsStateWithLifecycle()
         val templatesFlow = remember {
             combine(app.templatesRepository.templates, app.settingsRepository.settings) { all, s ->
-                all.filter { ShareTemplateRules.isShareCapable(it) && (s.roamFeaturesEnabled || it.kind != TemplateKind.ROAM_NODE) }
+                all.filter { ShareTemplateRules.isShareCapable(it) && (s.roamFeaturesEnabled || !it.isFilePerTarget) }
             }
         }
         val templates by templatesFlow.collectAsStateWithLifecycle(null)

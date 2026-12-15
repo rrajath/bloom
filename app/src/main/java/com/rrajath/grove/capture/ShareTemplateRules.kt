@@ -12,9 +12,9 @@ object ShareTemplateRules {
     private val SHARED_KEYS = setOf("%shared_url", "%shared_text")
     private val INPUT_KEYS = setOf(PlaceholderExpander.PROMPT_TOKEN, "%?", "%cursor")
 
-    /** The text a capture expands: a Roam node's new-file template, else the template body. */
+    /** The text a capture expands: a Roam node's or Dailies template's new-file template, else the template body. */
     private fun body(template: CaptureTemplate): String =
-        if (template.kind == TemplateKind.ROAM_NODE) template.newFileTemplate else template.template
+        if (template.isFilePerTarget) template.newFileTemplate else template.template
 
     /** True when the template uses `%shared_url` or `%shared_text`, so the share sheet lists it. */
     fun isShareCapable(template: CaptureTemplate): Boolean =
@@ -22,9 +22,11 @@ object ShareTemplateRules {
 
     /**
      * True when the template can't be completed without the user: a Roam node
-     * (it needs a title), or a body with a `%^{prompt}`, `%?` or `%cursor`.
+     * (it needs a title) or a Dailies template (it may append to an existing day
+     * file, which the Capture Editor resolves), or a body with a `%^{prompt}`,
+     * `%?` or `%cursor`.
      */
     fun needsInput(template: CaptureTemplate): Boolean =
-        template.kind == TemplateKind.ROAM_NODE ||
+        template.isFilePerTarget ||
             PlaceholderExpander.tokens(body(template)).any { it in INPUT_KEYS }
 }

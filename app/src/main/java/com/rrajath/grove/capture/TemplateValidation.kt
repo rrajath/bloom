@@ -4,11 +4,11 @@ import com.rrajath.grove.ui.util.UiText
 
 /** Validation state for one [CaptureTemplate]: target-filename + placeholder checks. */
 data class TemplateIssues(
-    /** [CaptureTemplate.targetFile] error (PLAIN kind only; always null for ROAM_NODE). */
+    /** [CaptureTemplate.targetFile] error (PLAIN kind only). */
     val filenameError: UiText? = null,
-    /** [CaptureTemplate.roamDirectory] error (ROAM_NODE kind only). */
+    /** [CaptureTemplate.roamDirectory] error (ROAM_NODE kind only; a Dailies folder comes from Settings). */
     val directoryError: UiText? = null,
-    /** [CaptureTemplate.filenamePattern] error (ROAM_NODE kind only). */
+    /** [CaptureTemplate.filenamePattern] error (ROAM_NODE and DAILY kinds). */
     val filenamePatternError: UiText? = null,
     /** Distinct unsupported `%...` tokens found in the template body. */
     val invalidPlaceholders: List<String>,
@@ -24,6 +24,11 @@ object TemplateValidator {
         TemplateKind.ROAM_NODE -> TemplateIssues(
             directoryError = FilenameValidation.errorForDirectory(template.roamDirectory),
             filenamePatternError = FilenamePattern.errorFor(template.filenamePattern),
+            invalidPlaceholders =
+                PlaceholderExpander.findInvalid(template.newFileTemplate).map { it.token }.distinct(),
+        )
+        TemplateKind.DAILY -> TemplateIssues(
+            filenamePatternError = FilenamePattern.dailyErrorFor(template.filenamePattern),
             invalidPlaceholders =
                 PlaceholderExpander.findInvalid(template.newFileTemplate).map { it.token }.distinct(),
         )

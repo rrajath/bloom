@@ -163,6 +163,10 @@
     <!-- Seeded capture template names (the TODO template keeps its keyword name). -->
     <string name="capture_default_journal">Journal Entry</string>
     <string name="capture_default_quick_note">Quick Note</string>
+    <!-- Name of the starter Roam node capture template (an org-roam note file). -->
+    <string name="capture_default_roam_node">Roam node</string>
+    <!-- Name of the starter Dailies capture template, which writes into today's daily note. -->
+    <string name="capture_default_daily_journal">Journal</string>
     <!-- Where a template puts the note, after the file name in template lists ("inbox.org · bottom of file"). -->
     <string name="capture_location_top">top of file</string>
     <string name="capture_location_bottom">bottom of file</string>
@@ -222,4 +226,10 @@
     <!-- File name pattern of a Roam template (%&lt;%Y-%m-%d&gt; style tokens). -->
     <string name="filename_error_enter_pattern">Enter a file name pattern</string>
     <string name="filename_error_pattern_illegal_chars">Can\'t contain \\ / : * ? \" &lt; &gt; |</string>
+    <!-- Dailies template file name pattern errors. %1$s is a list of pattern tokens such as "%Y, %m, %d"; keep it as is. -->
+    <string name="filename_error_daily_needs_date">Must include the year, month and day (%1$s)</string>
+    <!-- %1$s is the slug token "%(slug)"; a Dailies file is named by date, not by title. -->
+    <string name="filename_error_daily_no_slug">Can\'t use %1$s: a daily file is named by its date</string>
+    <!-- %1$s is a list of time tokens such as "%H, %M, %S". -->
+    <string name="filename_error_daily_no_time">Can\'t include a time (%1$s): one file per day</string>
 </resources>

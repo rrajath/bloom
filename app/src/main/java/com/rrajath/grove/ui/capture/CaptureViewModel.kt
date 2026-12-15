@@ -160,12 +160,12 @@ class CaptureViewModel(
     val templates: StateFlow<List<CaptureTemplate>> = templatesRepository.templates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** [templates] minus Roam-node templates when Settings § Roam Features is off. */
+    /** [templates] minus Roam node and Dailies templates when Settings § Roam Features is off. */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
         settings.settings.map { it.roamFeaturesEnabled },
     ) { all, roamEnabled ->
-        if (roamEnabled) all else all.filterNot { it.kind == TemplateKind.ROAM_NODE }
+        if (roamEnabled) all else all.filterNot { it.isFilePerTarget }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
@@ -231,6 +231,8 @@ class CaptureViewModel(
         settings.settings.map { it.roamSuggestionsActive },
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
+        // ROAM_NODE only, not isFilePerTarget: a suggestion creates a node named by the
+        // selected text, which a Dailies template (named by date) can't do.
         else all.filter { it.kind == TemplateKind.ROAM_NODE && it.hasUserDefinedTitle() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -507,7 +509,7 @@ class CaptureViewModel(
         return template.targetFile to result.newText
     }
 
-    // --- Roam node capture (kind == TemplateKind.ROAM_NODE) ---
+    // --- Roam node and Dailies capture (CaptureTemplate.isFilePerTarget) ---
     //
     // entryText is the full expanded newFileTemplate draft (head + body); the
     // target path is computed by the screen from the draft's live #+title:

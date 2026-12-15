@@ -159,4 +159,29 @@ object FilenamePattern {
         if (ILLEGAL_LITERAL_CHARS.containsMatchIn(literal)) return UiText.res(R.string.filename_error_pattern_illegal_chars)
         return null
     }
+
+    /**
+     * [errorFor] plus the rules for a Dailies template, whose file is one per day and
+     * must be reverse-parsable into a date by the Dailies screen: `%Y`, `%m` and `%d`
+     * inside `%<...>` blocks, and no `%(slug)`, `%H`, `%M` or `%S`. `null` when valid.
+     */
+    fun dailyErrorFor(pattern: String): UiText? {
+        errorFor(pattern)?.let { return it }
+        // i18n: the token lists below are pattern syntax, shown as is
+        if (pattern.contains(SLUG_TOKEN)) return UiText.res(R.string.filename_error_daily_no_slug, SLUG_TOKEN)
+        val tokens = STRFTIME_BLOCK.findAll(pattern)
+            .flatMap { block -> STRFTIME_TOKEN.findAll(block.groupValues[1]).map { it.value } }
+            .toSet()
+        // Anywhere in the pattern, not only inside %<...>: the rule is "no time in a day file's name".
+        if (TIME_TOKENS.any { pattern.contains(it) }) {
+            return UiText.res(R.string.filename_error_daily_no_time, TIME_TOKENS.joinToString(", ")) // i18n: pattern syntax
+        }
+        if (!tokens.containsAll(DATE_TOKENS)) {
+            return UiText.res(R.string.filename_error_daily_needs_date, DATE_TOKENS.joinToString(", ")) // i18n: pattern syntax
+        }
+        return null
+    }
+
+    private val DATE_TOKENS = listOf("%Y", "%m", "%d") // i18n: pattern syntax
+    private val TIME_TOKENS = listOf("%H", "%M", "%S") // i18n: pattern syntax
 }
