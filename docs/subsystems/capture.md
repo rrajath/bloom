@@ -16,6 +16,7 @@ How a capture template turns into an entry in a file: templates and their target
 - [The capture pipeline](#the-capture-pipeline)
   - [Org IDs in templates](#org-ids-in-templates)
   - [Roam nodes](#roam-nodes)
+  - [Dailies templates](#dailies-templates)
 - [Writing and drafts](#writing-and-drafts)
 - [Share intake](#share-intake)
 - [Invariants](#invariants)
@@ -28,7 +29,9 @@ Capture is reachable from the notebook-list button, the Capture widget, the shar
 
 ## Templates
 
-A `CaptureTemplate` is a name, an icon, a target file, a target location and the template text. Templates are stored as JSON in DataStore (`TemplatesRepository`), with built-in defaults seeded until the user first saves, and they travel with settings import and export (see [Settings](settings.md#import-and-export)). `TemplateValidator` (`capture/TemplateValidation.kt`) checks a template's target file name and placeholders in the editor.
+A `CaptureTemplate` is a name, an icon, a kind, and either a target file, target location and template text (kind `PLAIN`, an org capture) or a file name pattern and new-file template (`ROAM_NODE` and `DAILY`, together `CaptureTemplate.isFilePerTarget`). Templates are stored as one JSON list in DataStore (`TemplatesRepository`), with built-in defaults until the user first saves, and they travel with settings import and export (see [Settings](settings.md#import-and-export)). `TemplateValidator` (`capture/TemplateValidation.kt`) checks a template's target file name or file name pattern and its placeholders in the editor.
+
+Settings > Capture Templates shows the list in one section per kind (org capture, Roam nodes, Dailies); a section is the stored list filtered by kind, in stored order. `TemplatesRepository.move` swaps a template with the nearest template of the same kind, so reordering one section never moves another's templates. `TemplatesRepository.ensureSeeded` adds a "Roam node" and a "Journal" Dailies template, once per install, to a saved list that has no template of that kind: it runs in one DataStore transaction before the first read and records a `seeded_<kind>` flag, so a seed the user deleted stays deleted. A never-saved list needs no append, since `DefaultTemplates.all` already holds both.
 
 ### Targets
 
@@ -63,7 +66,18 @@ Each `%id` (alias `%(id)`) takes the next ID in order: `CaptureContext.id` first
 
 ### Roam nodes
 
-A Roam template creates a new file per capture instead of inserting into one. `FilenamePattern` computes the file name from the draft's live title, and `RoamFileId` gives every node file a file-level `:PROPERTIES:` drawer with a generated `:ID:` (an `:ID:` in the template's own text is ignored; other drawer properties are kept). `RoamNodeCreator` (`capture/RoamNodeSuggest.kt`) turns selected text into a link to a Roam node, an existing title match or a new file from the template, and `CaptureTemplate.hasUserDefinedTitle` decides whether a selected text can be spliced into the template's `#+title:` line.
+A Roam template creates a new file per capture instead of inserting into one. `FilenamePattern` computes the file name from the draft's live title (`FilePerTargetPath.resolve`), and `RoamFileId` gives every node file a file-level `:PROPERTIES:` drawer with a generated `:ID:` (an `:ID:` in the template's own text is ignored; other drawer properties are kept). `RoamNodeCreator` (`capture/RoamNodeSuggest.kt`) turns selected text into a link to a Roam node, an existing title match or a new file from the template, and `CaptureTemplate.hasUserDefinedTitle` decides whether a selected text can be spliced into the template's `#+title:` line.
+
+When the resolved file already exists (a second capture into the same node or day), the editor shows and saves only the part after the template's head (`RoamHead.split`: the file drawer and `#+KEY:` lines). `CaptureViewModel.saveRoam` checks again under the write lock, so a file that appeared after the editor looked (a sync) also gets only the entry appended, never a second head.
+
+### Dailies templates
+
+A `DAILY` template captures into a day file. It uses the Roam path, with two differences:
+
+- **Folder:** always the current Settings > Roam Features > Dailies location, never a folder saved with the template. `CaptureViewModel` maps every Dailies template's `roamDirectory` to that setting (`withDailiesFolder`) before the editor sees it.
+- **File name:** from the date alone, so a draft needs no title. `FilenamePattern.dailyErrorFor` requires `%Y`, `%m` and `%d` inside `%<...>` blocks and rejects `%(slug)`, `%H`, `%M` and `%S`, so there is one file per day that the Dailies screen can parse back into a date.
+
+A new day file gets the whole expanded template plus the file `:ID:`; an existing one gets only the entry. The first Dailies template also defines the Dailies screen's pattern and header (see [Dailies](dailies.md#a-date-maps-to-a-file)). The share sheet treats a Dailies template like a Roam node: listed when its new-file template uses a share placeholder, and always opened in the Capture Editor.
 
 ## Writing and drafts
 
@@ -79,7 +93,7 @@ The editor autosaves while the user types. An autosaved draft is replaced on the
 
 - **Survives process death.** Its state (`Open`, `SavedTemplate`, `InEditor`, `Closed`) lives in its `SavedStateHandle`. The launch share is not copied into saved state: it is parsed again from the launch intent, which the system keeps, and the handle is built without the intent's extras as defaults. Only a share that replaces it (`onNewIntent`) is saved, once (`SharedPayload.toBundle` stores the body as an offset into the text). Saved state reaches the system in one binder transaction on stop, and three copies of a very large share overflowed it and crashed the app.
 - **Never loses a share.** Leaving an open sheet (scrim, swipe, Back, stop, a new share, the no-templates card) runs `ShareIntake.consumeShare` to the Settings › Sharing default destination; only "Don't save" resolves without writing.
-- **One tap when possible.** The dock lists share-capable templates (`ShareTemplateRules`: the template uses `%shared_url` or `%shared_text`). A template that needs no input (no `%^{}`, `%?` or `%cursor`, not Roam) saves in one tap through `ShareIntake.saveToTemplate`, which shares `CaptureWriter.upsert` with the editor. "Open in Editor" re-finds the saved entry (`locateSavedEntry` in `ui/capture/ShareSheetViewModel.kt`: by `:ID:`, else `relocateHeadline`) and deep-links to Edit mode.
+- **One tap when possible.** The dock lists share-capable templates (`ShareTemplateRules`: the template uses `%shared_url` or `%shared_text`). A template that needs no input (no `%^{}`, `%?` or `%cursor`, not a Roam node or Dailies template) saves in one tap through `ShareIntake.saveToTemplate`, which shares `CaptureWriter.upsert` with the editor. "Open in Editor" re-finds the saved entry (`locateSavedEntry` in `ui/capture/ShareSheetViewModel.kt`: by `:ID:`, else `relocateHeadline`) and deep-links to Edit mode.
 - **Editor in place.** A template that needs input opens `CaptureEditorScreen` inside the activity in share mode. Its dirty baseline is empty there, so an untouched prefilled draft is kept on Back, idle autosave and stop, and pending writes are flushed before a new share replaces it.
 
 All share writes run on `GroveApplication.appScope`, so finishing the activity can't cancel one.
@@ -96,6 +110,7 @@ All share writes run on `GroveApplication.appScope`, so finishing the activity c
 - **Don't put the launch share in saved state.** Large shares overflow the binder transaction on stop.
 - **Don't read the clipboard unless the template uses `%clipboard`.**
 - **A template field that changes meaning needs a `TemplateSerializer` migration,** or old templates change what they capture.
+- **Branch on `isFilePerTarget`, not `kind == ROAM_NODE`,** unless the code really is Roam-node-only (title-named suggestions): a direct check makes a Dailies capture behave like an org one.
 - **Share writes must outlive the activity.** Launch them on `appScope`, not the ViewModel's scope.
 
 ## Related

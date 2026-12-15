@@ -103,6 +103,7 @@ import com.rrajath.grove.capture.ExpandedTemplate
 import com.rrajath.grove.capture.PlaceholderExpander
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.RoamFileId
+import com.rrajath.grove.capture.RoamHead
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplateKind
@@ -408,14 +409,7 @@ fun CaptureEditorScreen(
     /** [text]'s preamble (`#+KEY:` lines) head vs. everything after it --
      *  the same boundary CaptureViewModel.roamBody splits on when a Roam
      *  capture lands on an already-existing file. */
-    fun roamBodySplit(text: String): Pair<String, String> {
-        val doc = OrgParser.parse(text, keywords)
-        val drawerEnd = OrgMutations.fileDrawerRange(doc)?.last ?: -1
-        val prefaceEnd = OrgMutations.prefaceRange(doc)?.last ?: -1
-        val headLineCount = maxOf(drawerEnd, prefaceEnd) + 1
-        val lines = doc.lines
-        return lines.take(headLineCount).joinToString("\n") to lines.drop(headLineCount).joinToString("\n")
-    }
+    fun roamBodySplit(text: String): Pair<String, String> = RoamHead.split(text, keywords)
 
     fun resolvedRoamPathFor(text: String): String? = FilePerTargetPath.resolve(template, text, now)
 

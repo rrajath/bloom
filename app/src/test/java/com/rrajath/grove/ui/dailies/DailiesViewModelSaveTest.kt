@@ -1,13 +1,13 @@
 package com.rrajath.grove.ui.dailies
 
+import com.rrajath.grove.dailies.DailiesConfig
 import com.rrajath.grove.dailies.DailyNoteLookup
-import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeFileStore
-import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -25,14 +25,13 @@ class DailiesViewModelSaveTest {
     private val day = LocalDate.of(2026, 9, 23)
     private val older = LocalDate.of(2026, 9, 10)
     private val external = LocalDate.of(2026, 9, 1)
-    private val settings = FakeSettingsRepository(
-        GroveSettings().copy(dailiesDirectory = "daily", dailiesFilenamePattern = "%<%Y-%m-%d>.org"),
-    )
+    // No Dailies template: the built-in %<%Y-%m-%d> pattern, in daily/.
+    private val config = flowOf(DailiesConfig.of("daily", emptyList()))
 
     private fun fixture(store: FakeFileStore): DailiesViewModel {
         val vault = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = main.dispatcher))
-        val lookup = DailyNoteLookup(vault, settings, CoroutineScope(main.dispatcher), main.dispatcher)
-        return DailiesViewModel(vault, settings, main.appDispatchers, lookup)
+        val lookup = DailyNoteLookup(vault, config, CoroutineScope(main.dispatcher), main.dispatcher)
+        return DailiesViewModel(vault, config, main.appDispatchers, lookup)
     }
 
     @Test

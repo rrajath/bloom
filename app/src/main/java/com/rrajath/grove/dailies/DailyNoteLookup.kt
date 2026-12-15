@@ -1,11 +1,11 @@
 package com.rrajath.grove.dailies
 
 import com.rrajath.grove.org.OrgDocument
-import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -14,14 +14,14 @@ import java.time.LocalDate
 
 /**
  * Opens one day's daily note without listing the dailies folder: the file name comes
- * from the Dailies settings, and existence plus the parsed document from a single
+ * from [DailiesConfig], and existence plus the parsed document from a single
  * [Vault.open]. Process-wide, so the drawer can [warm] today's note as it opens and
  * DailiesViewModel can render it from [cached] on the screen's first frames, while
  * the full day index (prev/next skipping, date-picker dots) builds in the background.
  */
 class DailyNoteLookup(
     private val vaultFlow: StateFlow<Vault?>,
-    private val settings: SettingsSource,
+    private val config: Flow<DailiesConfig>,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) {
@@ -50,9 +50,8 @@ class DailyNoteLookup(
      *  caller waits for the index rather than showing a wrong empty day. */
     suspend fun resolve(date: LocalDate): Result? {
         val vault = vaultFlow.value ?: return null
-        val s = settings.settings.first()
-        val fileName = DailiesRepository(vault.fileStore())
-            .resolveFileName(s.dailiesDirectory, s.dailiesFilenamePattern, date)
+        val c = config.first()
+        val fileName = DailiesRepository(vault.fileStore()).resolveFileName(c.directory, c.fileNamePattern, date)
         val doc = try {
             withContext(io) { vault.open(fileName) }
         } catch (e: CancellationException) {

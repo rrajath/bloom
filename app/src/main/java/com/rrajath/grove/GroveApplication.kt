@@ -457,7 +457,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
     /** Today's daily note, warmed when the drawer opens so Dailies renders at once. */
     val dailyNoteLookup: com.rrajath.grove.dailies.DailyNoteLookup by lazy {
-        com.rrajath.grove.dailies.DailyNoteLookup(vault, settingsRepository, appScope, dispatchers.io)
+        com.rrajath.grove.dailies.DailyNoteLookup(vault, dailiesConfig, appScope, dispatchers.io)
+    }
+
+    /** Day-file folder, pattern and header for Dailies: Settings plus the first Dailies capture template. */
+    val dailiesConfig: kotlinx.coroutines.flow.Flow<com.rrajath.grove.dailies.DailiesConfig> by lazy {
+        com.rrajath.grove.dailies.DailiesConfig.flow(settingsRepository.settings, templatesRepository.templates)
     }
 
     private val fileIndexedEvents =

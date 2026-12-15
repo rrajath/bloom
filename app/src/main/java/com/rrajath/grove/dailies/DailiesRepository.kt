@@ -4,6 +4,7 @@ import com.rrajath.grove.capture.CaptureContext
 import com.rrajath.grove.capture.ExpandedTemplate
 import com.rrajath.grove.capture.FilenamePattern
 import com.rrajath.grove.capture.PlaceholderExpander
+import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.org.newOrgId
 import com.rrajath.grove.vault.FileStore
 import java.time.LocalDate
@@ -62,6 +63,30 @@ class DailiesRepository(private val store: FileStore) {
             }
         }
         return before.minusDays(1)
+    }
+
+    /**
+     * The text an empty [date]'s new file starts with: [headerTemplate] expanded for
+     * [date] (so `%date`, `%t`, … name that day, not today), with exactly one file-level
+     * `:ID:`, `ids.first()`, as a Dailies capture adds ([RoamFileId.withFileId]). A header
+     * whose drawer already has an `:ID:` keeps that drawer and its other properties, with
+     * the one `:ID:` line set to `ids.first()` (what its `%(id)` expands to anyway, being
+     * the first ID). Without a `%?` / `%cursor`
+     * the text ends on a fresh line and the cursor goes there.
+     */
+    fun newDayText(headerTemplate: String, date: LocalDate, ids: List<String> = listOf(newOrgId())): ExpandedTemplate {
+        val fileId = ids.firstOrNull() ?: newOrgId()
+        val expanded = expandHeaderTemplate(headerTemplate, date, listOf(fileId) + ids.drop(1))
+        val cursorAtEnd = expanded.cursorOffset >= expanded.text.length
+        val text = if (cursorAtEnd && expanded.text.isNotEmpty() && !expanded.text.endsWith("\n")) {
+            expanded.text + "\n"
+        } else {
+            expanded.text
+        }
+        val cursor = if (cursorAtEnd) text.length else expanded.cursorOffset
+        val withId = RoamFileId.withFileId(text, fileId)
+        // The drawer is added or rewritten above the cursor, which sits after the head.
+        return ExpandedTemplate(withId, (cursor + withId.length - text.length).coerceIn(0, withId.length))
     }
 
     /** [ids] feed the template's `%id` / `%(id)` placeholders in order (see [CaptureContext.extraIds]). */

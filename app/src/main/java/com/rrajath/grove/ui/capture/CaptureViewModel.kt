@@ -29,6 +29,8 @@ import com.rrajath.grove.capture.CaptureInserter
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.CaptureWriter
 import com.rrajath.grove.capture.RoamFileId
+import com.rrajath.grove.capture.RoamHead
+import com.rrajath.grove.capture.withDailiesFolder
 import com.rrajath.grove.capture.RoamNodeCreator
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.TemplateKind
@@ -52,10 +54,12 @@ import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -157,12 +161,21 @@ class CaptureViewModel(
         message?.let { _clockMessages.tryEmit(it) }
     }
 
-    val templates: StateFlow<List<CaptureTemplate>> = templatesRepository.templates
+    /**
+     * The templates as captured with: a Dailies template's folder is the current Settings §
+     * Roam Features Dailies location ([withDailiesFolder]), never the folder stored with it.
+     */
+    private val captureTemplates: Flow<List<CaptureTemplate>> = combine(
+        templatesRepository.templates,
+        settings.settings.map { it.dailiesDirectory }.distinctUntilChanged(),
+    ) { all, dailiesDirectory -> all.withDailiesFolder(dailiesDirectory) }
+
+    val templates: StateFlow<List<CaptureTemplate>> = captureTemplates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** [templates] minus Roam node and Dailies templates when Settings § Roam Features is off. */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
-        templatesRepository.templates,
+        captureTemplates,
         settings.settings.map { it.roamFeaturesEnabled },
     ) { all, roamEnabled ->
         if (roamEnabled) all else all.filterNot { it.isFilePerTarget }
@@ -647,13 +660,7 @@ class CaptureViewModel(
      * `#+KEY:` preamble lines) — the part that gets appended, not the front
      * matter, when capturing into an already-existing resolved file.
      */
-    private fun roamBody(text: String): String {
-        val doc = OrgParser.parse(text)
-        val drawerEnd = OrgMutations.fileDrawerRange(doc)?.last ?: -1
-        val prefaceEnd = OrgMutations.prefaceRange(doc)?.last ?: -1
-        val headEnd = maxOf(drawerEnd, prefaceEnd)
-        return doc.lines.drop(headEnd + 1).joinToString("\n")
-    }
+    private fun roamBody(text: String): String = RoamHead.split(text).second
 
     fun resetSaveState() {
         _saveState.value = SaveState.Idle

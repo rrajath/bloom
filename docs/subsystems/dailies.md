@@ -20,13 +20,15 @@ Daily notes: how a date maps to a file, how the Dailies screen opens a day witho
 
 ## A date maps to a file
 
-`DailiesRepository` resolves dates against the Dailies settings: a directory, a file-name pattern (`%<%Y-%m-%d>.org` by default, `format-time-string` style as in org-roam-dailies) and a header template. It is pure apart from the `FileStore` it is handed, with no ViewModel or Compose dependencies. It answers where a day's note lives (`resolveFileName`), whether it exists, and the sorted list of days that have a note (`existingDates`, from one listing of the dailies folder only, see [Storage](storage.md#filestore)).
+`DailiesConfig` (`dailies/DailiesConfig.kt`) says what a day file is called and how a new one starts. Its folder is Settings > Roam Features > Dailies location; its file-name pattern (`format-time-string` style, as in org-roam-dailies) and header come from the **first template in the Dailies section** of Settings > Capture Templates: the template's pattern plus `.org`, and the head of its new-file template (file drawer and `#+KEY:` lines, `RoamHead.split`). With no Dailies template the built-in Journal template's `%<%Y-%m-%d>` and `#+title: %date` are used. `DailiesConfig.flow` (on `GroveApplication.dailiesConfig`) combines settings and templates, so reordering the Dailies section or changing the folder changes what the screen looks for on the next refresh, and a Dailies capture with that first template writes the same file the screen opens (see [Dailies templates](capture.md#dailies-templates)).
+
+`DailiesRepository` resolves dates against a `DailiesConfig`. It is pure apart from the `FileStore` it is handed, with no ViewModel or Compose dependencies. It answers where a day's note lives (`resolveFileName`), whether it exists, and the sorted list of days that have a note (`existingDates`, from one listing of the dailies folder only, see [Storage](storage.md#filestore)).
 
 When the configured pattern can't be reverse-parsed from a file name, `previousExistingDate` falls back to walking back day by day, bounded to a fixed number of years rather than a setting.
 
 ## Opening a day: the fast path
 
-`DailyNoteScreen` never waits for the day index. `DailyNoteLookup` (process-wide, on `GroveApplication`) resolves one day's file name from the Dailies settings and opens it with a single `Vault.open`, which answers existence and the parsed document together, without listing the folder. `GroveApp` warms it for today (`DailyNoteLookup.warm`) whenever the drawer starts opening, so by the time the user taps Dailies the note is usually in `DailyNoteLookup.cached`.
+`DailyNoteScreen` never waits for the day index. `DailyNoteLookup` (process-wide, on `GroveApplication`) resolves one day's file name from `DailiesConfig` and opens it with a single `Vault.open`, which answers existence and the parsed document together, without listing the folder. `GroveApp` warms it for today (`DailyNoteLookup.warm`) whenever the drawer starts opening, so by the time the user taps Dailies the note is usually in `DailyNoteLookup.cached`.
 
 Until the index exists, `DailiesViewModel.select` returns a provisional `DailiesNavState` from the lookup (plain one-day neighbours, no date-picker dots) and the parsed note, synchronously. The index then builds in the background and replaces the provisional state with real previous and next skipping (to the nearest day that has a note) and the picker's dots. On large folders, especially on slow SAF providers, this is the difference between a first frame and a spinner (see [SafFileStore](storage.md#saffilestore)).
 
@@ -38,7 +40,7 @@ Horizontal swipes change the day only when they are deliberate: `isDeliberateSwi
 
 ## A new day
 
-A day without a note shows an empty-day affordance. Starting to type seeds the editor with the expanded header template (`DailiesViewModel.expandedHeaderFor`, through `DailiesRepository.expandHeaderTemplate`), which uses the capture placeholders, including `%(id)` for the file's `:ID:` (see [Org IDs in templates](capture.md#org-ids-in-templates)). The ID is allocated vault-unique off the main thread, and a second tap meanwhile doesn't seed the buffer twice. Nothing is written until the first save; a new note that was never saved is deleted on discard rather than left behind empty.
+A day without a note shows an empty-day affordance. Starting to type seeds the editor with the `DailiesConfig` header expanded for the **chosen** day, not today (`DailiesViewModel.expandedHeaderFor`, through `DailiesRepository.newDayText`), with the cursor on a fresh line below it unless the header has a `%?`. The header uses the capture placeholders (see [Org IDs in templates](capture.md#org-ids-in-templates)), and `newDayText` gives the file exactly one file-level `:ID:` drawer with `RoamFileId.withFileId`, as a Dailies capture does: a header without a drawer gets one, and a header whose drawer already has `:ID: %(id)` keeps that drawer (and its other properties) with the one ID. The ID is allocated vault-unique off the main thread, and a second tap meanwhile doesn't seed the buffer twice. Nothing is written until the first save; a new note that was never saved is deleted on discard rather than left behind empty.
 
 ## Editing on the Dailies screen
 
@@ -49,6 +51,8 @@ The screen hosts the regular whole-file `EditorViewModel`, so saving, auto-save,
 - **Opening a day never waits for a folder listing.** One `Vault.open` answers it; the index only improves navigation afterwards.
 - **Switching days never touches the disk.** It is derived from the in-memory index and pre-parsed neighbours.
 - **No daily note file appears until the user saves one.**
+- **The screen and Dailies capture agree on a day's file:** both resolve it from the first Dailies template's pattern and the Settings folder.
+- **A new day file has exactly one file `:ID:`.**
 
 ## Pitfalls
 
@@ -59,5 +63,5 @@ The screen hosts the regular whole-file `EditorViewModel`, so saving, auto-save,
 ## Related
 
 - [Storage](storage.md): `Vault.open` and directory listing.
-- [Capture](capture.md): the placeholder expander the header template uses.
+- [Capture](capture.md): the placeholder expander the header template uses, and Dailies capture templates.
 - [Editor and Read mode](editor.md): the editor the screen hosts.

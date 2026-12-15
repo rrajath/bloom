@@ -6,7 +6,10 @@ import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureContext
 import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.FilePerTargetPath
+import com.rrajath.grove.capture.PlaceholderExpander
 import com.rrajath.grove.capture.TargetLocation
+import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
@@ -293,6 +296,29 @@ class ExternalWriterTest(private val backend: Backend) {
 
         assertEquals(SaveState.Saved("work.org"), vm.saveState.value)
         assertEquals(synced + WORK + "* Finished thought\n", disk())
+    }
+
+    @Test
+    fun `a Dailies capture whose day file arrives by sync before Save appends only its entry`() = runTest {
+        val journal = CaptureTemplate(
+            id = "t-journal", name = "Journal", targetFile = "", location = TargetLocation.BottomOfFile, template = "",
+            kind = TemplateKind.DAILY, filenamePattern = "%<%Y-%m-%d>", newFileTemplate = "#+title: %date\n\n* %time %?",
+        )
+        val ctx = CaptureContext(now = now, id = "PHONE-ID")
+        val path = FilePerTargetPath.resolve(journal, "", now)!!
+        val vm = capture()
+        // The editor found no day file, so its draft is the whole template ...
+        assertFalse(vm.roamFileExists(path))
+        val draft = PlaceholderExpander.expand(journal.newFileTemplate, ctx).text + "Phone entry"
+        // ... and the laptop's day file syncs in before Save.
+        val laptop = ":PROPERTIES:\n:ID: LAPTOP\n:END:\n#+title: 2026-12-01\n\n* 08:00 Laptop entry\n"
+        externalWrite(path, laptop)
+
+        vm.saveRoam(path, draft, ctx)
+        settle("dailies save") { vm.saveState.value is SaveState.Saved || vm.saveState.value is SaveState.Failed }
+
+        assertEquals(SaveState.Saved(path), vm.saveState.value)
+        assertEquals(laptop + "\n* 9:00 Phone entry\n", disk(path))
     }
 
     // ---- Headless actions -----------------------------------------------------------

@@ -3,16 +3,18 @@ package com.rrajath.grove.ui.dailies
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.AppDispatchers
+import com.rrajath.grove.capture.ExpandedTemplate
 import com.rrajath.grove.capture.FilenamePattern
+import com.rrajath.grove.capture.PlaceholderExpander
+import com.rrajath.grove.dailies.DailiesConfig
 import com.rrajath.grove.dailies.DailiesRepository
 import com.rrajath.grove.dailies.DailyNoteLookup
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.newOrgId
-import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -48,7 +50,8 @@ data class DailiesNavState(
  */
 class DailiesViewModel(
     private val vaultFlow: StateFlow<Vault?>,
-    private val settings: SettingsSource,
+    /** Folder, file name pattern and header for day files ([DailiesConfig]). */
+    private val config: Flow<DailiesConfig>,
     private val dispatchers: AppDispatchers,
     private val lookup: DailyNoteLookup? = null,
     /** [count] fresh vault-unique IDs ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
@@ -69,7 +72,7 @@ class DailiesViewModel(
     private class DayIndex(
         val vault: Vault,
         val repo: DailiesRepository,
-        val settings: GroveSettings,
+        val config: DailiesConfig,
         val existing: List<LocalDate>,
         val existingSet: Set<LocalDate>,
         val parseable: Boolean,
@@ -87,14 +90,14 @@ class DailiesViewModel(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OrgDocument>?) = size > 12
     }
 
-    /** Delegates to the [DailiesRepository]/settings snapshot [refresh] last resolved, so the
-     *  empty-day "start typing" affordance can seed the header template without this screen
-     *  needing its own [Vault] access. */
-    suspend fun expandedHeaderFor(date: LocalDate): com.rrajath.grove.capture.ExpandedTemplate {
-        val idx = index ?: return com.rrajath.grove.capture.ExpandedTemplate("", 0)
-        val template = idx.settings.dailiesHeaderTemplate
-        val ids = orgIds(maxOf(1, com.rrajath.grove.capture.PlaceholderExpander.idCount(template)))
-        return idx.repo.expandHeaderTemplate(template, date, ids)
+    /** The new file an empty [date] starts from: the [DailiesConfig] header [refresh] last
+     *  resolved, expanded for [date] (not today) with its file `:ID:` (see
+     *  [DailiesRepository.newDayText]), so the "start typing" affordance needs no [Vault]. */
+    suspend fun expandedHeaderFor(date: LocalDate): ExpandedTemplate {
+        val idx = index ?: return ExpandedTemplate("", 0)
+        val template = idx.config.headerTemplate
+        val ids = orgIds(maxOf(1, PlaceholderExpander.idCount(template)))
+        return idx.repo.newDayText(template, date, ids)
     }
 
     /** The prefetched parse of [fileName], if the prefetch has reached it. */
@@ -134,13 +137,13 @@ class DailiesViewModel(
                 return@launch
             }
             _vaultMissing.value = false
-            val s = settings.settings.first()
+            val c = config.first()
             val repo = DailiesRepository(vault.fileStore())
             val existing = withContext(dispatchers.default) {
-                repo.existingDates(s.dailiesDirectory, s.dailiesFilenamePattern)
+                repo.existingDates(c.directory, c.fileNamePattern)
             }
-            val parseable = FilenamePattern.toDateRegex(s.dailiesFilenamePattern) != null
-            index = DayIndex(vault, repo, s, existing, existing.toSet(), parseable)
+            val parseable = FilenamePattern.toDateRegex(c.fileNamePattern) != null
+            index = DayIndex(vault, repo, c, existing, existing.toSet(), parseable)
             currentDate?.let { select(it) }
         }
     }
@@ -159,7 +162,7 @@ class DailiesViewModel(
         val newDay = idx == null || (idx.parseable && date !in idx.existingSet)
         if (idx != null && idx.parseable && date !in idx.existingSet) {
             val existing = (idx.existing + date).sorted()
-            index = DayIndex(idx.vault, idx.repo, idx.settings, existing, existing.toSet(), true)
+            index = DayIndex(idx.vault, idx.repo, idx.config, existing, existing.toSet(), true)
         }
         currentDate?.let { select(it) }
         if (newDay) refresh()
@@ -172,7 +175,7 @@ class DailiesViewModel(
     }
 
     private fun navFor(idx: DayIndex, date: LocalDate): DailiesNavState {
-        val s = idx.settings
+        val s = idx.config
         val existing = idx.existing
         val today = LocalDate.now()
         // Forward from today always lands on tomorrow, existing or not -- today is
@@ -187,7 +190,7 @@ class DailiesViewModel(
         }
         return DailiesNavState(
             date = date,
-            fileName = idx.repo.resolveFileName(s.dailiesDirectory, s.dailiesFilenamePattern, date),
+            fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
             exists = date in idx.existingSet,
             isToday = date == today,
             nextDate = next,
@@ -228,15 +231,15 @@ class DailiesViewModel(
     private fun resolveSlow(idx: DayIndex, date: LocalDate) {
         slowJob?.cancel()
         slowJob = viewModelScope.launch {
-            val s = idx.settings
+            val s = idx.config
             val nav = withContext(dispatchers.default) {
                 DailiesNavState(
                     date = date,
-                    fileName = idx.repo.resolveFileName(s.dailiesDirectory, s.dailiesFilenamePattern, date),
-                    exists = idx.repo.existsForDate(s.dailiesDirectory, s.dailiesFilenamePattern, date),
+                    fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
+                    exists = idx.repo.existsForDate(s.directory, s.fileNamePattern, date),
                     isToday = date == LocalDate.now(),
                     nextDate = date.plusDays(1),
-                    previousDate = idx.repo.previousExistingDate(s.dailiesDirectory, s.dailiesFilenamePattern, date),
+                    previousDate = idx.repo.previousExistingDate(s.directory, s.fileNamePattern, date),
                     existingDates = emptySet(),
                 )
             }
@@ -247,10 +250,10 @@ class DailiesViewModel(
 
     /** Parse the current day and both neighbours into [docCache], current day first. */
     private fun prefetch(idx: DayIndex, nav: DailiesNavState) {
-        val s = idx.settings
+        val s = idx.config
         val targets = listOf(nav.date, nav.previousDate, nav.nextDate)
             .filter { !idx.parseable || it in idx.existingSet }
-            .map { idx.repo.resolveFileName(s.dailiesDirectory, s.dailiesFilenamePattern, it) }
+            .map { idx.repo.resolveFileName(s.directory, s.fileNamePattern, it) }
             .filter { it !in docCache }
         if (targets.isEmpty()) return
         viewModelScope.launch {
@@ -263,7 +266,7 @@ class DailiesViewModel(
 
     companion object {
         val Factory = factory {
-            DailiesViewModel(it.vault, it.settingsRepository, it.dispatchers, it.dailyNoteLookup, it.orgIdAllocator::allocate)
+            DailiesViewModel(it.vault, it.dailiesConfig, it.dispatchers, it.dailyNoteLookup, it.orgIdAllocator::allocate)
         }
     }
 }
