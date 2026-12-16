@@ -73,6 +73,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.
 - Dailies no longer shows the previous day's Backlinks bar on a day that has no note yet.
 - Links shared from Instagram and similar apps no longer get saved with the title "Webpage not available".
+- File name pattern chips in Roam and Dailies templates insert at the cursor, and the `-` chip is gone.
 
 ### Changed
 

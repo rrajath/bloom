@@ -13,8 +13,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.LayoutDirection
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TargetLocation
@@ -135,6 +139,52 @@ class TemplateEditorKindRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("template_dailies_mismatch").assertExists()
         composeRule.onNodeWithTag("template_save").assertIsEnabled()
+    }
+
+    /** The file name pattern field's text and cursor, as the screen holds them. */
+    private fun patternField(): Pair<String, TextRange> {
+        val node = composeRule.onNodeWithTag("template_filename_pattern").fetchSemanticsNode()
+        val text = node.config[SemanticsProperties.EditableText].text
+        return text to node.config[SemanticsProperties.TextSelectionRange]
+    }
+
+    private fun tapChipAtCursor(cursor: Int, chip: String) {
+        composeRule.onNodeWithTag("template_filename_pattern").performTextInputSelection(TextRange(cursor))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(chip).performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun roamPatternChipInsertsAtTheCursorAndPutsTheCursorAfterIt() {
+        runBlocking { env.templatesRepository.upsert(literature.copy(filenamePattern = "ab")) }
+        open(templateId = "lit")
+        tapChipAtCursor(1, "%(slug)")
+        assertEquals("a%(slug)b" to TextRange(8), patternField())
+        // A second tap continues from where the first insert left the cursor.
+        composeRule.onNodeWithText("%<%Y-%m-%d>").performClick()
+        composeRule.waitForIdle()
+        assertEquals("a%(slug)%<%Y-%m-%d>b" to TextRange(19), patternField())
+    }
+
+    @Test
+    fun dailiesPatternChipInsertsAtTheCursorAndPutsTheCursorAfterIt() {
+        runBlocking { env.templatesRepository.upsert(journal.copy(filenamePattern = "ab")) }
+        open(templateId = "journal")
+        tapChipAtCursor(2, "%<%Y%m%d>")
+        assertEquals("ab%<%Y%m%d>" to TextRange(11), patternField())
+    }
+
+    @Test
+    fun patternChipsHaveNoDashChip() {
+        open(kind = TemplateKind.ROAM_NODE)
+        composeRule.onNodeWithText("-").assertDoesNotExist()
+    }
+
+    @Test
+    fun dailiesPatternChipsHaveNoDashChip() {
+        open(kind = TemplateKind.DAILY)
+        composeRule.onNodeWithText("-").assertDoesNotExist()
     }
 
     @Test

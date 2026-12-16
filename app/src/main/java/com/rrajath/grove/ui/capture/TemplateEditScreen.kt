@@ -134,22 +134,20 @@ private fun locationIndex(location: TargetLocation): Int = when (location) {
     is TargetLocation.Datetree -> 3
 }
 
-/** Chips appended to the "File name pattern" field on tap: (label shown, text inserted). */
+/** Chips inserted at the cursor of the "File name pattern" field on tap: (label shown, text inserted). */
 private val FILENAME_PATTERN_CHIPS = listOf(
     "%<%Y%m%d%H%M%S>" to "%<%Y%m%d%H%M%S>",
     "%<%Y-%m-%d>" to "%<%Y-%m-%d>",
     "%(slug)" to "%(slug)",
-    "-" to "-",
 )
 
 /** A Dailies template's pattern chips: date parts only, no time or slug (see FilenamePattern.dailyErrorFor). */
 private val DAILY_PATTERN_CHIPS = listOf(
     "%<%Y-%m-%d>" to "%<%Y-%m-%d>",
     "%<%Y%m%d>" to "%<%Y%m%d>",
-    "-" to "-",
 )
 
-/** Chips appended to the "New file template" field on tap: (label shown, text inserted). */
+/** Chips inserted at the cursor of the "New file template" field on tap: (label shown, text inserted). */
 private val NEW_FILE_TEMPLATE_CHIPS = listOf(
     "#+title:" to "#+title: ",
     "#+filetags:" to "#+filetags: ",
@@ -228,9 +226,10 @@ fun TemplateEditScreen(
     }
     var roamDirectory by remember(existing) { mutableStateOf(existing?.roamDirectory ?: "") }
     val directoryError = FilenameValidation.errorForDirectory(roamDirectory)
-    var filenamePattern by remember(existing) {
-        mutableStateOf(existing?.filenamePattern ?: blank.filenamePattern)
+    var filenamePatternField by remember(existing) {
+        mutableStateOf(TextFieldValue(existing?.filenamePattern ?: blank.filenamePattern))
     }
+    val filenamePattern = filenamePatternField.text
     val filenamePatternError =
         if (kind == TemplateKind.DAILY) FilenamePattern.dailyErrorFor(filenamePattern) else FilenamePattern.errorFor(filenamePattern)
     var newFileTemplate by remember(existing) {
@@ -516,7 +515,7 @@ fun TemplateEditScreen(
 
                 FieldLabel(stringResource(R.string.template_field_filename_pattern))
                 OutlinedTextField(
-                    value = filenamePattern, onValueChange = { filenamePattern = it },
+                    value = filenamePatternField, onValueChange = { filenamePatternField = it },
                     singleLine = true,
                     isError = filenamePatternError != null,
                     supportingText = {
@@ -539,7 +538,7 @@ fun TemplateEditScreen(
                     EditorNote(stringResource(R.string.template_dailies_first_drives), Modifier.padding(bottom = 6.dp))
                 }
                 InsertChipsRow(if (kind == TemplateKind.DAILY) DAILY_PATTERN_CHIPS else FILENAME_PATTERN_CHIPS) { insertText ->
-                    filenamePattern += insertText
+                    filenamePatternField = filenamePatternField.insertAtCursor(insertText)
                 }
 
                 FieldLabel(stringResource(R.string.template_field_new_file_template))
@@ -573,9 +572,7 @@ fun TemplateEditScreen(
                     )
                 }
                 InsertChipsRow(NEW_FILE_TEMPLATE_CHIPS) { insertText ->
-                    val sel = newFileTemplate.selection
-                    val text = newFileTemplate.text.replaceRange(sel.min, sel.max, insertText)
-                    newFileTemplate = TextFieldValue(text, TextRange(sel.min + insertText.length))
+                    newFileTemplate = newFileTemplate.insertAtCursor(insertText)
                 }
                 Text(
                     stringResource(R.string.template_placeholder_help_link),
@@ -993,7 +990,13 @@ private fun OutlinePreviewLine(text: String, highlighted: Boolean) {
     )
 }
 
-/** A row of tappable chips that append their insert text to a field, mirroring the
+/** Replaces the selection (or inserts at the cursor) with [insert] and puts the cursor after it. */
+private fun TextFieldValue.insertAtCursor(insert: String): TextFieldValue {
+    val sel = selection
+    return TextFieldValue(text.replaceRange(sel.min, sel.max, insert), TextRange(sel.min + insert.length))
+}
+
+/** A row of tappable chips that insert their text at a field's cursor, mirroring the
  * shorthand-hint chips in PlanningDatesScreen. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
