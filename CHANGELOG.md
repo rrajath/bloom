@@ -63,6 +63,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Capture templates are grouped into sections, and a Dailies template now shapes new daily notes and Dailies captures.
 - Tips & Tricks has a Roam section: create a roam node from selected text, and jump to any day in Dailies.
 - The share sheet now says when a shared selection arrived without a link, so `%shared_url` isn't silently empty.
+- Roam Features are now available in every build, including release; turn them on in Settings › Roam Features.
 
 ### Fixed
 

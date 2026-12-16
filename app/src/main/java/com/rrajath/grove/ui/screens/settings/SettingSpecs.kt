@@ -23,7 +23,7 @@ enum class SettingsPageId(val route: String, @StringRes val title: Int, val visi
     CLOCKING(Routes.SETTINGS_CLOCKING, R.string.settings_page_clocking_title),
     WIDGET(Routes.SETTINGS_WIDGET, R.string.settings_page_widget_title),
     REMINDERS(Routes.SETTINGS_REMINDERS, R.string.settings_page_reminders_title),
-    ROAM(Routes.SETTINGS_ROAM, R.string.settings_page_roam_title, visible = BuildConfig.ROAM_FEATURES),
+    ROAM(Routes.SETTINGS_ROAM, R.string.settings_page_roam_title),
     ATTACHMENTS(Routes.SETTINGS_ATTACHMENTS, R.string.settings_page_attachments_title),
     SHARING(Routes.SETTINGS_SHARING, R.string.settings_page_sharing_title),
     BACKUP(Routes.SETTINGS_BACKUP, R.string.settings_page_backup_title),
@@ -327,7 +327,7 @@ object SettingSpecs {
         R.string.settings_reminders_send_at, R.string.settings_reminders_send_at_hint, fallback = "reminders.morningBrief",
     )
 
-    // Roam (debug and perf builds only)
+    // Roam
     val RoamEnable = s(
         "roam.enable", SettingsPageId.ROAM, R.string.settings_page_roam_title, R.string.settings_roam_enable_hint, TOGGLE, inline = true,
     )

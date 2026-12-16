@@ -147,8 +147,7 @@ fun SettingsScreen(
             onClick = onOpenReminders,
             badge = { NewDot(NewAnchors.SETTINGS_REMINDERS) },
         ),
-        // Debug and perf builds only, like every Roam surface (see SettingsRepository's load).
-        if (!com.rrajath.grove.BuildConfig.ROAM_FEATURES) null else SettingsPage(
+        SettingsPage(
             R.string.settings_page_roam_title,
             R.string.settings_page_roam_summary,
             onClick = onOpenRoam,

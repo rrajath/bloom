@@ -549,9 +549,7 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                 ),
             ),
         ),
-        // Roam is debug/perf-build-only for now; the Roam Features settings page
-        // is hidden the same way.
-        if (!com.rrajath.grove.BuildConfig.ROAM_FEATURES) null else TipGroup(
+        TipGroup(
             "roam",
             s(R.string.tips_group_roam),
             listOf(

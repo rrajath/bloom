@@ -10,7 +10,7 @@ reviewed-at: 2f0230e9
 
 # App shell
 
-What every screen shares: the composition root and how state reaches the UI, the Notebooks and Outline view models, theming and the launcher icon, the Roam Features gate, user-visible strings, and the NEW feature dots.
+What every screen shares: the composition root and how state reaches the UI, the Notebooks and Outline view models, theming and the launcher icon, user-visible strings, and the NEW feature dots.
 
 - [Composition root and state](#composition-root-and-state)
   - [Compose stability](#compose-stability)
@@ -21,7 +21,6 @@ What every screen shares: the composition root and how state reaches the UI, the
   - [Theme mode](#theme-mode)
   - [Redrawing other surfaces](#redrawing-other-surfaces)
   - [Launcher icon sync](#launcher-icon-sync)
-- [Roam Features gate](#roam-features-gate)
 - [Strings and translations](#strings-and-translations)
 - [NEW feature dots](#new-feature-dots)
 - [UI utilities](#ui-utilities)
@@ -84,10 +83,6 @@ The Agenda widget resolves the theme itself from `systemNightMode` rather than u
 
 Notifications don't follow the toggle, and can't be made to. `NotificationAppearance.markColor` feeds `setColor`, which older shades tint the small icon with, and `retintActive` repaints notifications already in the shade when the theme changes (a notification's color is fixed at post time). But Android 16+ renders the app's icon in the shade, resolved from the manifest's `<application android:icon>`; the enabled alias, `setColor` and an overridden app-info extra were all ignored when measured. There is no app-side lever short of shipping a different manifest icon.
 
-## Roam Features gate
-
-Roam Features are unreleased. They're on in the debug build and the Performance build (so they can be timed on near-release code) through a `BuildConfig.ROAM_FEATURES` flag set in `app/build.gradle.kts`. `SettingsRepository` loads `roamFeaturesEnabled` as the build flag and the stored value together, so a release build turns off every surface keyed off the master switch (the Dailies drawer row, Linked References, suggestion strips, Roam node templates) without touching the stored value, and the settings screen hides the Roam Features row.
-
 ## Strings and translations
 
 User-visible text lives in `res/values/strings*.xml`, one file per feature area, so it can be translated on Hosted Weblate. Some UI text is still hardcoded in Kotlin and is being moved over area by area.
@@ -120,7 +115,6 @@ The baseline and seen set are device-specific and excluded from settings export.
 
 - **Nothing stores the current theme.** Every consumer resolves the selection against the night bit.
 - **Every `DocumentViewModel` edit is serialized** and builds on the live document, never a stale one.
-- **Release builds never show a Roam surface,** whatever the stored setting.
 - **User-visible text comes from string resources,** and the app name only from `R.string.app_name`.
 
 ## Pitfalls

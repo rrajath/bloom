@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.newbadge.LocalNewBadges
@@ -21,7 +20,6 @@ import com.rrajath.grove.ui.newbadge.NewBadges
 import com.rrajath.grove.ui.theme.GroveTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,8 +44,6 @@ class SettingsTipsRoamRobolectricTest {
 
     @Test
     fun roamSectionShowsBothTipsAndLeavingRetiresItsDot() {
-        // Roam surfaces only exist where ROAM_FEATURES is on (debug and perf builds).
-        assumeTrue(BuildConfig.ROAM_FEATURES)
         // An update from 1.19.0 (versionCode 11900): only features shipped after it are NEW.
         val badges = NewBadgeState.from(GroveSettings(newBadgeBaseline = 11900))
         assertTrue(badges.isNew(NewAnchors.SETTINGS_TIPS))
@@ -74,7 +70,6 @@ class SettingsTipsRoamRobolectricTest {
 
     @Test
     fun sectionDotSitsBesideTheLabelNotAtTheRowEnd() {
-        assumeTrue(BuildConfig.ROAM_FEATURES)
         val badges = NewBadgeState.from(GroveSettings(newBadgeBaseline = 11900))
         composeRule.setContent {
             GroveTheme {

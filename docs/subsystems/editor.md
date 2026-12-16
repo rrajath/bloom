@@ -61,8 +61,6 @@ Every editor with a suggestion strip (note editor, whole-file editor, Dailies, c
 - **Roam providers** (the link strip fed by `loadAutoLinkIndex()`, and the Roam-node strip) are gated on `GroveSettings.roamSuggestionsActive` at the ViewModel, and screens take a matching `roamSuggestionsEnabled` parameter. Link chips render only while the IME is visible. Both stay quiet while the cursor is in the preface (`isInPreface`, `ui/editor/AutoLinkSuggest.kt`).
 - **Property keys** (`ui/editor/PropertyKeySuggest.kt`) aren't settings-gated: inside a `:PROPERTIES:` drawer, a line typed as `:prefix` gets chips from `HeadingOutlineCache.propertyKeyCounts()` (vault-wide drawer-key counts from the index) plus built-in org keys and the open buffer's keys. It wins over the block-template chip while it applies.
 
-Roam Features are unreleased and gated at build time; see [App shell](app-shell.md#roam-features-gate).
-
 ## Saving
 
 Every save that splices text back re-reads the file and resolves its range again, so a save never writes over lines it didn't load. `OrgMutations` does the splicing (see [Org parser and mutations](parser.md)), and the vault write lock serializes it against other writers (see [Write lock](../concepts/write-lock.md)).
