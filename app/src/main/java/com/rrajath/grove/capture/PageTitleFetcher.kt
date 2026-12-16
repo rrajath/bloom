@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.text.Html
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.Dispatchers
@@ -172,9 +174,9 @@ object PageTitleFetcher {
     // client-side data fetch) can resolve, then reads the real document title. Polls
     // webView.title after onPageFinished rather than reading it once after a fixed delay: how
     // long an SPA takes to swap its shell title for the real one varies with network speed, so
-    // this keeps checking — at [WEBVIEW_POLL_INTERVAL_MS] intervals — until the title escapes
-    // [isPlaceholderTitle], or the outer timeout gives up and this returns null rather than
-    // surface a shell/interstitial title as if it were real.
+    // this keeps checking (at [WEBVIEW_POLL_INTERVAL_MS] intervals) until the title escapes
+    // [isPlaceholderTitle], the page fails to load, or the outer timeout gives up. Either way
+    // out returns null rather than surface a shell, interstitial or error-page title as real.
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun fetchViaWebView(url: String, context: Context): String? =
         withContext(Dispatchers.Main) {
@@ -183,25 +185,28 @@ object PageTitleFetcher {
                 withTimeoutOrNull(WEBVIEW_TIMEOUT_MS) {
                     suspendCancellableCoroutine { cont ->
                         val handler = Handler(Looper.getMainLooper())
+                        lateinit var client: TitleProbeClient
                         lateinit var poll: Runnable
                         poll = Runnable {
-                            val title = webView.title?.let(::cleanTitle)
                             // webView.url reflects wherever a redirect (e.g. a youtu.be short
                             // link) actually landed, not the URL that was originally loaded.
-                            val currentUrl = webView.url ?: url
-                            if (title != null && title.isNotBlank() && !isPlaceholderTitle(title, currentUrl)) {
-                                if (cont.isActive) cont.resume(title)
-                            } else {
-                                handler.postDelayed(poll, WEBVIEW_POLL_INTERVAL_MS)
+                            when (val step = client.probe(webView.title, webView.url ?: url)) {
+                                is ProbeStep.Done -> if (cont.isActive) cont.resume(step.title)
+                                ProbeStep.KeepPolling -> handler.postDelayed(poll, WEBVIEW_POLL_INTERVAL_MS)
                             }
                         }
-                        webView.settings.javaScriptEnabled = true
-                        webView.webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView?, loadedUrl: String?) {
+                        client = TitleProbeClient(
+                            onPageFinished = {
                                 handler.removeCallbacks(poll)
                                 handler.postDelayed(poll, WEBVIEW_POLL_INTERVAL_MS)
-                            }
-                        }
+                            },
+                            onMainFrameError = {
+                                handler.removeCallbacks(poll)
+                                if (cont.isActive) cont.resume(null)
+                            },
+                        )
+                        webView.settings.javaScriptEnabled = true
+                        webView.webViewClient = client
                         cont.invokeOnCancellation { handler.removeCallbacks(poll) }
                         webView.loadUrl(url)
                     }
@@ -212,6 +217,58 @@ object PageTitleFetcher {
                 webView.destroy()
             }
         }
+
+    internal sealed interface ProbeStep {
+        /** Stop polling: [title] is the page's real title, or null when there is none to find. */
+        data class Done(val title: String?) : ProbeStep
+        object KeepPolling : ProbeStep
+    }
+
+    /**
+     * The hidden WebView's client. Once the main frame fails to load, the WebView shows
+     * Chromium's own error page, whose title ("Webpage not available", localized) is not the
+     * shared page's; so after a main-frame error [probe] gives up instead of accepting it.
+     * Navigations to non-web schemes (an app's `intent://` or `instagram://` hand-off) are
+     * blocked, since loading them is exactly what produces that error page.
+     */
+    internal class TitleProbeClient(
+        private val onPageFinished: () -> Unit,
+        private val onMainFrameError: () -> Unit,
+    ) : WebViewClient() {
+        var mainFrameFailed = false
+            private set
+
+        fun probe(rawTitle: String?, currentUrl: String): ProbeStep {
+            if (mainFrameFailed) return ProbeStep.Done(null)
+            val title = rawTitle?.let(::cleanTitle)
+            return if (title != null && title.isNotBlank() && !isPlaceholderTitle(title, currentUrl)) {
+                ProbeStep.Done(title)
+            } else {
+                ProbeStep.KeepPolling
+            }
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean =
+            !isWebUrl(request?.url?.toString())
+
+        @Deprecated("Deprecated in Java")
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = !isWebUrl(url)
+
+        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+            if (request?.isForMainFrame != true) return
+            mainFrameFailed = true
+            onMainFrameError()
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            if (!mainFrameFailed) onPageFinished()
+        }
+
+        private fun isWebUrl(url: String?): Boolean {
+            val scheme = url?.substringBefore(':', missingDelimiterValue = "")?.lowercase()
+            return scheme == "http" || scheme == "https"
+        }
+    }
 
     private fun cleanTitle(raw: String): String {
         val unescaped = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

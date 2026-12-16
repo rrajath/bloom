@@ -110,7 +110,7 @@ Settings live in one Preferences DataStore behind `SettingsRepository`, read as 
 
 ## UI (`ui/`)
 
-Jetpack Compose throughout; no XML layouts and no WebViews.
+Jetpack Compose throughout; no XML layouts and no WebViews in the UI (`capture/PageTitleFetcher.kt` loads a hidden one only to read a shared link's page title).
 
 - **Navigation**: one `NavHost` over the route table in `ui/nav/Routes.kt`, `bloom://` deep links (with `grove://` as a permanent alias) that are consumed exactly once, `NoteRef` addressing of any heading in any file, `screen()` routes that ignore taps while animating, org-link following, and an activity that is never recreated by a configuration change. See [Navigation](subsystems/navigation.md).
 - **Editor and Read mode**: editors scoped to a subtree, a region or a whole file, splicing back on save with a revision check; auto-save, including on backgrounding; a lazy Read mode renderer that shows the editor's unsaved buffer, so switching Read and Edit never writes. See [Editor and Read mode](subsystems/editor.md).
