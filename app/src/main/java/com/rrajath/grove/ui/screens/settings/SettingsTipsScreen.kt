@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
@@ -165,9 +166,14 @@ fun SettingsTipsScreen(onBack: () -> Unit) {
                 // Leaving this screen retires any NEW dot whose destination is
                 // one of these groups (so the header dot shows for the visit).
                 MarkNewFeatureSeen(NewAnchors.tipsGroup(group.id))
-                SectionLabel(group.label) {
-                    NewDot(NewAnchors.tipsGroup(group.id))
-                }
+                // Named `trailing`: a bare trailing lambda binds to `action`, which
+                // pushes the dot to the row's far end instead of beside the label.
+                SectionLabel(
+                    group.label,
+                    trailing = {
+                        NewDot(NewAnchors.tipsGroup(group.id), Modifier.testTag("tipsGroupDot-${group.id}"))
+                    },
+                )
                 SettingsGroup {
                     group.tips.forEachIndexed { i, tip ->
                         if (i > 0) RowDivider()
