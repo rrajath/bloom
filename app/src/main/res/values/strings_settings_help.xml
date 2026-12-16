@@ -109,6 +109,15 @@
     <string name="tip_clock_step_1">Settings › Agenda can set a swipe to Clock In / Out</string>
     <string name="tip_clock_step_2">Settings › Clocking can switch the task\'s state when you clock in or out</string>
 
+    <!-- Tips › Roam group. -->
+    <string name="tips_group_roam">Roam</string>
+    <string name="tip_roam_node_from_selection_title">Create a roam node from selected text</string>
+    <string name="tip_roam_node_from_selection_body">While editing a roam node, select a word or phrase on a single line. A strip above the keyboard offers one chip per Roam capture template:</string>
+    <string name="tip_roam_node_from_selection_step_1">Tap a chip to create a roam node titled with the selection; the selected text becomes a link to it.</string>
+    <string name="tip_roam_node_from_selection_step_2">If a node with that title already exists, the strip offers to link to it instead of creating a new one.</string>
+    <string name="tip_dailies_date_picker_title">Jump to any day in Dailies</string>
+    <string name="tip_dailies_date_picker_body">In Dailies, tap the calendar icon in the top bar to return to today. Long-press it to open a calendar and tap any day to go there; a day with no note yet opens empty, ready for you to start one.</string>
+
     <!-- Settings › Help › Report a bug (ui/screens/settings/SettingsBugReportScreen.kt). The report
          itself (email body) stays English for the developer; only the screen is translated. -->
     <string name="bug_report_intro">Tell us what happened. Everything below is optional except the description. Either button copies the report to your clipboard, then opens your mail app or GitHub; nothing is filed until you send the email or submit the issue.</string>

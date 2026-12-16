@@ -821,4 +821,22 @@ val NEW_FEATURES: List<NewFeature> = listOf(
         ),
         destination = NewAnchors.SETTINGS_ABOUT_WEBSITE,
     ),
+) + listOfNotNull(
+    // Tips & Tricks gained a Roam section; its entry on creating a roam node from
+    // selected text carries the dot. Roam is debug/perf-build-only for now, so the
+    // section (and this dot) exists only where BuildConfig.ROAM_FEATURES is on.
+    // `since` is the versionCode of the release that ships it: bump it to match
+    // `gradle.properties` versionName when cutting the release.
+    if (!com.rrajath.grove.BuildConfig.ROAM_FEATURES) null else NewFeature(
+        id = "roam-node-from-selection-tip",
+        since = 12000,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_TIPS,
+            NewAnchors.tipsGroup("roam"),
+            NewAnchors.tipsItem("roam", "node-from-selection"),
+        ),
+        destination = NewAnchors.tipsItem("roam", "node-from-selection"),
+    ),
 )
