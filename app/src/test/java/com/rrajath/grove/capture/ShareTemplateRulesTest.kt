@@ -51,6 +51,15 @@ class ShareTemplateRulesTest {
     }
 
     @Test
+    fun `only a template that expands shared_url uses the shared link`() {
+        assertTrue(ShareTemplateRules.usesSharedUrl(plain("* [[%shared_url][%shared_text]]")))
+        assertFalse(ShareTemplateRules.usesSharedUrl(plain("* %shared_text")))
+        assertFalse(ShareTemplateRules.usesSharedUrl(plain("* %^{Paste %shared_url here} %shared_text")))
+        assertTrue(ShareTemplateRules.usesSharedUrl(roam(newFile = "#+title: %?\n%shared_url")))
+        assertFalse(ShareTemplateRules.usesSharedUrl(roam(newFile = "#+title: %?\n%shared_text", body = "%shared_url")))
+    }
+
+    @Test
     fun `a template with no input tokens saves in one tap`() {
         assertFalse(ShareTemplateRules.needsInput(plain("* [[%shared_url][%shared_text]] :link:\n%U")))
         assertFalse(ShareTemplateRules.needsInput(plain("* %shared_text\n%clipboard")))

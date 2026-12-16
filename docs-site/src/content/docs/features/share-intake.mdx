@@ -97,6 +97,8 @@ A subject that is only the site's name, like "YouTube" or "Reddit", doesn't coun
 
 Templates are unchanged: they still receive the URL as `%shared_url` and the rest as `%shared_text`.
 
+Some browsers send only the selected text, with no link. Firefox's Share button in the text-selection menu is one. Bloom can't fill `%shared_url` then, so when a template in the sheet uses it, the quote preview says "No link shared. Share the page to include it." To capture the link too, share the page itself from the browser's menu.
+
 ## Shared content target
 
 Settings → Sharing → **Shared content target** sets where shared content lands, so shares end up somewhere predictable even before you've built out a dedicated share-specific template.

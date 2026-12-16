@@ -87,7 +87,7 @@ The editor autosaves while the user types. An autosaved draft is replaced on the
 
 ## Share intake
 
-`ShareReceiverActivity` receives the share sheet: a translucent, single-instance activity with an empty `taskAffinity`, excluded from recents (the same one-shot pattern as `ui/reminders/RescheduleActivity`), that draws a bottom sheet over the sharing app. The first URL becomes `%shared_url` and the rest `%shared_text`; `SharedPayload.shape` classifies the share (a link, a highlighted passage on a page, or plain text) once, so the default-destination writer and the sheet's preview can't disagree. `PageTitleFetcher` optionally fetches a shared page's title for the heading (a setting).
+`ShareReceiverActivity` receives the share sheet: a translucent, single-instance activity with an empty `taskAffinity`, excluded from recents (the same one-shot pattern as `ui/reminders/RescheduleActivity`), that draws a bottom sheet over the sharing app. The first URL becomes `%shared_url` and the rest `%shared_text`; `SharedPayload.shape` classifies the share (a link, a highlighted passage on a page, or plain text) once, so the default-destination writer and the sheet's preview can't disagree. `PageTitleFetcher` optionally fetches a shared page's title for the heading (a setting). Some apps send no URL at all (Firefox's text-selection Share sends only the selection, with the subject "Share via"); `%shared_url` is then empty, and when a listed template uses it (`ShareTemplateRules.usesSharedUrl`) the sheet's quote card says no link was shared. Bloom doesn't special-case any app's subject text.
 
 `ShareSheetViewModel` owns one share from arrival to resolution:
 

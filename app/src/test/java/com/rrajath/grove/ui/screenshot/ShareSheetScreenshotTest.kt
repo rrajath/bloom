@@ -139,6 +139,13 @@ class ShareSheetScreenshotTest(private val variant: Variant) {
     @Test
     fun share_sheet_url_title_in_text() = capture("share_sheet_url_title_in_text", open(titleInText, three))
 
+    /** RR-317: Firefox's text-selection Share (no URL, subject "Share via") with %shared_url templates. */
+    @Test
+    fun share_sheet_quote_no_link() = capture(
+        "share_sheet_quote_no_link",
+        open(SharedPayload.from("Share via", "Writing is not the outcome of thinking; it is the medium in which thinking takes place."), three),
+    )
+
     @Test
     fun share_sheet_no_templates() = capture("share_sheet_no_templates", open(url, emptyList()))
 

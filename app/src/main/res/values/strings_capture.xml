@@ -208,6 +208,9 @@
     <string name="share_sheet_templates_label">Or save with capture template</string>
     <!-- Shared quote's source line: %1$s = page title, %2$s = domain. -->
     <string name="share_sheet_quote_source">%1$s · %2$s</string>
+    <!-- Shown in place of the quote's source line when the sharing app sent text with no link
+         (e.g. a browser's text-selection Share) and a capture template expects one. -->
+    <string name="share_sheet_no_link">No link shared. Share the page to include it.</string>
     <!-- Card shown instead of template tiles when no template uses a shared placeholder. -->
     <string name="share_sheet_no_templates_title">No URL capture templates</string>
     <!-- %1$s = the %shared_url placeholder, shown in code style. -->

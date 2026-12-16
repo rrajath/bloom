@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.ShareShape
+import com.rrajath.grove.capture.ShareTemplateRules
 import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.ui.components.BrandMark
@@ -216,7 +217,14 @@ private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
         Spacer(Modifier.height(16.dp))
         val domain = domainOf(payload.url)
         if (quote.isNotEmpty()) {
-            QuoteCard(quote, source = if (payload.url.isEmpty()) emptyList() else listOf(title, domain).filter { it.isNotEmpty() })
+            // Some apps (Firefox's text-selection Share) send no link at all, which leaves
+            // %shared_url empty: say so when a listed template expects one.
+            val noLink = payload.url.isEmpty() && model.templates.any(ShareTemplateRules::usesSharedUrl)
+            QuoteCard(
+                quote,
+                source = if (payload.url.isEmpty()) emptyList() else listOf(title, domain).filter { it.isNotEmpty() },
+                noLink = noLink,
+            )
         } else {
             Text(
                 title.ifEmpty { payload.subject.ifEmpty { payload.url } },
@@ -239,9 +247,12 @@ private fun Hero(model: ShareSheetModel, actions: ShareSheetActions) {
 
 private const val QUOTE_PREVIEW_CHARS = 600
 
-/** The shared passage: serif italic on `surface2`, a 3dp accent bar on the start edge, and its source below. */
+/**
+ * The shared passage: serif italic on `surface2`, a 3dp accent bar on the start edge, and its
+ * source below. With no source and [noLink], the source row says no link was shared instead.
+ */
 @Composable
-private fun QuoteCard(quote: String, source: List<String>) {
+private fun QuoteCard(quote: String, source: List<String>, noLink: Boolean = false) {
     val c = MaterialTheme.grove
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -270,24 +281,30 @@ private fun QuoteCard(quote: String, source: List<String>) {
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        if (source.isNotEmpty()) {
+        if (source.isNotEmpty() || noLink) {
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             Spacer(Modifier.height(7.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Top-aligned so a wrapped no-link note keeps the icon beside its first line.
+            Row(verticalAlignment = if (noLink && source.isEmpty()) Alignment.Top else Alignment.CenterVertically) {
                 Icon(
                     painterResource(R.drawable.ic_attach_insert_link),
                     contentDescription = null,
-                    tint = c.blue,
-                    modifier = Modifier.size(13.dp),
+                    // ink3, not blue: a missing link, not one to follow.
+                    tint = if (source.isEmpty()) c.ink3 else c.blue,
+                    modifier = Modifier.padding(top = if (source.isEmpty()) 1.dp else 0.dp).size(13.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (source.size == 2) stringResource(R.string.share_sheet_quote_source, source[0], source[1]) else source[0],
+                    when {
+                        source.isEmpty() -> stringResource(R.string.share_sheet_no_link)
+                        source.size == 2 -> stringResource(R.string.share_sheet_quote_source, source[0], source[1])
+                        else -> source[0]
+                    },
                     fontFamily = PlexMono,
                     fontSize = 11.sp,
                     color = c.ink3,
-                    maxLines = 1,
+                    maxLines = if (source.isEmpty()) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

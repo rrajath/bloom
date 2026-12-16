@@ -21,6 +21,13 @@ object ShareTemplateRules {
         PlaceholderExpander.tokens(body(template)).any { it in SHARED_KEYS }
 
     /**
+     * True when the template expands `%shared_url`, so a share with no URL leaves
+     * a gap in it; the share sheet then notes that no link was shared.
+     */
+    fun usesSharedUrl(template: CaptureTemplate): Boolean =
+        "%shared_url" in PlaceholderExpander.tokens(body(template))
+
+    /**
      * True when the template can't be completed without the user: a Roam node
      * (it needs a title) or a Dailies template (it may append to an existing day
      * file, which the Capture Editor resolves), or a body with a `%^{prompt}`,
