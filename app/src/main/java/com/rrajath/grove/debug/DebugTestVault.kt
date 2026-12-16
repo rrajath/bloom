@@ -86,7 +86,7 @@ object DebugTestVault {
     const val EXTRA_VAULT_DIR = "grove_test_vault_dir"
 
     /**
-     * Boolean extra: turn on Roam Features, Backlinks and Suggestions, and set
+     * Boolean extra: turn on Linked Notes, Backlinks and Suggestions, and set
      * the dailies location to `daily` (the generated Roam vaults' layout).
      */
     const val EXTRA_ROAM = "grove_test_roam"

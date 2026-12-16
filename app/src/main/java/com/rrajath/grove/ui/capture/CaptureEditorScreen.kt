@@ -146,7 +146,7 @@ import com.rrajath.grove.ui.editor.EditorBottomMarginLines
 import com.rrajath.grove.ui.editor.EditorToolbar
 import com.rrajath.grove.ui.editor.KeepCursorClearOfBottom
 import com.rrajath.grove.ui.editor.MetadataSheet
-import com.rrajath.grove.ui.editor.RoamNodeSuggestionStrip
+import com.rrajath.grove.ui.editor.NodeSuggestionStrip
 import com.rrajath.grove.ui.editor.SuggestionSlot
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
 import com.rrajath.grove.ui.attach.ProvideAttachmentRendering
@@ -227,7 +227,7 @@ fun CaptureEditorScreen(
     /** Settings § Notes: tint the logical line holding the caret. */
     highlightCurrentLine: Boolean = true,
     /**
-     * Settings § Roam Features (experimental) suggestions
+     * Settings § Linked Notes (experimental) suggestions
      * ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the Roam
      * providers (file/heading link chips, roam-node chips), which only ever apply to a
      * Roam node or Dailies capture. The suggestion strip slot itself is present for
@@ -1116,7 +1116,7 @@ fun CaptureEditorScreen(
                                 // selection is often made with it down, and the strip sits in
                                 // the field's bottom clearance either way.
                                 val (selectedText, selectedRange) = roamNodeSelection!!
-                                RoamNodeSuggestionStrip(
+                                NodeSuggestionStrip(
                                     templates = roamNodeTemplates,
                                     selectedText = selectedText,
                                     matchesExistingNode = remember(selectedText, autoLinkIndex) {

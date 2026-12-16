@@ -114,7 +114,7 @@ Jetpack Compose throughout; no XML layouts and no WebViews in the UI (`capture/P
 
 - **Navigation**: one `NavHost` over the route table in `ui/nav/Routes.kt`, `bloom://` deep links (with `grove://` as a permanent alias) that are consumed exactly once, `NoteRef` addressing of any heading in any file, `screen()` routes that ignore taps while animating, org-link following, and an activity that is never recreated by a configuration change. See [Navigation](subsystems/navigation.md).
 - **Editor and Read mode**: editors scoped to a subtree, a region or a whole file, splicing back on save with a revision check; auto-save, including on backgrounding; a lazy Read mode renderer that shows the editor's unsaved buffer, so switching Read and Edit never writes. See [Editor and Read mode](subsystems/editor.md).
-- **App shell**: `GroveApplication` as the composition root, `StateFlow` state collected with lifecycle, the Notebooks and Outline view models (with serialized document edits), theming and launcher icon sync, the Roam Features build gate, and the NEW feature dots. See [App shell](subsystems/app-shell.md).
+- **App shell**: `GroveApplication` as the composition root, `StateFlow` state collected with lifecycle, the Notebooks and Outline view models (with serialized document edits), theming and launcher icon sync, and the NEW feature dots. See [App shell](subsystems/app-shell.md).
 - **Dailies**: one `Vault.open` per day and in-memory day switching. See [Dailies](subsystems/dailies.md).
 - **Settings search**: every settings row has one `SettingSpec`, and search reveals and highlights the tagged row. See [Settings search](subsystems/settings.md#settings-search).
 

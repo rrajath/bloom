@@ -128,10 +128,10 @@ internal val INLINE_BINDINGS: Map<String, Binding> = mapOf(
     SettingSpecs.WidgetShowPriority.id to toggle({ it.agendaWidgetShowPriority }, AppViewModel::setAgendaWidgetShowPriority),
     SettingSpecs.WidgetFontSize.id to fontSizes({ it.agendaWidgetFontSize }, AppViewModel::setAgendaWidgetFontSize),
 
-    SettingSpecs.RoamEnable.id to toggle({ it.roamFeaturesEnabled }, AppViewModel::setRoamFeaturesEnabled),
-    SettingSpecs.RoamBacklinks.id to toggle({ it.roamShowBacklinks }, AppViewModel::setRoamShowBacklinks),
-    SettingSpecs.RoamSuggestions.id to toggle({ it.roamShowSuggestions }, AppViewModel::setRoamShowSuggestions),
-    SettingSpecs.RoamWholeFile.id to toggle({ it.roamOpenWholeFile }, AppViewModel::setRoamOpenWholeFile),
+    SettingSpecs.LinkedNotesEnable.id to toggle({ it.roamFeaturesEnabled }, AppViewModel::setRoamFeaturesEnabled),
+    SettingSpecs.LinkedNotesBacklinks.id to toggle({ it.roamShowBacklinks }, AppViewModel::setRoamShowBacklinks),
+    SettingSpecs.LinkedNotesSuggestions.id to toggle({ it.roamShowSuggestions }, AppViewModel::setRoamShowSuggestions),
+    SettingSpecs.LinkedNotesWholeFile.id to toggle({ it.roamOpenWholeFile }, AppViewModel::setRoamOpenWholeFile),
 
     SettingSpecs.AttachPhotoSize.id to choice(
         AttachPhotoSize.entries, { stringResource(it.labelRes) }, { it.attachPhotoSize }, AppViewModel::setAttachPhotoSize,

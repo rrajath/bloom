@@ -21,7 +21,7 @@ import com.rrajath.grove.ui.capture.TemplatesViewModel
 /**
  * Settings § Capture Templates: one section per [TemplateKind] (Org capture, Roam nodes,
  * Dailies), each with its own "+ Add", then the "Capture from notification" group. The
- * Roam sections are hidden, not deleted, while Roam features are off.
+ * Roam sections are hidden, not deleted, while Linked Notes is off.
  */
 @Composable
 fun SettingsCaptureTemplatesScreen(

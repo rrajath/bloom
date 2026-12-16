@@ -131,7 +131,7 @@ fun EditIntroScreen(
     highlightCurrentLine: Boolean = true,
     /** Settings § Notes: gutter of real file line numbers. */
     showLineNumbers: Boolean = false,
-    /** Settings § Roam Features: link suggestions while typing (see [EditRegionScreen]). */
+    /** Settings § Linked Notes: link suggestions while typing (see [EditRegionScreen]). */
     roamSuggestionsEnabled: Boolean = false,
     viewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
 ) = EditRegionScreen(
@@ -240,13 +240,13 @@ fun EditRegionScreen(
      */
     onSwitchToRead: (() -> Unit)? = null,
     /**
-     * Settings § Roam Features (experimental): show the Backlinks bar
+     * Settings § Linked Notes (experimental): show the Backlinks bar
      * (backlinks). Only wired for [EditRegion.WHOLE_FILE], and only ever
      * renders for a roam file (one with a file-level `:ID:`).
      */
     showBacklinks: Boolean = false,
     /**
-     * Settings § Roam Features (experimental) "Show suggestions while typing"
+     * Settings § Linked Notes (experimental) "Show suggestions while typing"
      * ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the
      * Roam suggestion providers (file/heading link chips and roam-node chips) only.
      * Link chips run in the [EditRegion.WHOLE_FILE] and [EditRegion.INTRO] editors
@@ -643,7 +643,7 @@ internal fun WholeFileEditorBody(
      *  [roamNodeEnabled]). */
     suggestionSlotEnabled: Boolean = false,
     /** Selection-triggered roam-node chips (as in EditNoteScreen): the caller gates
-     *  this on Settings § Roam Features suggestions and the file having a file-level `:ID:`.
+     *  this on Settings § Linked Notes suggestions and the file having a file-level `:ID:`.
      *  Only takes effect with [suggestionSlotEnabled]. */
     roamNodeEnabled: Boolean = false,
     roamNodeTemplates: List<CaptureTemplate> = emptyList(),
@@ -814,7 +814,7 @@ internal fun WholeFileEditorBody(
                 )
             } else if (roamNodeSuggestionActive) {
                 val (selectedText, selectedRange) = roamNodeSelection!!
-                RoamNodeSuggestionStrip(
+                NodeSuggestionStrip(
                     templates = roamNodeTemplates,
                     selectedText = selectedText,
                     matchesExistingNode = remember(selectedText, autoLinkIndex) {

@@ -73,7 +73,7 @@ internal val SuggestionStripPadding = PaddingValues(start = 10.dp, end = 24.dp)
 
 internal val SuggestionFadeWidth = 28.dp
 
-/** Shared with [RoamNodeSuggestionStrip], the mutually-exclusive selection-triggered sibling strip. */
+/** Shared with [NodeSuggestionStrip], the mutually-exclusive selection-triggered sibling strip. */
 internal fun Modifier.fadingTrailingEdge(width: Dp) = this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {

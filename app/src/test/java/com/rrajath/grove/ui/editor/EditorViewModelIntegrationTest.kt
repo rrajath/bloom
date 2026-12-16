@@ -655,7 +655,7 @@ class EditorViewModelIntegrationTest {
     private val plain = eligibleRoam.copy(id = "plain", kind = TemplateKind.PLAIN)
 
     @Test
-    fun `roamNodeSuggestionTemplates needs both Roam Features and its suggestions toggle`() = runTest {
+    fun `roamNodeSuggestionTemplates needs both Linked Notes and its suggestions toggle`() = runTest {
         settings.update { it.copy(roamFeaturesEnabled = true, roamShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
         try {
@@ -665,13 +665,13 @@ class EditorViewModelIntegrationTest {
             // than advanceUntilIdle; only typed-title Roam templates are offered.
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.first { it.isNotEmpty() })
 
-            // Roam Features on but "Show suggestions while typing" off: nothing offered
+            // Linked Notes on but "Show suggestions while typing" off: nothing offered
             // (this used to key on roamFeaturesEnabled alone).
             settings.update { it.copy(roamShowSuggestions = false) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            // The sub-toggle alone is inert without the Roam Features master switch.
+            // The sub-toggle alone is inert without the Linked Notes master switch.
             settings.update { it.copy(roamFeaturesEnabled = false, roamShowSuggestions = true) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)

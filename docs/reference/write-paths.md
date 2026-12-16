@@ -10,7 +10,7 @@ Every production file that writes the vault (`WritePathRegistry.entries`), sorte
 | `attach/AttachmentFiles.kt` | 5 |  | AttachmentFilesTest | deleteDir/moveDir on attachment directories only; they hold no .org files |
 | `attach/AttachmentLifecycle.kt` | 4 |  | AttachmentLifecycleTest | deleteDir/moveDir on attachment directories only; they hold no .org files |
 | `capture/CaptureWriter.kt` | 2 | capture: under a heading, first child; capture: under a heading, last child; capture: into a heading's body; capture: top of the file; capture: bottom of the file; capture: datetree; share: one-tap template | CaptureViewModelIntegrationTest, ShareIntakeSaveToTemplateTest, ConcurrentWritersTest, ExternalWriterTest, CaptureProcessDeathTest |  |
-| `capture/RoamNodeSuggest.kt` | 3 | roam: append to an existing node | RoamNodeSuggestTest |  |
+| `capture/NodeSuggest.kt` | 3 | roam: append to an existing node | NodeSuggestTest |  |
 | `capture/ShareIntake.kt` | 2 | share: into a heading; share: top of the file | ShareIntakeConsumeShareTest |  |
 | `clock/ClockService.kt` | 1 | clock: in; clock: in then out; clock: in then cancel restores the file | ClockServiceIntegrationTest, ConcurrentWritersTest, ClockProcessDeathTest |  |
 | `reminders/ReminderComplete.kt` | 1 | state: mark done; repeater: advance planning | ConcurrentWritersTest, ExternalWriterTest |  |

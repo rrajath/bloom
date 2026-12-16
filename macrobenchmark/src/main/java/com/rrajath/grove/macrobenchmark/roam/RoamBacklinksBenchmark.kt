@@ -20,22 +20,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 
-/** The app's Backlinks load section (`PerfTrace.ROAM_BACKLINKS`). */
-private const val BACKLINKS_SECTION = "Roam:backlinks"
+/** The app's Backlinks load section (`PerfTrace.LINKED_NOTES_BACKLINKS`). */
+private const val BACKLINKS_SECTION = "LinkedNotes:backlinks"
 
 /**
- * The steps inside one Backlinks load (`PerfTrace.ROAM_BACKLINKS_*`), each
+ * The steps inside one Backlinks load (`PerfTrace.LINKED_NOTES_BACKLINKS_*`), each
  * reported as its fastest occurrence in the iteration (`<label>MinMs`), like
  * the warm total: the two candidate queries, link parsing, mention matching,
  * and crumbs.
  */
 private val BACKLINKS_STEPS = listOf(
-    "Roam:backlinksLinkQuery" to "backlinksLinkQuery",
-    "Roam:backlinksMentionQuery" to "backlinksMentionQuery",
-    "Roam:backlinksLinked" to "backlinksLinked",
-    "Roam:backlinksUnlinked" to "backlinksUnlinked",
-    "Roam:backlinksUnlinkedDeferred" to "backlinksUnlinkedDeferred",
-    "Roam:backlinksCrumbs" to "backlinksCrumbs",
+    "LinkedNotes:backlinksLinkQuery" to "backlinksLinkQuery",
+    "LinkedNotes:backlinksMentionQuery" to "backlinksMentionQuery",
+    "LinkedNotes:backlinksLinked" to "backlinksLinked",
+    "LinkedNotes:backlinksUnlinked" to "backlinksUnlinked",
+    "LinkedNotes:backlinksUnlinkedDeferred" to "backlinksUnlinkedDeferred",
+    "LinkedNotes:backlinksCrumbs" to "backlinksCrumbs",
 )
 
 /** How long a probe's Backlinks bar may take to show its counts; the load itself is what's measured. */

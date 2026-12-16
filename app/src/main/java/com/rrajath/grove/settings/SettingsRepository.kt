@@ -350,24 +350,24 @@ data class GroveSettings(
     /** True once the first-open folder-expansion heuristic has run for this vault. */
     val notebooksTreeDefaultsApplied: Boolean = false,
     /**
-     * Settings § Roam Features (experimental, off by default): master switch for
+     * Settings § Linked Notes (experimental, off by default): master switch for
      * [roamShowBacklinks] / [roamShowSuggestions]. Both sub-toggles are inert
      * while this is off, regardless of their own stored value.
      */
     val roamFeaturesEnabled: Boolean = false,
-    /** Roam Features sub-toggle: show the Backlinks bar in Outline/Read/Edit. */
+    /** Linked Notes sub-toggle: show the Backlinks bar in Outline/Read/Edit. */
     val roamShowBacklinks: Boolean = false,
-    /** Roam Features sub-toggle: show file/heading link suggestions while typing in Edit mode. */
+    /** Linked Notes sub-toggle: show file/heading link suggestions while typing in Edit mode. */
     val roamShowSuggestions: Boolean = false,
     /**
-     * Roam Features sub-toggle: opening a notebook (Notebooks list, a `[[file:]]`
+     * Linked Notes sub-toggle: opening a notebook (Notebooks list, a `[[file:]]`
      * link, a search file match) whose file is under the whole-file line limit
      * skips the outline and opens the file as one note (`Routes.FILE`). On by
-     * default (unlike the other Roam Features sub-toggles) once the master
+     * default (unlike the other Linked Notes sub-toggles) once the master
      * switch is on.
      */
     val roamOpenWholeFile: Boolean = true,
-    /** Roam Features § Dailies: vault-relative folder daily notes are created in; "" = vault root. */
+    /** Linked Notes § Dailies: vault-relative folder daily notes are created in; "" = vault root. */
     val dailiesDirectory: String = "",
     /** Settings § Attachments (experimental): resize target for Camera and Photos images. */
     val attachPhotoSize: AttachPhotoSize = AttachPhotoSize.ORIGINAL,

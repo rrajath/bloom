@@ -48,9 +48,9 @@ object WritePathRegistry {
             ),
         ),
         WriteSite(
-            "capture/RoamNodeSuggest.kt", calls = 3,
+            "capture/NodeSuggest.kt", calls = 3,
             harness = listOf("roam: append to an existing node"),
-            tests = listOf("RoamNodeSuggestTest"),
+            tests = listOf("NodeSuggestTest"),
         ),
         WriteSite(
             "capture/ShareIntake.kt", calls = 2,

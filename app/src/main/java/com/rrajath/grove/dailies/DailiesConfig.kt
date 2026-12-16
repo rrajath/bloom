@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /**
  * What a Dailies day file is called and how a new one starts, for the Dailies screen
  * ([com.rrajath.grove.ui.dailies.DailiesViewModel], [DailyNoteLookup]). The folder is
- * Settings > Roam Features > Dailies location; the pattern and header come from the
+ * Settings > Linked Notes > Dailies location; the pattern and header come from the
  * first template in the Dailies section of Settings > Capture Templates, so the screen
  * and a capture with that template agree on the day's file. With no Dailies template
  * the built-in Journal template's pattern and head are used.

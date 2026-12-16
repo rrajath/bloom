@@ -141,11 +141,11 @@ object NewAnchors {
     /** The Outline overflow menu's "View file" item; retired on reaching the whole-file view. */
     const val OUTLINE_VIEW_FILE = "outline.viewFile"
 
-    /** The Settings hub row leading to the Roam Features page. */
-    const val SETTINGS_ROAM = "settings.roam"
+    /** The Settings hub row leading to the Linked Notes page. */
+    const val SETTINGS_LINKED_NOTES = "settings.linkedNotes"
 
-    /** The "Open small files as one note" toggle inside Settings § Roam Features. */
-    const val SETTINGS_ROAM_WHOLE_FILE = "settings.roam.wholeFile"
+    /** The "Open small files as one note" toggle inside Settings § Linked Notes. */
+    const val SETTINGS_LINKED_NOTES_WHOLE_FILE = "settings.linkedNotes.wholeFile"
 
     /** The Settings hub row leading to the Notebooks page. */
     const val SETTINGS_NOTEBOOKS = "settings.notebooks"
@@ -822,20 +822,20 @@ val NEW_FEATURES: List<NewFeature> = listOf(
         destination = NewAnchors.SETTINGS_ABOUT_WEBSITE,
     ),
 ) + listOfNotNull(
-    // Tips & Tricks gained a Roam section; its entry on creating a roam node from
+    // Tips & Tricks gained a Linked Notes section; its entry on creating a roam node from
     // selected text carries the dot.
     // `since` is the versionCode of the release that ships it: bump it to match
     // `gradle.properties` versionName when cutting the release.
     NewFeature(
-        id = "roam-node-from-selection-tip",
+        id = "linked-notes-node-from-selection-tip",
         since = 12000,
         anchors = setOf(
             NewAnchors.TOPBAR_MENU,
             NewAnchors.DRAWER_SETTINGS,
             NewAnchors.SETTINGS_TIPS,
-            NewAnchors.tipsGroup("roam"),
-            NewAnchors.tipsItem("roam", "node-from-selection"),
+            NewAnchors.tipsGroup("linked-notes"),
+            NewAnchors.tipsItem("linked-notes", "node-from-selection"),
         ),
-        destination = NewAnchors.tipsItem("roam", "node-from-selection"),
+        destination = NewAnchors.tipsItem("linked-notes", "node-from-selection"),
     ),
 )

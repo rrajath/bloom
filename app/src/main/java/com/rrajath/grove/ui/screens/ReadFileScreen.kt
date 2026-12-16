@@ -79,7 +79,7 @@ import com.rrajath.grove.ui.util.asString
  * Read view for a whole `.org` file as one note: the file-level property drawer,
  * the preface, the heading-less intro and every heading in a single scroll. Reached
  * from the Outline overflow menu's "View file", or directly from the Notebooks list
- * when Settings § Roam Features' "Open roam files directly in read mode" is on and
+ * when Settings § Linked Notes' "Open roam files directly in read mode" is on and
  * the file is an org-roam file (has a file-level `:ID:`) under the line limit
  * (`WHOLE_FILE_LINE_LIMIT`).
  *
@@ -87,7 +87,7 @@ import com.rrajath.grove.ui.util.asString
  * Read/Edit toggle switches to the whole-file editor (`EditRegionScreen` with
  * `EditRegion.WHOLE_FILE`). Large files open with foldable headings folded, like
  * note Read mode. The Backlinks bar (backlinks) shows at the bottom for
- * roam files when Settings § Roam Features' "Show backlinks" is on.
+ * roam files when Settings § Linked Notes' "Show backlinks" is on.
  */
 @Composable
 fun ReadFileScreen(
@@ -111,7 +111,7 @@ fun ReadFileScreen(
     /** Settings toggle: show collapsible sections for `:PROPERTIES:`/`:LOGBOOK:` drawers. */
     showPropertyDrawers: Boolean = true,
     /**
-     * Settings § Roam Features (experimental): show the Backlinks bar
+     * Settings § Linked Notes (experimental): show the Backlinks bar
      * (backlinks). Only ever renders for a roam file (one with a file-level
      * `:ID:`, i.e. `document.fileId != null`) -- this toggle alone doesn't
      * force it on for a non-roam file.

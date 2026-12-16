@@ -74,7 +74,7 @@ private object AutoLinkIndexKey
 /** [buildAutoLinkIndex] over this snapshot, built once until the Room index changes. */
 fun HeadingOutlineCache.Snapshot.autoLinkIndex(): ImmutableList<AutoLinkSuggestion> =
     derived(AutoLinkIndexKey) {
-        PerfTrace.section(PerfTrace.ROAM_SUGGEST_INDEX) { buildAutoLinkIndex(it.notebooks, it.headings) }
+        PerfTrace.section(PerfTrace.LINKED_NOTES_SUGGEST_INDEX) { buildAutoLinkIndex(it.notebooks, it.headings) }
     }
 
 /**
@@ -88,7 +88,7 @@ fun filterAutoLinkSuggestions(
     limit: Int = 30,
 ): List<AutoLinkSuggestion> {
     if (word.length < 3) return emptyList()
-    return PerfTrace.section(PerfTrace.ROAM_SUGGEST_FILTER) { filterAutoLinkIndex(index, word.lowercase(), limit) }
+    return PerfTrace.section(PerfTrace.LINKED_NOTES_SUGGEST_FILTER) { filterAutoLinkIndex(index, word.lowercase(), limit) }
 }
 
 private fun filterAutoLinkIndex(index: List<AutoLinkSuggestion>, q: String, limit: Int): List<AutoLinkSuggestion> {

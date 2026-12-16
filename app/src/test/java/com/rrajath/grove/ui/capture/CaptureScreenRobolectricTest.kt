@@ -194,7 +194,7 @@ class CaptureScreenRobolectricTest {
 
     @Test
     fun pickerShowsNoHeadersWhenOnlyOneKindIsOffered() {
-        // Roam features off hide the Roam node, leaving only Org capture templates.
+        // Linked Notes off hides the Roam node, leaving only Org capture templates.
         env.fakeSettings.update { it.copy(roamFeaturesEnabled = false) }
         runBlocking {
             env.templatesRepository.save(

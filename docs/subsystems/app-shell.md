@@ -127,6 +127,6 @@ The baseline and seen set are device-specific and excluded from settings export.
 ## Related
 
 - [Editor and Read mode](editor.md): the pending buffer `DocumentViewModel` renders.
-- [Settings](settings.md): where theme, icon and Roam settings are stored and exported.
+- [Settings](settings.md): where theme, icon and Linked Notes settings are stored and exported.
 - [Navigation](navigation.md): the routes and the activity's configuration handling.
 - [Home-screen widgets](widgets.md): how widgets redraw on theme and locale changes.

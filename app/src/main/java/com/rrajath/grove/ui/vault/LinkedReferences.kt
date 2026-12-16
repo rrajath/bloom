@@ -164,7 +164,7 @@ fun linkedHits(
     val linked = mutableListOf<LinkedReferenceHit>()
     // Each step always emits its section, even with nothing to do, so the
     // benchmark sees every step on every load.
-    PerfTrace.section(PerfTrace.ROAM_BACKLINKS_LINKED) {
+    PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_LINKED) {
         if (targetId != null) for (row in candidates) {
             val key = row.fileName to row.lineIndex
             if (key == selfKey) continue

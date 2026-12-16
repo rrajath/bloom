@@ -91,7 +91,7 @@ The same applies to state a screen captured earlier, such as a revision number o
 Every path that writes a vault `.org` file:
 
 - Capture: autosave, Save, discard, Roam capture, and the attachment side writes (`ui/capture/CaptureViewModel.kt`)
-- Share sheet intake (`capture/ShareIntake.kt`) and Roam node creation (`capture/RoamNodeSuggest.kt`)
+- Share sheet intake (`capture/ShareIntake.kt`) and Roam node creation (`capture/NodeSuggest.kt`)
 - Editor: buffer save, keyword change, move, delete subtree, attachment IDs (`ui/editor/EditorViewModel.kt`)
 - Outline and Read actions, through `DocumentViewModel.mutate` (`ui/vault/VaultViewModels.kt`)
 - Notebook and folder create, rename, move and delete (`ui/vault/VaultViewModels.kt`, `ui/AppViewModel.kt`)

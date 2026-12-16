@@ -27,7 +27,7 @@ import com.rrajath.grove.ui.theme.grove
  * chip is outlined and labelled in its template's colour.
  */
 @Composable
-fun RoamNodeSuggestionStrip(
+fun NodeSuggestionStrip(
     templates: List<CaptureTemplate>,
     selectedText: String,
     /** Whether [selectedText] already names an existing roam node (see [AutoLinkSuggestion.titleLower]) -- flips the prompt from offering to create one to offering to link it. */

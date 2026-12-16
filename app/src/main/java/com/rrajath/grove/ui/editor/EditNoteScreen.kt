@@ -136,7 +136,7 @@ fun EditNoteScreen(
     highlightCurrentLine: Boolean = true,
     /** Settings § Notes: gutter of real file line numbers. */
     showLineNumbers: Boolean = false,
-    /** Settings § Roam Features (experimental) suggestions
+    /** Settings § Linked Notes (experimental) suggestions
      *  ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the Roam
      *  providers (file/heading link chips, roam-node chips) only. The suggestion strip slot
      *  itself is always present while the keyboard is up. */
@@ -630,7 +630,7 @@ fun EditNoteScreen(
                             )
                         } else if (roamNodeSuggestionActive) {
                             val (selectedText, selectedRange) = roamNodeSelection!!
-                            RoamNodeSuggestionStrip(
+                            NodeSuggestionStrip(
                                 templates = roamNodeTemplates,
                                 selectedText = selectedText,
                                 matchesExistingNode = remember(selectedText, autoLinkIndex) {

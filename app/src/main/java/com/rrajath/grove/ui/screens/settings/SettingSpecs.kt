@@ -23,7 +23,7 @@ enum class SettingsPageId(val route: String, @StringRes val title: Int, val visi
     CLOCKING(Routes.SETTINGS_CLOCKING, R.string.settings_page_clocking_title),
     WIDGET(Routes.SETTINGS_WIDGET, R.string.settings_page_widget_title),
     REMINDERS(Routes.SETTINGS_REMINDERS, R.string.settings_page_reminders_title),
-    ROAM(Routes.SETTINGS_ROAM, R.string.settings_page_roam_title),
+    LINKED_NOTES(Routes.SETTINGS_LINKED_NOTES, R.string.settings_page_linked_notes_title),
     ATTACHMENTS(Routes.SETTINGS_ATTACHMENTS, R.string.settings_page_attachments_title),
     SHARING(Routes.SETTINGS_SHARING, R.string.settings_page_sharing_title),
     BACKUP(Routes.SETTINGS_BACKUP, R.string.settings_page_backup_title),
@@ -327,25 +327,25 @@ object SettingSpecs {
         R.string.settings_reminders_send_at, R.string.settings_reminders_send_at_hint, fallback = "reminders.morningBrief",
     )
 
-    // Roam
-    val RoamEnable = s(
-        "roam.enable", SettingsPageId.ROAM, R.string.settings_page_roam_title, R.string.settings_roam_enable_hint, TOGGLE, inline = true,
+    // Linked Notes
+    val LinkedNotesEnable = s(
+        "linkedNotes.enable", SettingsPageId.LINKED_NOTES, R.string.settings_page_linked_notes_title, R.string.settings_linked_notes_enable_hint, TOGGLE, inline = true,
     )
-    val RoamBacklinks = s(
-        "roam.backlinks", SettingsPageId.ROAM,
-        R.string.settings_roam_backlinks, R.string.settings_roam_backlinks_hint, TOGGLE, inline = true, fallback = "roam.enable",
+    val LinkedNotesBacklinks = s(
+        "linkedNotes.backlinks", SettingsPageId.LINKED_NOTES,
+        R.string.settings_linked_notes_backlinks, R.string.settings_linked_notes_backlinks_hint, TOGGLE, inline = true, fallback = "linkedNotes.enable",
     )
-    val RoamSuggestions = s(
-        "roam.suggestions", SettingsPageId.ROAM,
-        R.string.settings_roam_suggestions, R.string.settings_roam_suggestions_hint, TOGGLE, inline = true, fallback = "roam.enable",
+    val LinkedNotesSuggestions = s(
+        "linkedNotes.suggestions", SettingsPageId.LINKED_NOTES,
+        R.string.settings_linked_notes_suggestions, R.string.settings_linked_notes_suggestions_hint, TOGGLE, inline = true, fallback = "linkedNotes.enable",
     )
-    val RoamWholeFile = s(
-        "roam.wholeFile", SettingsPageId.ROAM, R.string.settings_roam_whole_file, R.string.settings_roam_whole_file_hint,
-        TOGGLE, inline = true, args = listOf(WHOLE_FILE_LINE_LIMIT), fallback = "roam.enable",
+    val LinkedNotesWholeFile = s(
+        "linkedNotes.wholeFile", SettingsPageId.LINKED_NOTES, R.string.settings_linked_notes_whole_file, R.string.settings_linked_notes_whole_file_hint,
+        TOGGLE, inline = true, args = listOf(WHOLE_FILE_LINE_LIMIT), fallback = "linkedNotes.enable",
     )
-    val RoamDailiesLocation = s(
-        "roam.dailiesLocation", SettingsPageId.ROAM,
-        R.string.settings_roam_dailies_location, R.string.settings_roam_dailies_location_hint, fallback = "roam.enable",
+    val LinkedNotesDailiesLocation = s(
+        "linkedNotes.dailiesLocation", SettingsPageId.LINKED_NOTES,
+        R.string.settings_linked_notes_dailies_location, R.string.settings_linked_notes_dailies_location_hint, fallback = "linkedNotes.enable",
     )
 
     // Attachments
@@ -414,7 +414,7 @@ object SettingSpecs {
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
-        RoamEnable, RoamBacklinks, RoamSuggestions, RoamWholeFile, RoamDailiesLocation,
+        LinkedNotesEnable, LinkedNotesBacklinks, LinkedNotesSuggestions, LinkedNotesWholeFile, LinkedNotesDailiesLocation,
         AttachPhotoSize, AttachImageWidth, AttachFolder, AttachTag,
         SharingTarget, SharingPlacement, SharingFetchTitles,
         BackupAuto, BackupFolder, BackupRestore, BackupFile,

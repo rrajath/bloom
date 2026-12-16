@@ -164,7 +164,7 @@ class CaptureViewModel(
 
     /**
      * The templates as captured with: a Dailies template's folder is the current Settings §
-     * Roam Features Dailies location ([withDailiesFolder]), never the folder stored with it.
+     * Linked Notes Dailies location ([withDailiesFolder]), never the folder stored with it.
      */
     private val captureTemplates: Flow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
@@ -174,7 +174,7 @@ class CaptureViewModel(
     val templates: StateFlow<List<CaptureTemplate>> = captureTemplates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** [templates] minus Roam node and Dailies templates when Settings § Roam Features is off. */
+    /** [templates] minus Roam node and Dailies templates when Settings § Linked Notes is off. */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
         captureTemplates,
         settings.settings.map { it.roamFeaturesEnabled },
@@ -202,7 +202,7 @@ class CaptureViewModel(
         }
     }
 
-    // Inline auto-link suggester (Settings § Roam Features): same vault-wide
+    // Inline auto-link suggester (Settings § Linked Notes): same vault-wide
     // id-linkable index as EditorViewModel.loadAutoLinkIndex, loaded once when
     // the capture screen opens.
     private val _autoLinkIndex = MutableStateFlow<ImmutableList<AutoLinkSuggestion>?>(null)
@@ -235,10 +235,10 @@ class CaptureViewModel(
     }
 
     // Selection-triggered roam-node suggestions inside a Roam-kind capture
-    // draft -- same mechanism as EditorViewModel's, see capture/RoamNodeSuggest.kt.
+    // draft -- same mechanism as EditorViewModel's, see capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Roam Features suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
+     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
      *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,

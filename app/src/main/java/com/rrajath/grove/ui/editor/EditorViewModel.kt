@@ -1304,10 +1304,10 @@ class EditorViewModel(
     // --- selection-triggered roam-node suggestions ---
     // Parallel to the typing-triggered auto-link suggester above: offers to
     // turn a non-collapsed selection into a link to a new or existing roam
-    // node. See capture/RoamNodeSuggest.kt.
+    // node. See capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Roam Features suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
+     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
      *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,

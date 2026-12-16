@@ -53,7 +53,7 @@ class SettingsConnectRobolectricTest {
                         SettingsScreen(
                             onBack = {}, onOpenAppearance = {}, onOpenNotebooks = {}, onOpenCaptureTemplates = {},
                             onOpenSync = {}, onOpenNotes = {}, onOpenAgenda = {}, onOpenClocking = {}, onOpenWidget = {},
-                            onOpenReminders = {}, onOpenRoam = {}, onOpenAttachments = {}, onOpenSharing = {}, onOpenBackup = {},
+                            onOpenReminders = {}, onOpenLinkedNotes = {}, onOpenAttachments = {}, onOpenSharing = {}, onOpenBackup = {},
                             onOpenBugReport = {}, onOpenTips = {}, onOpenWhatsNew = {}, onOpenDeveloper = {},
                         )
                     }

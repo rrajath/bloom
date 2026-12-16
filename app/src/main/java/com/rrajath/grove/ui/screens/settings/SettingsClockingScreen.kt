@@ -57,7 +57,7 @@ fun SettingsClockingScreen(
         onBack = onBack,
         titleBadge = { Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft) },
     ) {
-        // Same note style as Settings § Roam Features.
+        // Same note style as Settings § Linked Notes.
         Text(
             stringResource(R.string.settings_preview_note),
             fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,

@@ -110,7 +110,7 @@
     <string name="tip_clock_step_2">Settings › Clocking can switch the task\'s state when you clock in or out</string>
 
     <!-- Tips › Roam group. -->
-    <string name="tips_group_roam">Roam</string>
+    <string name="tips_group_linked_notes">Linked Notes</string>
     <string name="tip_roam_node_from_selection_title">Create a roam node from selected text</string>
     <string name="tip_roam_node_from_selection_body">While editing a roam node, select a word or phrase on a single line. A strip above the keyboard offers one chip per Roam capture template:</string>
     <string name="tip_roam_node_from_selection_step_1">Tap a chip to create a roam node titled with the selection; the selected text becomes a link to it.</string>

@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.onEach
  * Perfetto capture with `atrace_apps` set to this package; each [mark] is a
  * zero-length slice, so a count of slices by name is the count of events.
  *
- * The `Roam:` and `Search:` sections time the Roam features (Backlinks load,
+ * The `LinkedNotes:` and `Search:` sections time the Linked Notes features (Backlinks load,
  * full-text search, link suggestions). They show by name in Perfetto and the
  * Android Studio profiler, and `:macrobenchmark`'s `RoamBenchmark` reads them
  * with `TraceSectionMetric` (internal/roam/roam-perf-test-plan.md).
@@ -34,25 +34,25 @@ internal object PerfTrace {
     const val LEDGER_WIDGET_DRAW = "LedgerWidget:draw"
 
     /** One Backlinks load: both vault lookups, matching and crumbs (async, crosses threads). */
-    const val ROAM_BACKLINKS = "Roam:backlinks"
+    const val LINKED_NOTES_BACKLINKS = "LinkedNotes:backlinks"
 
-    /** Inside [ROAM_BACKLINKS]: loading the notes whose title or body has `id:<target>` (async). */
-    const val ROAM_BACKLINKS_LINK_QUERY = "Roam:backlinksLinkQuery"
+    /** Inside [LINKED_NOTES_BACKLINKS]: loading the notes whose title or body has `id:<target>` (async). */
+    const val LINKED_NOTES_BACKLINKS_LINK_QUERY = "LinkedNotes:backlinksLinkQuery"
 
-    /** Inside [ROAM_BACKLINKS]: loading the notes whose title or body has the target's title (async). */
-    const val ROAM_BACKLINKS_MENTION_QUERY = "Roam:backlinksMentionQuery"
+    /** Inside [LINKED_NOTES_BACKLINKS]: loading the notes whose title or body has the target's title (async). */
+    const val LINKED_NOTES_BACKLINKS_MENTION_QUERY = "LinkedNotes:backlinksMentionQuery"
 
-    /** Inside [ROAM_BACKLINKS]: parsing the link candidates for links that resolve to the target. */
-    const val ROAM_BACKLINKS_LINKED = "Roam:backlinksLinked"
+    /** Inside [LINKED_NOTES_BACKLINKS]: parsing the link candidates for links that resolve to the target. */
+    const val LINKED_NOTES_BACKLINKS_LINKED = "LinkedNotes:backlinksLinked"
 
-    /** Inside [ROAM_BACKLINKS]: finding the title in each mention candidate's plain text. */
-    const val ROAM_BACKLINKS_UNLINKED = "Roam:backlinksUnlinked"
+    /** Inside [LINKED_NOTES_BACKLINKS]: finding the title in each mention candidate's plain text. */
+    const val LINKED_NOTES_BACKLINKS_UNLINKED = "LinkedNotes:backlinksUnlinked"
 
     /** Unlinked matching for the mention rows holding `id:<target>`, after the linked half. */
-    const val ROAM_BACKLINKS_UNLINKED_DEFERRED = "Roam:backlinksUnlinkedDeferred"
+    const val LINKED_NOTES_BACKLINKS_UNLINKED_DEFERRED = "LinkedNotes:backlinksUnlinkedDeferred"
 
-    /** Inside [ROAM_BACKLINKS]: loading the hit files' outlines and filling every hit's crumb (async). */
-    const val ROAM_BACKLINKS_CRUMBS = "Roam:backlinksCrumbs"
+    /** Inside [LINKED_NOTES_BACKLINKS]: loading the hit files' outlines and filling every hit's crumb (async). */
+    const val LINKED_NOTES_BACKLINKS_CRUMBS = "LinkedNotes:backlinksCrumbs"
 
     /** One search run after the debounce: candidates, matching and grouping (async). */
     const val SEARCH_QUERY = "Search:query"
@@ -77,10 +77,10 @@ internal object PerfTrace {
     const val SEARCH_NAMES = "Search:names"
 
     /** One filter of the link suggestion index, on the main thread, per keystroke. */
-    const val ROAM_SUGGEST_FILTER = "Roam:suggestFilter"
+    const val LINKED_NOTES_SUGGEST_FILTER = "LinkedNotes:suggestFilter"
 
     /** Building the link suggestion index, once per index snapshot. */
-    const val ROAM_SUGGEST_INDEX = "Roam:suggestIndex"
+    const val LINKED_NOTES_SUGGEST_INDEX = "LinkedNotes:suggestIndex"
 
     /**
      * One full sync pass ([com.rrajath.grove.sync.SyncEngine.sync]): list, diff,

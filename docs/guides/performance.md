@@ -66,7 +66,7 @@ scripts/gen-roam-perf-vault.py --count 7500
 
 ### Trace sections
 
-`PerfTrace` names the sections the app marks, so a benchmark can time the app's own work with `TraceSectionMetric` instead of guessing from frames. Work that suspends and changes threads uses `PerfTrace.asyncSection` (for example `PerfTrace.ROAM_BACKLINKS`, `PerfTrace.SEARCH_QUERY`, and the sync pass with its list, read, parse and commit steps); main-thread work uses `PerfTrace.section`. The sections also show up in any Perfetto trace of the app, which makes them the first place to look when profiling by hand.
+`PerfTrace` names the sections the app marks, so a benchmark can time the app's own work with `TraceSectionMetric` instead of guessing from frames. Work that suspends and changes threads uses `PerfTrace.asyncSection` (for example `PerfTrace.LINKED_NOTES_BACKLINKS`, `PerfTrace.SEARCH_QUERY`, and the sync pass with its list, read, parse and commit steps); main-thread work uses `PerfTrace.section`. The sections also show up in any Perfetto trace of the app, which makes them the first place to look when profiling by hand.
 
 ## Baseline profile
 

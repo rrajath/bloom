@@ -107,7 +107,7 @@ class TemplateEditorKindRobolectricTest {
     fun newDailiesTemplateShowsTheSettingsFolderReadOnlyAndTheDefaultPattern() {
         open(kind = TemplateKind.DAILY, dailiesDirectory = "org-roam/dailies")
         composeRule.onNodeWithTag("template_dailies_folder").assertTextContains("org-roam/dailies").assertIsNotEnabled()
-        composeRule.onNodeWithText("Settings › Roam Features › Dailies location", substring = true).assertExists()
+        composeRule.onNodeWithText("Settings › Linked Notes › Dailies location", substring = true).assertExists()
         composeRule.onNodeWithText("first template in the Dailies section", substring = true).assertExists()
         composeRule.onNodeWithTag("template_filename_pattern").assert(hasText("%<%Y-%m-%d>"))
     }

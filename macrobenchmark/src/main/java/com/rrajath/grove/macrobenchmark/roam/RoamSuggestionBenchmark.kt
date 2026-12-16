@@ -15,11 +15,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
 
-/** The app's per-keystroke suggestion filter (`PerfTrace.ROAM_SUGGEST_FILTER`), main thread. */
-private const val FILTER_SECTION = "Roam:suggestFilter"
+/** The app's per-keystroke suggestion filter (`PerfTrace.LINKED_NOTES_SUGGEST_FILTER`), main thread. */
+private const val FILTER_SECTION = "LinkedNotes:suggestFilter"
 
-/** Building the suggestion index (`PerfTrace.ROAM_SUGGEST_INDEX`), once per index snapshot. */
-private const val INDEX_SECTION = "Roam:suggestIndex"
+/** Building the suggestion index (`PerfTrace.LINKED_NOTES_SUGGEST_INDEX`), once per index snapshot. */
+private const val INDEX_SECTION = "LinkedNotes:suggestIndex"
 
 /**
  * Roam perf plan T5: open a note in Edit mode and type words that trigger the

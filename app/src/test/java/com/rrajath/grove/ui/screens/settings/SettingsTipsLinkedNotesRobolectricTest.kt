@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = TestGroveApplication::class, qualifiers = "w411dp-h4000dp")
-class SettingsTipsRoamRobolectricTest {
+class SettingsTipsLinkedNotesRobolectricTest {
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -47,8 +47,8 @@ class SettingsTipsRoamRobolectricTest {
         // An update from 1.19.0 (versionCode 11900): only features shipped after it are NEW.
         val badges = NewBadgeState.from(GroveSettings(newBadgeBaseline = 11900))
         assertTrue(badges.isNew(NewAnchors.SETTINGS_TIPS))
-        assertTrue(badges.isNew(NewAnchors.tipsGroup("roam")))
-        assertTrue(badges.isNew(NewAnchors.tipsItem("roam", "node-from-selection")))
+        assertTrue(badges.isNew(NewAnchors.tipsGroup("linked-notes")))
+        assertTrue(badges.isNew(NewAnchors.tipsItem("linked-notes", "node-from-selection")))
 
         composeRule.setContent {
             GroveTheme {
@@ -57,7 +57,7 @@ class SettingsTipsRoamRobolectricTest {
                 }
             }
         }
-        composeRule.onNodeWithText("ROAM").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("LINKED NOTES").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Create a roam node from selected text").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Jump to any day in Dailies").performScrollTo().assertIsDisplayed()
         assertTrue(seen.isEmpty())
@@ -65,7 +65,7 @@ class SettingsTipsRoamRobolectricTest {
         showTips = false
         composeRule.waitForIdle()
 
-        assertEquals(listOf("roam-node-from-selection-tip"), seen.distinct())
+        assertEquals(listOf("linked-notes-node-from-selection-tip"), seen.distinct())
     }
 
     @Test
@@ -78,8 +78,8 @@ class SettingsTipsRoamRobolectricTest {
                 }
             }
         }
-        val label = composeRule.onNodeWithText("ROAM").performScrollTo().getBoundsInRoot()
-        val dot = composeRule.onNodeWithTag("tipsGroupDot-roam").assertIsDisplayed().getBoundsInRoot()
+        val label = composeRule.onNodeWithText("LINKED NOTES").performScrollTo().getBoundsInRoot()
+        val dot = composeRule.onNodeWithTag("tipsGroupDot-linked-notes").assertIsDisplayed().getBoundsInRoot()
         val gap = dot.left - label.right
         // SectionLabel puts an 8dp gap between the label and its trailing badge.
         assertTrue("dot is ${gap} from the label, expected ~8dp", gap >= 0.dp && gap <= 12.dp)

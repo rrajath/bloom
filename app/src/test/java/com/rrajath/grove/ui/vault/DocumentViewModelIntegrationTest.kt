@@ -879,7 +879,7 @@ class DocumentViewModelIntegrationTest {
         assertTrue("no sync for a buffered edit", sync.syncRequests.isEmpty())
     }
 
-    // --- linked references: gated on Roam Features ------------------
+    // --- linked references: gated on Linked Notes ------------------
 
     /**
      * The loader gates on a real-DataStore settings read (a real IO thread,
@@ -898,7 +898,7 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
-    fun `linked references are not computed while Roam Features are off`() = runTest {
+    fun `linked references are not computed while Linked Notes are off`() = runTest {
         settingsRepository.setRoamFeaturesEnabled(false)
         settingsRepository.setRoamShowBacklinks(true)
         assertEquals(LinkedReferencesResult.EMPTY, linkedRefsForShipRelease())
@@ -912,7 +912,7 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
-    fun `linked references are computed when Roam Features and backlinks are on`() = runTest {
+    fun `linked references are computed when Linked Notes and backlinks are on`() = runTest {
         settingsRepository.setRoamFeaturesEnabled(true)
         settingsRepository.setRoamShowBacklinks(true)
         val result = linkedRefsForShipRelease(awaitNonEmpty = true)

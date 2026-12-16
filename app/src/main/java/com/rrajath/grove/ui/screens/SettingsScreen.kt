@@ -73,7 +73,7 @@ fun SettingsScreen(
     onOpenClocking: () -> Unit,
     onOpenWidget: () -> Unit,
     onOpenReminders: () -> Unit,
-    onOpenRoam: () -> Unit,
+    onOpenLinkedNotes: () -> Unit,
     onOpenAttachments: () -> Unit,
     onOpenSharing: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -148,12 +148,12 @@ fun SettingsScreen(
             badge = { NewDot(NewAnchors.SETTINGS_REMINDERS) },
         ),
         SettingsPage(
-            R.string.settings_page_roam_title,
-            R.string.settings_page_roam_summary,
-            onClick = onOpenRoam,
+            R.string.settings_page_linked_notes_title,
+            R.string.settings_page_linked_notes_summary,
+            onClick = onOpenLinkedNotes,
             badge = {
                 Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft)
-                NewDot(NewAnchors.SETTINGS_ROAM, Modifier.padding(start = 6.dp))
+                NewDot(NewAnchors.SETTINGS_LINKED_NOTES, Modifier.padding(start = 6.dp))
             },
         ),
         SettingsPage(

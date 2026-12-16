@@ -101,7 +101,7 @@ import com.rrajath.grove.ui.screens.settings.SettingsNotesScreen
 import com.rrajath.grove.ui.screens.settings.SettingsRemindersScreen
 import com.rrajath.grove.ui.attach.AttachFolderMoveSheet
 import com.rrajath.grove.ui.screens.settings.SettingsAttachmentsScreen
-import com.rrajath.grove.ui.screens.settings.SettingsRoamScreen
+import com.rrajath.grove.ui.screens.settings.SettingsLinkedNotesScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSharingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
 import com.rrajath.grove.ui.screens.settings.SettingsTipsScreen
@@ -1074,7 +1074,7 @@ private fun GroveNavigation(
                     onOpenClocking = { navController.navigate(Routes.SETTINGS_CLOCKING) },
                     onOpenWidget = { navController.navigate(Routes.SETTINGS_WIDGET) },
                     onOpenReminders = { navController.navigate(Routes.SETTINGS_REMINDERS) },
-                    onOpenRoam = { navController.navigate(Routes.SETTINGS_ROAM) },
+                    onOpenLinkedNotes = { navController.navigate(Routes.SETTINGS_LINKED_NOTES) },
                     onOpenAttachments = { navController.navigate(Routes.SETTINGS_ATTACHMENTS) },
                     onOpenSharing = { navController.navigate(Routes.SETTINGS_SHARING) },
                     onOpenBackup = { navController.navigate(Routes.SETTINGS_BACKUP) },
@@ -1273,8 +1273,8 @@ private fun GroveNavigation(
                     )
                 }
             }
-            settingsScreen(Routes.SETTINGS_ROAM) {
-                SettingsRoamScreen(
+            settingsScreen(Routes.SETTINGS_LINKED_NOTES) {
+                SettingsLinkedNotesScreen(
                     settings = settings,
                     directories = viewModel.directories.collectAsStateWithLifecycle().value,
                     onBack = { navController.popBackStack() },

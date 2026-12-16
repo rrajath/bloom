@@ -33,14 +33,14 @@ Every route pattern in `ui/nav/Routes.kt`, by name. Build routes with the `Route
 | `SETTINGS_CAPTURE_TEMPLATES` | `settings/templates` |
 | `SETTINGS_CLOCKING` | `settings/clocking` |
 | `SETTINGS_DEVELOPER` | `settings/developer` |
+| `SETTINGS_LINKED_NOTES` | `settings/linked-notes` |
 | `SETTINGS_NOTEBOOKS` | `settings/notebooks` |
 | `SETTINGS_NOTES` | `settings/notes` |
 | `SETTINGS_REMINDERS` | `settings/reminders` |
-| `SETTINGS_ROAM` | `settings/roam` |
 | `SETTINGS_SHARING` | `settings/sharing` |
 | `SETTINGS_SYNC` | `settings/sync` |
 | `SETTINGS_TIPS` | `settings/tips` |
 | `SETTINGS_WHATS_NEW` | `settings/whatsnew` |
 | `SETTINGS_WIDGET` | `settings/widget` |
 | `SYNC_LOG` | `settings/synclog` |
-| `TEMPLATE_EDIT` | `template/{templateId}` |
+| `TEMPLATE_EDIT` | `template/{templateId}?kind={kind}` |

@@ -44,7 +44,7 @@ class SettingsSearchRobolectricTest {
                 SettingsScreen(
                     onBack = {}, onOpenAppearance = {}, onOpenNotebooks = {}, onOpenCaptureTemplates = {},
                     onOpenSync = {}, onOpenNotes = {}, onOpenAgenda = {}, onOpenClocking = {}, onOpenWidget = {}, onOpenReminders = {},
-                    onOpenRoam = {}, onOpenAttachments = {}, onOpenSharing = {}, onOpenBackup = {},
+                    onOpenLinkedNotes = {}, onOpenAttachments = {}, onOpenSharing = {}, onOpenBackup = {},
                     onOpenBugReport = {}, onOpenTips = {}, onOpenWhatsNew = {}, onOpenDeveloper = {},
                     settings = GroveSettings(showLineNumbers = false),
                     inlineControls = controls,
@@ -116,7 +116,7 @@ class SettingsSearchRobolectricTest {
     @Test
     fun dailiesSearchListsOnlyTheLocationOnTheRoamPage() {
         // The day file name pattern and header moved to the first Dailies capture
-        // template, so Roam Features search must no longer offer them.
+        // template, so Linked Notes search must no longer offer them.
         showHub()
         search("dailies")
         val roamTags = composeRule.onAllNodes(
@@ -124,7 +124,7 @@ class SettingsSearchRobolectricTest {
                 node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:roam.") == true
             },
         ).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.toSet()
-        assertEquals(setOf("settings_search_result:${SettingSpecs.RoamDailiesLocation.id}"), roamTags)
+        assertEquals(setOf("settings_search_result:${SettingSpecs.LinkedNotesDailiesLocation.id}"), roamTags)
         for (removed in listOf("header template", "file name pattern")) {
             composeRule.onNode(hasSetTextAction().and(hasAnyAncestor(hasTestTag("settings_search_field"))))
                 .performTextReplacement(removed)

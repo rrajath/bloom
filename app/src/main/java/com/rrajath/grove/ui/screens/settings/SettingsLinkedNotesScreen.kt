@@ -34,7 +34,7 @@ import com.rrajath.grove.ui.theme.grove
 import kotlinx.coroutines.delay
 
 /**
- * Settings § Roam Features (preview): a master toggle plus three sub-toggles
+ * Settings § Linked Notes (preview): a master toggle plus three sub-toggles
  * for the Backlinks bar, inline auto-link suggestions, and
  * opening small files as one note. Every sub-toggle is gated on
  * [GroveSettings.roamFeaturesEnabled] as well as its own stored value — see call
@@ -44,7 +44,7 @@ import kotlinx.coroutines.delay
  * first Dailies capture template (see `dailies/DailiesConfig`).
  */
 @Composable
-fun SettingsRoamScreen(
+fun SettingsLinkedNotesScreen(
     settings: GroveSettings,
     directories: List<String>,
     onBack: () -> Unit,
@@ -71,13 +71,13 @@ fun SettingsRoamScreen(
     }
 
     SettingsPageScaffold(
-        title = stringResource(R.string.settings_page_roam_title),
+        title = stringResource(R.string.settings_page_linked_notes_title),
         onBack = onBack,
         titleBadge = { Pill(text = stringResource(R.string.settings_badge_preview), fg = c.amber, bg = c.amberSoft) },
     ) { scrollState ->
         // Leaving this screen retires the "Open roam files directly in read mode"
         // dot from its whole trail (menu glyph, drawer, Settings hub row, the row itself).
-        MarkNewFeatureSeen(NewAnchors.SETTINGS_ROAM_WHOLE_FILE)
+        MarkNewFeatureSeen(NewAnchors.SETTINGS_LINKED_NOTES_WHOLE_FILE)
 
         // Bring a focused Dailies field into view once the IME has actually reported itself
         // visible, not on focus alone: at focus time the keyboard hasn't resized the scroll
@@ -97,35 +97,35 @@ fun SettingsRoamScreen(
 
         Column(Modifier.padding(bottom = 10.dp)) {
             Text(
-                stringResource(R.string.settings_roam_preview_note),
+                stringResource(R.string.settings_linked_notes_preview_note),
                 fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
             )
         }
         SettingsGroup {
             ToggleRow(
-                spec = SettingSpecs.RoamEnable,
+                spec = SettingSpecs.LinkedNotesEnable,
                 checked = settings.roamFeaturesEnabled,
                 onToggle = onSetRoamFeaturesEnabled,
             )
             if (settings.roamFeaturesEnabled) {
                 RowDivider()
                 ToggleRow(
-                    spec = SettingSpecs.RoamBacklinks,
+                    spec = SettingSpecs.LinkedNotesBacklinks,
                     checked = settings.roamShowBacklinks,
                     onToggle = onSetRoamShowBacklinks,
                 )
                 RowDivider()
                 ToggleRow(
-                    spec = SettingSpecs.RoamSuggestions,
+                    spec = SettingSpecs.LinkedNotesSuggestions,
                     checked = settings.roamShowSuggestions,
                     onToggle = onSetRoamShowSuggestions,
                 )
                 RowDivider()
                 ToggleRow(
-                    spec = SettingSpecs.RoamWholeFile,
+                    spec = SettingSpecs.LinkedNotesWholeFile,
                     checked = settings.roamOpenWholeFile,
-                    labelBadge = { NewDot(NewAnchors.SETTINGS_ROAM_WHOLE_FILE, Modifier.padding(start = 6.dp)) },
+                    labelBadge = { NewDot(NewAnchors.SETTINGS_LINKED_NOTES_WHOLE_FILE, Modifier.padding(start = 6.dp)) },
                     onToggle = onSetRoamOpenWholeFile,
                 )
             }
@@ -133,9 +133,9 @@ fun SettingsRoamScreen(
 
         if (settings.roamFeaturesEnabled) {
             Spacer(Modifier.height(20.dp))
-            SectionLabel(stringResource(R.string.settings_roam_section_dailies))
+            SectionLabel(stringResource(R.string.settings_linked_notes_section_dailies))
             SettingsGroup {
-                SettingsRow(spec = SettingSpecs.RoamDailiesLocation) {}
+                SettingsRow(spec = SettingSpecs.LinkedNotesDailiesLocation) {}
                 Box(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 0.dp)) {
                     com.rrajath.grove.ui.components.DirectoryField(
                         value = dailiesDirectoryText,

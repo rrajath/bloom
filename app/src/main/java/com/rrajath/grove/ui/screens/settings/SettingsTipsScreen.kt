@@ -550,8 +550,8 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
             ),
         ),
         TipGroup(
-            "roam",
-            s(R.string.tips_group_roam),
+            "linked-notes",
+            s(R.string.tips_group_linked_notes),
             listOf(
                 Tip(
                     "node-from-selection", Icons.Default.Hub,
@@ -560,7 +560,7 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                         s(R.string.tip_roam_node_from_selection_step_1),
                         s(R.string.tip_roam_node_from_selection_step_2),
                     ),
-                    newAnchor = NewAnchors.tipsItem("roam", "node-from-selection"),
+                    newAnchor = NewAnchors.tipsItem("linked-notes", "node-from-selection"),
                 ),
                 Tip(
                     "dailies-date-picker", Icons.Default.CalendarMonth,

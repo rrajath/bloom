@@ -92,8 +92,8 @@
     <string name="template_field_name">Name</string>
     <!-- Example template name. -->
     <string name="template_name_placeholder">Meeting Note</string>
-    <!-- Dailies template editor: the folder field is read-only. "Roam Features" and "Dailies location" name a settings page and row. -->
-    <string name="template_dailies_folder_note">Set in Settings › Roam Features › Dailies location.</string>
+    <!-- Dailies template editor: the folder field is read-only. "Linked Notes" and "Dailies location" name a settings page and row. -->
+    <string name="template_dailies_folder_note">Set in Settings › Linked Notes › Dailies location.</string>
     <!-- Dailies template editor: shown in the read-only folder field when Dailies files go in the top folder. -->
     <string name="template_dailies_folder_root">Vault root</string>
     <!-- Dailies template editor note. -->

@@ -215,7 +215,7 @@ fun OutlineScreen(
      */
     showPropertyDrawers: Boolean = true,
     /**
-     * Settings § Roam Features (experimental): show the Backlinks bar
+     * Settings § Linked Notes (experimental): show the Backlinks bar
      * (backlinks). Only ever renders for a roam file (one with a file-level
      * `:ID:`) -- this toggle alone doesn't force it on for a non-roam file.
      */
@@ -234,7 +234,7 @@ fun OutlineScreen(
      */
     wholeFileLineLimit: Int = WHOLE_FILE_LINE_LIMIT,
     /**
-     * Settings § Roam Features "Open roam files directly in read mode", already
+     * Settings § Linked Notes "Open roam files directly in read mode", already
      * combined with the route's `auto` flag by the caller: when the loaded file is
      * an org-roam file (has a file-level `:ID:`, i.e. `fileId != null`) and fits
      * under [wholeFileLineLimit], this outline never renders and

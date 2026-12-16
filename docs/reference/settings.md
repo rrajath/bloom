@@ -28,7 +28,6 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 
 | Id | Label | Kind | Description |
 |---|---|---|---|
-| `templates.new` | ＋ New template | other |  |
 | `templates.notification` | Capture from notification | toggle |  |
 
 ## Sync
@@ -106,15 +105,15 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | `reminders.sendAt` | Send reminder at | other | Time of day for the Morning Brief and any timeless SCHEDULED, DEADLINE, or active stamp |
 | `reminders.untimed` | Notify for tasks without a time | toggle | A separate notification for each SCHEDULED, DEADLINE, or active timestamp on a day with no time of day |
 
-## Roam Features
+## Linked Notes
 
 | Id | Label | Kind | Description |
 |---|---|---|---|
-| `roam.backlinks` | Show backlinks | toggle, inline | Show the Backlinks bar on roam files (file-level ID) in the Outline and the whole-file Read and Edit views. |
-| `roam.dailiesLocation` | Dailies location | other | Where daily notes are created; blank = vault root. |
-| `roam.enable` | Roam Features | toggle, inline | Adds backlinks (a Backlinks bar showing notes that reference this one) and auto suggestions for files or headings as you type. |
-| `roam.suggestions` | Show suggestions while typing | toggle, inline | Suggest matching files or headings to link to as you type in Edit mode. |
-| `roam.wholeFile` | Open roam files directly in read mode | toggle, inline | Open org-roam files (file-level :ID:) of up to 1000 lines as one note instead of an outline. |
+| `linkedNotes.backlinks` | Show backlinks | toggle, inline | Show the Backlinks bar on roam files (file-level ID) in the Outline and the whole-file Read and Edit views. |
+| `linkedNotes.dailiesLocation` | Dailies location | other | Where daily notes are created; blank = vault root. |
+| `linkedNotes.enable` | Linked Notes | toggle, inline | Adds backlinks (a Backlinks bar showing notes that reference this one) and auto suggestions for files or headings as you type. |
+| `linkedNotes.suggestions` | Show suggestions while typing | toggle, inline | Suggest matching files or headings to link to as you type in Edit mode. |
+| `linkedNotes.wholeFile` | Open roam files directly in read mode | toggle, inline | Open org-roam files (file-level :ID:) of up to 1000 lines as one note instead of an outline. |
 
 ## Attachments
 

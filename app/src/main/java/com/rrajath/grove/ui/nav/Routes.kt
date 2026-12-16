@@ -63,7 +63,7 @@ object Routes {
     const val SETTINGS_REMINDERS = "settings/reminders"
     const val SETTINGS_SHARING = "settings/sharing"
     /** Experimental Roam-style features: backlinks bar, auto-link suggestions while typing. */
-    const val SETTINGS_ROAM = "settings/roam"
+    const val SETTINGS_LINKED_NOTES = "settings/linked-notes"
     /** Experimental attachments: photo size and default image width */
     const val SETTINGS_ATTACHMENTS = "settings/attachments"
     /**

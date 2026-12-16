@@ -74,7 +74,7 @@ class LinkedReferencesLoader(
     fun load(fileName: String, lineIndex: Int, targetId: String?, title: String) {
         job?.cancel()
         job = scope.launch {
-            PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS) { loadNow(fileName, lineIndex, targetId, title) }
+            PerfTrace.asyncSection(PerfTrace.LINKED_NOTES_BACKLINKS) { loadNow(fileName, lineIndex, targetId, title) }
         }
     }
 
@@ -92,7 +92,7 @@ class LinkedReferencesLoader(
             // parse on its own thread.
             val bare = coroutineScope {
                 val linked = async {
-                    val candidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_LINK_QUERY) {
+                    val candidates = PerfTrace.asyncSection(PerfTrace.LINKED_NOTES_BACKLINKS_LINK_QUERY) {
                         targetId
                             ?.let { dao.notesWithText("id:$it") }
                             .orEmpty()
@@ -100,14 +100,14 @@ class LinkedReferencesLoader(
                     linkedHits(targetId, fileName to lineIndex, candidates, emptyMap())
                 }
                 val mentions = async {
-                    val candidates = PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_MENTION_QUERY) {
+                    val candidates = PerfTrace.asyncSection(PerfTrace.LINKED_NOTES_BACKLINKS_MENTION_QUERY) {
                         title
                             .takeIf { it.isNotBlank() }
                             ?.let { dao.notesWithText(it) }
                             .orEmpty()
                     }
                     val split = splitMentionCandidates(targetId, candidates)
-                    val plain = PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED) {
+                    val plain = PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_UNLINKED) {
                         unlinkedHits(title, fileName to lineIndex, split.plain, emptyMap())
                     }
                     Triple(candidates, split, plain)
@@ -117,7 +117,7 @@ class LinkedReferencesLoader(
                 // Rows holding `id:<target>` wait for the linked half: most
                 // of them link, and the merge drops those anyway.
                 val linkedKeys = linkedList.mapTo(HashSet()) { it.fileName to it.lineIndex }
-                val maybe = PerfTrace.section(PerfTrace.ROAM_BACKLINKS_UNLINKED_DEFERRED) {
+                val maybe = PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_UNLINKED_DEFERRED) {
                     unlinkedHits(
                         title, fileName to lineIndex,
                         split.maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }, emptyMap(),
@@ -128,7 +128,7 @@ class LinkedReferencesLoader(
 
             // Crumbs only for the files that actually produced hits, not every heading in the vault.
             val files = hitFiles(bare)
-            PerfTrace.asyncSection(PerfTrace.ROAM_BACKLINKS_CRUMBS) {
+            PerfTrace.asyncSection(PerfTrace.LINKED_NOTES_BACKLINKS_CRUMBS) {
                 if (files.isEmpty()) {
                     bare
                 } else {

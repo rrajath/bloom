@@ -76,7 +76,7 @@ fun GroveDrawerContent(
     favorites: List<FavoriteNote> = emptyList(),
     /** When false, the header logo stays the default light mark regardless of the active theme. */
     logoFollowsTheme: Boolean = true,
-    /** Settings § Roam Features master switch: the Dailies row only shows when this is on. */
+    /** Settings § Linked Notes master switch: the Dailies row only shows when this is on. */
     roamFeaturesEnabled: Boolean = false,
     /** Today's date, short form ("Wed 23"), shown as the Dailies row's trailing label. */
     todayShortLabel: String = "",

@@ -15,7 +15,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
-class RoamNodeSuggestTest {
+class NodeSuggestTest {
 
     private val now = LocalDateTime.of(2026, 9, 20, 10, 0)
 
