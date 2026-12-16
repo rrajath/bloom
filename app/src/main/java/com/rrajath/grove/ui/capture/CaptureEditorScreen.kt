@@ -749,7 +749,7 @@ fun CaptureEditorScreen(
     fun saveNow() = awaitIds {
         if (template.isFilePerTarget) {
             resolvedRoamPath()?.let { path ->
-                viewModel.autosaveRoam(path, roamSaveText(), savedContext())
+                viewModel.autosaveRoam(path, roamSaveText(), savedContext(), template)
                 lastAutoSavedAt = LocalTime.now()
                 lastAutoSavedText = draftText
             }
@@ -827,7 +827,7 @@ fun CaptureEditorScreen(
             if (resolvedPath == null) {
                 showEmptyTitleAlert = true
             } else {
-                viewModel.saveRoam(resolvedPath, roamSaveText(), savedContext())
+                viewModel.saveRoam(resolvedPath, roamSaveText(), savedContext(), template)
             }
         } else if (bodyOnly) {
             // A blank body is refused by the view model ("Nothing to save").

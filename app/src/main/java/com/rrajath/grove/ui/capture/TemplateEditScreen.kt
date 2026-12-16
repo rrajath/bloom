@@ -124,6 +124,9 @@ private val LOCATION_OPTIONS = listOf(
     R.string.template_insert_datetree,
 )
 
+/** A Dailies template's "Insert at" options: the first two of [LOCATION_OPTIONS], same indices. */
+private val DAILY_LOCATION_OPTIONS = LOCATION_OPTIONS.take(2)
+
 /** Which "Insert at" field the file-scoped heading picker sheet is filling. */
 private enum class HeadingPickerFor { UNDER_HEADING, DATETREE }
 
@@ -194,7 +197,9 @@ fun TemplateEditScreen(
     var targetFile by remember(existing) { mutableStateOf(existing?.targetFile ?: blank.targetFile) }
     val targetFileError = FilenameValidation.errorFor(targetFile)
     var locationIdx by remember(existing) {
-        mutableIntStateOf(existing?.location?.let { locationIndex(it) } ?: 1)
+        val idx = existing?.location?.let { locationIndex(it) } ?: 1
+        // A Dailies template only offers Top / Bottom of file.
+        mutableIntStateOf(if (kind == TemplateKind.DAILY) idx.coerceAtMost(DAILY_LOCATION_OPTIONS.lastIndex) else idx)
     }
     // The picked "Under heading" target: the heading's ID (when it has one) plus
     // its outline path. Null until a heading is picked. An older template's
@@ -539,6 +544,24 @@ fun TemplateEditScreen(
                 }
                 InsertChipsRow(if (kind == TemplateKind.DAILY) DAILY_PATTERN_CHIPS else FILENAME_PATTERN_CHIPS) { insertText ->
                     filenamePatternField = filenamePatternField.insertAtCursor(insertText)
+                }
+
+                if (kind == TemplateKind.DAILY) {
+                    FieldLabel(stringResource(R.string.template_field_insert_at))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DAILY_LOCATION_OPTIONS.forEachIndexed { i, labelRes ->
+                            InsertAtRow(stringResource(labelRes), selected = i == locationIdx) { locationIdx = i }
+                        }
+                    }
+                    EditorNote(stringResource(R.string.template_dailies_insert_at_note), Modifier.padding(top = 6.dp))
+
+                    FieldLabel(stringResource(R.string.template_field_spacing))
+                    EmptyLinesSection(
+                        before = emptyLinesBefore,
+                        after = emptyLinesAfter,
+                        onBeforeChange = { emptyLinesBefore = it },
+                        onAfterChange = { emptyLinesAfter = it },
+                    )
                 }
 
                 FieldLabel(stringResource(R.string.template_field_new_file_template))

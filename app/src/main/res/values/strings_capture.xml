@@ -108,6 +108,10 @@
     <string name="template_insert_under_heading">Under heading</string>
     <!-- A date tree files entries under year / month / day headings. -->
     <string name="template_insert_datetree">Date tree</string>
+
+    <!-- Below a Dailies template's Insert at options: they and the blank lines apply only when the day file already exists. -->
+
+    <string name="template_dailies_insert_at_note">Applies when the day\'s file already exists. The first capture of the day writes the new file template as is.</string>
     <!-- %1$s = target file name. -->
     <string name="template_file_not_in_vault">%1$s isn\'t in your vault yet, so there are no headings to pick.</string>
     <string name="template_heading_gone">This heading isn\'t in %1$s anymore. Choose another.</string>

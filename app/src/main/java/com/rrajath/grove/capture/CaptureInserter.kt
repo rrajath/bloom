@@ -217,6 +217,38 @@ object CaptureInserter {
         spliceEntry(docText, endOfFileLine(docText), entry.trimEnd('\n').split("\n"))
 
     /**
+     * A Dailies capture into a day file that already exists: [entry] goes in
+     * verbatim, like [appendVerbatim], at [location]'s end of the file.
+     * [TargetLocation.TopOfFile] puts it before the first heading, as a plain
+     * template's Top of file does; any other location puts it at the bottom.
+     * [emptyLinesBefore] / [emptyLinesAfter] work as in [insert].
+     *
+     * The entry's leading blank lines are the template's gap below the file's
+     * head. At the top they move below the entry, so it stays apart from the
+     * day's earlier entries the same way a bottom insert does. A side with a
+     * non-zero count drops the entry's own blank lines there, so the gap is
+     * exactly that many. Bottom with 0 / 0 is byte-for-byte [appendVerbatim].
+     */
+    fun insertVerbatim(
+        docText: String,
+        location: TargetLocation,
+        entry: String,
+        emptyLinesBefore: Int = 0,
+        emptyLinesAfter: Int = 0,
+        keywords: OrgKeywords = OrgKeywords.DEFAULT,
+    ): Insertion {
+        var lines = entry.trimEnd('\n').split("\n")
+        val top = location is TargetLocation.TopOfFile
+        if (top) {
+            val lead = lines.takeWhile { it.isBlank() }.size
+            if (lead < lines.size) lines = lines.drop(lead) + List(lead) { "" }
+        }
+        if (emptyLinesBefore > 0) lines = lines.dropWhile { it.isBlank() }.ifEmpty { lines }
+        val at = if (top) OrgParser.parse(docText, keywords).preambleEnd else endOfFileLine(docText)
+        return spliceSpaced(docText, at, lines, emptyLinesBefore, emptyLinesAfter)
+    }
+
+    /**
      * Remove a previously spliced-in entry (e.g. an autosaved draft) so it can
      * be replaced by a fresh [insert] rather than duplicated.
      *

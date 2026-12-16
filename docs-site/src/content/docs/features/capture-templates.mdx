@@ -104,6 +104,8 @@ A Dailies template captures into the day's daily note. It uses the same editor a
 - **Directory** is read-only: it is the **Dailies location** from Settings → Roam Features, so changing that setting moves where every Dailies template writes.
 - **File name pattern** starts as `%<%Y-%m-%d>` and must contain `%Y`, `%m` and `%d`. It can't contain `%(slug)`, `%H`, `%M` or `%S`, since one day must map to one file. A pattern that breaks these rules shows an error and can't be saved.
 - **New file template** is split in two: the `#+KEY:` lines at the top form the day file's header, and the rest is the entry. The first capture of a day writes the whole template; later captures that day append only the entry. As with Roam nodes, the `:ID:` drawer is added for you, and a header that already has one doesn't get a second.
+- **Insert at** chooses where later captures that day put their entry: **Bottom of file** (the default) or **Top of file**, which puts it above the day's first heading, below the header. The entry's own blank line under the header moves below it, so entries stay apart either way.
+- **Blank lines** work as for Org capture templates: **Before** and **After** set the gap above and below each new entry to exactly that many. Insert at and Blank lines only apply when the day's file already exists; the first capture of the day writes the new file template as is.
 
 The **first** template in the Dailies section also decides how the [Dailies](/features/dailies) screen names day files and how it starts an empty day. Reorder the section to change it. A later Dailies template whose pattern differs from the first's shows a warning, on its row and in the editor, that the Dailies screen won't show its files. It still saves.
 

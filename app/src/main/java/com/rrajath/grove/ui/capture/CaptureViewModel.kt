@@ -543,10 +543,17 @@ class CaptureViewModel(
     /**
      * Writes [fullDraftText] (plus its `:ID:` drawer) to a brand-new [resolvedPath], or — an
      * existing file, e.g. a second capture into today's daily note — strips
-     * its head (properties drawer + preamble) and appends just the body at
-     * the bottom, same as [upsertEntry]'s insert-and-track mechanism.
+     * its head (properties drawer + preamble) and adds just the body, same as
+     * [upsertEntry]'s insert-and-track mechanism. A Dailies [template] places
+     * that body at its Insert at end with its empty lines
+     * ([CaptureInserter.insertVerbatim]); anything else appends it at the bottom.
      */
-    fun saveRoam(resolvedPath: String, fullDraftText: String, context: CaptureContext) {
+    fun saveRoam(
+        resolvedPath: String,
+        fullDraftText: String,
+        context: CaptureContext,
+        template: CaptureTemplate? = null,
+    ) {
         if (fullDraftText.isBlank()) {
             _saveState.value = SaveState.Failed(UiText.res(R.string.capture_nothing_to_save))
             return
@@ -555,7 +562,7 @@ class CaptureViewModel(
         viewModelScope.launch {
             try {
                 val (fileName, newText) = writeMutex.withLock {
-                    upsertRoamEntry(resolvedPath, fullDraftText, context).also {
+                    upsertRoamEntry(resolvedPath, fullDraftText, context, template).also {
                         roamDraft = null
                         committed = true
                     }
@@ -569,11 +576,16 @@ class CaptureViewModel(
     }
 
     /** Silent equivalent of [saveRoam], mirroring [autosave]. */
-    fun autosaveRoam(resolvedPath: String, fullDraftText: String, context: CaptureContext) {
+    fun autosaveRoam(
+        resolvedPath: String,
+        fullDraftText: String,
+        context: CaptureContext,
+        template: CaptureTemplate? = null,
+    ) {
         if (fullDraftText.isBlank()) return
         viewModelScope.launch {
             try {
-                writeMutex.withLock { if (!committed) upsertRoamEntry(resolvedPath, fullDraftText, context) }
+                writeMutex.withLock { if (!committed) upsertRoamEntry(resolvedPath, fullDraftText, context, template) }
             } catch (_: Exception) {
                 // Best-effort, same rationale as autosave().
             }
@@ -616,6 +628,7 @@ class CaptureViewModel(
         resolvedPath: String,
         fullDraftText: String,
         context: CaptureContext,
+        template: CaptureTemplate?,
     ): Pair<String, String> {
         val currentSettings = settings.settings.first()
         if (currentSettings.vaultTreeUri == null && TestVaultHook.root.value == null) {
@@ -643,10 +656,19 @@ class CaptureViewModel(
                     },
                     context.id,
                 )
-                // appendVerbatim, not insert(): the body is plain continuation
+                // Verbatim, not insert(): the body is plain continuation
                 // text/structure the template itself defines, not a new
                 // top-level heading entry, so it must not be re-leveled.
-                val insertion = CaptureInserter.appendVerbatim(baseText, roamBody(fullDraftText))
+                val body = roamBody(fullDraftText)
+                val insertion = if (template?.kind == TemplateKind.DAILY) {
+                    CaptureInserter.insertVerbatim(
+                        baseText, template.location, body,
+                        emptyLinesBefore = template.emptyLinesBefore,
+                        emptyLinesAfter = template.emptyLinesAfter,
+                    )
+                } else {
+                    CaptureInserter.appendVerbatim(baseText, body)
+                }
                 vault.save(resolvedPath, insertion.newText)
                 RoamDraft(resolvedPath, insertion, ownedNewFile = false)
             }

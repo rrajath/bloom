@@ -60,9 +60,16 @@ class CaptureViewModelDailyIntegrationTest {
     private val now = LocalDateTime.of(2026, 9, 6, 10, 0)
     private val context = CaptureContext(now = now, id = "TEST-ID")
 
-    private fun journal(body: String = "#+title: %date\n\n* %time %?") = CaptureTemplate(
-        id = "journal", name = "Journal", targetFile = "", location = TargetLocation.BottomOfFile, template = "",
+    private fun journal(
+        body: String = "#+title: %date\n\n* %time %?",
+        location: TargetLocation = TargetLocation.BottomOfFile,
+        emptyLinesBefore: Int = 0,
+        emptyLinesAfter: Int = 0,
+    ) = CaptureTemplate(
+        id = "journal", name = "Journal", targetFile = "", location = location, template = "",
         kind = TemplateKind.DAILY,
+        emptyLinesBefore = emptyLinesBefore,
+        emptyLinesAfter = emptyLinesAfter,
         // Saved while the Dailies location was the vault root; must not pin the folder.
         roamDirectory = "",
         filenamePattern = "%<%Y-%m-%d>",
@@ -98,8 +105,8 @@ class CaptureViewModelDailyIntegrationTest {
     private fun existingDayDraft(template: CaptureTemplate, typed: String): String =
         RoamHead.split(newDayDraft(template, typed)).second
 
-    private suspend fun TestScope.save(vm: CaptureViewModel, path: String, draft: String) {
-        vm.saveRoam(path, draft, context)
+    private suspend fun TestScope.save(vm: CaptureViewModel, path: String, draft: String, template: CaptureTemplate? = null) {
+        vm.saveRoam(path, draft, context, template)
         advanceUntilIdle()
         assertEquals(SaveState.Saved(path), vm.saveState.value)
     }
@@ -177,5 +184,57 @@ class CaptureViewModelDailyIntegrationTest {
             assertEquals(body, ":ID: TEST-ID", text.lines()[1])
             if ("ROAM_ALIASES" in body) assertEquals(":ROAM_ALIASES: today", text.lines()[2])
         }
+    }
+
+    @Test
+    fun `a top-of-file Dailies template puts the entry above the day's first heading with its empty lines`() = runTest {
+        templatesRepository.save(listOf(journal(location = TargetLocation.TopOfFile, emptyLinesAfter = 2)))
+        val vm = capture()
+        val template = vm.liveTemplate()
+        val path = FilePerTargetPath.resolve(template, "", now)!!
+        store.write(path, ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n\n* 09:00 First\n")
+
+        save(vm, path, existingDayDraft(template, "Second"), template)
+
+        assertEquals(
+            ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n\n* 10:00 Second\n\n\n* 09:00 First\n",
+            store.read(path),
+        )
+    }
+
+    @Test
+    fun `a bottom Dailies template with empty lines before sets the gap above the entry`() = runTest {
+        templatesRepository.save(listOf(journal(emptyLinesBefore = 2)))
+        val vm = capture()
+        val template = vm.liveTemplate()
+        val path = FilePerTargetPath.resolve(template, "", now)!!
+        store.write(path, ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n\n* 09:00 First\n")
+
+        save(vm, path, existingDayDraft(template, "Second"), template)
+
+        assertEquals(
+            ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n\n* 09:00 First\n\n\n* 10:00 Second\n",
+            store.read(path),
+        )
+    }
+
+    @Test
+    fun `a top-of-file autosave is replaced in place on Save and keeps a line synced in between`() = runTest {
+        templatesRepository.save(listOf(journal(location = TargetLocation.TopOfFile, emptyLinesBefore = 1, emptyLinesAfter = 1)))
+        val vm = capture()
+        val template = vm.liveTemplate()
+        val path = FilePerTargetPath.resolve(template, "", now)!!
+        store.write(path, ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n* 09:00 First\n")
+
+        vm.autosaveRoam(path, existingDayDraft(template, "Dra"), context, template)
+        advanceUntilIdle()
+        // Another device adds to the bottom of the day while the editor is still open.
+        store.write(path, store.read(path) + "* 09:30 Laptop\n")
+        save(vm, path, existingDayDraft(template, "Draft done"), template)
+
+        assertEquals(
+            ":PROPERTIES:\n:ID: DAY\n:END:\n#+title: 2026-09-06\n\n* 10:00 Draft done\n\n* 09:00 First\n* 09:30 Laptop\n",
+            store.read(path),
+        )
     }
 }

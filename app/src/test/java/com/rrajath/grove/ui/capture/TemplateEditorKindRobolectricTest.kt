@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
@@ -185,6 +186,26 @@ class TemplateEditorKindRobolectricTest {
     fun dailiesPatternChipsHaveNoDashChip() {
         open(kind = TemplateKind.DAILY)
         composeRule.onNodeWithText("-").assertDoesNotExist()
+    }
+
+    @Test
+    fun dailiesTemplateSavesItsInsertAtAndEmptyLines() {
+        runBlocking { env.templatesRepository.upsert(journal) }
+        open(templateId = "journal")
+        // Only the two file ends: a day file has no fixed heading to pick.
+        composeRule.onNodeWithText("Under heading").assertDoesNotExist()
+        composeRule.onNodeWithText("Date tree").assertDoesNotExist()
+        composeRule.onNodeWithText("Top of file").performScrollTo().performClick()
+        composeRule.onNodeWithTag("template_empty_before_plus").performScrollTo().performClick()
+        repeat(2) { composeRule.onNodeWithTag("template_empty_after_plus").performClick() }
+        composeRule.onNodeWithTag("template_save").performClick()
+        composeRule.waitForIdle()
+
+        val saved = runBlocking { env.templatesRepository.templates.first { list -> list.any { it.location == TargetLocation.TopOfFile } } }
+            .single { it.id == "journal" }
+        assertEquals(TargetLocation.TopOfFile, saved.location)
+        assertEquals(1, saved.emptyLinesBefore)
+        assertEquals(2, saved.emptyLinesAfter)
     }
 
     @Test
