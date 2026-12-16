@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
 - Long-pressing the link button now opens the link picker in roam notes, the whole-file editor and the Intro editor.
 - Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.
+- Dailies no longer shows the previous day's Backlinks bar on a day that has no note yet.
 
 ### Changed
 

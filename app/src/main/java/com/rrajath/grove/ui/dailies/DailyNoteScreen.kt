@@ -132,7 +132,10 @@ fun DailyNoteScreen(
     val editState by editorViewModel.state.collectAsStateWithLifecycle()
     val docState by documentViewModel.state.collectAsStateWithLifecycle()
     val linkedReferences by documentViewModel.linkedReferences.collectAsStateWithLifecycle()
-    val isRoamFile = (docState as? DocumentUiState.Loaded)?.document?.fileId != null
+    // Only the shown day's own document: switching to a day with no file leaves the
+    // previous day's parse in docState, whose backlinks must not carry over (RR-315).
+    val loadedDaily = currentDailyDocument(docState, nav)
+    val isRoamFile = loadedDaily?.document?.fileId != null
 
     // Set when a Today-button tap / prev-next pill / Back needs to navigate away
     // from a dirty Edit-mode buffer; the leave-confirm dialog below routes there.
@@ -245,14 +248,13 @@ fun DailyNoteScreen(
     // Keyed on (fileName, fileId, title), not the document: every save reloads a new
     // parse, but backlinks come from other files, so only an :ID: or title change can
     // move them. No file :ID: means the bar is hidden, so no scan at all.
-    val loadedDaily = docState as? DocumentUiState.Loaded
     val dailyFileId = loadedDaily?.document?.fileId
     val dailyTitle = loadedDaily?.let { loaded ->
         loaded.document.fileTitle ?: loaded.fileName.removeSuffix(".org")
     }
     LaunchedEffect(loadedDaily?.fileName, dailyFileId, dailyTitle) {
-        val fileName = loadedDaily?.fileName ?: return@LaunchedEffect
-        if (dailyFileId != null && dailyTitle != null) {
+        val fileName = loadedDaily?.fileName
+        if (fileName != null && dailyFileId != null && dailyTitle != null) {
             documentViewModel.loadLinkedReferences(fileName, com.rrajath.grove.org.INTRO_LINE_INDEX, dailyFileId, dailyTitle)
         } else {
             documentViewModel.clearLinkedReferences()
@@ -708,8 +710,7 @@ fun DailyNoteScreen(
     attachDirNotice?.let { AttachDirNoticeDialog(it.changes, busy = it.busy, onOk = editorViewModel::acknowledgeAttachDirNotice) }
 
     if (linkedRefsOpen) {
-        val title = (docState as? DocumentUiState.Loaded)?.document
-            ?.fileTitle ?: nav?.fileName?.removeSuffix(".org") ?: ""
+        val title = loadedDaily?.document?.fileTitle ?: nav?.fileName?.removeSuffix(".org") ?: ""
         LinkedReferencesSheet(
             title = title,
             result = linkedReferences,
@@ -721,6 +722,14 @@ fun DailyNoteScreen(
         )
     }
 }
+
+/**
+ * The loaded document when it is the shown day's own, saved file; null otherwise.
+ * A day with no file yet (or one only held in an unsaved buffer) has no backlinks,
+ * and a parse left over from the previous day must never stand in for it.
+ */
+internal fun currentDailyDocument(state: DocumentUiState, nav: DailiesNavState?): DocumentUiState.Loaded? =
+    (state as? DocumentUiState.Loaded)?.takeIf { nav != null && nav.exists && it.fileName == nav.fileName }
 
 @Composable
 private fun DailyEmptyState(fileName: String, onStartTyping: () -> Unit) {
