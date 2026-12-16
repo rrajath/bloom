@@ -53,9 +53,68 @@ class IgnorePatternsTest {
     }
 
     @Test
-    fun `negated line is inert`() {
+    fun `negated line alone ignores nothing`() {
         val patterns = IgnorePatterns("!archive")
         assertFalse(patterns.isDirIgnored("archive", "archive"))
+        assertFalse(patterns.isFileIgnored("notes.org", "notes.org"))
+    }
+
+    @Test
+    fun `negation re-includes a file excluded by an earlier line`() {
+        val patterns = IgnorePatterns("*.org\n!todos.org")
+        assertTrue(patterns.isFileIgnored("notes.org", "notes.org"))
+        assertFalse(patterns.isFileIgnored("todos.org", "todos.org"))
+    }
+
+    @Test
+    fun `last matching line wins`() {
+        val patterns = IgnorePatterns("*.org\n!todos.org\ntodos.org")
+        assertTrue(patterns.isFileIgnored("todos.org", "todos.org"))
+    }
+
+    @Test
+    fun `orgzly style whitelist keeps only the listed files`() {
+        val patterns = IgnorePatterns(
+            """
+            *
+            !events.org
+            !20250118T164508--riffs-dharmonica__harmonica.org
+            !*gentry*.org
+            !*sang*
+            """.trimIndent(),
+        )
+        assertFalse(patterns.isFileIgnored("events.org", "events.org"))
+        assertFalse(
+            patterns.isFileIgnored(
+                "20250118T164508--riffs-dharmonica__harmonica.org",
+                "20250118T164508--riffs-dharmonica__harmonica.org",
+            ),
+        )
+        assertFalse(patterns.isFileIgnored("plants-gentry-1988.org", "plants-gentry-1988.org"))
+        assertFalse(patterns.isFileIgnored("prise-de-sang.org", "prise-de-sang.org"))
+        assertTrue(patterns.isFileIgnored("other.org", "other.org"))
+        assertTrue(patterns.isFileIgnored("other.org", "sub/other.org"))
+    }
+
+    @Test
+    fun `excluded directory is still walked when a later line negates`() {
+        val patterns = IgnorePatterns("*\n!todos.org")
+        assertFalse(patterns.isDirIgnored("projects", "projects"))
+        assertFalse(patterns.isFileIgnored("todos.org", "projects/todos.org"))
+        assertTrue(patterns.isFileIgnored("other.org", "projects/other.org"))
+    }
+
+    @Test
+    fun `excluded directory is skipped when no negation follows`() {
+        val patterns = IgnorePatterns("!todos.org\narchive")
+        assertTrue(patterns.isDirIgnored("archive", "archive"))
+    }
+
+    @Test
+    fun `bare exclamation mark is ignored`() {
+        val patterns = IgnorePatterns("!\n*.bak")
+        assertTrue(patterns.isFileIgnored("a.bak", "a.bak"))
+        assertFalse(patterns.isFileIgnored("a.org", "a.org"))
     }
 
     @Test
