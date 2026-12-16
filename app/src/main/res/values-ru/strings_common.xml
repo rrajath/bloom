@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="count_notes">
+        <item quantity="one">%d заметка</item>
+        <item quantity="few">%d заметки</item>
+        <item quantity="many">%d заметок</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="count_headings">
+        <item quantity="one">%d заголовок</item>
+        <item quantity="few">%d заголовка</item>
+        <item quantity="many">%d заголовков</item>
+        <item quantity="other">%d headings</item>
+    </plurals>
+    <plurals name="count_files">
+        <item quantity="one">%d файл</item>
+        <item quantity="few">%d файла</item>
+        <item quantity="many">%d файлов</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="one">%d папка</item>
+        <item quantity="few">%d папки</item>
+        <item quantity="many">%d папок</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="count_backlinks">
+        <item quantity="one">%d обратная ссылка</item>
+        <item quantity="few">%d обратные ссылки</item>
+        <item quantity="many">%d обратных ссылок</item>
+        <item quantity="other">%d backlinks</item>
+    </plurals>
+    <plurals name="count_references">
+        <item quantity="one">%d упоминание</item>
+        <item quantity="few">%d упоминания</item>
+        <item quantity="many">%d упоминаний</item>
+        <item quantity="other">%d references</item>
+    </plurals>
+    <string name="action_rename">Переименовать</string>
+    <string name="action_delete">Удалить</string>
+    <string name="action_move_up">Переместить вверх</string>
+    <string name="action_move_down">Переместить вниз</string>
+    <string name="action_save">Сохранить</string>
+    <string name="action_create">Создать</string>
+    <string name="action_discard">Не сохранять</string>
+    <string name="action_ok">ОК</string>
+    <string name="mode_read">Чтение</string>
+    <string name="mode_edit">Редактирование</string>
+    <string name="mode_read_state">Режим чтения</string>
+    <string name="mode_edit_state">Режим редактирования</string>
+    <string name="metadata_fab_open">Открыть метаданные</string>
+    <string name="location_open_failed">Не удалось открыть %1$s</string>
+    <string name="location_notebook_exists">Блокнот с таким именем уже существует</string>
+    <string name="snack_marked_done_refiled">Отмечено как выполненное. Переложено в %1$s</string>
+    <string name="swipe_done">Готово</string>
+    <string name="swipe_reveal">Раскрыть</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_clear">Очистить</string>
+    <string name="action_done">Готово</string>
+    <string name="action_undo">Отменить</string>
+    <string name="undo_file_changed">Файл изменился, поэтому отменить это не удалось</string>
+    <string name="snack_marked_done">Отмечено как выполненное</string>
+    <string name="snack_marked_done_next">Отмечено как выполненное. Следующее повторение: %1$s</string>
+    <string name="directory_vault_root">(Корень хранилища)</string>
+    <string name="scroll_to_top">Прокрутить вверх</string>
+    <string name="scroll_to_bottom">Прокрутить вниз</string>
+    <string name="monogram_change_color">Изменить цвет значка</string>
+    <string name="monogram_color_header">Цвет</string>
+    <string name="tag_error_empty">Введите тег.</string>
+    <string name="tag_error_spaces">Теги не могут содержать пробелы.</string>
+    <string name="tag_error_colons">Теги не могут содержать двоеточия.</string>
+    <string name="tag_error_charset">Используйте буквы, цифры, _ @ # % или -.</string>
+    <string name="row_changed_not_applied">Заметка изменилась в своём файле, поэтому ничего не применено. Попробуйте ещё раз</string>
+</resources>
