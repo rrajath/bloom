@@ -66,9 +66,9 @@ fun EditorToolbar(
      */
     onLinkLongPress: (() -> Unit)? = null,
     /**
-     * Long-press on the clock button. Supplied by the note editor and Dailies,
-     * where it opens the Insert Timestamp picker instead of inserting directly;
-     * null elsewhere (the button falls back to inserting a date+time stamp).
+     * Long-press on the clock button. Every editor supplies it (see
+     * [toolbarTimestampPicker]) to open the Insert Timestamp picker; when null the
+     * button falls back to inserting a date+time stamp directly.
      */
     onTimestampLongPress: (() -> Unit)? = null,
     /**

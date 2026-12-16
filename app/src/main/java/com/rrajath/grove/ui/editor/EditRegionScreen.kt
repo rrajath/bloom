@@ -404,6 +404,7 @@ fun EditRegionScreen(
     }
     val highlight = remember(c, state.keywords) { OrgSyntaxHighlight(c, state.keywords) }
     val openLinkPicker = toolbarLinkPicker(viewModel, textState, fileName)
+    val openTimestampPicker = toolbarTimestampPicker(textState) { wholeFileMeta?.second ?: fileName.removeSuffix(".org") }
 
     // Idle auto-save (Settings § Notes → Auto-save notes) runs inside
     // EditorViewModel now, so it isn't a per-keystroke Compose effect here.
@@ -523,6 +524,7 @@ fun EditRegionScreen(
                 imeVisible = imeVisible,
                 onLink = { textState.applyToolbarLink(clipboard) },
                 onLinkLongPress = openLinkPicker,
+                onTimestampLongPress = openTimestampPicker,
                 modifier = Modifier.fillMaxSize(),
                 // Intro gets the slot too, for the block-template chip, and the property
                 // drawers for the property-key chips. Link chips run in the Intro too

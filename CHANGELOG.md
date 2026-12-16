@@ -75,6 +75,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies no longer shows the previous day's Backlinks bar on a day that has no note yet.
 - Links shared from Instagram and similar apps no longer get saved with the title "Webpage not available".
 - File name pattern chips in Roam and Dailies templates insert at the cursor, and the `-` chip is gone.
+- Long-pressing the clock button now opens the date and time picker in capture, the whole-file editor and the Intro editor.
 
 ### Changed
 

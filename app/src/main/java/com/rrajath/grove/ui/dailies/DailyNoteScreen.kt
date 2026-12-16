@@ -53,13 +53,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
 import com.rrajath.grove.org.LocalDates
-import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
 import com.rrajath.grove.ui.attach.ProvideAttachmentRendering
 import com.rrajath.grove.ui.components.GroveToast
 import com.rrajath.grove.ui.components.GroveTopBar
-import com.rrajath.grove.ui.components.InsertTimestampScreen
 import com.rrajath.grove.ui.components.KeyboardHiddenLinkedReferencesBar
 import com.rrajath.grove.ui.components.LinkedReferencesSheet
 import com.rrajath.grove.ui.components.ReadEditToggle
@@ -69,6 +67,7 @@ import com.rrajath.grove.ui.editor.EditorBottomMarginLines
 import com.rrajath.grove.ui.editor.EditorViewModel
 import com.rrajath.grove.ui.editor.OrgSyntaxHighlight
 import com.rrajath.grove.ui.editor.WholeFileEditorBody
+import com.rrajath.grove.ui.editor.toolbarTimestampPicker
 import com.rrajath.grove.ui.editor.WordAtCursor
 import com.rrajath.grove.ui.editor.applyEdit
 import com.rrajath.grove.ui.editor.applyToolbarLink
@@ -506,7 +505,7 @@ fun DailyNoteScreen(
                     val clipboard = androidx.compose.ui.platform.LocalClipboard.current
                     // Toolbar long-press link picker (sheet + ID dialog), shared with EditRegionScreen.
                     val openLinkPicker = toolbarLinkPicker(editorViewModel, textState, n.fileName)
-                    var timestampPickerOpen by remember { mutableStateOf(false) }
+                    val openTimestampPicker = toolbarTimestampPicker(textState) { LocalDates.format(date, "EEEMMMd", "EEE, MMM d") }
                     var fieldLoaded by remember(n.fileName) { mutableStateOf(false) }
                     var echoToSkip by remember { mutableStateOf<String?>(null) }
                     val focusRequester = remember { FocusRequester() }
@@ -606,7 +605,7 @@ fun DailyNoteScreen(
                         imeVisible = contentImeVisible,
                         onLink = { textState.applyToolbarLink(clipboard) },
                         onLinkLongPress = openLinkPicker,
-                        onTimestampLongPress = { timestampPickerOpen = true },
+                        onTimestampLongPress = openTimestampPicker,
                         modifier = Modifier.fillMaxSize(),
                         bottomClearance = 80.dp,
                         suggestionSlotEnabled = true,
@@ -623,21 +622,6 @@ fun DailyNoteScreen(
                         attachBottomInset = 52.dp,
                     )
 
-                    // Toolbar long-press Insert Timestamp screen (active/inactive toggle).
-                    if (timestampPickerOpen) {
-                        InsertTimestampScreen(
-                            title = LocalDates.format(date, "EEEMMMd", "EEE, MMM d"),
-                            initial = remember {
-                                val now = java.time.LocalDateTime.now()
-                                OrgTimestamp(now.toLocalDate(), time = now.toLocalTime().withSecond(0).withNano(0), active = false)
-                            },
-                            onDismiss = { timestampPickerOpen = false },
-                            onConfirm = { ts ->
-                                textState.applyEdit { insertAtCursor(it, ts.format()) }
-                                timestampPickerOpen = false
-                            },
-                        )
-                    }
                 }
             } }
             // Scaffold's own content padding already reserves exactly the bottomBar's

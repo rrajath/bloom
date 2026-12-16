@@ -173,6 +173,7 @@ import com.rrajath.grove.ui.editor.OrgSyntaxHighlight
 import com.rrajath.grove.ui.editor.applyEdit
 import com.rrajath.grove.ui.editor.applyToolbarLink
 import com.rrajath.grove.ui.editor.insertAtCursor
+import com.rrajath.grove.ui.editor.toolbarTimestampPicker
 import com.rrajath.grove.ui.editor.wrapSelection
 import com.rrajath.grove.ui.screens.IconGlyph
 import com.rrajath.grove.settings.FontSizePreference
@@ -467,6 +468,7 @@ fun CaptureEditorScreen(
     // close over the original Checking-era instance -- silently orphaning
     // every keystroke into the field the user actually sees and edits.
     val draftText by remember(textState) { derivedStateOf { textState.text.toString() } }
+    val openTimestampPicker = toolbarTimestampPicker(textState) { template?.name.orEmpty() }
     // Attachments. The buffer is a snippet bound for the target file, so the attach
     // dir and file links resolve against that file. A heading at the cursor owns the
     // files as in the note editor; with none, attach falls back to the target file on
@@ -1166,6 +1168,7 @@ fun CaptureEditorScreen(
                 AttachOverlays(attach, bottomInset = if (slotShown) SuggestionSlotHeight else 70.dp)
             }
             if (!readMode && imeVisible) EditorToolbar(
+                onTimestampLongPress = openTimestampPicker,
                 onWrap = { marker -> textState.applyEdit { wrapSelection(it, marker) } },
                 onInsert = { snippet -> textState.applyEdit { insertAtCursor(it, snippet) } },
                 onLink = { textState.applyToolbarLink(clipboard) },
