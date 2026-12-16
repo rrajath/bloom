@@ -61,6 +61,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 - Capture templates can keep empty lines before and after each entry, like Emacs `:empty-lines`.
 - Capture templates are grouped into sections, and a Dailies template now shapes new daily notes and Dailies captures.
+- Tips & Tricks has a Roam section: create a roam node from selected text, and jump to any day in Dailies.
 
 ### Fixed
 

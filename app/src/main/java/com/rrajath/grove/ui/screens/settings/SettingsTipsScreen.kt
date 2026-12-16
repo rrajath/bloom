@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Check
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FormatSize
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
@@ -421,7 +423,7 @@ private data class TipGroup(val id: String, val label: String, val tips: List<Ti
  */
 private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
     fun s(@StringRes id: Int, vararg args: Any): String = res.getString(id, *args)
-    return listOf(
+    return listOfNotNull(
         TipGroup(
             "sync-saving",
             s(R.string.tips_group_sync_saving),
@@ -538,6 +540,27 @@ private fun tipGroups(appName: String, res: Resources): List<TipGroup> {
                     // i18n: "%s" is org's archive-location placeholder for the current file
                     s(R.string.tip_archive_location_title), s(R.string.tip_archive_location_body, "%s"),
                     newAnchor = NewAnchors.tipsItem("capture-automation", "archive-location"),
+                ),
+            ),
+        ),
+        // Roam is debug/perf-build-only for now; the Roam Features settings page
+        // is hidden the same way.
+        if (!com.rrajath.grove.BuildConfig.ROAM_FEATURES) null else TipGroup(
+            "roam",
+            s(R.string.tips_group_roam),
+            listOf(
+                Tip(
+                    "node-from-selection", Icons.Default.Hub,
+                    s(R.string.tip_roam_node_from_selection_title), s(R.string.tip_roam_node_from_selection_body),
+                    listOf(
+                        s(R.string.tip_roam_node_from_selection_step_1),
+                        s(R.string.tip_roam_node_from_selection_step_2),
+                    ),
+                    newAnchor = NewAnchors.tipsItem("roam", "node-from-selection"),
+                ),
+                Tip(
+                    "dailies-date-picker", Icons.Default.CalendarMonth,
+                    s(R.string.tip_dailies_date_picker_title), s(R.string.tip_dailies_date_picker_body),
                 ),
             ),
         ),
