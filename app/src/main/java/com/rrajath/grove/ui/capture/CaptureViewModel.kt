@@ -32,6 +32,8 @@ import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.RoamHead
 import com.rrajath.grove.capture.withDailiesFolder
 import com.rrajath.grove.capture.forPicker
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.capture.RoamNodeCreator
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.TemplateKind
@@ -63,6 +65,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -91,6 +94,8 @@ class CaptureViewModel(
     private val orgIds: suspend () -> String = { com.rrajath.grove.org.newOrgId() },
     /** Clocking in the draft; null leaves Capture without clock actions. */
     private val clockService: ClockService? = null,
+    /** Which files take part in linked notes ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource] in the app). */
+    private val linkedNotesScope: Flow<LinkedNotesScope> = flowOf(LinkedNotesScope.Off),
 ) : ViewModel() {
 
     // --- clocking (draft only) ---
@@ -174,12 +179,16 @@ class CaptureViewModel(
     val templates: StateFlow<List<CaptureTemplate>> = captureTemplates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** [templates] minus Roam node and Dailies templates when Settings § Linked Notes is off. */
+    /**
+     * [templates] the picker offers: node and Dailies templates only while their system
+     * is the active one (Linked Notes on, folder picked and on disk).
+     */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
         captureTemplates,
-        settings.settings.map { it.linkedNotesEnabled },
-    ) { all, roamEnabled ->
-        all.forPicker(roamEnabled)
+        settings.settings,
+        linkedNotesScope,
+    ) { all, s, scope ->
+        all.forPicker(LinkedNotesFeatures.of(scope, s).system)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)
@@ -744,6 +753,7 @@ class CaptureViewModel(
                     app.dispatchers,
                     app.orgIdAllocator::next,
                     app.clockService,
+                    app.linkedNotesScopeSource.scope,
                 ) as T
             }
         }

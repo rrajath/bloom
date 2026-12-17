@@ -2,6 +2,7 @@ package com.rrajath.grove.capture
 
 import android.content.Context
 import com.rrajath.grove.R
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.util.UiText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -107,7 +108,27 @@ fun templateSlug(name: String): String =
  * ([DAILY]). Each kind is one section of Settings > Capture Templates, in this order.
  */
 @Serializable
-enum class TemplateKind { PLAIN, ROAM_NODE, DAILY }
+enum class TemplateKind(
+    /**
+     * The linked-notes system these templates belong to, or null for kinds that are
+     * always shown. A kind shows only while its system is the active one
+     * ([isShown]), so a new system adds its kinds here with no gating change.
+     */
+    val system: LinkedNotesSystem?,
+) {
+    PLAIN(null),
+    ROAM_NODE(LinkedNotesSystem.ORG_ROAM),
+    DAILY(LinkedNotesSystem.ORG_ROAM),
+}
+
+/**
+ * Whether templates of this kind are shown (Settings > Capture Templates sections, the
+ * capture picker, the share sheet) while [activeSystem] is the active linked-notes
+ * system ([com.rrajath.grove.linkednotes.LinkedNotesFeatures.system]; null while Linked
+ * Notes is off, has no folder or its folder is missing).
+ */
+fun TemplateKind.isShown(activeSystem: LinkedNotesSystem?): Boolean =
+    system == null || system == activeSystem
 
 @Serializable
 data class CaptureTemplate(
@@ -173,11 +194,11 @@ fun List<CaptureTemplate>.pickerSections(): List<Pair<TemplateKind, List<Capture
     groupBy { it.kind }.toList().sortedBy { it.first.ordinal }
 
 /**
- * The templates the capture picker offers: all of them in section order, without the Roam
- * node and Dailies ones while [roamEnabled] is off.
+ * The templates the capture picker offers: those whose kind [TemplateKind.isShown] for
+ * [activeSystem], in section order.
  */
-fun List<CaptureTemplate>.forPicker(roamEnabled: Boolean): List<CaptureTemplate> =
-    (if (roamEnabled) this else filterNot { it.isFilePerTarget }).inSectionOrder()
+fun List<CaptureTemplate>.forPicker(activeSystem: LinkedNotesSystem?): List<CaptureTemplate> =
+    filter { it.kind.isShown(activeSystem) }.inSectionOrder()
 
 /**
  * A blank template of [kind], as "+ Add" in that section of Settings > Capture Templates

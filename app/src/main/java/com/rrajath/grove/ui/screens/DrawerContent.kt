@@ -76,8 +76,8 @@ fun GroveDrawerContent(
     favorites: List<FavoriteNote> = emptyList(),
     /** When false, the header logo stays the default light mark regardless of the active theme. */
     logoFollowsTheme: Boolean = true,
-    /** Linked Notes is on with a folder: the Dailies row only shows then. */
-    linkedNotesEnabled: Boolean = false,
+    /** [com.rrajath.grove.linkednotes.LinkedNotesFeatures.dailies]: the Dailies row only shows then. */
+    showDailies: Boolean = false,
     /** Today's date, short form ("Wed 23"), shown as the Dailies row's trailing label. */
     todayShortLabel: String = "",
     onNavigate: (String) -> Unit,
@@ -188,7 +188,7 @@ fun GroveDrawerContent(
             }
 
             HorizontalDivider(color = c.line, modifier = Modifier.padding(vertical = 8.dp))
-            if (linkedNotesEnabled) {
+            if (showDailies) {
                 DailiesDrawerRow(todayShortLabel = todayShortLabel) { onNavigate(Routes.dailies()) }
             }
             DrawerItem(

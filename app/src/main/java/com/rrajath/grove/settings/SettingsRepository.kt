@@ -396,8 +396,10 @@ data class GroveSettings(
         get() = ClockOutPolicy(whenDone = clockOutWhenDone, removeZero = discardZeroClocks)
 
     /**
-     * Linked Notes is on and has a folder. Until the folder scope lands
-     * (`linkednotes/LinkedNotesScope`), this is the gate for every linked-notes feature.
+     * Linked Notes is on and a folder is picked, from settings alone: what the
+     * Linked Notes page shows. Feature gates must use
+     * `linkednotes/LinkedNotesFeatures` instead, which also turns everything
+     * off while the picked folder is missing.
      */
     val linkedNotesEnabled: Boolean
         get() = linkedNotesSystem != LinkedNotesSystem.OFF && orgRoamFolder != null

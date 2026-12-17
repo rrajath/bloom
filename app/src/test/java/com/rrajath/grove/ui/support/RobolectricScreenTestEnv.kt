@@ -5,9 +5,11 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.data.FavoritesRepository
 import com.rrajath.grove.data.GroveDatabase
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.search.SearchRepository
 import com.rrajath.grove.settings.GroveSettings
@@ -33,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -65,6 +68,14 @@ class RobolectricScreenTestEnv(
     val templatesRepository = TemplatesRepository(templatesStore.store)
 
     private val dispatchers = AppDispatchers()
+
+    /** Whether the linked notes folder is on disk; false makes [linkedNotesScope] read FolderMissing. */
+    val linkedNotesFolderOnDisk = MutableStateFlow(true)
+
+    /** The app's scope over [fakeSettings], as `LinkedNotesScopeSource` builds it after a sync pass. */
+    val linkedNotesScope = combine(fakeSettings.settings, linkedNotesFolderOnDisk) { s, onDisk ->
+        LinkedNotesScope.of(s, folderExists = { onDisk }, attach = AttachConfig.Default)
+    }
 
     val clockService = TestClockService.create(vaultFlow, database, store, fakeSettings, scope)
 
@@ -146,6 +157,7 @@ class RobolectricScreenTestEnv(
         vaultFlow = vaultFlow,
         settings = fakeSettings,
         dispatchers = dispatchers,
+        linkedNotesScope = linkedNotesScope,
     )
 }
 

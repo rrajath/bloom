@@ -128,9 +128,17 @@ class ShareReceiverActivity : ComponentActivity() {
     @Composable
     private fun ShareFlow(app: GroveApplication, settings: GroveSettings) {
         val ui by viewModel.ui.collectAsStateWithLifecycle()
+        val linkedNotesScope by app.linkedNotesScopeSource.scope.collectAsStateWithLifecycle()
+        val linkedNotes = remember(linkedNotesScope, settings) {
+            com.rrajath.grove.linkednotes.LinkedNotesFeatures.of(linkedNotesScope, settings)
+        }
         val templatesFlow = remember {
-            combine(app.templatesRepository.templates, app.settingsRepository.settings) { all, s ->
-                ShareTemplateRules.sheetTemplates(all, s.linkedNotesEnabled)
+            combine(
+                app.templatesRepository.templates,
+                app.settingsRepository.settings,
+                app.linkedNotesScopeSource.scope,
+            ) { all, s, scope ->
+                ShareTemplateRules.sheetTemplates(all, com.rrajath.grove.linkednotes.LinkedNotesFeatures.of(scope, s).system)
             }
         }
         val templates by templatesFlow.collectAsStateWithLifecycle(null)
@@ -162,7 +170,7 @@ class ShareReceiverActivity : ComponentActivity() {
                         editModeFontSize = settings.editModeFontSize,
                         capitalizeHeadings = settings.capitalizeHeadings,
                         highlightCurrentLine = settings.highlightCurrentLine,
-                        roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                        roamSuggestionsEnabled = linkedNotes.suggestions,
                         share = ui.payload,
                         flushRequests = editorFlush,
                         // One per share, so a replaced share's draft bookkeeping never reaches the next one.

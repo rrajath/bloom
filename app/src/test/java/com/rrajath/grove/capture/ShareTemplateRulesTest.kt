@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,9 +96,9 @@ class ShareTemplateRulesTest {
         val readingList = plain("* [[%shared_url][%shared_text]]").copy(id = "reading", name = "Reading List")
         val literature = roam("#+title: %?\n%shared_url").copy(id = "lit", name = "Literature note")
         val todo = plain("* TODO %?").copy(id = "todo", name = "Todo")
-        val sheet = ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, todo, literature), roamEnabled = true)
+        val sheet = ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, todo, literature), activeSystem = LinkedNotesSystem.ORG_ROAM)
         assertEquals(listOf("Reading List", "Literature note", "Journal link"), sheet.map { it.name })
-        assertEquals(listOf("Reading List"), ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, literature), roamEnabled = false).map { it.name })
+        assertEquals(listOf("Reading List"), ShareTemplateRules.sheetTemplates(listOf(journalLink, readingList, literature), activeSystem = null).map { it.name })
     }
 
     @Test

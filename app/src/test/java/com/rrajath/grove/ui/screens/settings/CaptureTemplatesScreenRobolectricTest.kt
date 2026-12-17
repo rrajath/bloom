@@ -1,5 +1,8 @@
 package com.rrajath.grove.ui.screens.settings
 
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,6 +91,16 @@ class CaptureTemplatesScreenRobolectricTest {
     private var settings by mutableStateOf(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = ""))
     private var addedKind: TemplateKind? = null
 
+    /** Whether the linked notes folder is on disk; false reads as a missing folder. */
+    private var folderOnDisk by mutableStateOf(true)
+
+    /** What `GroveApp` passes the page: the active system from the scope over [settings]. */
+    private val activeSystem: LinkedNotesSystem?
+        get() = LinkedNotesFeatures.of(
+            LinkedNotesScope.of(settings, folderExists = { folderOnDisk }, attach = AttachConfig.Default),
+            settings,
+        ).system
+
     private fun show() {
         composeRule.setContent {
             GroveTheme {
@@ -96,6 +109,7 @@ class CaptureTemplatesScreenRobolectricTest {
                 Column {
                     CaptureTemplatesContent(
                         settings = settings,
+                        activeSystem = activeSystem,
                         templates = templates,
                         onEditTemplate = {},
                         onAddTemplate = { addedKind = it },
@@ -161,6 +175,35 @@ class CaptureTemplatesScreenRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assert(hasText("Literature note"))
+    }
+
+    @Test
+    fun noFolderPickedShowsOnlyOrgCapture() {
+        store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
+        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = null)
+        show()
+        assertOnlyOrgCaptureShown()
+    }
+
+    @Test
+    fun missingFolderShowsOnlyOrgCaptureUntilTheFolderIsBack() {
+        store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
+        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam")
+        folderOnDisk = false
+        show()
+        assertOnlyOrgCaptureShown()
+
+        folderOnDisk = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
+        composeRule.onNodeWithTag(row(TemplateKind.DAILY, "journal")).assertIsDisplayed()
+    }
+
+    private fun assertOnlyOrgCaptureShown() {
+        assertEquals(listOf(row(TemplateKind.PLAIN, "todo")), rowTags())
+        composeRule.onNodeWithTag("templates_add_ROAM_NODE").assertDoesNotExist()
+        composeRule.onNodeWithTag("templates_add_DAILY").assertDoesNotExist()
+        assertEquals(3, runBlocking { repo.templates.first() }.size)
     }
 
     @Test
@@ -233,7 +276,7 @@ class CaptureTemplatesScreenRobolectricTest {
                     val templates by repo.templates.collectAsState(emptyList())
                     Column {
                         CaptureTemplatesContent(
-                            settings = settings, templates = templates, onEditTemplate = {},
+                            settings = settings, activeSystem = activeSystem, templates = templates, onEditTemplate = {},
                             onAddTemplate = { editing = it }, onMove = { _, _ -> }, onDelete = {},
                             onSetCaptureNotification = {},
                         )

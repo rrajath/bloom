@@ -269,6 +269,12 @@ private fun GroveNavigation(
     // Read mode's breadcrumb "Notebooks" segment (see popToNotebooksHome).
     val openNotebooksHome: () -> Unit = { navController.popToNotebooksHome() }
     val favorites by viewModel.favorites.collectAsStateWithLifecycle()
+    // Every linked-notes gate goes through the scope: Off, no folder and a
+    // missing folder all hide the same features (linkednotes/LinkedNotesFeatures).
+    val linkedNotesScope by viewModel.linkedNotesScope.collectAsStateWithLifecycle()
+    val linkedNotes = remember(linkedNotesScope, settings) {
+        com.rrajath.grove.linkednotes.LinkedNotesFeatures.of(linkedNotesScope, settings)
+    }
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
             as com.rrajath.grove.GroveApplication
 
@@ -372,8 +378,8 @@ private fun GroveNavigation(
     LaunchedEffect(Unit) { viewModel.loadWhatsNewHistory() }
     // Resolve today's daily note while the drawer is opening, so a tap on its Dailies
     // row finds the note already parsed (DailyNoteLookup) and renders at once.
-    LaunchedEffect(drawerState.targetValue, settings.linkedNotesEnabled) {
-        if (drawerState.targetValue == DrawerValue.Open && settings.linkedNotesEnabled) {
+    LaunchedEffect(drawerState.targetValue, linkedNotes.dailies) {
+        if (drawerState.targetValue == DrawerValue.Open && linkedNotes.dailies) {
             app.dailyNoteLookup.warm()
         }
     }
@@ -419,7 +425,7 @@ private fun GroveNavigation(
                     savedSearches = viewModel.savedSearches.collectAsStateWithLifecycle().value,
                     favorites = favorites,
                     logoFollowsTheme = settings.syncAppIconWithTheme,
-                    linkedNotesEnabled = settings.linkedNotesEnabled,
+                    showDailies = linkedNotes.dailies,
                     todayShortLabel = remember {
                         LocalDates.format(java.time.LocalDate.now(), "EEEd", "EEE d")
                     },
@@ -508,7 +514,7 @@ private fun GroveNavigation(
                     onBack = { navController.popBackStack() },
                     onViewFile = { fileName -> navController.navigate(Routes.file(fileName)) },
                     wholeFileLineLimit = wholeFileLineLimit,
-                    autoOpenWholeFile = autoOpen && settings.linkedNotesEnabled && settings.linkedNotesOpenWholeFile,
+                    autoOpenWholeFile = autoOpen && linkedNotes.openWholeFile,
                     // Replace this outline entry, so Back from the file view returns
                     // to wherever the notebook was opened from, not to an outline
                     // the user never saw.
@@ -550,7 +556,7 @@ private fun GroveNavigation(
                     onToggleDisplay = viewModel::setOutlineToggle,
                     showPreface = settings.showPreface,
                     showPropertyDrawers = settings.showPropertyDrawers,
-                    showBacklinks = settings.linkedNotesEnabled && settings.linkedNotesShowBacklinks,
+                    showBacklinks = linkedNotes.backlinks,
                     onOpenPreface = { fileName -> navController.navigate(Routes.preface(fileName)) },
                     onOpenFileProperties = { fileName ->
                         navController.navigate(Routes.drawer(fileName, "fileProps"))
@@ -656,8 +662,8 @@ private fun GroveNavigation(
                         capitalizeHeadings = settings.capitalizeHeadings,
                         highlightCurrentLine = settings.highlightCurrentLine,
                         showLineNumbers = settings.showLineNumbers,
-                        showBacklinks = settings.linkedNotesEnabled && settings.linkedNotesShowBacklinks,
-                        roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                        showBacklinks = linkedNotes.backlinks,
+                        roamSuggestionsEnabled = linkedNotes.suggestions,
                         onOpenNote = { target -> navController.navigate(Routes.note(target.encode())) },
                         viewModel = editorViewModel,
                     )
@@ -689,7 +695,7 @@ private fun GroveNavigation(
                         onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
                         showPreface = settings.showPreface,
                         showPropertyDrawers = settings.showPropertyDrawers,
-                        showBacklinks = settings.linkedNotesEnabled && settings.linkedNotesShowBacklinks,
+                        showBacklinks = linkedNotes.backlinks,
                         readModeFontSize = settings.readModeFontSize,
                         favorites = remember(favorites, fileName) { favoritesFor(favorites, fileName) },
                         pendingEdit = pendingEdit,
@@ -711,8 +717,8 @@ private fun GroveNavigation(
                     onBack = { navController.popBackStack() },
                     onOpenNote = { target -> navController.navigate(Routes.note(target.encode())) },
                     onOpenOutline = { target -> navController.navigate(Routes.outline(target)) },
-                    showBacklinks = settings.linkedNotesEnabled && settings.linkedNotesShowBacklinks,
-                    roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                    showBacklinks = linkedNotes.backlinks,
+                    roamSuggestionsEnabled = linkedNotes.suggestions,
                     showPreface = settings.showPreface,
                     showPropertyDrawers = settings.showPropertyDrawers,
                     readModeFontSize = settings.readModeFontSize,
@@ -859,7 +865,7 @@ private fun GroveNavigation(
                             capitalizeHeadings = settings.capitalizeHeadings,
                             highlightCurrentLine = settings.highlightCurrentLine,
                             showLineNumbers = settings.showLineNumbers,
-                            roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                            roamSuggestionsEnabled = linkedNotes.suggestions,
                         )
                     } else if (mode == "edit") {
                         EditNoteScreen(
@@ -871,7 +877,7 @@ private fun GroveNavigation(
                             capitalizeHeadings = settings.capitalizeHeadings,
                             highlightCurrentLine = settings.highlightCurrentLine,
                             showLineNumbers = settings.showLineNumbers,
-                            roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                            roamSuggestionsEnabled = linkedNotes.suggestions,
                             onBack = leaveNote,
                             onSwitchToRead = { editTargetLine = null; mode = "read" },
                             viewModel = editorViewModel,
@@ -1012,7 +1018,7 @@ private fun GroveNavigation(
                     editModeFontSize = settings.editModeFontSize,
                     capitalizeHeadings = settings.capitalizeHeadings,
                     highlightCurrentLine = settings.highlightCurrentLine,
-                    roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
+                    roamSuggestionsEnabled = linkedNotes.suggestions,
                     onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
                 )
             }
@@ -1118,6 +1124,7 @@ private fun GroveNavigation(
             settingsScreen(Routes.SETTINGS_CAPTURE_TEMPLATES, deepLink = true) {
                 SettingsCaptureTemplatesScreen(
                     settings = settings,
+                    activeSystem = linkedNotes.system,
                     onBack = { navController.popBackStack() },
                     onEditTemplate = { id -> navController.navigate(Routes.templateEdit(id)) },
                     onAddTemplate = { kind -> navController.navigate(Routes.newTemplate(kind)) },
@@ -1276,7 +1283,7 @@ private fun GroveNavigation(
             settingsScreen(Routes.SETTINGS_LINKED_NOTES) {
                 SettingsLinkedNotesScreen(
                     settings = settings,
-                    state = viewModel.linkedNotesScope.collectAsStateWithLifecycle().value.state,
+                    state = linkedNotesScope.state,
                     directories = viewModel.directories.collectAsStateWithLifecycle().value,
                     onBack = { navController.popBackStack() },
                     onSetSystem = viewModel::setLinkedNotesSystem,

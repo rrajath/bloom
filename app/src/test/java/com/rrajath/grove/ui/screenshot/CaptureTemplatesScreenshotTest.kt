@@ -117,6 +117,7 @@ class CaptureTemplatesScreenshotTest(private val variant: Variant) {
         Column(Modifier.padding(16.dp)) {
             CaptureTemplatesContent(
                 settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", orgRoamDailiesDirectory = "org-roam/dailies"),
+                activeSystem = LinkedNotesSystem.ORG_ROAM,
                 templates = templates,
                 onEditTemplate = {}, onAddTemplate = {}, onMove = { _, _ -> }, onDelete = {},
                 onSetCaptureNotification = {},

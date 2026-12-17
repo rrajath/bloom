@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -23,13 +24,13 @@ class TemplateSectionOrderTest {
     fun `picker lists org then roam then dailies, each in configured order`() {
         assertEquals(
             listOf("org-1", "org-2", "roam-1", "roam-2", "daily-1", "daily-2"),
-            stored.forPicker(roamEnabled = true).map { it.id },
+            stored.forPicker(activeSystem = LinkedNotesSystem.ORG_ROAM).map { it.id },
         )
     }
 
     @Test
-    fun `picker drops roam and dailies templates while roam is off`() {
-        assertEquals(listOf("org-1", "org-2"), stored.forPicker(roamEnabled = false).map { it.id })
+    fun `picker drops roam and dailies templates while no linked-notes system is active`() {
+        assertEquals(listOf("org-1", "org-2"), stored.forPicker(activeSystem = null).map { it.id })
     }
 
     @Test

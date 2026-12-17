@@ -1,6 +1,8 @@
 // i18n: capture placeholders are org-capture syntax, never translate
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.settings.LinkedNotesSystem
+
 /**
  * Which capture templates the share sheet offers, and whether tapping one can
  * save straight away or has to open the Capture Editor. Pure, so the rules are
@@ -35,11 +37,11 @@ object ShareTemplateRules {
      */
     /**
      * The share sheet's list: the share-capable templates in section order (Org capture,
-     * Roam nodes, Dailies), each section in its configured order. Roam node and Dailies
-     * templates are left out while [roamEnabled] is off.
+     * Roam nodes, Dailies), each section in its configured order, leaving out kinds that
+     * aren't [TemplateKind.isShown] for [activeSystem].
      */
-    fun sheetTemplates(all: List<CaptureTemplate>, roamEnabled: Boolean): List<CaptureTemplate> =
-        all.filter { isShareCapable(it) && (roamEnabled || !it.isFilePerTarget) }.inSectionOrder()
+    fun sheetTemplates(all: List<CaptureTemplate>, activeSystem: LinkedNotesSystem?): List<CaptureTemplate> =
+        all.filter { isShareCapable(it) && it.kind.isShown(activeSystem) }.inSectionOrder()
 
     fun needsInput(template: CaptureTemplate): Boolean =
         template.isFilePerTarget ||

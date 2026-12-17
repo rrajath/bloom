@@ -15,17 +15,23 @@ import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.dailiesPatternMismatch
 import com.rrajath.grove.capture.sectionLabel
+import com.rrajath.grove.capture.isShown
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.capture.TemplatesViewModel
 
 /**
  * Settings § Capture Templates: one section per [TemplateKind] (Org capture, Roam nodes,
- * Dailies), each with its own "+ Add", then the "Capture from notification" group. The
- * Roam sections are hidden, not deleted, while Linked Notes is off.
+ * Dailies), each with its own "+ Add", then the "Capture from notification" group. A
+ * section shows only while its kind [TemplateKind.isShown] for [activeSystem]; the
+ * Roam sections are hidden, not deleted, while Linked Notes is off, has no folder or
+ * its folder is missing.
  */
 @Composable
 fun SettingsCaptureTemplatesScreen(
     settings: GroveSettings,
+    /** [com.rrajath.grove.linkednotes.LinkedNotesFeatures.system]. */
+    activeSystem: LinkedNotesSystem?,
     onBack: () -> Unit,
     onEditTemplate: (String) -> Unit,
     onAddTemplate: (TemplateKind) -> Unit,
@@ -36,6 +42,7 @@ fun SettingsCaptureTemplatesScreen(
     SettingsPageScaffold(title = stringResource(R.string.settings_page_capture_templates_title), onBack = onBack) {
         CaptureTemplatesContent(
             settings = settings,
+            activeSystem = activeSystem,
             templates = templates,
             onEditTemplate = onEditTemplate,
             onAddTemplate = onAddTemplate,
@@ -50,6 +57,7 @@ fun SettingsCaptureTemplatesScreen(
 @Composable
 internal fun CaptureTemplatesContent(
     settings: GroveSettings,
+    activeSystem: LinkedNotesSystem?,
     templates: List<CaptureTemplate>,
     onEditTemplate: (String) -> Unit,
     onAddTemplate: (TemplateKind) -> Unit,
@@ -57,7 +65,7 @@ internal fun CaptureTemplatesContent(
     onDelete: (String) -> Unit,
     onSetCaptureNotification: (Boolean) -> Unit,
 ) {
-    val kinds = if (settings.linkedNotesEnabled) TemplateKind.entries else listOf(TemplateKind.PLAIN)
+    val kinds = TemplateKind.entries.filter { it.isShown(activeSystem) }
     kinds.forEach { kind ->
         TemplateSection(
             kind = kind,
