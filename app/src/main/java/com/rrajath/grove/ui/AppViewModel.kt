@@ -103,6 +103,13 @@ class AppViewModel(
     /** Linked notes scope state (Off, no folder, missing folder, active), for Settings § Linked Notes. */
     val linkedNotesScope: StateFlow<com.rrajath.grove.linkednotes.LinkedNotesScope> by lazy(linkedNotesScope)
 
+    /** Node templates the first linked notes folder pick reset to the folder root; shown once, then dismissed. */
+    val templateFolderResets: StateFlow<List<com.rrajath.grove.capture.TemplateFolderReset>> =
+        templatesRepository.folderResetNotice
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun dismissTemplateFolderResets() = viewModelScope.launch { templatesRepository.dismissFolderResetNotice() }
+
     /** Open clocks, newest first: the sidebar card and the Notebooks banner show the first. */
     val runningClocks: StateFlow<List<RunningClock>> get() = clockService.running
 
@@ -853,6 +860,7 @@ class AppViewModel(
             captureTemplates = templatesRepository.templates.first(),
             favorites = favoritesRepository.favorites.first(),
             savedSearches = searchRepository.savedSearches.first(),
+            captureTemplatesFoldersRelativeTo = templatesRepository.foldersRelativeTo(),
         )
         val ok = withContext(dispatchers.io) {
             runCatching {
@@ -997,6 +1005,7 @@ class AppViewModel(
         captureTemplates = templatesRepository.templates.first(),
         favorites = favoritesRepository.favorites.first(),
         savedSearches = searchRepository.savedSearches.first(),
+        captureTemplatesFoldersRelativeTo = templatesRepository.foldersRelativeTo(),
     )
 
     private suspend fun adoptPendingAfterImport() {
@@ -1076,7 +1085,9 @@ class AppViewModel(
         val backup = _pendingImport.value ?: return@launch
         _pendingImport.value = null
         if (BackupSection.SETTINGS in sections) settingsRepository.applyImported(backup.settings)
-        if (BackupSection.CAPTURE_TEMPLATES in sections) backup.captureTemplates?.let { templatesRepository.save(it) }
+        if (BackupSection.CAPTURE_TEMPLATES in sections) backup.captureTemplates?.let {
+            templatesRepository.restore(it, backup.captureTemplatesFoldersRelativeTo)
+        }
         if (BackupSection.FAVORITES in sections) backup.favorites?.let { favoritesRepository.replaceAll(it) }
         if (BackupSection.SAVED_SEARCHES in sections) backup.savedSearches?.let { searchRepository.replaceAll(it) }
         toast(R.string.settings_backup_imported)

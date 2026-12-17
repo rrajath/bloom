@@ -36,10 +36,13 @@ object SettingsSerialization {
         captureTemplates: List<CaptureTemplate>? = null,
         favorites: List<FavoriteNote>? = null,
         savedSearches: List<SavedSearch>? = null,
+        /** The linked notes folder [captureTemplates]' node folders are relative to; null while they're vault paths. */
+        captureTemplatesFoldersRelativeTo: String? = null,
     ): String = json.encodeToString(
         SettingsExport.serializer(),
         SettingsExport.fromSettings(settings).copy(
             captureTemplates = captureTemplates?.let(TemplateSerializer::toJsonArray),
+            captureTemplatesFoldersRelativeTo = captureTemplatesFoldersRelativeTo.takeIf { captureTemplates != null },
             favorites = favorites,
             savedSearches = savedSearches,
         ),
@@ -55,6 +58,7 @@ object SettingsSerialization {
         return Backup(
             settings = export.applyTo(base),
             captureTemplates = export.captureTemplates?.let(TemplateSerializer::fromJsonArray),
+            captureTemplatesFoldersRelativeTo = export.captureTemplatesFoldersRelativeTo.takeIf { export.captureTemplates != null },
             favorites = export.favorites,
             savedSearches = export.savedSearches,
         )
@@ -75,6 +79,11 @@ data class Backup(
     val captureTemplates: List<CaptureTemplate>?,
     val favorites: List<FavoriteNote>?,
     val savedSearches: List<SavedSearch>?,
+    /**
+     * The linked notes folder [captureTemplates]' Roam node folders are relative to
+     * (`TemplatesRepository.foldersRelativeTo`), or null when they're vault paths.
+     */
+    val captureTemplatesFoldersRelativeTo: String? = null,
 )
 
 /** One checkbox in the import dialog: a part of a [Backup] that can be applied on its own. */
@@ -212,6 +221,8 @@ data class SettingsExport(
     // v17 list sections, null when absent (older files). Templates travel as raw JSON so
     // import runs them through TemplateSerializer's legacy migrations.
     val captureTemplates: JsonArray? = null,
+    /** v24: the linked notes folder [captureTemplates]' node folders are relative to; absent = vault paths. */
+    val captureTemplatesFoldersRelativeTo: String? = null,
     val favorites: List<FavoriteNote>? = null,
     val savedSearches: List<SavedSearch>? = null,
 ) {
@@ -379,7 +390,9 @@ data class SettingsExport(
         // v24: Roam Features became Linked Notes (linkedNotesSystem/orgRoamFolder/
         // orgRoamDailiesDirectory/linkedNotesShow*/linkedNotesOpenWholeFile). The roam*
         // and dailiesDirectory keys never shipped in a release, so they are dropped, not
-        // migrated: older exports import with Linked Notes Off and no folder.
+        // migrated: older exports import with Linked Notes Off and no folder. Also added
+        // captureTemplatesFoldersRelativeTo: the folder the templates' node folders are
+        // relative to; absent means vault paths, which the first folder pick rewrites.
         const val CURRENT_VERSION = 24
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(

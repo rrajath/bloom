@@ -243,4 +243,11 @@
     <string name="filename_error_daily_no_slug">Can\'t use %1$s: a daily file is named by its date</string>
     <!-- %1$s is a list of time tokens such as "%H, %M, %S". -->
     <string name="filename_error_daily_no_time">Can\'t include a time (%1$s): one file per day</string>
+
+    <!-- One-time notice after the first Settings › Linked Notes folder pick: node templates whose folder was outside it. -->
+    <string name="template_folder_reset_title">Template folders moved</string>
+    <!-- %1$s is the linked notes folder, e.g. "org-roam". -->
+    <string name="template_folder_reset_body">Node templates now save inside the linked notes folder. These saved outside it and now save to %1$s:</string>
+    <!-- One reset template. %1$s is its old folder, e.g. "work/meetings"; %2$s is the linked notes folder. -->
+    <string name="template_folder_reset_item">Moved from %1$s to %2$s</string>
 </resources>

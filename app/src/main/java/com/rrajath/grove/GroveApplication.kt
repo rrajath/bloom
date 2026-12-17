@@ -630,6 +630,17 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         appScope.launch { collectWidgetRefreshRequests() }
 
         appScope.launch {
+            // Node template folders become relative to the linked notes folder the first
+            // time one is set (TemplatesRepository.relativizeFolders). Runs on every
+            // emission, so a crash between storing the folder and rewriting the
+            // templates is repaired on the next start.
+            settingsRepository.settings
+                .map { it.orgRoamFolder }
+                .distinctUntilChanged()
+                .collect { templatesRepository.relativizeFolders(it) }
+        }
+
+        appScope.launch {
             // .orgzlyignore is superseded by the ignoreList setting (see
             // IgnorePatterns). Import its lines into
             // ignoreList exactly once, then never read the file again — the file

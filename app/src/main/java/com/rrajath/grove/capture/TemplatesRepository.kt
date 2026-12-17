@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.rrajath.grove.attach.normalizeVaultPath
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import java.util.UUID
 
 private val Context.templatesDataStore: DataStore<Preferences> by preferencesDataStore(name = "templates")
@@ -26,6 +30,28 @@ private val KEY = stringPreferencesKey("templates_json")
 
 /** The kinds [TemplatesRepository] seeds a starter template for, each once per install. */
 private val SEEDED_KINDS = listOf(TemplateKind.ROAM_NODE, TemplateKind.DAILY)
+
+/**
+ * The linked notes folder the stored Roam node template folders are relative to ("" =
+ * whole vault). Absent until the first folder pick, while they are still vault paths.
+ */
+private val FOLDERS_RELATIVE_TO = stringPreferencesKey("folders_relative_to")
+
+/** Pending one-time notice of templates the first folder pick reset to the folder root (JSON). */
+private val FOLDER_RESET_NOTICE = stringPreferencesKey("folder_reset_notice")
+
+private val noticeJson = Json { ignoreUnknownKeys = true }
+private val noticeSerializer = ListSerializer(TemplateFolderReset.serializer())
+
+/** A Roam node template whose folder was outside the linked notes folder, reset to its root. */
+@Serializable
+data class TemplateFolderReset(
+    val name: String,
+    /** The template's folder before the reset, a vault path. */
+    val oldFolder: String,
+    /** The linked notes folder it now writes to ("" = whole vault). */
+    val newFolder: String,
+)
 
 /** Set once [kind]'s starter template was seeded (or one already existed), so a deleted seed stays deleted. */
 private fun seededKey(kind: TemplateKind) = booleanPreferencesKey("seeded_${kind.name.lowercase()}")
@@ -91,6 +117,83 @@ class TemplatesRepository(
             if (wrote) saves.update { it + 1 }
         }
     }
+
+    /**
+     * The linked notes folder the stored node template folders are relative to, or null
+     * while they are still vault paths (no folder picked yet). Carried in backups.
+     */
+    suspend fun foldersRelativeTo(): String? = store.data.first()[FOLDERS_RELATIVE_TO]
+
+    /** Templates the first folder pick reset, until [dismissFolderResetNotice]; empty when none. */
+    val folderResetNotice: Flow<List<TemplateFolderReset>> = store.data
+        .map { prefs -> prefs[FOLDER_RESET_NOTICE]?.let { decodeNotice(it) }.orEmpty() }
+        .distinctUntilChanged()
+
+    suspend fun dismissFolderResetNotice() {
+        store.edit { it.remove(FOLDER_RESET_NOTICE) }
+    }
+
+    /**
+     * The first-pick rewrite (`openspec/changes/linked-notes-folder-scope`, design §5):
+     * the first time a linked notes [folder] is set, each Roam node template folder,
+     * stored until now as a vault path, becomes relative to [folder]. One inside it loses
+     * the folder prefix; one outside it is reset to the folder root and recorded for the
+     * one-time notice ([folderResetNotice]). A blank folder (the vault root) already
+     * means the folder root, so it's left as is and not listed.
+     *
+     * The rewritten list, the notice and the [FOLDERS_RELATIVE_TO] marker are written in
+     * one DataStore transaction, so the rewrite can neither run twice nor be lost: the
+     * app calls this whenever the folder setting emits, and a crash between storing the
+     * folder and this call is repaired on the next start. A no-op once the marker is
+     * set or while no folder is picked; a later folder change is a separate reset.
+     */
+    suspend fun relativizeFolders(folder: String?) {
+        if (folder == null) return
+        ensureSeeded()
+        val f = normalizeVaultPath(folder) ?: ""
+        var rewrote = false
+        store.edit { prefs ->
+            if (prefs[FOLDERS_RELATIVE_TO] != null) return@edit
+            val saved = prefs[KEY]?.let { TemplateSerializer.decode(it) }
+            val resets = mutableListOf<TemplateFolderReset>()
+            val list = (saved ?: defaults()).map { t ->
+                if (t.kind != TemplateKind.ROAM_NODE) return@map t
+                val dir = normalizeVaultPath(t.roamDirectory) ?: ""
+                when {
+                    f.isEmpty() || dir.isEmpty() -> t
+                    dir == f -> t.copy(roamDirectory = "")
+                    dir.startsWith("$f/") -> t.copy(roamDirectory = dir.removePrefix("$f/"))
+                    else -> {
+                        resets += TemplateFolderReset(t.name, oldFolder = dir, newFolder = f)
+                        t.copy(roamDirectory = "")
+                    }
+                }
+            }
+            // An unsaved list keeps following [defaults] unless a template actually changed.
+            if (list != (saved ?: defaults())) prefs[KEY] = TemplateSerializer.encode(list)
+            if (resets.isNotEmpty()) prefs[FOLDER_RESET_NOTICE] = noticeJson.encodeToString(noticeSerializer, resets)
+            prefs[FOLDERS_RELATIVE_TO] = f
+            rewrote = true
+        }
+        if (rewrote) saves.update { it + 1 }
+    }
+
+    /**
+     * Replaces the list from a backup, with the folder its node template folders are
+     * relative to ([foldersRelativeTo]; null for a backup whose folders are vault paths,
+     * so the first-pick rewrite runs on them), in one transaction.
+     */
+    suspend fun restore(list: List<CaptureTemplate>, foldersRelativeTo: String?) {
+        ensureSeeded()
+        store.edit {
+            it[KEY] = TemplateSerializer.encode(list)
+            if (foldersRelativeTo == null) it.remove(FOLDERS_RELATIVE_TO) else it[FOLDERS_RELATIVE_TO] = foldersRelativeTo
+        }
+        saves.update { it + 1 }
+    }
+
+    private fun decodeNotice(text: String): List<TemplateFolderReset>? =
+        runCatching { noticeJson.decodeFromString(noticeSerializer, text) }.getOrNull()
 
     /** Replaces the whole list. Seeding runs first, so a seed can't be appended to [list] afterwards. */
     suspend fun save(list: List<CaptureTemplate>) {

@@ -1496,6 +1496,16 @@ private fun GroveNavigation(
             onUseAnyway = { viewModel.ackProviderWarning(warnUri) },
         )
     }
+
+    // One-time notice of node templates the first linked notes folder pick reset to its
+    // root (TemplatesRepository.relativizeFolders); queued behind What's New and the exact-alarm prompt.
+    val templateFolderResets by viewModel.templateFolderResets.collectAsStateWithLifecycle()
+    if (templateFolderResets.isNotEmpty() && whatsNew.isEmpty() && !exactAlarmPrompt) {
+        com.rrajath.grove.ui.capture.TemplateFolderResetDialog(
+            resets = templateFolderResets,
+            onOk = viewModel::dismissTemplateFolderResets,
+        )
+    }
 }
 
 /**
