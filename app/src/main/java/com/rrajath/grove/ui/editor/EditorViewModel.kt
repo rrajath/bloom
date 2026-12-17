@@ -1356,7 +1356,7 @@ class EditorViewModel(
         // build it now, on the one tap that needs it, so an existing same-titled node still matches.
         val index = autoLinkIndex.value ?: fetchAutoLinkIndex()
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, template, selectedTitle, index, LocalDateTime.now(), orgIds,
+            vault, sync, template, selectedTitle, index, LocalDateTime.now(), linkedNotesScope.first(), orgIds,
         )
         if (result is RoamNodeResult.Created) {
             database.headingOutlines.invalidate()

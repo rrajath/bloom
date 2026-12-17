@@ -1032,7 +1032,7 @@ private fun GroveNavigation(
                     newKind = entry.arguments?.getString("kind")
                         ?.let { k -> com.rrajath.grove.capture.TemplateKind.entries.firstOrNull { it.name == k } }
                         ?: com.rrajath.grove.capture.TemplateKind.PLAIN,
-                    dailiesDirectory = settings.orgRoamDailiesVaultPath,
+                    dailiesDirectory = linkedNotesScope.resolve(settings.orgRoamDailiesDirectory),
                     onBack = { navController.popBackStack() },
                 )
             }
@@ -1129,6 +1129,7 @@ private fun GroveNavigation(
                 SettingsCaptureTemplatesScreen(
                     settings = settings,
                     activeSystem = linkedNotes.system,
+                    linkedNotesScope = linkedNotesScope,
                     onBack = { navController.popBackStack() },
                     onEditTemplate = { id -> navController.navigate(Routes.templateEdit(id)) },
                     onAddTemplate = { kind -> navController.navigate(Routes.newTemplate(kind)) },

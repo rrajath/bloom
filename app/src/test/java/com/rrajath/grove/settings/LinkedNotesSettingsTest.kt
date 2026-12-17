@@ -84,7 +84,6 @@ class LinkedNotesSettingsTest {
         assertEquals(true, p[suggestionsKey])
         assertEquals(false, p[wholeFileKey])
         assertTrue(s.linkedNotesBacklinksActive)
-        assertEquals("org-roam/daily", s.orgRoamDailiesVaultPath)
     }
 
     @Test

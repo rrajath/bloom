@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import java.time.LocalDateTime
 
 /**
@@ -7,9 +8,10 @@ import java.time.LocalDateTime
  * plus [CaptureTemplate.filenamePattern] expanded for the capture time, with `.org`.
  *
  * A Roam node's file is named from the draft's `#+title:`, so it has no path until the
- * draft has a title. A Dailies file is named by date alone, so it always has one. For a
- * Dailies template, [CaptureTemplate.roamDirectory] must already hold the Dailies folder
- * from Settings ([withDailiesFolder]); the stored value is ignored.
+ * draft has a title. A Dailies file is named by date alone, so it always has one.
+ * [CaptureTemplate.roamDirectory] must already be a vault path ([withLinkedNotesFolders]):
+ * stored node folders are relative to the linked notes folder, and a Dailies template's
+ * stored folder is ignored in favour of the Settings Dailies location.
  */
 object FilePerTargetPath {
 
@@ -26,9 +28,18 @@ object FilePerTargetPath {
 }
 
 /**
- * [this] with each Dailies template's folder set to [dailiesDirectory] (Settings > Roam
- * Features > Dailies location), so a Dailies capture always follows the current setting
- * rather than a folder saved with the template. Other templates are returned unchanged.
+ * [this] with each file-per-target template's folder resolved to a vault path through
+ * [scope] ([LinkedNotesScope.resolve]), for writing and showing where a capture goes:
+ * a Roam node template's own folder, and for a Dailies template [dailiesDirectory]
+ * (Settings > Linked Notes > Dailies location), so a Dailies capture always follows the
+ * current setting rather than a folder saved with the template. Both are relative to
+ * the linked notes folder. Org templates are returned unchanged.
  */
-fun List<CaptureTemplate>.withDailiesFolder(dailiesDirectory: String): List<CaptureTemplate> =
-    map { if (it.kind == TemplateKind.DAILY) it.copy(roamDirectory = dailiesDirectory.trim('/')) else it }
+fun List<CaptureTemplate>.withLinkedNotesFolders(scope: LinkedNotesScope, dailiesDirectory: String): List<CaptureTemplate> =
+    map {
+        when (it.kind) {
+            TemplateKind.PLAIN -> it
+            TemplateKind.ROAM_NODE -> it.copy(roamDirectory = scope.resolve(it.roamDirectory))
+            TemplateKind.DAILY -> it.copy(roamDirectory = scope.resolve(dailiesDirectory))
+        }
+    }

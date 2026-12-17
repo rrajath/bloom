@@ -4,6 +4,7 @@ import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.DefaultTemplates
 import com.rrajath.grove.capture.RoamHead
 import com.rrajath.grove.capture.TemplateKind
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -12,7 +13,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /**
  * What a Dailies day file is called and how a new one starts, for the Dailies screen
  * ([com.rrajath.grove.ui.dailies.DailiesViewModel], [DailyNoteLookup]). The folder is
- * Settings > Linked Notes > Dailies location; the pattern and header come from the
+ * Settings > Linked Notes > Dailies location, resolved inside the linked notes folder
+ * ([LinkedNotesScope.resolve]); the pattern and header come from the
  * first template in the Dailies section of Settings > Capture Templates, so the screen
  * and a capture with that template agree on the day's file. With no Dailies template
  * the built-in Journal template's pattern and head are used.
@@ -39,7 +41,12 @@ data class DailiesConfig(
             )
         }
 
-        fun flow(settings: Flow<GroveSettings>, templates: Flow<List<CaptureTemplate>>): Flow<DailiesConfig> =
-            combine(settings, templates) { s, list -> of(s.orgRoamDailiesVaultPath, list) }.distinctUntilChanged()
+        fun flow(
+            settings: Flow<GroveSettings>,
+            templates: Flow<List<CaptureTemplate>>,
+            scope: Flow<LinkedNotesScope>,
+        ): Flow<DailiesConfig> =
+            combine(settings, templates, scope) { s, list, sc -> of(sc.resolve(s.orgRoamDailiesDirectory), list) }
+                .distinctUntilChanged()
     }
 }

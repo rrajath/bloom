@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureTemplate
-import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.TemplateValidator
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.MonogramTile
@@ -382,8 +381,6 @@ internal fun TemplateSettingsRow(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onDelete: () -> Unit,
-    /** Settings' Dailies location, the folder a Dailies template writes to. */
-    dailiesDirectory: String = "",
     /** An amber line under the target, e.g. the Dailies pattern mismatch warning. */
     warning: String? = null,
     modifier: Modifier = Modifier,
@@ -415,8 +412,9 @@ internal fun TemplateSettingsRow(
             Text(
                 if (template.isFilePerTarget) {
                     val stem = "${template.filenamePattern}.org"
-                    // A Dailies template writes to Settings' Dailies location, never its own folder.
-                    val dir = (if (template.kind == TemplateKind.DAILY) dailiesDirectory else template.roamDirectory).trim('/')
+                    // Already a vault path: the caller resolves it (withLinkedNotesFolders), the
+                    // Settings Dailies location for a Dailies template.
+                    val dir = template.roamDirectory.trim('/')
                     if (dir.isBlank()) stem else "$dir/$stem"
                 } else {
                     "${template.targetFile} · ${template.location.describe().asString()}"

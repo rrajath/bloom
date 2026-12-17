@@ -59,7 +59,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun captureTemplates() = assertPageTagsItsSpecs(SettingsPageId.CAPTURE_TEMPLATES) {
-        SettingsCaptureTemplatesScreen(settings, LinkedNotesSystem.ORG_ROAM, {}, {}, {}, {})
+        SettingsCaptureTemplatesScreen(settings, LinkedNotesSystem.ORG_ROAM, com.rrajath.grove.linkednotes.LinkedNotesScope.Off, {}, {}, {}, {})
     }
 
     @Test

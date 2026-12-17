@@ -412,14 +412,6 @@ data class GroveSettings(
     val linkedNotesSuggestionsActive: Boolean
         get() = linkedNotesEnabled && linkedNotesShowSuggestions
 
-    /**
-     * The Dailies location as a vault-relative path: [orgRoamDailiesDirectory] inside
-     * [orgRoamFolder]. "" while no folder is picked (Dailies is hidden then anyway).
-     */
-    val orgRoamDailiesVaultPath: String
-        get() = listOf(orgRoamFolder.orEmpty(), orgRoamDailiesDirectory)
-            .map { it.trim('/') }.filter { it.isNotEmpty() }.joinToString("/")
-
     companion object {
         const val DEFAULT_TODO_KEYWORDS = "TODO IN-PROGRESS | DONE CANCELLED"  // i18n: org keywords, never translate
         const val DEFAULT_SHARE_TARGET = "inbox.org"

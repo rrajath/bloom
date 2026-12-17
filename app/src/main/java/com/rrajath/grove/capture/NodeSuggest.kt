@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.newOrgId
@@ -36,6 +37,10 @@ fun RoamNodeResult.formatLink(): String = "[[id:$id][$title]]"
  * Turns a selected span of text into a link to a Roam node -- an existing
  * title-matching one, or a brand-new file from [template]. Viewmodel-agnostic
  * so both `EditorViewModel` and `CaptureViewModel` can call it directly.
+ *
+ * [template] is as stored: its folder is relative to the linked notes folder and
+ * is resolved to a vault path through [LinkedNotesScope.resolve] here, so the new
+ * node lands inside the folder.
  */
 object RoamNodeCreator {
 
@@ -46,6 +51,8 @@ object RoamNodeCreator {
         selectedTitle: String,
         autoLinkIndex: List<AutoLinkSuggestion>,
         now: LocalDateTime,
+        /** The linked notes scope the template's folder is resolved against. */
+        scope: LinkedNotesScope,
         /** A fresh vault-unique ID ([com.rrajath.grove.org.OrgIdAllocator] in the app). */
         orgIds: suspend () -> String = { newOrgId() },
     ): RoamNodeResult {
@@ -69,7 +76,8 @@ object RoamNodeCreator {
         val title = FilenamePattern.titleFromDraft(fullText) ?: selectedTitle
         val slug = FilenamePattern.slugFromTitle(title)
         val stem = FilenamePattern.expand(template.filenamePattern, now, slug)
-        val resolvedPath = if (template.roamDirectory.isBlank()) "$stem.org" else "${template.roamDirectory}/$stem.org"
+        val dir = scope.resolve(template.roamDirectory)
+        val resolvedPath = if (dir.isEmpty()) "$stem.org" else "$dir/$stem.org"
 
         val newText = vault.withWriteLock { if (vault.open(resolvedPath) == null) {
             vault.createNotebook(resolvedPath)

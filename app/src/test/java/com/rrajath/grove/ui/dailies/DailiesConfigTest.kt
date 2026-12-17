@@ -7,6 +7,7 @@ import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.TemplatesRepository
 import com.rrajath.grove.dailies.DailiesConfig
 import com.rrajath.grove.dailies.DailyNoteLookup
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -69,7 +70,7 @@ class DailiesConfigTest {
 
     private fun viewModel(store: FakeFileStore, ids: List<String> = listOf("ID-1", "ID-2")): DailiesViewModel {
         val vault = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = main.dispatcher))
-        val config = DailiesConfig.flow(settings.settings, templates.templates)
+        val config = DailiesConfig.flow(settings.settings, templates.templates, MutableStateFlow(LinkedNotesScope.Off))
         val lookup = DailyNoteLookup(vault, config, CoroutineScope(main.dispatcher), main.dispatcher)
         return DailiesViewModel(vault, config, main.appDispatchers, lookup, orgIds = { n -> ids.take(n) })
     }

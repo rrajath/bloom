@@ -31,7 +31,7 @@ import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.CaptureWriter
 import com.rrajath.grove.capture.RoamFileId
 import com.rrajath.grove.capture.RoamHead
-import com.rrajath.grove.capture.withDailiesFolder
+import com.rrajath.grove.capture.withLinkedNotesFolders
 import com.rrajath.grove.capture.forPicker
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.linkednotes.LinkedNotesScope
@@ -169,13 +169,16 @@ class CaptureViewModel(
     }
 
     /**
-     * The templates as captured with: a Dailies template's folder is the current Settings §
-     * Linked Notes Dailies location ([withDailiesFolder]), never the folder stored with it.
+     * The templates as captured with, folders resolved to vault paths inside the linked
+     * notes folder ([withLinkedNotesFolders]): a node template's own folder, and for a
+     * Dailies template the current Settings § Linked Notes Dailies location, never the
+     * folder stored with it.
      */
     private val captureTemplates: Flow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.orgRoamDailiesVaultPath }.distinctUntilChanged(),
-    ) { all, dailiesDirectory -> all.withDailiesFolder(dailiesDirectory) }
+        settings.settings.map { it.orgRoamDailiesDirectory }.distinctUntilChanged(),
+        linkedNotesScope,
+    ) { all, dailiesDirectory, scope -> all.withLinkedNotesFolders(scope, dailiesDirectory) }
 
     val templates: StateFlow<List<CaptureTemplate>> = captureTemplates
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -293,7 +296,7 @@ class CaptureViewModel(
         // See EditorViewModel.createOrLinkRoamNode: built on demand if the eager load hasn't landed.
         val index = autoLinkIndex.value ?: fetchAutoLinkIndex()
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, template, selectedTitle, index, LocalDateTime.now(), orgIds,
+            vault, sync, template, selectedTitle, index, LocalDateTime.now(), linkedNotesScope.first(), orgIds,
         )
         if (result is RoamNodeResult.Created) {
             database.headingOutlines.invalidate()

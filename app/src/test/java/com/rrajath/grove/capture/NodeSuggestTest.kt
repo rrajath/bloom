@@ -3,6 +3,8 @@ package com.rrajath.grove.capture
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.launch
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.ui.editor.AutoLinkFileSuggestion
@@ -72,7 +74,7 @@ class NodeSuggestTest {
         val index = listOf(AutoLinkFileSuggestion("meeting-notes.org", "Meeting Notes", "EXISTING-ID"))
 
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, roamTemplate(), "meeting notes", index, now,
+            vault, sync, roamTemplate(), "meeting notes", index, now, LinkedNotesScope.Off,
         )
 
         assertEquals(RoamNodeResult.Linked("EXISTING-ID", "Meeting Notes"), result)
@@ -88,7 +90,7 @@ class NodeSuggestTest {
         val index = listOf(AutoLinkHeadingSuggestion("projects.org", 4, "Acme Launch", "HEADING-ID"))
 
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, roamTemplate(), "Acme Launch", index, now,
+            vault, sync, roamTemplate(), "Acme Launch", index, now, LinkedNotesScope.Off,
         )
 
         assertEquals(RoamNodeResult.Linked("HEADING-ID", "Acme Launch"), result)
@@ -101,7 +103,7 @@ class NodeSuggestTest {
         val sync = FakeSyncTrigger()
 
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, roamTemplate(), "My New Idea", emptyList(), now,
+            vault, sync, roamTemplate(), "My New Idea", emptyList(), now, LinkedNotesScope.Off,
         ) as RoamNodeResult.Created
 
         assertEquals("My New Idea", result.title)
@@ -120,7 +122,7 @@ class NodeSuggestTest {
         val sync = FakeSyncTrigger()
 
         val result = RoamNodeCreator.createOrLink(
-            vault, sync, roamTemplate(newFileTemplate = "#+title: Re: %?"), "Budget", emptyList(), now,
+            vault, sync, roamTemplate(newFileTemplate = "#+title: Re: %?"), "Budget", emptyList(), now, LinkedNotesScope.Off,
         ) as RoamNodeResult.Created
 
         assertEquals("Re: Budget", result.title)
@@ -142,7 +144,7 @@ class NodeSuggestTest {
             filenamePattern = "fixed-name",
         )
 
-        RoamNodeCreator.createOrLink(vault, sync, template, "New Title", emptyList(), now)
+        RoamNodeCreator.createOrLink(vault, sync, template, "New Title", emptyList(), now, LinkedNotesScope.Off)
 
         val text = store.read("roam/fixed-name.org")
         assertEquals("the pre-existing head is untouched, not duplicated", 1, Regex("#\\+title:").findAll(text).count())
@@ -157,9 +159,23 @@ class NodeSuggestTest {
         val vault = Vault(store, parseDispatcher = StandardTestDispatcher(testScheduler))
 
         assertWaitsForVaultLock(vault, { store.snapshot() }) {
-            launch { RoamNodeCreator.createOrLink(vault, FakeSyncTrigger(), roamTemplate(), "Locked node", emptyList(), now) }
+            launch { RoamNodeCreator.createOrLink(vault, FakeSyncTrigger(), roamTemplate(), "Locked node", emptyList(), now, LinkedNotesScope.Off) }
         }
 
         assertTrue(store.snapshot().keys.any { it.startsWith("roam/") })
+    }
+
+    @Test
+    fun `a new node lands under the linked notes folder and the template's folder`() = runTest {
+        val store = FakeFileStore()
+        val scope = LinkedNotesScope(LinkedNotesState.Active("org-roam"), attach = null)
+
+        val result = RoamNodeCreator.createOrLink(
+            Vault(store), FakeSyncTrigger(), roamTemplate(roamDirectory = "refs", filenamePattern = "%(slug)"),
+            "Spaced repetition", emptyList(), now, scope,
+        ) as RoamNodeResult.Created
+
+        assertEquals("org-roam/refs/spaced_repetition.org", result.path)
+        assertEquals(setOf("org-roam/refs/spaced_repetition.org"), store.snapshot().keys)
     }
 }

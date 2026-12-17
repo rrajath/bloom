@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -16,6 +17,8 @@ import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.capture.dailiesPatternMismatch
 import com.rrajath.grove.capture.sectionLabel
 import com.rrajath.grove.capture.isShown
+import com.rrajath.grove.capture.withLinkedNotesFolders
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.capture.TemplatesViewModel
@@ -32,6 +35,8 @@ fun SettingsCaptureTemplatesScreen(
     settings: GroveSettings,
     /** [com.rrajath.grove.linkednotes.LinkedNotesFeatures.system]. */
     activeSystem: LinkedNotesSystem?,
+    /** Resolves the template folders shown on each row (relative to the linked notes folder). */
+    linkedNotesScope: LinkedNotesScope,
     onBack: () -> Unit,
     onEditTemplate: (String) -> Unit,
     onAddTemplate: (TemplateKind) -> Unit,
@@ -43,6 +48,7 @@ fun SettingsCaptureTemplatesScreen(
         CaptureTemplatesContent(
             settings = settings,
             activeSystem = activeSystem,
+            linkedNotesScope = linkedNotesScope,
             templates = templates,
             onEditTemplate = onEditTemplate,
             onAddTemplate = onAddTemplate,
@@ -64,13 +70,20 @@ internal fun CaptureTemplatesContent(
     onMove: (id: String, delta: Int) -> Unit,
     onDelete: (String) -> Unit,
     onSetCaptureNotification: (Boolean) -> Unit,
+    /** The rows show each template's folder as a vault path resolved through this scope. */
+    linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
 ) {
+    // Rows show where a capture writes: node folders and the Dailies location resolved
+    // inside the linked notes folder, the Dailies location in place of a Dailies
+    // template's stored folder.
+    val shown = remember(templates, linkedNotesScope, settings.orgRoamDailiesDirectory) {
+        templates.withLinkedNotesFolders(linkedNotesScope, settings.orgRoamDailiesDirectory)
+    }
     val kinds = TemplateKind.entries.filter { it.isShown(activeSystem) }
     kinds.forEach { kind ->
         TemplateSection(
             kind = kind,
-            templates = templates,
-            dailiesDirectory = settings.orgRoamDailiesVaultPath,
+            templates = shown,
             onEditTemplate = onEditTemplate,
             onAdd = { onAddTemplate(kind) },
             onMove = onMove,
@@ -101,7 +114,6 @@ internal fun CaptureTemplatesContent(
 private fun TemplateSection(
     kind: TemplateKind,
     templates: List<CaptureTemplate>,
-    dailiesDirectory: String,
     onEditTemplate: (String) -> Unit,
     onAdd: () -> Unit,
     onMove: (id: String, delta: Int) -> Unit,
@@ -132,7 +144,6 @@ private fun TemplateSection(
                 onMoveUp = if (i > 0) ({ onMove(template.id, -1) }) else null,
                 onMoveDown = if (i < section.lastIndex) ({ onMove(template.id, +1) }) else null,
                 onDelete = { onDelete(template.id) },
-                dailiesDirectory = dailiesDirectory,
                 warning = mismatch.takeIf { dailiesPatternMismatch(template, templates) },
                 modifier = Modifier.testTag("template_row_${kind.name}_${template.id}"),
             )

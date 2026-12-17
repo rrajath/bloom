@@ -487,7 +487,9 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
     /** Day-file folder, pattern and header for Dailies: Settings plus the first Dailies capture template. */
     val dailiesConfig: kotlinx.coroutines.flow.Flow<com.rrajath.grove.dailies.DailiesConfig> by lazy {
-        com.rrajath.grove.dailies.DailiesConfig.flow(settingsRepository.settings, templatesRepository.templates)
+        com.rrajath.grove.dailies.DailiesConfig.flow(
+            settingsRepository.settings, templatesRepository.templates, linkedNotesScopeSource.scope,
+        )
     }
 
     private val fileIndexedEvents =
