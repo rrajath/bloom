@@ -5,6 +5,7 @@ import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.HeadingOutlineCache
 import com.rrajath.grove.data.NoteOutlineRow
 import com.rrajath.grove.data.NotebookEntity
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import kotlinx.collections.immutable.ImmutableList
@@ -47,34 +48,38 @@ data class AutoLinkHeadingSuggestion(
 }
 
 /**
- * Vault-wide index the auto-suggester filters live as a 3+ character word is
- * typed. Built once (like [buildLinkSearchIndex]) from the same Room-cached
- * notebook/heading rows, but keeps only entries with an `:ID:` -- everything
- * in this list can become an `[[id:…]]` link without touching the file system.
+ * Index the auto-suggester filters live as a 3+ character word is typed. Built
+ * once (like [buildLinkSearchIndex]) from the same Room-cached notebook/heading
+ * rows, keeping only linked-notes nodes ([LinkedNotesScope.nodeKey]: inside the
+ * linked notes folder, with an `:ID:`, not excluded). Everything in this list
+ * can become an `[[id:…]]` link without touching the file system. Empty while
+ * the scope is inactive.
  */
 fun buildAutoLinkIndex(
     notebooks: List<NotebookEntity>,
     headings: List<NoteOutlineRow>,
+    scope: LinkedNotesScope,
 ): ImmutableList<AutoLinkSuggestion> {
-    val items = ArrayList<AutoLinkSuggestion>(notebooks.size + headings.size)
+    val items = ArrayList<AutoLinkSuggestion>()
     for (nb in notebooks) {
-        val id = nb.orgId ?: continue
+        val id = scope.nodeKey(nb) ?: continue
         val label = nb.title?.takeIf { it.isNotBlank() } ?: nb.fileName.removeSuffix(".org")
         items.add(AutoLinkFileSuggestion(nb.fileName, label, id))
     }
     for (row in headings) {
-        val id = row.orgId ?: continue
+        val id = scope.nodeKey(row.fileName, row.orgId, row.roamExclude) ?: continue
         items.add(AutoLinkHeadingSuggestion(row.fileName, row.lineIndex, row.title, id))
     }
     return items.toImmutableList()
 }
 
-private object AutoLinkIndexKey
+/** Memo key: one index per scope, so a folder change never reuses another folder's nodes. */
+private data class AutoLinkIndexKey(val scope: LinkedNotesScope)
 
-/** [buildAutoLinkIndex] over this snapshot, built once until the Room index changes. */
-fun HeadingOutlineCache.Snapshot.autoLinkIndex(): ImmutableList<AutoLinkSuggestion> =
-    derived(AutoLinkIndexKey) {
-        PerfTrace.section(PerfTrace.LINKED_NOTES_SUGGEST_INDEX) { buildAutoLinkIndex(it.notebooks, it.headings) }
+/** [buildAutoLinkIndex] over this snapshot for [scope], built once until the Room index changes. */
+fun HeadingOutlineCache.Snapshot.autoLinkIndex(scope: LinkedNotesScope): ImmutableList<AutoLinkSuggestion> =
+    derived(AutoLinkIndexKey(scope)) {
+        PerfTrace.section(PerfTrace.LINKED_NOTES_SUGGEST_INDEX) { buildAutoLinkIndex(it.notebooks, it.headings, scope) }
     }
 
 /**

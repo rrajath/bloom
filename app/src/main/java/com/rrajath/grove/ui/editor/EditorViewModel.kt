@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.Flow
 import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
@@ -211,6 +215,8 @@ class EditorViewModel(
      * leaves only the idle auto-save.
      */
     private val appLifecycle: Lifecycle? = null,
+    /** Which files take part in linked notes ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource] in the app). */
+    private val linkedNotesScope: Flow<LinkedNotesScope> = flowOf(LinkedNotesScope.Off),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -1268,23 +1274,43 @@ class EditorViewModel(
     private val _linkPicker = MutableStateFlow<LinkPickerUiState?>(null)
     val linkPicker: StateFlow<LinkPickerUiState?> = _linkPicker
 
-    // --- inline auto-link suggester (prototype) ---
-    // Vault-wide index of id-linkable files/headings, loaded once when the
-    // editor opens (not lazily on first keystroke) so the strip can appear the
-    // moment a 3-character word is typed. Null while still loading.
+    // --- inline auto-link suggester ---
+    // Index of linked-notes nodes, loaded once when the editor opens (not lazily
+    // on first keystroke) so the strip can appear the moment a 3-character word
+    // is typed. Null while still loading, and whenever the file being edited is
+    // outside the linked notes folder: suggestions only run inside it.
     private val _autoLinkIndex = MutableStateFlow<ImmutableList<AutoLinkSuggestion>?>(null)
-    val autoLinkIndex: StateFlow<ImmutableList<AutoLinkSuggestion>?> = _autoLinkIndex
 
-    /** Eager load for the typing suggester; a no-op unless Roam suggestions are on. */
+    /** The scope while Settings § Linked Notes suggestions are running, else null. */
+    private val suggestionScope: Flow<LinkedNotesScope?> =
+        combine(settings.settings, linkedNotesScope) { s, scope ->
+            scope.takeIf { LinkedNotesFeatures.of(scope, s).suggestions }
+        }.distinctUntilChanged()
+
+    /** Whether the file being edited takes link suggestions: suggestions running and the file in scope. */
+    private val fileTakesSuggestions: Flow<Boolean> =
+        combine(suggestionScope, _state.map { it.fileName }.distinctUntilChanged()) { scope, file ->
+            scope != null && file.isNotEmpty() && scope.inScope(file)
+        }.distinctUntilChanged()
+
+    val autoLinkIndex: StateFlow<ImmutableList<AutoLinkSuggestion>?> =
+        combine(_autoLinkIndex, fileTakesSuggestions) { index, takes -> index.takeIf { takes } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Eager load for the typing suggester; a no-op unless Linked Notes suggestions are running. */
     fun loadAutoLinkIndex() {
         viewModelScope.launch {
-            if (!settings.settings.first().linkedNotesSuggestionsActive) return@launch
-            _autoLinkIndex.value = fetchAutoLinkIndex()
+            val scope = suggestionScope.first() ?: return@launch
+            _autoLinkIndex.value = fetchAutoLinkIndex(scope)
         }
     }
 
-    private suspend fun fetchAutoLinkIndex(): ImmutableList<AutoLinkSuggestion> =
-        database.headingOutlines.snapshot().autoLinkIndex()
+    private suspend fun fetchAutoLinkIndex(
+        scope: LinkedNotesScope? = null,
+    ): ImmutableList<AutoLinkSuggestion> {
+        val s = scope ?: suggestionScope.first() ?: return persistentListOf()
+        return database.headingOutlines.snapshot().autoLinkIndex(s)
+    }
 
     // Property-key suggestions: how often the vault uses each drawer key, loaded
     // when a property key is first typed (rememberPropertyKeySuggestions), not on
@@ -1442,6 +1468,7 @@ class EditorViewModel(
                 orgIds = it.orgIdAllocator::next,
                 clockService = it.clockService,
                 appLifecycle = ProcessLifecycleOwner.get().lifecycle,
+                linkedNotesScope = it.linkedNotesScopeSource.scope,
             )
         }
     }

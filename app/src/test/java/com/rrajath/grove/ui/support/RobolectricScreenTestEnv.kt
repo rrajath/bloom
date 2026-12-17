@@ -129,6 +129,7 @@ class RobolectricScreenTestEnv(
         keywords = keywords,
         dispatchers = dispatchers,
         templatesRepository = templatesRepository,
+        linkedNotesScope = linkedNotesScope,
     )
 
     fun agendaViewModel(

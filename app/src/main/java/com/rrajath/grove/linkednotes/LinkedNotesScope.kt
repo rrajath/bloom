@@ -75,12 +75,23 @@ data class LinkedNotesScope(
      * never matches `org-roam2/a.org`. Always false while inactive.
      */
     fun inScope(path: String): Boolean {
-        val active = state as? LinkedNotesState.Active ?: return false
         val p = path.trim('/')
         if (p.isEmpty()) return false
+        if (p.substringAfterLast('/').contains(SYNC_CONFLICT_MARKER)) return false
+        return folderInScope(p.substringBeforeLast('/', missingDelimiterValue = ""))
+    }
+
+    /**
+     * Whether a file created directly in the vault-relative folder [dir] ("" = the
+     * vault root) would be in scope: [dir] is the active folder or under it, and
+     * not an excluded directory. Always false while inactive.
+     */
+    fun folderInScope(dir: String): Boolean {
+        val active = state as? LinkedNotesState.Active ?: return false
+        val d = dir.trim('/')
         val f = active.folder
-        if (f.isNotEmpty() && !p.startsWith("$f/")) return false
-        return !isExcludedPath(p)
+        if (f.isNotEmpty() && d != f && !d.startsWith("$f/")) return false
+        return !isExcludedDir(d)
     }
 
     /**
@@ -115,19 +126,19 @@ data class LinkedNotesScope(
     }
 
     /**
-     * Paths never in scope, whatever the folder: Syncthing conflict copies,
-     * Syncthing's `.stversions/` history, and anything under an attachment
-     * directory (org-attach's `data/` next to a note, or the configured folder).
+     * Folders never in scope, whatever the linked notes folder: Syncthing's
+     * `.stversions/` history and anything under an attachment directory
+     * (org-attach's `data/` next to a note, or the configured folder). Syncthing
+     * conflict copies are excluded by file name in [inScope].
      */
-    private fun isExcludedPath(path: String): Boolean {
-        val segments = path.split('/')
-        if (segments.last().contains(SYNC_CONFLICT_MARKER)) return true
-        val dirs = segments.dropLast(1)
-        if (dirs.any { it == STVERSIONS }) return true
-        var dir = ""
-        for (seg in dirs) {
-            dir = if (dir.isEmpty()) seg else "$dir/$seg"
-            if (attachRoots.isAttachRoot(dir)) return true
+    private fun isExcludedDir(dir: String): Boolean {
+        if (dir.isEmpty()) return false
+        val segments = dir.split('/')
+        if (segments.any { it == STVERSIONS }) return true
+        var prefix = ""
+        for (seg in segments) {
+            prefix = if (prefix.isEmpty()) seg else "$prefix/$seg"
+            if (attachRoots.isAttachRoot(prefix)) return true
         }
         return false
     }

@@ -317,7 +317,7 @@ data class NotebookName(val fileName: String, val title: String?, val lastModifi
  * index (see `buildLinkSearchIndex`). No body/tags/planning columns: the index
  * only ever matches and displays a title. [orgId] is the heading's `:ID:` (null
  * for headings without one), used by the inline auto-link suggester
- * (`buildAutoLinkIndex`) to filter down to headings an `[[id:…]]` link can target.
+ * (`buildAutoLinkIndex`) with [roamExclude] to keep only linked-notes nodes.
  */
 /**
  * The columns Backlinks reads from a candidate note, so its lookups skip the
@@ -338,6 +338,8 @@ data class NoteOutlineRow(
     val level: Int,
     val title: String,
     val orgId: String? = null,
+    /** `ROAM_EXCLUDE` on the heading or its file ([NoteEntity.roamExclude]): never a linked-notes node. */
+    val roamExclude: Boolean = false,
 )
 
 /**
@@ -454,11 +456,11 @@ abstract class IndexDao {
      * intro row (`lineIndex < 0`): it isn't a heading and has no `[[*title]]`
      * form to link to.
      */
-    @Query("SELECT fileName, lineIndex, level, title, orgId FROM notes WHERE lineIndex >= 0 ORDER BY fileName, lineIndex")
+    @Query("SELECT fileName, lineIndex, level, title, orgId, roamExclude FROM notes WHERE lineIndex >= 0 ORDER BY fileName, lineIndex")
     abstract suspend fun allHeadingOutlines(): List<NoteOutlineRow>
 
     /** [allHeadingOutlines] narrowed to [files], for breadcrumbs over a handful of hit files. */
-    @Query("SELECT fileName, lineIndex, level, title, orgId FROM notes WHERE fileName IN (:files) AND lineIndex >= 0 ORDER BY fileName, lineIndex")
+    @Query("SELECT fileName, lineIndex, level, title, orgId, roamExclude FROM notes WHERE fileName IN (:files) AND lineIndex >= 0 ORDER BY fileName, lineIndex")
     abstract suspend fun headingOutlinesFor(files: List<String>): List<NoteOutlineRow>
 
     /**

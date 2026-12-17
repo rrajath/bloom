@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import kotlinx.collections.immutable.persistentListOf
 import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
@@ -211,22 +212,44 @@ class CaptureViewModel(
         }
     }
 
-    // Inline auto-link suggester (Settings § Linked Notes): same vault-wide
-    // id-linkable index as EditorViewModel.loadAutoLinkIndex, loaded once when
-    // the capture screen opens.
+    // Inline auto-link suggester (Settings § Linked Notes): the same node index
+    // as EditorViewModel.loadAutoLinkIndex, loaded once when the capture screen
+    // opens. Null while loading, and whenever the draft's target folder is
+    // outside the linked notes folder: suggestions only run inside it.
     private val _autoLinkIndex = MutableStateFlow<ImmutableList<AutoLinkSuggestion>?>(null)
-    val autoLinkIndex: StateFlow<ImmutableList<AutoLinkSuggestion>?> = _autoLinkIndex
 
-    /** Eager load for the typing suggester; a no-op unless Roam suggestions are on. */
-    fun loadAutoLinkIndex() {
+    /** Vault-relative folder the draft's file will be created in; null until [loadAutoLinkIndex]. */
+    private val suggestionFolder = MutableStateFlow<String?>(null)
+
+    /** The scope while Settings § Linked Notes suggestions are running, else null. */
+    private val suggestionScope: Flow<LinkedNotesScope?> =
+        combine(settings.settings, linkedNotesScope) { s, scope ->
+            scope.takeIf { LinkedNotesFeatures.of(scope, s).suggestions }
+        }.distinctUntilChanged()
+
+    val autoLinkIndex: StateFlow<ImmutableList<AutoLinkSuggestion>?> =
+        combine(_autoLinkIndex, suggestionScope, suggestionFolder) { index, scope, folder ->
+            index.takeIf { scope != null && folder != null && scope.folderInScope(folder) }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Eager load for the typing suggester while capturing with [template] (a node or
+     * Dailies template). A no-op unless Linked Notes suggestions are running.
+     */
+    fun loadAutoLinkIndex(template: CaptureTemplate) {
+        suggestionFolder.value = template.roamDirectory.trim('/')
         viewModelScope.launch {
-            if (!settings.settings.first().linkedNotesSuggestionsActive) return@launch
-            _autoLinkIndex.value = fetchAutoLinkIndex()
+            val scope = suggestionScope.first() ?: return@launch
+            _autoLinkIndex.value = fetchAutoLinkIndex(scope)
         }
     }
 
-    private suspend fun fetchAutoLinkIndex(): ImmutableList<AutoLinkSuggestion> =
-        database.headingOutlines.snapshot().autoLinkIndex()
+    private suspend fun fetchAutoLinkIndex(
+        scope: LinkedNotesScope? = null,
+    ): ImmutableList<AutoLinkSuggestion> {
+        val s = scope ?: suggestionScope.first() ?: return persistentListOf()
+        return database.headingOutlines.snapshot().autoLinkIndex(s)
+    }
 
     // Property-key suggestions: how often the vault uses each drawer key, loaded
     // when a property key is first typed (rememberPropertyKeySuggestions), not on

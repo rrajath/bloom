@@ -580,7 +580,7 @@ fun CaptureEditorScreen(
     // Inline auto-link suggestion strip -- same mechanism as EditNoteScreen,
     // gated on the Roam capture flow only.
     val roamSuggestionsActive = roamSuggestionsEnabled && template.isFilePerTarget
-    LaunchedEffect(Unit) { if (roamSuggestionsActive) viewModel.loadAutoLinkIndex() }
+    LaunchedEffect(Unit) { if (roamSuggestionsActive) viewModel.loadAutoLinkIndex(template) }
     val autoLinkIndex by viewModel.autoLinkIndex.collectAsStateWithLifecycle()
     var autoLinkTrigger by remember { mutableStateOf<WordAtCursor?>(null) }
     var expandedChipKeys by remember(autoLinkTrigger?.range) { mutableStateOf(emptySet<String>()) }
