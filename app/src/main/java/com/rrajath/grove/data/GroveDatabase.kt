@@ -61,6 +61,12 @@ data class NotebookEntity(
      */
     val propertyKeys: String? = null,
     /**
+     * The file-level `ROAM_EXCLUDE` is set (non-blank, not `nil`): the file and
+     * every heading in it are never linked-notes nodes
+     * ([com.rrajath.grove.linkednotes.LinkedNotesScope.nodeKey]). False for a stub row.
+     */
+    val roamExclude: Boolean = false,
+    /**
      * False for a lightweight stub row inserted at discovery time (file listed
      * but not yet parsed): note count / title are placeholders until the
      * background parse pass fills them in and flips this to true. Lets the
@@ -157,6 +163,11 @@ data class NoteEntity(
      * Lets the Agenda show a logged total without opening the file.
      */
     val clockedMinutes: Int = 0,
+    /**
+     * The heading's own `ROAM_EXCLUDE` is set, or its file's is: the heading is
+     * never a linked-notes node ([com.rrajath.grove.linkednotes.LinkedNotesScope.nodeKey]).
+     */
+    val roamExclude: Boolean = false,
 )
 
 /**
@@ -537,6 +548,14 @@ abstract class IndexDao {
     abstract fun noteFacets(): Flow<List<NoteFacetRow>>
 
     /**
+     * Whether any indexed file sits under [prefix] (a vault-relative folder
+     * ending in `/`): the linked notes scope's missing-folder check. `substr`
+     * rather than LIKE so `_` and `%` in folder names match literally.
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM notebooks WHERE substr(fileName, 1, length(:prefix)) = :prefix)") // i18n: SQL
+    abstract fun anyNotebookUnderFlow(prefix: String): Flow<Boolean>
+
+    /**
      * A change signal for the `notes` table and nothing more: Room re-runs this
      * (and emits, even when the count is unchanged) on every write to the
      * table, so a consumer that only needs "the index changed, re-run my
@@ -890,7 +909,12 @@ interface ReminderDao {
     // migration drops the index so the next sync rebuilds it from the .org files.
     // v25: added ReminderEntity.warning and ReminderEntity.defaultTime (DEADLINE
     // pre-warning notifications; date-only repeats keep their reminder time).
-    version = 25,
+    // v26: added NotebookEntity.roamExclude / NoteEntity.roamExclude (org-roam's
+    // ROAM_EXCLUDE, the file level folded into every heading row) so the linked
+    // notes scope drops excluded nodes without reading files. Destructive
+    // migration drops the rebuildable index; the next sync repopulates it from
+    // the .org files, no file data touched.
+    version = 26,
     exportSchema = false,
 )
 abstract class GroveDatabase : RoomDatabase() {

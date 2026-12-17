@@ -2,6 +2,8 @@ package com.rrajath.grove.data
 
 import com.rrajath.grove.attach.attachDirProperty
 import com.rrajath.grove.attach.fileAttachDirProperty
+import com.rrajath.grove.linkednotes.fileRoamExcluded
+import com.rrajath.grove.linkednotes.roamExcluded
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
@@ -116,6 +118,7 @@ class RoomNoteIndex(
         val hasClockLine = text.contains("CLOCK:")
         val clockSummary = if (hasClockLine) doc.clockSummary else null
         val indexedAt = java.time.LocalDateTime.now()
+        val fileRoamExclude = doc.fileRoamExcluded()
         val notes = doc.headlines.mapIndexed { i, h ->
             NoteEntity(
                 fileName = fileName,
@@ -146,8 +149,9 @@ class RoomNoteIndex(
                     null
                 },
                 clockedMinutes = clockSummary?.modeLineClosedMinutes(h, indexedAt) ?: 0,
+                roamExclude = fileRoamExclude || h.roamExcluded(),
             )
-        } + introNote(doc, fileName, lastModified)
+        } + introNote(doc, fileName, lastModified, fileRoamExclude)
         return Parsed(
             doc = doc,
             notebook = NotebookEntity(
@@ -163,6 +167,7 @@ class RoomNoteIndex(
                 orgId = doc.filePropertyDrawer.firstOrNull { it.first.equals(":ID:", ignoreCase = true) }?.second,
                 dirProperty = doc.fileAttachDirProperty(),
                 propertyKeys = joinPropertyKeys(doc.filePropertyDrawer.map { it.first.trim(':') }),
+                roamExclude = fileRoamExclude,
             ),
             notes = notes,
         )
@@ -173,7 +178,7 @@ class RoomNoteIndex(
      * file has no such content). Keyed at [INTRO_LINE_INDEX] so it round-trips
      * through search results and `NoteRef` like any other note.
      */
-    private fun introNote(doc: OrgDocument, fileName: String, lastModified: Long): List<NoteEntity> {
+    private fun introNote(doc: OrgDocument, fileName: String, lastModified: Long, roamExclude: Boolean): List<NoteEntity> {
         if (!doc.hasIntro) return emptyList()
         return listOf(
             NoteEntity(
@@ -195,6 +200,7 @@ class RoomNoteIndex(
                 body = doc.introBody.joinToString("\n").trim(),
                 isDone = false,
                 lastModified = lastModified,
+                roamExclude = roamExclude,
             )
         )
     }

@@ -115,6 +115,7 @@ Invariants only; `docs/architecture.md` has the details.
 | `attach/` | org-attach: attachment directories, copy/import, insertion, image loading (`AttachmentCopyManager.kt`, `AttachDirResolver.kt`) |
 | `clock/` | Clocking: the running-clock service, notification, receivers (`ClockService.kt`, `ClockNotification.kt`) |
 | `dailies/` | Daily notes: lookup and creation (`DailiesRepository.kt`, `DailyNoteLookup.kt`) |
+| `linkednotes/` | Linked Notes scope: which files and headings are nodes, folder-relative paths (`LinkedNotesScope.kt`, `LinkedNotesScopeSource.kt`) |
 | `debug/` | Debug-build test vault and attachment seeding (`DebugTestVault.kt`) |
 | `data/` | Room database: all entities/DAOs (`GroveDatabase.kt`) |
 | `settings/` | Preferences persistence/serialization |

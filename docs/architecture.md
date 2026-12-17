@@ -44,6 +44,7 @@ Every top-level package under `app/src/main/java/com/rrajath/grove/`, in one lin
 - `settings/`: DataStore preferences, import/export and the settings backup. See [Settings](subsystems/settings.md).
 - `attach/`: org-attach: resolving a heading's attachment directory, copying and importing files, inserting links, and loading images. See [Attachments](subsystems/attachments.md).
 - `dailies/`: daily notes: date-to-file resolution and the one-file open path. See [Dailies](subsystems/dailies.md).
+- `linkednotes/`: the Linked Notes scope: which files and headings are nodes, and folder-relative paths. See [Linked Notes](subsystems/linked-notes.md).
 - `ui/`: every screen, ViewModel and shared composable. See [UI](#ui-ui), [Editor and Read mode](subsystems/editor.md) and [App shell](subsystems/app-shell.md).
 - `icon/`, `whatsnew/`, `debug/` and `ui/theme/`: small packages summarized below; `icon/` and `ui/theme/` are covered in [App shell](subsystems/app-shell.md).
 

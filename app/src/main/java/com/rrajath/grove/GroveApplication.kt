@@ -328,6 +328,31 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /**
+     * Which files and headings take part in linked notes (Settings § Linked
+     * Notes, the vault's folders after each sync pass, the attachment folder).
+     */
+    val linkedNotesScopeSource: com.rrajath.grove.linkednotes.LinkedNotesScopeSource by lazy {
+        com.rrajath.grove.linkednotes.LinkedNotesScopeSource(
+            settings = settingsRepository,
+            attachConfig = attachConfigSource,
+            syncPasses = syncManager.lastResult,
+            folderListed = { folder -> database.indexDao().anyNotebookUnderFlow("$folder/") },
+            // A failed lookup reads as present: a false "missing" card is worse than none.
+            dirExists = { folder ->
+                val store = fileStore.value
+                try {
+                    store == null || store.dirExists(folder)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    true
+                }
+            },
+            appScope = appScope,
+        )
+    }
+
+    /**
      * Read-mode attachment existence and image-size cache. Each finished sync drops its Missing entries, so a file that
      * Syncthing delivers later appears without reopening the note. Everything
      * is dropped when the app comes back to the foreground (files may have
