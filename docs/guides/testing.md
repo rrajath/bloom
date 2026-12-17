@@ -150,6 +150,8 @@ Tests too slow for every push (for example `SchemaBumpReindexTest`, a cold re-in
 ./gradlew test -Pgrove.slowTests=true
 ```
 
+Every unit test task also has a timeout, 30 minutes by default (the suite takes about 7 on CI), so a deadlocked test fails the build instead of hanging it. A slow-test run that needs longer can raise it with `-Pgrove.testTimeoutMinutes=N`.
+
 ## Component screenshots (Roborazzi)
 
 `ComponentScreenshotTest` captures reusable design-system components, never whole screens, in Bloom Light, Bloom Dark and RTL, under Robolectric. Golden PNGs live in `app/src/test/snapshots/images/`. A plain `testDebugUnitTest` runs the methods without failing on pixel differences; only the verify task compares.
@@ -185,6 +187,7 @@ On demand, not a CI gate. `:app:pitestOrg` runs PITest against the compiled debu
 - **The `ui-tests` emulator is short.** A screen that fits a local emulator can overflow on CI, and `performClick()` doesn't scroll. Call `performScrollTo()` before asserting on or clicking a node on a scrollable screen. To reproduce locally: `adb shell wm size 320x640 && adb shell wm density 160` (undo with `wm size reset` and `wm density reset`).
 - **Clickable rows merge their descendants' semantics.** A `testTag` inside `SwipeCommitRow` or `SwipeRevealRow` is reachable only with `useUnmergedTree = true`; to click the row, target its visible text.
 - **Compose UI tests use real dispatchers.** Wait with `composeRule.waitUntil { … }`, not `advanceUntilIdle()`. Build the ViewModel once (a `by lazy` field), never inside the `setContent` lambda.
+- **In a Robolectric screen test, never `runBlocking` until a ViewModel write lands.** `viewModelScope` resumes on the main thread after each DataStore step, so `runBlocking { flow.first { saved } }` on that thread waits forever, and `waitUntil` doesn't run the queued continuation either. Poll with a short sleep plus `composeRule.waitForIdle()` and a deadline, as `TemplateEditorKindRobolectricTest.dailiesTemplateSavesItsInsertAtAndEmptyLines` does.
 - **Test Read-mode interactions inside a `SelectionContainer`.** A long-press target outside `DisableSelection` crashes only there (see [Editor](../subsystems/editor.md#pitfalls)).
 - **On API levels below 28, a new window focuses its first text field** and opens the IME, which can hide the next Maestro target.
 - **AOSP emulator images default to 3-button navigation,** whose bar can cover the bottom rows of a sheet. Check element bounds before blaming timing.

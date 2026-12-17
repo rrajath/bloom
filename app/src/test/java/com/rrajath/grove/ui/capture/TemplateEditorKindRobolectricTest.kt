@@ -199,10 +199,19 @@ class TemplateEditorKindRobolectricTest {
         composeRule.onNodeWithTag("template_empty_before_plus").performScrollTo().performClick()
         repeat(2) { composeRule.onNodeWithTag("template_empty_after_plus").performClick() }
         composeRule.onNodeWithTag("template_save").performClick()
-        composeRule.waitForIdle()
 
-        val saved = runBlocking { env.templatesRepository.templates.first { list -> list.any { it.location == TargetLocation.TopOfFile } } }
-            .single { it.id == "journal" }
+        // The save runs in viewModelScope and resumes on the main thread after each
+        // DataStore step, so the main looper must keep turning until it lands. A
+        // runBlocking { first { ... } } here would hold that thread and never return,
+        // and waitUntil doesn't run the queued main-thread work either.
+        fun stored() = runBlocking { env.templatesRepository.templates.first() }.single { it.id == "journal" }
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (stored().location != TargetLocation.TopOfFile) {
+            check(System.nanoTime() < deadline) { "Save never landed: ${stored()}" }
+            Thread.sleep(10) // lets the DataStore IO step finish
+            composeRule.waitForIdle() // runs the save's main-thread continuation
+        }
+        val saved = stored()
         assertEquals(TargetLocation.TopOfFile, saved.location)
         assertEquals(1, saved.emptyLinesBefore)
         assertEquals(2, saved.emptyLinesAfter)

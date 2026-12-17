@@ -1,5 +1,6 @@
 import java.io.File
 import java.security.KeyStore
+import java.time.Duration
 
 plugins {
     alias(libs.plugins.android.application)
@@ -258,6 +259,14 @@ android {
                 // Slow, opt-in tests (e.g. the 2k-file cold re-index): -Pgrove.slowTests=true.
                 // release.sh turns them on.
                 it.systemProperty("grove.slowTests", providers.gradleProperty("grove.slowTests").getOrElse("false"))
+                // A deadlocked test (e.g. runBlocking on the Robolectric main thread while
+                // the code under test needs that thread) otherwise hangs the run forever.
+                // The suite takes ~7 min on CI; override with -Pgrove.testTimeoutMinutes=N.
+                it.timeout.set(
+                    Duration.ofMinutes(
+                        providers.gradleProperty("grove.testTimeoutMinutes").getOrElse("30").toLong(),
+                    ),
+                )
                 // DocReferencesTest reads these, so a docs-only edit must rerun the suite.
                 it.inputs.dir(rootProject.file("docs"))
                     .withPropertyName("techDocs")
