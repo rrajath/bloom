@@ -1278,7 +1278,7 @@ class EditorViewModel(
     /** Eager load for the typing suggester; a no-op unless Roam suggestions are on. */
     fun loadAutoLinkIndex() {
         viewModelScope.launch {
-            if (!settings.settings.first().roamSuggestionsActive) return@launch
+            if (!settings.settings.first().linkedNotesSuggestionsActive) return@launch
             _autoLinkIndex.value = fetchAutoLinkIndex()
         }
     }
@@ -1307,11 +1307,11 @@ class EditorViewModel(
     // node. See capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
+     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]),
      *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.roamSuggestionsActive },
+        settings.settings.map { it.linkedNotesSuggestionsActive },
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
         // ROAM_NODE only: a suggestion creates a node named by the selection (not a Dailies day).

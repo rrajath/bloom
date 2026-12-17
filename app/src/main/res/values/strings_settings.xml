@@ -336,8 +336,15 @@
     <string name="settings_attach_move_failed">Couldn\'t move the attachments. They\'re still in their old folders.</string>
 
     <!-- Settings > Linked Notes. -->
+    <!-- System choice: Off, or the org-roam system. "Org-roam" is a product name. -->
+    <string name="settings_linked_notes_system">System</string>
+    <string name="settings_linked_notes_system_hint">Off hides backlinks, link suggestions and Dailies everywhere.</string>
+    <string name="settings_linked_notes_system_off">Off</string>
+    <string name="settings_linked_notes_system_org_roam">Org-roam</string>
+    <!-- The folder that holds the linked notes, like org-roam-directory in Emacs. -->
+    <string name="settings_linked_notes_folder">Linked notes folder</string>
+    <string name="settings_linked_notes_folder_hint">Only notes in this folder get backlinks and suggestions. Matches org-roam-directory in Emacs.</string>
     <string name="settings_linked_notes_preview_note">These are preview features and are subject to change.</string>
-    <string name="settings_linked_notes_enable_hint">Adds backlinks (a Backlinks bar showing notes that reference this one) and auto suggestions for files or headings as you type.</string>
     <string name="settings_linked_notes_backlinks">Show backlinks</string>
     <!-- ID is an org-mode property name; keep it as is. -->
     <string name="settings_linked_notes_backlinks_hint">Show the Backlinks bar on roam files (file-level ID) in the Outline and the whole-file Read and Edit views.</string>
@@ -349,7 +356,7 @@
     <!-- Section header, shown in capitals; write it in normal case. -->
     <string name="settings_linked_notes_section_dailies">Dailies</string>
     <string name="settings_linked_notes_dailies_location">Dailies location</string>
-    <string name="settings_linked_notes_dailies_location_hint">Where daily notes are created; blank = vault root.</string>
+    <string name="settings_linked_notes_dailies_location_hint">Folder inside the linked notes folder where daily notes are created; blank = the linked notes folder itself.</string>
 
     <!-- Settings > Backup. -->
     <string name="settings_backup_intro">Import or export your preferences, capture templates, favorites and saved searches as a JSON file. The sync folder isn\'t included; it stays on this device.</string>

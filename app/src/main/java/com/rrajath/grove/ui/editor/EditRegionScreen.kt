@@ -247,7 +247,7 @@ fun EditRegionScreen(
     showBacklinks: Boolean = false,
     /**
      * Settings § Linked Notes (experimental) "Show suggestions while typing"
-     * ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the
+     * ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]): gates the
      * Roam suggestion providers (file/heading link chips and roam-node chips) only.
      * Link chips run in the [EditRegion.WHOLE_FILE] and [EditRegion.INTRO] editors
      * (see [linkSuggestionsRegion]); roam-node chips in the whole-file editor only.

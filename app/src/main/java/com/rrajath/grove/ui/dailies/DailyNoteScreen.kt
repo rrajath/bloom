@@ -100,7 +100,7 @@ fun DailyNoteScreen(
     onOpenNote: (NoteRef) -> Unit,
     onOpenOutline: (fileName: String) -> Unit,
     showBacklinks: Boolean,
-    /** Settings § Linked Notes suggestions ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]):
+    /** Settings § Linked Notes suggestions ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]):
      *  gates the Roam providers (file/heading link chips, roam-node chips) in Edit mode. The
      *  suggestion strip slot itself is always reserved there while the keyboard is up. */
     roamSuggestionsEnabled: Boolean,

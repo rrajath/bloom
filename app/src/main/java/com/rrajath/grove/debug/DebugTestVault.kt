@@ -3,6 +3,7 @@ package com.rrajath.grove.debug
 
 import android.content.Context
 import android.content.Intent
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureTemplate
@@ -86,8 +87,8 @@ object DebugTestVault {
     const val EXTRA_VAULT_DIR = "grove_test_vault_dir"
 
     /**
-     * Boolean extra: turn on Linked Notes, Backlinks and Suggestions, and set
-     * the dailies location to `daily` (the generated Roam vaults' layout).
+     * Boolean extra: turn on Linked Notes (Org-roam over the whole vault), Backlinks and
+     * Suggestions, and set the dailies location to `daily` (the generated Roam vaults' layout).
      */
     const val EXTRA_ROAM = "grove_test_roam"
 
@@ -193,10 +194,11 @@ object DebugTestVault {
         val repo = (context.applicationContext as GroveApplication).settingsRepository
         runBlocking {
             val s = repo.settings.first()
-            if (!s.roamFeaturesEnabled) repo.setRoamFeaturesEnabled(true)
-            if (!s.roamShowBacklinks) repo.setRoamShowBacklinks(true)
-            if (!s.roamShowSuggestions) repo.setRoamShowSuggestions(true)
-            if (s.dailiesDirectory != ROAM_DAILIES_DIR) repo.setDailiesDirectory(ROAM_DAILIES_DIR)
+            if (s.linkedNotesSystem != LinkedNotesSystem.ORG_ROAM) repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+            if (s.orgRoamFolder != "") repo.setOrgRoamFolder("")
+            if (!s.linkedNotesShowBacklinks) repo.setLinkedNotesShowBacklinks(true)
+            if (!s.linkedNotesShowSuggestions) repo.setLinkedNotesShowSuggestions(true)
+            if (s.orgRoamDailiesDirectory != ROAM_DAILIES_DIR) repo.setOrgRoamDailiesDirectory(ROAM_DAILIES_DIR)
         }
     }
 

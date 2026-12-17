@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.assert
@@ -81,7 +82,7 @@ class ShareCaptureEditorTest {
     fun setUp() {
         env = RobolectricScreenTestEnv()
         env.fakeSettings.update {
-            it.copy(vaultTreeUri = "content://grove-test-vault", roamFeaturesEnabled = true, dailiesDirectory = "journal")
+            it.copy(vaultTreeUri = "content://grove-test-vault", linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", orgRoamDailiesDirectory = "journal")
         }
         runBlocking {
             env.templatesRepository.upsert(literature)

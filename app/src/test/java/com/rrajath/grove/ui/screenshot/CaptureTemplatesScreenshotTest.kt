@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screenshot
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,7 +116,7 @@ class CaptureTemplatesScreenshotTest(private val variant: Variant) {
     fun capture_templates_sections() = capture("capture_templates_sections") {
         Column(Modifier.padding(16.dp)) {
             CaptureTemplatesContent(
-                settings = GroveSettings(roamFeaturesEnabled = true, dailiesDirectory = "org-roam/dailies"),
+                settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", orgRoamDailiesDirectory = "org-roam/dailies"),
                 templates = templates,
                 onEditTemplate = {}, onAddTemplate = {}, onMove = { _, _ -> }, onDelete = {},
                 onSetCaptureNotification = {},

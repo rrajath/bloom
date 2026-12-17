@@ -51,7 +51,7 @@ class DailiesConfigTest {
             PreferenceDataStoreFactory.create(scope = templatesScope) { File(tmp.root, "templates.preferences_pb") },
         ) { DefaultTemplates.all }
     }
-    private val settings = FakeSettingsRepository(GroveSettings(dailiesDirectory = "journal"))
+    private val settings = FakeSettingsRepository(GroveSettings(orgRoamDailiesDirectory = "journal"))
     private val dec14 = LocalDate.of(2026, 12, 14)
     private val dec10 = LocalDate.of(2026, 12, 10)
 

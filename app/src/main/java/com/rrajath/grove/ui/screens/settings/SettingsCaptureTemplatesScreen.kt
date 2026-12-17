@@ -57,12 +57,12 @@ internal fun CaptureTemplatesContent(
     onDelete: (String) -> Unit,
     onSetCaptureNotification: (Boolean) -> Unit,
 ) {
-    val kinds = if (settings.roamFeaturesEnabled) TemplateKind.entries else listOf(TemplateKind.PLAIN)
+    val kinds = if (settings.linkedNotesEnabled) TemplateKind.entries else listOf(TemplateKind.PLAIN)
     kinds.forEach { kind ->
         TemplateSection(
             kind = kind,
             templates = templates,
-            dailiesDirectory = settings.dailiesDirectory,
+            dailiesDirectory = settings.orgRoamDailiesVaultPath,
             onEditTemplate = onEditTemplate,
             onAdd = { onAddTemplate(kind) },
             onMove = onMove,

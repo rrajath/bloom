@@ -196,11 +196,14 @@ data class SettingsExport(
     val showClockOnNotebooks: Boolean? = null,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
-    val roamFeaturesEnabled: Boolean = false,
-    val roamShowBacklinks: Boolean = false,
-    val roamShowSuggestions: Boolean = false,
-    val roamOpenWholeFile: Boolean = false,
-    val dailiesDirectory: String = "",
+    /** v24+: a [LinkedNotesSystem] storage key. Older exports carry roamFeaturesEnabled instead, which is ignored. */
+    val linkedNotesSystem: String = LinkedNotesSystem.OFF.storageKey,
+    /** v24+: vault-relative, "" for the whole vault, null when not picked. */
+    val orgRoamFolder: String? = null,
+    val orgRoamDailiesDirectory: String = "",
+    val linkedNotesShowBacklinks: Boolean = false,
+    val linkedNotesShowSuggestions: Boolean = false,
+    val linkedNotesOpenWholeFile: Boolean = true,
     val attachPhotoSize: String = AttachPhotoSize.ORIGINAL.storageKey,
     val attachImageWidth: String = AttachImageWidth.FIT.storageKey,
     val attachImageWidthPx: Int = AttachImageWidth.DEFAULT_PX,
@@ -301,11 +304,12 @@ data class SettingsExport(
         clockCardPlacement = ClockCardPlacement.fromStorage(clockCardPlacement, showClockOnNotebooks),
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
-        roamFeaturesEnabled = roamFeaturesEnabled,
-        roamShowBacklinks = roamShowBacklinks,
-        roamShowSuggestions = roamShowSuggestions,
-        roamOpenWholeFile = roamOpenWholeFile,
-        dailiesDirectory = dailiesDirectory,
+        linkedNotesSystem = LinkedNotesSystem.fromStorage(linkedNotesSystem),
+        orgRoamFolder = orgRoamFolder?.trim('/'),
+        orgRoamDailiesDirectory = orgRoamDailiesDirectory,
+        linkedNotesShowBacklinks = linkedNotesShowBacklinks,
+        linkedNotesShowSuggestions = linkedNotesShowSuggestions,
+        linkedNotesOpenWholeFile = linkedNotesOpenWholeFile,
         attachPhotoSize = AttachPhotoSize.fromStorage(attachPhotoSize),
         attachImageWidth = AttachImageWidth.fromStorage(attachImageWidth),
         attachImageWidthPx = AttachImageWidth.clampPx(attachImageWidthPx),
@@ -372,7 +376,11 @@ data class SettingsExport(
         // v23: added the Agenda Calendar tab fields (agendaCalendarView/agendaCalendarWeekColumns/
         // agendaCalendarShowDone). Additive: older exports omit them and import as Month,
         // 5 columns and done hidden; an unknown enum value also imports as its default.
-        const val CURRENT_VERSION = 23
+        // v24: Roam Features became Linked Notes (linkedNotesSystem/orgRoamFolder/
+        // orgRoamDailiesDirectory/linkedNotesShow*/linkedNotesOpenWholeFile). The roam*
+        // and dailiesDirectory keys never shipped in a release, so they are dropped, not
+        // migrated: older exports import with Linked Notes Off and no folder.
+        const val CURRENT_VERSION = 24
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -457,11 +465,12 @@ data class SettingsExport(
             clockCardPlacement = s.clockCardPlacement.storageKey,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
-            roamFeaturesEnabled = s.roamFeaturesEnabled,
-            roamShowBacklinks = s.roamShowBacklinks,
-            roamShowSuggestions = s.roamShowSuggestions,
-            roamOpenWholeFile = s.roamOpenWholeFile,
-            dailiesDirectory = s.dailiesDirectory,
+            linkedNotesSystem = s.linkedNotesSystem.storageKey,
+            orgRoamFolder = s.orgRoamFolder,
+            orgRoamDailiesDirectory = s.orgRoamDailiesDirectory,
+            linkedNotesShowBacklinks = s.linkedNotesShowBacklinks,
+            linkedNotesShowSuggestions = s.linkedNotesShowSuggestions,
+            linkedNotesOpenWholeFile = s.linkedNotesOpenWholeFile,
             attachPhotoSize = s.attachPhotoSize.storageKey,
             attachImageWidth = s.attachImageWidth.storageKey,
             attachImageWidthPx = s.attachImageWidthPx,

@@ -22,9 +22,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.LinkedNotesSystem
+import com.rrajath.grove.ui.components.DirectoryField
+import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -34,24 +38,25 @@ import com.rrajath.grove.ui.theme.grove
 import kotlinx.coroutines.delay
 
 /**
- * Settings § Linked Notes (preview): a master toggle plus three sub-toggles
- * for the Backlinks bar, inline auto-link suggestions, and
- * opening small files as one note. Every sub-toggle is gated on
- * [GroveSettings.roamFeaturesEnabled] as well as its own stored value — see call
- * sites in `GroveApp` (all `settings.roamFeaturesEnabled && settings.roamX`).
- * A separate "Dailies" section below it holds only the Dailies location, gated
- * on the same master toggle. The day file name pattern and header come from the
- * first Dailies capture template (see `dailies/DailiesConfig`).
+ * Settings § Linked Notes (preview): the system choice (Off / Org-roam), the
+ * linked notes folder, three toggles for the Backlinks bar, inline auto-link
+ * suggestions and opening small files as one note, and a Dailies section that
+ * holds only the Dailies location (relative to the folder). The toggles and
+ * Dailies appear only once a folder is picked ([GroveSettings.linkedNotesEnabled]),
+ * and every toggle is also gated on that at its call sites in `GroveApp`. The day
+ * file name pattern and header come from the first Dailies capture template (see
+ * `dailies/DailiesConfig`).
  */
 @Composable
 fun SettingsLinkedNotesScreen(
     settings: GroveSettings,
     directories: List<String>,
     onBack: () -> Unit,
-    onSetRoamFeaturesEnabled: (Boolean) -> Unit,
-    onSetRoamShowBacklinks: (Boolean) -> Unit,
-    onSetRoamShowSuggestions: (Boolean) -> Unit,
-    onSetRoamOpenWholeFile: (Boolean) -> Unit,
+    onSetSystem: (LinkedNotesSystem) -> Unit,
+    onSetFolder: (String?) -> Unit,
+    onSetShowBacklinks: (Boolean) -> Unit,
+    onSetShowSuggestions: (Boolean) -> Unit,
+    onSetOpenWholeFile: (Boolean) -> Unit,
     onSetDailiesDirectory: (String) -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -61,12 +66,16 @@ fun SettingsLinkedNotesScreen(
     // keystroke through the async write races the round trip, so a recomposition that
     // still sees the pre-write value can undo what was just typed. Same rationale as
     // Settings § Notebooks' ignore-list field and § Notes' todoKeywords field.
-    var dailiesDirectoryText by remember(settings.dailiesDirectory) { mutableStateOf(settings.dailiesDirectory) }
+    var dailiesDirectoryText by remember(settings.orgRoamDailiesDirectory) { mutableStateOf(settings.orgRoamDailiesDirectory) }
     var dailiesFieldFocused by remember { mutableStateOf(false) }
+    // Same buffering for the folder. Blank means no folder picked yet, so it never clears one.
+    var folderText by remember(settings.orgRoamFolder) { mutableStateOf(settings.orgRoamFolder.orEmpty()) }
 
     DisposableEffect(Unit) {
         onDispose {
-            if (dailiesDirectoryText != settings.dailiesDirectory) onSetDailiesDirectory(dailiesDirectoryText)
+            if (dailiesDirectoryText != settings.orgRoamDailiesDirectory) onSetDailiesDirectory(dailiesDirectoryText)
+            val folder = folderText.trim('/').ifEmpty { null }
+            if (folder != null && folder != settings.orgRoamFolder) onSetFolder(folder)
         }
     }
 
@@ -103,41 +112,57 @@ fun SettingsLinkedNotesScreen(
             )
         }
         SettingsGroup {
-            ToggleRow(
-                spec = SettingSpecs.LinkedNotesEnable,
-                checked = settings.roamFeaturesEnabled,
-                onToggle = onSetRoamFeaturesEnabled,
-            )
-            if (settings.roamFeaturesEnabled) {
+            SettingsRow(spec = SettingSpecs.LinkedNotesSystem) {}
+            Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 14.dp)) {
+                SegmentedControl(
+                    options = LinkedNotesSystem.entries.map { stringResource(it.labelRes) },
+                    selectedIndex = settings.linkedNotesSystem.ordinal,
+                    onSelect = { onSetSystem(LinkedNotesSystem.entries[it]) },
+                    modifier = Modifier.fillMaxWidth().testTag("linked_notes_system"),
+                )
+            }
+            if (settings.linkedNotesSystem != LinkedNotesSystem.OFF) {
+                RowDivider()
+                SettingsRow(spec = SettingSpecs.LinkedNotesFolder) {}
+                Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 14.dp)) {
+                    DirectoryField(
+                        value = folderText,
+                        onValueChange = { folderText = it },
+                        directories = directories,
+                        modifier = Modifier.fillMaxWidth().testTag("linked_notes_folder"),
+                    )
+                }
+            }
+            if (settings.linkedNotesEnabled) {
                 RowDivider()
                 ToggleRow(
                     spec = SettingSpecs.LinkedNotesBacklinks,
-                    checked = settings.roamShowBacklinks,
-                    onToggle = onSetRoamShowBacklinks,
+                    checked = settings.linkedNotesShowBacklinks,
+                    onToggle = onSetShowBacklinks,
                 )
                 RowDivider()
                 ToggleRow(
                     spec = SettingSpecs.LinkedNotesSuggestions,
-                    checked = settings.roamShowSuggestions,
-                    onToggle = onSetRoamShowSuggestions,
+                    checked = settings.linkedNotesShowSuggestions,
+                    onToggle = onSetShowSuggestions,
                 )
                 RowDivider()
                 ToggleRow(
                     spec = SettingSpecs.LinkedNotesWholeFile,
-                    checked = settings.roamOpenWholeFile,
+                    checked = settings.linkedNotesOpenWholeFile,
                     labelBadge = { NewDot(NewAnchors.SETTINGS_LINKED_NOTES_WHOLE_FILE, Modifier.padding(start = 6.dp)) },
-                    onToggle = onSetRoamOpenWholeFile,
+                    onToggle = onSetOpenWholeFile,
                 )
             }
         }
 
-        if (settings.roamFeaturesEnabled) {
+        if (settings.linkedNotesEnabled) {
             Spacer(Modifier.height(20.dp))
             SectionLabel(stringResource(R.string.settings_linked_notes_section_dailies))
             SettingsGroup {
                 SettingsRow(spec = SettingSpecs.LinkedNotesDailiesLocation) {}
                 Box(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 0.dp)) {
-                    com.rrajath.grove.ui.components.DirectoryField(
+                    DirectoryField(
                         value = dailiesDirectoryText,
                         onValueChange = { dailiesDirectoryText = it },
                         directories = directories,

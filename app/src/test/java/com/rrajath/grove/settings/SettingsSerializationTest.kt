@@ -1,5 +1,6 @@
 package com.rrajath.grove.settings
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.org.NotePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,11 +89,13 @@ class SettingsSerializationTest {
         shareInsertPlacement = NotePlacement.TOP,
         lastRefileFile = "projects.org",
         lastRefileHeadingPath = "Active/Grove",
-        roamFeaturesEnabled = true,
-        roamShowBacklinks = false,
-        roamShowSuggestions = true,
-        roamOpenWholeFile = true,
-        dailiesDirectory = "roam/daily",
+        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
+        orgRoamFolder = "org-roam",
+        orgRoamDailiesDirectory = "daily",
+        linkedNotesShowBacklinks = true,
+        linkedNotesShowSuggestions = true,
+        // Off is not the default, so the round trip proves it travels.
+        linkedNotesOpenWholeFile = false,
         // Device-specific fields that must NOT travel with an export.
         vaultTreeUri = "content://com.android.externalstorage/tree/primary%3Aorg",
         onboardingDone = true,
@@ -174,11 +177,12 @@ class SettingsSerializationTest {
         assertEquals(sample.shareInsertPlacement, restored.shareInsertPlacement)
         assertEquals(sample.lastRefileFile, restored.lastRefileFile)
         assertEquals(sample.lastRefileHeadingPath, restored.lastRefileHeadingPath)
-        assertEquals(sample.roamFeaturesEnabled, restored.roamFeaturesEnabled)
-        assertEquals(sample.roamShowBacklinks, restored.roamShowBacklinks)
-        assertEquals(sample.roamShowSuggestions, restored.roamShowSuggestions)
-        assertEquals(sample.roamOpenWholeFile, restored.roamOpenWholeFile)
-        assertEquals(sample.dailiesDirectory, restored.dailiesDirectory)
+        assertEquals(sample.linkedNotesSystem, restored.linkedNotesSystem)
+        assertEquals(sample.orgRoamFolder, restored.orgRoamFolder)
+        assertEquals(sample.orgRoamDailiesDirectory, restored.orgRoamDailiesDirectory)
+        assertEquals(sample.linkedNotesShowBacklinks, restored.linkedNotesShowBacklinks)
+        assertEquals(sample.linkedNotesShowSuggestions, restored.linkedNotesShowSuggestions)
+        assertEquals(sample.linkedNotesOpenWholeFile, restored.linkedNotesOpenWholeFile)
     }
 
     @Test
@@ -520,7 +524,7 @@ class SettingsSerializationTest {
     fun `a pre-v9 export without dailies fields imports at their defaults`() {
         val legacy = """{"version": 8, "roamOpenWholeFile": true}"""
         val restored = SettingsSerialization.import(legacy)
-        assertEquals("", restored.dailiesDirectory)
+        assertEquals("", restored.orgRoamDailiesDirectory)
     }
 
     @Test
@@ -529,13 +533,36 @@ class SettingsSerializationTest {
         // fields still carry them. They are ignored, and the rest of the file imports.
         val legacy = """{"version": 9, "dailiesDirectory": "journal",
             "dailiesFilenamePattern": "%<%Y%m%d>.org",
-            "dailiesHeaderTemplate": "#+title: %date\n%?", "roamOpenWholeFile": true}"""
+            "dailiesHeaderTemplate": "#+title: %date\n%?", "highlightCurrentLine": false}"""
         val restored = SettingsSerialization.import(legacy)
-        assertEquals("journal", restored.dailiesDirectory)
-        assertEquals(true, restored.roamOpenWholeFile)
+        assertEquals(false, restored.highlightCurrentLine)
         val reExported = SettingsSerialization.export(restored)
         assertFalse(reExported.contains("dailiesFilenamePattern"))
         assertFalse(reExported.contains("dailiesHeaderTemplate"))
+    }
+
+    @Test
+    fun `an export from before Linked Notes imports with Linked Notes off and no folder`() {
+        // The roam* and dailiesDirectory keys never shipped in a release, so they are not
+        // migrated: Roam Features on in an old export means nothing to this version.
+        val legacy = """{"version": 23, "roamFeaturesEnabled": true, "roamShowBacklinks": true,
+            "roamShowSuggestions": true, "dailiesDirectory": "journal"}"""
+        val restored = SettingsSerialization.import(legacy)
+        assertEquals(LinkedNotesSystem.OFF, restored.linkedNotesSystem)
+        assertEquals(null, restored.orgRoamFolder)
+        assertEquals("", restored.orgRoamDailiesDirectory)
+        assertFalse(restored.linkedNotesEnabled)
+        val reExported = SettingsSerialization.export(restored)
+        assertFalse(reExported.contains("roamFeaturesEnabled"))
+        assertFalse(reExported.contains("\"dailiesDirectory\""))
+    }
+
+    @Test
+    fun `Whole vault and no folder stay distinct through export and import`() {
+        val wholeVault = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "")
+        assertEquals("", SettingsSerialization.import(SettingsSerialization.export(wholeVault)).orgRoamFolder)
+        val notPicked = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = null)
+        assertEquals(null, SettingsSerialization.import(SettingsSerialization.export(notPicked)).orgRoamFolder)
     }
 
     @Test
@@ -646,7 +673,7 @@ class SettingsSerializationTest {
             agendaCalendarShowDone = true,
         )
         val json = SettingsSerialization.export(custom)
-        assertTrue(json.contains("\"version\": 23"))
+        assertTrue(json.contains("\"version\": ${SettingsExport.CURRENT_VERSION}"))
         val restored = SettingsSerialization.import(json, GroveSettings())
         assertEquals(AgendaCalendarView.WEEK, restored.agendaCalendarView)
         assertEquals(AgendaCalendarWeekColumns.SEVEN, restored.agendaCalendarWeekColumns)

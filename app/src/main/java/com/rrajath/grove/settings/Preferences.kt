@@ -515,3 +515,16 @@ enum class ClockCardPlacement(val storageKey: String, @StringRes val labelRes: I
             }
     }
 }
+
+/**
+ * Settings § Linked Notes: the system linked notes follow. Only org-roam exists;
+ * a later engine (Denote) adds an entry here with its own folder settings.
+ */
+enum class LinkedNotesSystem(val storageKey: String, @StringRes val labelRes: Int) {
+    OFF("off", R.string.settings_linked_notes_system_off),
+    ORG_ROAM("org_roam", R.string.settings_linked_notes_system_org_roam);
+
+    companion object {
+        fun fromStorage(value: String?): LinkedNotesSystem = entries.firstOrNull { it.storageKey == value } ?: OFF
+    }
+}

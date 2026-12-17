@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens.settings
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -33,7 +34,7 @@ class SettingSpecCoverageRobolectricTest {
         syncMode = SyncMode.PERIODIC,
         remindersEnabled = true,
         morningBriefEnabled = true,
-        roamFeaturesEnabled = true,
+        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "",
     )
 
     private fun assertPageTagsItsSpecs(page: SettingsPageId, content: @Composable () -> Unit) {
@@ -100,7 +101,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun linkedNotes() = assertPageTagsItsSpecs(SettingsPageId.LINKED_NOTES) {
-        SettingsLinkedNotesScreen(settings, emptyList(), {}, {}, {}, {}, {}, {})
+        SettingsLinkedNotesScreen(settings, emptyList(), {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test

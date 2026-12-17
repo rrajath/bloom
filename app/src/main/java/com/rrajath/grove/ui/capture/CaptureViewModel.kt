@@ -168,7 +168,7 @@ class CaptureViewModel(
      */
     private val captureTemplates: Flow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.dailiesDirectory }.distinctUntilChanged(),
+        settings.settings.map { it.orgRoamDailiesVaultPath }.distinctUntilChanged(),
     ) { all, dailiesDirectory -> all.withDailiesFolder(dailiesDirectory) }
 
     val templates: StateFlow<List<CaptureTemplate>> = captureTemplates
@@ -177,7 +177,7 @@ class CaptureViewModel(
     /** [templates] minus Roam node and Dailies templates when Settings § Linked Notes is off. */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
         captureTemplates,
-        settings.settings.map { it.roamFeaturesEnabled },
+        settings.settings.map { it.linkedNotesEnabled },
     ) { all, roamEnabled ->
         all.forPicker(roamEnabled)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -211,7 +211,7 @@ class CaptureViewModel(
     /** Eager load for the typing suggester; a no-op unless Roam suggestions are on. */
     fun loadAutoLinkIndex() {
         viewModelScope.launch {
-            if (!settings.settings.first().roamSuggestionsActive) return@launch
+            if (!settings.settings.first().linkedNotesSuggestionsActive) return@launch
             _autoLinkIndex.value = fetchAutoLinkIndex()
         }
     }
@@ -238,11 +238,11 @@ class CaptureViewModel(
     // draft -- same mechanism as EditorViewModel's, see capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]),
+     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]),
      *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.roamSuggestionsActive },
+        settings.settings.map { it.linkedNotesSuggestionsActive },
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
         // ROAM_NODE only, not isFilePerTarget: a suggestion creates a node named by the

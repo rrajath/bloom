@@ -9,6 +9,7 @@ import com.rrajath.grove.settings.AttachImageWidth
 import com.rrajath.grove.settings.AttachPhotoSize
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.NewNoteCursor
 import com.rrajath.grove.settings.NotebookDisplayNameMode
 import com.rrajath.grove.settings.NotebookSortKey
@@ -128,10 +129,12 @@ internal val INLINE_BINDINGS: Map<String, Binding> = mapOf(
     SettingSpecs.WidgetShowPriority.id to toggle({ it.agendaWidgetShowPriority }, AppViewModel::setAgendaWidgetShowPriority),
     SettingSpecs.WidgetFontSize.id to fontSizes({ it.agendaWidgetFontSize }, AppViewModel::setAgendaWidgetFontSize),
 
-    SettingSpecs.LinkedNotesEnable.id to toggle({ it.roamFeaturesEnabled }, AppViewModel::setRoamFeaturesEnabled),
-    SettingSpecs.LinkedNotesBacklinks.id to toggle({ it.roamShowBacklinks }, AppViewModel::setRoamShowBacklinks),
-    SettingSpecs.LinkedNotesSuggestions.id to toggle({ it.roamShowSuggestions }, AppViewModel::setRoamShowSuggestions),
-    SettingSpecs.LinkedNotesWholeFile.id to toggle({ it.roamOpenWholeFile }, AppViewModel::setRoamOpenWholeFile),
+    SettingSpecs.LinkedNotesSystem.id to choice(
+        LinkedNotesSystem.entries, { stringResource(it.labelRes) }, { it.linkedNotesSystem }, AppViewModel::setLinkedNotesSystem,
+    ),
+    SettingSpecs.LinkedNotesBacklinks.id to toggle({ it.linkedNotesShowBacklinks }, AppViewModel::setLinkedNotesShowBacklinks),
+    SettingSpecs.LinkedNotesSuggestions.id to toggle({ it.linkedNotesShowSuggestions }, AppViewModel::setLinkedNotesShowSuggestions),
+    SettingSpecs.LinkedNotesWholeFile.id to toggle({ it.linkedNotesOpenWholeFile }, AppViewModel::setLinkedNotesOpenWholeFile),
 
     SettingSpecs.AttachPhotoSize.id to choice(
         AttachPhotoSize.entries, { stringResource(it.labelRes) }, { it.attachPhotoSize }, AppViewModel::setAttachPhotoSize,

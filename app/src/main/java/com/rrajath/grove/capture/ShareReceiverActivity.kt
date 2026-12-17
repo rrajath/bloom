@@ -130,7 +130,7 @@ class ShareReceiverActivity : ComponentActivity() {
         val ui by viewModel.ui.collectAsStateWithLifecycle()
         val templatesFlow = remember {
             combine(app.templatesRepository.templates, app.settingsRepository.settings) { all, s ->
-                ShareTemplateRules.sheetTemplates(all, s.roamFeaturesEnabled)
+                ShareTemplateRules.sheetTemplates(all, s.linkedNotesEnabled)
             }
         }
         val templates by templatesFlow.collectAsStateWithLifecycle(null)
@@ -162,7 +162,7 @@ class ShareReceiverActivity : ComponentActivity() {
                         editModeFontSize = settings.editModeFontSize,
                         capitalizeHeadings = settings.capitalizeHeadings,
                         highlightCurrentLine = settings.highlightCurrentLine,
-                        roamSuggestionsEnabled = settings.roamSuggestionsActive,
+                        roamSuggestionsEnabled = settings.linkedNotesSuggestionsActive,
                         share = ui.payload,
                         flushRequests = editorFlush,
                         // One per share, so a replaced share's draft bookkeeping never reaches the next one.

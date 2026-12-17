@@ -26,6 +26,7 @@ import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.reminders.ExactAlarmPrompt
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.search.SearchRepository
+import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.AgendaCalendarWeekColumns
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.ClockCardPlacement
@@ -560,14 +561,17 @@ class AppViewModel(
     fun setAutoArchiveDoneItems(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setAutoArchiveDoneItems(enabled) }
 
-    fun setRoamFeaturesEnabled(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.setRoamFeaturesEnabled(enabled) }
+    fun setLinkedNotesSystem(system: LinkedNotesSystem) =
+        viewModelScope.launch { settingsRepository.setLinkedNotesSystem(system) }
 
-    fun setRoamShowBacklinks(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.setRoamShowBacklinks(enabled) }
+    fun setOrgRoamFolder(folder: String?) =
+        viewModelScope.launch { settingsRepository.setOrgRoamFolder(folder) }
 
-    fun setRoamShowSuggestions(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.setRoamShowSuggestions(enabled) }
+    fun setLinkedNotesShowBacklinks(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setLinkedNotesShowBacklinks(enabled) }
+
+    fun setLinkedNotesShowSuggestions(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setLinkedNotesShowSuggestions(enabled) }
 
     fun setAttachPhotoSize(size: com.rrajath.grove.settings.AttachPhotoSize) =
         viewModelScope.launch { settingsRepository.setAttachPhotoSize(size) }
@@ -651,11 +655,11 @@ class AppViewModel(
     fun setAttachAutoTag(tag: String) =
         viewModelScope.launch { settingsRepository.setAttachAutoTag(tag) }
 
-    fun setRoamOpenWholeFile(enabled: Boolean) =
-        viewModelScope.launch { settingsRepository.setRoamOpenWholeFile(enabled) }
+    fun setLinkedNotesOpenWholeFile(enabled: Boolean) =
+        viewModelScope.launch { settingsRepository.setLinkedNotesOpenWholeFile(enabled) }
 
-    fun setDailiesDirectory(dir: String) =
-        viewModelScope.launch { settingsRepository.setDailiesDirectory(dir) }
+    fun setOrgRoamDailiesDirectory(dir: String) =
+        viewModelScope.launch { settingsRepository.setOrgRoamDailiesDirectory(dir) }
 
 
     // --- location picker (Settings § Notes' archive location, Settings § Widget's

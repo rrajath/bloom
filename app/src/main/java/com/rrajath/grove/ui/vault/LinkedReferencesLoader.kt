@@ -81,7 +81,7 @@ class LinkedReferencesLoader(
     private suspend fun loadNow(fileName: String, lineIndex: Int, targetId: String?, title: String) {
         // Vault-wide body lookups that only the Backlinks bar uses: skip
         // them entirely while that bar can't show.
-        if (!settings.settings.first().roamBacklinksActive) {
+        if (!settings.settings.first().linkedNotesBacklinksActive) {
             _result.value = LinkedReferencesResult.EMPTY
             return
         }

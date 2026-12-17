@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.vault
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import kotlinx.coroutines.test.advanceTimeBy
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
@@ -899,22 +900,24 @@ class DocumentViewModelIntegrationTest {
 
     @Test
     fun `linked references are not computed while Linked Notes are off`() = runTest {
-        settingsRepository.setRoamFeaturesEnabled(false)
-        settingsRepository.setRoamShowBacklinks(true)
+        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.OFF)
+        settingsRepository.setLinkedNotesShowBacklinks(true)
         assertEquals(LinkedReferencesResult.EMPTY, linkedRefsForShipRelease())
     }
 
     @Test
     fun `linked references are not computed while the backlinks toggle is off`() = runTest {
-        settingsRepository.setRoamFeaturesEnabled(true)
-        settingsRepository.setRoamShowBacklinks(false)
+        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        settingsRepository.setOrgRoamFolder("")
+        settingsRepository.setLinkedNotesShowBacklinks(false)
         assertEquals(LinkedReferencesResult.EMPTY, linkedRefsForShipRelease())
     }
 
     @Test
     fun `linked references are computed when Linked Notes and backlinks are on`() = runTest {
-        settingsRepository.setRoamFeaturesEnabled(true)
-        settingsRepository.setRoamShowBacklinks(true)
+        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        settingsRepository.setOrgRoamFolder("")
+        settingsRepository.setLinkedNotesShowBacklinks(true)
         val result = linkedRefsForShipRelease(awaitNonEmpty = true)
         assertTrue(result.unlinkedCount > 0)
         // Crumbs come from the hit files' own outlines.
@@ -928,8 +931,9 @@ class DocumentViewModelIntegrationTest {
      */
     @Test
     fun `links and mentions in another heading's title count as backlinks`() = runTest {
-        settingsRepository.setRoamFeaturesEnabled(true)
-        settingsRepository.setRoamShowBacklinks(true)
+        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        settingsRepository.setOrgRoamFolder("")
+        settingsRepository.setLinkedNotesShowBacklinks(true)
         val hubId = "950cde69-1f0e-4c4b-9a4e-2b1d6c7e8f90"
         store.write("hub.org", "* Probe Hub\n:PROPERTIES:\n:ID: $hubId\n:END:\nThe hub.\n")
         store.write("body-link.org", "* Day log\nRead [[id:$hubId][Probe Hub]] today.\n")

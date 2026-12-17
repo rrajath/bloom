@@ -350,25 +350,28 @@ data class GroveSettings(
     /** True once the first-open folder-expansion heuristic has run for this vault. */
     val notebooksTreeDefaultsApplied: Boolean = false,
     /**
-     * Settings § Linked Notes (experimental, off by default): master switch for
-     * [roamShowBacklinks] / [roamShowSuggestions]. Both sub-toggles are inert
-     * while this is off, regardless of their own stored value.
+     * Settings § Linked Notes: which linked-notes system is on. [LinkedNotesSystem.OFF]
+     * (the default) hides every linked-notes feature, whatever the toggles below say.
      */
-    val roamFeaturesEnabled: Boolean = false,
-    /** Linked Notes sub-toggle: show the Backlinks bar in Outline/Read/Edit. */
-    val roamShowBacklinks: Boolean = false,
-    /** Linked Notes sub-toggle: show file/heading link suggestions while typing in Edit mode. */
-    val roamShowSuggestions: Boolean = false,
+    val linkedNotesSystem: LinkedNotesSystem = LinkedNotesSystem.OFF,
     /**
-     * Linked Notes sub-toggle: opening a notebook (Notebooks list, a `[[file:]]`
+     * Org-roam's folder (org-roam-directory), vault-relative. null = not picked yet,
+     * so linked-notes features stay inactive; "" = the whole vault.
+     */
+    val orgRoamFolder: String? = null,
+    /** Org-roam Dailies location, relative to [orgRoamFolder]; "" = the folder itself. */
+    val orgRoamDailiesDirectory: String = "",
+    /** Linked Notes toggle: show the Backlinks bar in Outline/Read/Edit. */
+    val linkedNotesShowBacklinks: Boolean = false,
+    /** Linked Notes toggle: show file/heading link suggestions while typing in Edit mode. */
+    val linkedNotesShowSuggestions: Boolean = false,
+    /**
+     * Linked Notes toggle: opening a notebook (Notebooks list, a `[[file:]]`
      * link, a search file match) whose file is under the whole-file line limit
      * skips the outline and opens the file as one note (`Routes.FILE`). On by
-     * default (unlike the other Linked Notes sub-toggles) once the master
-     * switch is on.
+     * default, unlike the other Linked Notes toggles.
      */
-    val roamOpenWholeFile: Boolean = true,
-    /** Linked Notes § Dailies: vault-relative folder daily notes are created in; "" = vault root. */
-    val dailiesDirectory: String = "",
+    val linkedNotesOpenWholeFile: Boolean = true,
     /** Settings § Attachments (experimental): resize target for Camera and Photos images. */
     val attachPhotoSize: AttachPhotoSize = AttachPhotoSize.ORIGINAL,
     /** Settings § Attachments: default read-mode image width mode. */
@@ -392,13 +395,28 @@ data class GroveSettings(
     val clockOutPolicy: ClockOutPolicy
         get() = ClockOutPolicy(whenDone = clockOutWhenDone, removeZero = discardZeroClocks)
 
+    /**
+     * Linked Notes is on and has a folder. Until the folder scope lands
+     * (`linkednotes/LinkedNotesScope`), this is the gate for every linked-notes feature.
+     */
+    val linkedNotesEnabled: Boolean
+        get() = linkedNotesSystem != LinkedNotesSystem.OFF && orgRoamFolder != null
+
     /** Backlinks are both enabled and visible; the backlinks scan runs only then. */
-    val roamBacklinksActive: Boolean
-        get() = roamFeaturesEnabled && roamShowBacklinks
+    val linkedNotesBacklinksActive: Boolean
+        get() = linkedNotesEnabled && linkedNotesShowBacklinks
 
     /** Typing suggestions are both enabled and visible; the suggestion index loads eagerly only then. */
-    val roamSuggestionsActive: Boolean
-        get() = roamFeaturesEnabled && roamShowSuggestions
+    val linkedNotesSuggestionsActive: Boolean
+        get() = linkedNotesEnabled && linkedNotesShowSuggestions
+
+    /**
+     * The Dailies location as a vault-relative path: [orgRoamDailiesDirectory] inside
+     * [orgRoamFolder]. "" while no folder is picked (Dailies is hidden then anyway).
+     */
+    val orgRoamDailiesVaultPath: String
+        get() = listOf(orgRoamFolder.orEmpty(), orgRoamDailiesDirectory)
+            .map { it.trim('/') }.filter { it.isNotEmpty() }.joinToString("/")
 
     companion object {
         const val DEFAULT_TODO_KEYWORDS = "TODO IN-PROGRESS | DONE CANCELLED"  // i18n: org keywords, never translate
@@ -548,11 +566,12 @@ class SettingsRepository(
         val quickAddHeadingPath = stringPreferencesKey("quick_add_heading_path")
         val expandedFolders = stringPreferencesKey("expanded_folders")
         val notebooksTreeDefaultsApplied = booleanPreferencesKey("notebooks_tree_defaults_applied")
-        val roamFeaturesEnabled = booleanPreferencesKey("roam_features_enabled")
-        val roamShowBacklinks = booleanPreferencesKey("roam_show_backlinks")
-        val roamShowSuggestions = booleanPreferencesKey("roam_show_suggestions")
-        val roamOpenWholeFile = booleanPreferencesKey("roam_open_whole_file")
-        val dailiesDirectory = stringPreferencesKey("dailies_directory")
+        val linkedNotesSystem = stringPreferencesKey("linked_notes_system")
+        val orgRoamFolder = stringPreferencesKey("org_roam_folder")
+        val orgRoamDailiesDirectory = stringPreferencesKey("org_roam_dailies_directory")
+        val linkedNotesShowBacklinks = booleanPreferencesKey("linked_notes_show_backlinks")
+        val linkedNotesShowSuggestions = booleanPreferencesKey("linked_notes_show_suggestions")
+        val linkedNotesOpenWholeFile = booleanPreferencesKey("linked_notes_open_whole_file")
         val attachPhotoSize = stringPreferencesKey("attach_photo_size")
         val attachImageWidth = stringPreferencesKey("attach_image_width")
         val attachImageWidthPx = intPreferencesKey("attach_image_width_px")
@@ -697,11 +716,12 @@ class SettingsRepository(
             quickAddHeadingPath = prefs[Keys.quickAddHeadingPath] ?: "",
             expandedFolders = decodeFolderSet(prefs[Keys.expandedFolders]),
             notebooksTreeDefaultsApplied = prefs[Keys.notebooksTreeDefaultsApplied] ?: false,
-            roamFeaturesEnabled = prefs[Keys.roamFeaturesEnabled] ?: false,
-            roamShowBacklinks = prefs[Keys.roamShowBacklinks] ?: false,
-            roamShowSuggestions = prefs[Keys.roamShowSuggestions] ?: false,
-            roamOpenWholeFile = prefs[Keys.roamOpenWholeFile] ?: true,
-            dailiesDirectory = prefs[Keys.dailiesDirectory] ?: "",
+            linkedNotesSystem = LinkedNotesSystem.fromStorage(prefs[Keys.linkedNotesSystem]),
+            orgRoamFolder = prefs[Keys.orgRoamFolder],
+            orgRoamDailiesDirectory = prefs[Keys.orgRoamDailiesDirectory] ?: "",
+            linkedNotesShowBacklinks = prefs[Keys.linkedNotesShowBacklinks] ?: false,
+            linkedNotesShowSuggestions = prefs[Keys.linkedNotesShowSuggestions] ?: false,
+            linkedNotesOpenWholeFile = prefs[Keys.linkedNotesOpenWholeFile] ?: true,
             attachPhotoSize = AttachPhotoSize.fromStorage(prefs[Keys.attachPhotoSize]),
             attachImageWidth = AttachImageWidth.fromStorage(prefs[Keys.attachImageWidth]),
             attachImageWidthPx = AttachImageWidth.clampPx(prefs[Keys.attachImageWidthPx] ?: AttachImageWidth.DEFAULT_PX),
@@ -856,11 +876,12 @@ class SettingsRepository(
             if (s.lastRefileFile == null) p.remove(Keys.lastRefileFile)
             else p[Keys.lastRefileFile] = s.lastRefileFile
             p[Keys.lastRefileHeadingPath] = s.lastRefileHeadingPath
-            p[Keys.roamFeaturesEnabled] = s.roamFeaturesEnabled
-            p[Keys.roamShowBacklinks] = s.roamShowBacklinks
-            p[Keys.roamShowSuggestions] = s.roamShowSuggestions
-            p[Keys.roamOpenWholeFile] = s.roamOpenWholeFile
-            p[Keys.dailiesDirectory] = s.dailiesDirectory
+            p[Keys.linkedNotesSystem] = s.linkedNotesSystem.storageKey
+            if (s.orgRoamFolder == null) p.remove(Keys.orgRoamFolder) else p[Keys.orgRoamFolder] = s.orgRoamFolder
+            p[Keys.orgRoamDailiesDirectory] = s.orgRoamDailiesDirectory
+            p[Keys.linkedNotesShowBacklinks] = s.linkedNotesShowBacklinks
+            p[Keys.linkedNotesShowSuggestions] = s.linkedNotesShowSuggestions
+            p[Keys.linkedNotesOpenWholeFile] = s.linkedNotesOpenWholeFile
             p[Keys.attachPhotoSize] = s.attachPhotoSize.storageKey
             p[Keys.attachImageWidth] = s.attachImageWidth.storageKey
             p[Keys.attachImageWidthPx] = AttachImageWidth.clampPx(s.attachImageWidthPx)
@@ -1332,24 +1353,29 @@ class SettingsRepository(
         dataStore.edit { it[Keys.attachAutoTag] = normalized }
     }
 
-    suspend fun setRoamFeaturesEnabled(enabled: Boolean) {
-        editSettings { it[Keys.roamFeaturesEnabled] = enabled }
+    suspend fun setLinkedNotesSystem(system: LinkedNotesSystem) {
+        editSettings { it[Keys.linkedNotesSystem] = system.storageKey }
     }
 
-    suspend fun setRoamShowBacklinks(enabled: Boolean) {
-        editSettings { it[Keys.roamShowBacklinks] = enabled }
+    /** [folder] is vault-relative, "" for the whole vault; null clears the choice. */
+    suspend fun setOrgRoamFolder(folder: String?) {
+        editSettings { if (folder == null) it.remove(Keys.orgRoamFolder) else it[Keys.orgRoamFolder] = folder.trim('/') }
     }
 
-    suspend fun setRoamShowSuggestions(enabled: Boolean) {
-        editSettings { it[Keys.roamShowSuggestions] = enabled }
+    suspend fun setOrgRoamDailiesDirectory(dir: String) {
+        editSettings { it[Keys.orgRoamDailiesDirectory] = dir }
     }
 
-    suspend fun setRoamOpenWholeFile(enabled: Boolean) {
-        editSettings { it[Keys.roamOpenWholeFile] = enabled }
+    suspend fun setLinkedNotesShowBacklinks(enabled: Boolean) {
+        editSettings { it[Keys.linkedNotesShowBacklinks] = enabled }
     }
 
-    suspend fun setDailiesDirectory(dir: String) {
-        editSettings { it[Keys.dailiesDirectory] = dir }
+    suspend fun setLinkedNotesShowSuggestions(enabled: Boolean) {
+        editSettings { it[Keys.linkedNotesShowSuggestions] = enabled }
+    }
+
+    suspend fun setLinkedNotesOpenWholeFile(enabled: Boolean) {
+        editSettings { it[Keys.linkedNotesOpenWholeFile] = enabled }
     }
 
     suspend fun setAutoArchiveDoneItems(enabled: Boolean) {

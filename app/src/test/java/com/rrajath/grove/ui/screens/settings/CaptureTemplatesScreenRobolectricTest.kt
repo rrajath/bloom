@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens.settings
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +85,7 @@ class CaptureTemplatesScreenRobolectricTest {
         repo.templates.first().filter { t -> templates.none { it.id == t.id } }.forEach { repo.delete(it.id) }
     }
 
-    private var settings by mutableStateOf(GroveSettings(roamFeaturesEnabled = true))
+    private var settings by mutableStateOf(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = ""))
     private var addedKind: TemplateKind? = null
 
     private fun show() {
@@ -148,7 +149,7 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun roamOffShowsOnlyOrgCaptureAndTurningItBackOnRestoresTheTemplate() {
         store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
-        settings = GroveSettings(roamFeaturesEnabled = false)
+        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.OFF)
         show()
         assertEquals(listOf(row(TemplateKind.PLAIN, "todo")), rowTags())
         composeRule.onNodeWithTag("templates_add_ROAM_NODE").assertDoesNotExist()
@@ -156,7 +157,7 @@ class CaptureTemplatesScreenRobolectricTest {
         // Hidden, not deleted.
         assertEquals(3, runBlocking { repo.templates.first() }.size)
 
-        settings = GroveSettings(roamFeaturesEnabled = true)
+        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assert(hasText("Literature note"))
@@ -220,7 +221,7 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun dailiesAddThenSaveLandsUnderDailiesAndTheEditorHasNoTypeControl() {
         store(org("todo", "TODO"))
-        env.fakeSettings.update { it.copy(roamFeaturesEnabled = true) }
+        env.fakeSettings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
         val vm = env.templatesViewModel()
         var editing by mutableStateOf<TemplateKind?>(null)
         composeRule.setContent {

@@ -114,7 +114,7 @@ class CaptureViewModelDailyIntegrationTest {
     @Test
     fun `a Dailies capture writes into the current Dailies location`() = runTest {
         templatesRepository.save(listOf(journal()))
-        settings.update { it.copy(dailiesDirectory = "journal") }
+        settings.update { it.copy(orgRoamDailiesDirectory = "journal") }
         val vm = capture()
         val template = vm.liveTemplate()
         val path = FilePerTargetPath.resolve(template, "", now)!!
@@ -128,7 +128,7 @@ class CaptureViewModelDailyIntegrationTest {
     @Test
     fun `the first capture of the day writes the whole template, the second only its entry`() = runTest {
         templatesRepository.save(listOf(journal()))
-        settings.update { it.copy(dailiesDirectory = "journal") }
+        settings.update { it.copy(orgRoamDailiesDirectory = "journal") }
         val vm = capture()
         val template = vm.liveTemplate()
         val path = FilePerTargetPath.resolve(template, "", now)!!

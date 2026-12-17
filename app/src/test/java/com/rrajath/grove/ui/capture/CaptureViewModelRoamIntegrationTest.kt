@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.settings.LinkedNotesSystem
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.R
@@ -227,7 +228,7 @@ class CaptureViewModelRoamIntegrationTest {
 
     @Test
     fun `roamNodeSuggestionTemplates needs both Linked Notes and its suggestions toggle`() = runTest {
-        settings.update { it.copy(roamFeaturesEnabled = true, roamShowSuggestions = true) }
+        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
         try {
             val vm = capture()
@@ -237,17 +238,17 @@ class CaptureViewModelRoamIntegrationTest {
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.first { it.isNotEmpty() })
 
             // Linked Notes on but "Show suggestions while typing" off: nothing offered
-            // (this used to key on roamFeaturesEnabled alone).
-            settings.update { it.copy(roamShowSuggestions = false) }
+            // (this used to key on system alone).
+            settings.update { it.copy(linkedNotesShowSuggestions = false) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
             // The sub-toggle alone is inert without the Linked Notes master switch.
-            settings.update { it.copy(roamFeaturesEnabled = false, roamShowSuggestions = true) }
+            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.OFF, linkedNotesShowSuggestions = true) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            settings.update { it.copy(roamFeaturesEnabled = true) }
+            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
             advanceUntilIdle()
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.value)
         } finally {

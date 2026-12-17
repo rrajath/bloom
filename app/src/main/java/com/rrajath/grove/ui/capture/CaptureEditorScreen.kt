@@ -228,7 +228,7 @@ fun CaptureEditorScreen(
     highlightCurrentLine: Boolean = true,
     /**
      * Settings § Linked Notes (experimental) suggestions
-     * ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the Roam
+     * ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]): gates the Roam
      * providers (file/heading link chips, roam-node chips), which only ever apply to a
      * Roam node or Dailies capture. The suggestion strip slot itself is present for
      * every capture kind while the keyboard is up.

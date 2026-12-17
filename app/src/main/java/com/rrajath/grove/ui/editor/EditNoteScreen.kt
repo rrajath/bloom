@@ -137,7 +137,7 @@ fun EditNoteScreen(
     /** Settings § Notes: gutter of real file line numbers. */
     showLineNumbers: Boolean = false,
     /** Settings § Linked Notes (experimental) suggestions
-     *  ([com.rrajath.grove.settings.GroveSettings.roamSuggestionsActive]): gates the Roam
+     *  ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]): gates the Roam
      *  providers (file/heading link chips, roam-node chips) only. The suggestion strip slot
      *  itself is always present while the keyboard is up. */
     roamSuggestionsEnabled: Boolean = false,

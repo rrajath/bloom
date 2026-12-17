@@ -100,6 +100,22 @@ class SettingsSearchRobolectricTest {
     }
 
     @Test
+    fun linkedNotesFolderFindsTheFolderRowAndOpensIt() {
+        showHub()
+        search("linked notes folder")
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.LinkedNotesFolder.id}").performClick()
+        assertEquals(SettingSpecs.LinkedNotesFolder, opened)
+    }
+
+    @Test
+    fun linkedNotesFindsThePageAndTheSystemChoice() {
+        showHub()
+        search("linked notes")
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.LinkedNotesSystem.id}").assertExists()
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.LinkedNotesFolder.id}").assertExists()
+    }
+
+    @Test
     fun plannedDatesFindsTheCalendarDoneToggle() {
         showHub()
         search("planned dates")
@@ -114,27 +130,32 @@ class SettingsSearchRobolectricTest {
     }
 
     @Test
-    fun dailiesSearchListsOnlyTheLocationOnTheRoamPage() {
+    fun dailiesSearchListsOnlyTheLocationOnTheLinkedNotesPage() {
         // The day file name pattern and header moved to the first Dailies capture
         // template, so Linked Notes search must no longer offer them.
         showHub()
         search("dailies")
         val roamTags = composeRule.onAllNodes(
-            SemanticsMatcher("search result on the Roam page") { node ->
-                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:roam.") == true
+            SemanticsMatcher("search result on the Linked Notes page") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:linkedNotes.") == true
             },
         ).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.toSet()
-        assertEquals(setOf("settings_search_result:${SettingSpecs.LinkedNotesDailiesLocation.id}"), roamTags)
+        // The system choice's description mentions Dailies too, so it may match; the
+        // Dailies section itself must list only the location.
+        assertEquals(
+            setOf("settings_search_result:${SettingSpecs.LinkedNotesDailiesLocation.id}"),
+            roamTags - "settings_search_result:${SettingSpecs.LinkedNotesSystem.id}",
+        )
         for (removed in listOf("header template", "file name pattern")) {
             composeRule.onNode(hasSetTextAction().and(hasAnyAncestor(hasTestTag("settings_search_field"))))
                 .performTextReplacement(removed)
             composeRule.waitForIdle()
             val hits = composeRule.onAllNodes(
-                SemanticsMatcher("search result on the Roam page") { node ->
-                    node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:roam.") == true
+                SemanticsMatcher("search result on the Linked Notes page") { node ->
+                    node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:linkedNotes.") == true
                 },
             ).fetchSemanticsNodes()
-            assertEquals("'$removed' still lists a Roam setting", 0, hits.size)
+            assertEquals("'$removed' still lists a Linked Notes setting", 0, hits.size)
         }
     }
 }

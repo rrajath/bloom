@@ -40,6 +40,6 @@ data class DailiesConfig(
         }
 
         fun flow(settings: Flow<GroveSettings>, templates: Flow<List<CaptureTemplate>>): Flow<DailiesConfig> =
-            combine(settings, templates) { s, list -> of(s.dailiesDirectory, list) }.distinctUntilChanged()
+            combine(settings, templates) { s, list -> of(s.orgRoamDailiesVaultPath, list) }.distinctUntilChanged()
     }
 }
