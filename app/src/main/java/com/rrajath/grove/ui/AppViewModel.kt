@@ -96,7 +96,12 @@ class AppViewModel(
     // AutoBackupManager.flush(force) and repairIfMissing(); injectable so tests stay off the app's DataStore.
     private val flushAutoBackup: suspend (Boolean) -> Unit = { app.autoBackupManager.flush(it) },
     private val repairAutoBackup: suspend () -> Unit = { app.autoBackupManager.repairIfMissing() },
+    // Which files take part in linked notes; injectable for tests.
+    linkedNotesScope: () -> StateFlow<com.rrajath.grove.linkednotes.LinkedNotesScope> = { app.linkedNotesScopeSource.scope },
 ) : ViewModel() {
+
+    /** Linked notes scope state (Off, no folder, missing folder, active), for Settings § Linked Notes. */
+    val linkedNotesScope: StateFlow<com.rrajath.grove.linkednotes.LinkedNotesScope> by lazy(linkedNotesScope)
 
     /** Open clocks, newest first: the sidebar card and the Notebooks banner show the first. */
     val runningClocks: StateFlow<List<RunningClock>> get() = clockService.running

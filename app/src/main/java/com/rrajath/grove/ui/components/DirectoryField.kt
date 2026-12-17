@@ -22,9 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
@@ -125,4 +130,117 @@ fun DirectoryField(
             }
         }
     }
+}
+
+/**
+ * A pick-only vault-folder field with the same chrome as [DirectoryField], for
+ * Settings § Linked Notes' folder. Typing only filters the list; the choice changes
+ * only when a row is tapped, so [onPick] fires once per deliberate pick and the
+ * caller can confirm it first. [selected] null means nothing picked yet (the field
+ * shows [placeholder]); "" is the whole vault, offered as the first row as
+ * [rootLabel]. A typed folder that isn't in [directories] (an empty folder made in
+ * a file manager isn't indexed) is offered as a last "Use “…”" row.
+ */
+@Composable
+fun FolderPickerField(
+    selected: String?,
+    onPick: (String) -> Unit,
+    directories: List<String>,
+    rootLabel: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+    /** A line under the field (12sp `ink2`), e.g. a prompt to pick a folder. */
+    supportingText: String? = null,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+) {
+    val c = MaterialTheme.grove
+    val focusManager = LocalFocusManager.current
+    var menuOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val display = when (selected) {
+        null -> ""
+        "" -> rootLabel
+        else -> selected
+    }
+    val typed = query.trim().trim('/')
+    val filtered by remember(directories, typed) {
+        derivedStateOf {
+            if (typed.isEmpty()) directories
+            else directories.filter { it.contains(typed, ignoreCase = true) }
+        }
+    }
+    val offerTyped = typed.isNotEmpty() && typed !in directories &&
+        FilenameValidation.errorForDirectory(typed) == null
+
+    fun pick(folder: String) {
+        menuOpen = false
+        query = ""
+        focusManager.clearFocus()
+        onPick(folder)
+    }
+
+    Column(modifier) {
+        OutlinedTextField(
+            // Closed, the field shows the choice; open, it's a filter box with the choice as its hint.
+            value = if (menuOpen) query else display,
+            onValueChange = { query = it; menuOpen = true },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .onFocusChanged { state ->
+                    menuOpen = state.isFocused
+                    if (!state.isFocused) query = ""
+                },
+            isError = isError,
+            supportingText = supportingText?.let { { Text(it, color = c.ink2, fontFamily = PlexSans, fontSize = 12.sp) } },
+            textStyle = TextStyle(fontFamily = PlexMono),
+            placeholder = { Text(display.ifEmpty { placeholder }, fontFamily = PlexMono, color = c.ink3) },
+            trailingIcon = {
+                Text(
+                    "▾", fontFamily = PlexMono, fontSize = 16.sp, color = c.ink2,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { menuOpen = !menuOpen }
+                        .padding(8.dp),
+                )
+            },
+        )
+        AnimatedVisibility(menuOpen) {
+            Column(
+                Modifier
+                    .padding(top = 6.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(c.surface2)
+                    .padding(6.dp)
+                    .heightIn(max = 176.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                FolderPickerRow(rootLabel, active = selected == "") { pick("") }
+                filtered.forEach { dir -> FolderPickerRow(dir, active = selected == dir) { pick(dir) } }
+                if (offerTyped) {
+                    FolderPickerRow(stringResource(R.string.directory_use_typed, typed), active = false) { pick(typed) }
+                }
+            }
+        }
+    }
+}
+
+/** One [FolderPickerField] row; the current choice gets [DropdownPicker]'s `accentSoft` fill. */
+@Composable
+private fun FolderPickerRow(label: String, active: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.grove
+    Text(
+        label, fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
+        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (active) c.accentSoft else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+    )
 }

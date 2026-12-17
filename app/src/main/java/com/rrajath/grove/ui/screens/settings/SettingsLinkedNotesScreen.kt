@@ -28,6 +28,15 @@ import androidx.compose.ui.unit.sp
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.components.DirectoryField
+import com.rrajath.grove.ui.components.FolderPickerField
+import com.rrajath.grove.ui.components.StorageNoticeBanner
+import com.rrajath.grove.linkednotes.LinkedNotesState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.font.FontWeight
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
@@ -41,7 +50,10 @@ import kotlinx.coroutines.delay
  * Settings § Linked Notes (preview): the system choice (Off / Org-roam), the
  * linked notes folder, three toggles for the Backlinks bar, inline auto-link
  * suggestions and opening small files as one note, and a Dailies section that
- * holds only the Dailies location (relative to the folder). The toggles and
+ * holds only the Dailies location (relative to the folder). The folder is picked
+ * from a list ("Whole vault" or a vault folder), saved at once the first time and
+ * after a confirmation when it replaces another; a folder gone from the vault gets
+ * a missing-folder card. The toggles and
  * Dailies appear only once a folder is picked ([GroveSettings.linkedNotesEnabled]),
  * and every toggle is also gated on that at its call sites in `GroveApp`. The day
  * file name pattern and header come from the first Dailies capture template (see
@@ -50,6 +62,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun SettingsLinkedNotesScreen(
     settings: GroveSettings,
+    /** The live scope state ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource]); drives the missing-folder card. */
+    state: LinkedNotesState,
     directories: List<String>,
     onBack: () -> Unit,
     onSetSystem: (LinkedNotesSystem) -> Unit,
@@ -68,15 +82,25 @@ fun SettingsLinkedNotesScreen(
     // Settings § Notebooks' ignore-list field and § Notes' todoKeywords field.
     var dailiesDirectoryText by remember(settings.orgRoamDailiesDirectory) { mutableStateOf(settings.orgRoamDailiesDirectory) }
     var dailiesFieldFocused by remember { mutableStateOf(false) }
-    // Same buffering for the folder. Blank means no folder picked yet, so it never clears one.
-    var folderText by remember(settings.orgRoamFolder) { mutableStateOf(settings.orgRoamFolder.orEmpty()) }
+    // The folder isn't buffered: the picker only fires on a deliberate pick, which is saved at
+    // once (so the toggles appear) or, when it replaces an earlier folder, after the user confirms.
+    var pendingFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val folderFocus = remember { FocusRequester() }
+    val missingFolder = (state as? LinkedNotesState.FolderMissing)?.folder
 
     DisposableEffect(Unit) {
         onDispose {
             if (dailiesDirectoryText != settings.orgRoamDailiesDirectory) onSetDailiesDirectory(dailiesDirectoryText)
-            val folder = folderText.trim('/').ifEmpty { null }
-            if (folder != null && folder != settings.orgRoamFolder) onSetFolder(folder)
         }
+    }
+
+    pendingFolder?.let { newFolder ->
+        ChangeFolderDialog(
+            newFolder = newFolder,
+            dailiesDirectory = dailiesDirectoryText,
+            onConfirm = { pendingFolder = null; onSetFolder(newFolder) },
+            onDismiss = { pendingFolder = null },
+        )
     }
 
     SettingsPageScaffold(
@@ -124,11 +148,31 @@ fun SettingsLinkedNotesScreen(
             if (settings.linkedNotesSystem != LinkedNotesSystem.OFF) {
                 RowDivider()
                 SettingsRow(spec = SettingSpecs.LinkedNotesFolder) {}
+                if (missingFolder != null) {
+                    StorageNoticeBanner(
+                        message = stringResource(R.string.settings_linked_notes_folder_missing, missingFolder),
+                        actionLabel = stringResource(R.string.settings_linked_notes_folder_missing_action),
+                        onAction = { folderFocus.requestFocus() },
+                        outerPadding = PaddingValues(start = 15.dp, end = 15.dp, bottom = 10.dp),
+                        modifier = Modifier.testTag("linked_notes_folder_missing"),
+                    )
+                }
                 Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 14.dp)) {
-                    DirectoryField(
-                        value = folderText,
-                        onValueChange = { folderText = it },
+                    FolderPickerField(
+                        selected = settings.orgRoamFolder,
+                        onPick = { folder ->
+                            when (settings.orgRoamFolder) {
+                                folder -> Unit
+                                null -> onSetFolder(folder)
+                                else -> pendingFolder = folder
+                            }
+                        },
                         directories = directories,
+                        rootLabel = stringResource(R.string.settings_linked_notes_whole_vault),
+                        placeholder = stringResource(R.string.settings_linked_notes_folder_placeholder),
+                        isError = missingFolder != null,
+                        supportingText = if (settings.orgRoamFolder == null) stringResource(R.string.settings_linked_notes_folder_prompt) else null,
+                        focusRequester = folderFocus,
                         modifier = Modifier.fillMaxWidth().testTag("linked_notes_folder"),
                     )
                 }
@@ -174,4 +218,51 @@ fun SettingsLinkedNotesScreen(
             }
         }
     }
+}
+
+/**
+ * Confirms switching to another linked notes folder: the Dailies location and node
+ * templates now resolve inside [newFolder], and nothing on disk moves. Cancelling
+ * leaves the stored folder as it was.
+ */
+@Composable
+private fun ChangeFolderDialog(
+    newFolder: String,
+    dailiesDirectory: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = MaterialTheme.grove
+    val root = stringResource(R.string.settings_linked_notes_change_folder_vault_root)
+    val dailiesPath = listOf(newFolder, dailiesDirectory.trim('/')).filter { it.isNotEmpty() }.joinToString("/").ifEmpty { root }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        modifier = Modifier.testTag("linked_notes_change_folder_dialog"),
+        title = {
+            Text(
+                stringResource(R.string.settings_linked_notes_change_folder_title),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = c.ink,
+            )
+        },
+        text = {
+            Text(
+                stringResource(R.string.settings_linked_notes_change_folder_body, dailiesPath, newFolder.ifEmpty { root }),
+                fontFamily = PlexSans, fontSize = 14.sp, color = c.ink2,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    stringResource(R.string.settings_linked_notes_change_folder_confirm),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, color = c.accent,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel), fontFamily = PlexSans, color = c.ink2)
+            }
+        },
+    )
 }

@@ -1276,6 +1276,7 @@ private fun GroveNavigation(
             settingsScreen(Routes.SETTINGS_LINKED_NOTES) {
                 SettingsLinkedNotesScreen(
                     settings = settings,
+                    state = viewModel.linkedNotesScope.collectAsStateWithLifecycle().value.state,
                     directories = viewModel.directories.collectAsStateWithLifecycle().value,
                     onBack = { navController.popBackStack() },
                     onSetSystem = viewModel::setLinkedNotesSystem,

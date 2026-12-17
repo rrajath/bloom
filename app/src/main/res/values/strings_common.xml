@@ -84,6 +84,8 @@
     <string name="snack_marked_done_next">Marked done. Next occurrence %1$s</string>
     <!-- Directory field (capture template folder, Roam folder): the top folder of the notes folder. -->
     <string name="directory_vault_root">(Vault root)</string>
+    <!-- Folder picker (Settings > Linked Notes): a row that picks the folder name typed in the field when it isn't in the list yet, e.g. an empty folder made in a file manager. %1$s = the typed folder path. -->
+    <string name="directory_use_typed">Use “%1$s”</string>
     <!-- Screen reader labels for the jump buttons on long notes. -->
     <string name="scroll_to_top">Scroll to top</string>
     <string name="scroll_to_bottom">Scroll to bottom</string>

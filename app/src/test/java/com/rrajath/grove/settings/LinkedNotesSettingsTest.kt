@@ -122,4 +122,32 @@ class LinkedNotesSettingsTest {
         assertEquals("off", stored()[systemKey])
         assertFalse(stored().contains(folderKey))
     }
+
+    @Test
+    fun `turning the system Off and back on keeps the folder, toggles and Dailies location`() = runBlocking {
+        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        repo.setOrgRoamFolder("org-roam")
+        repo.setOrgRoamDailiesDirectory("daily")
+        repo.setLinkedNotesShowBacklinks(true)
+        repo.setLinkedNotesShowSuggestions(false)
+        repo.setLinkedNotesOpenWholeFile(true)
+        after { it.linkedNotesOpenWholeFile && it.orgRoamDailiesDirectory == "daily" }
+        val before = stored()
+
+        repo.setLinkedNotesSystem(LinkedNotesSystem.OFF)
+        val off = after { it.linkedNotesSystem == LinkedNotesSystem.OFF }
+        assertFalse(off.linkedNotesEnabled)
+        assertEquals("off", stored()[systemKey])
+
+        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        val back = after { it.linkedNotesSystem == LinkedNotesSystem.ORG_ROAM }
+        // Only the system key changed along the way; every other stored value is as it was.
+        assertEquals(before.asMap(), stored().asMap())
+        assertEquals("org-roam", back.orgRoamFolder)
+        assertEquals("daily", back.orgRoamDailiesDirectory)
+        assertTrue(back.linkedNotesEnabled)
+        assertTrue(back.linkedNotesShowBacklinks)
+        assertFalse(back.linkedNotesShowSuggestions)
+        assertTrue(back.linkedNotesOpenWholeFile)
+    }
 }

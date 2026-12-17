@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,12 +33,14 @@ fun StorageNoticeBanner(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
+    /** Space around the card; inside a settings card pass the rows' 15dp inset instead. */
+    outerPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
 ) {
     val c = MaterialTheme.grove
     Row(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(outerPadding)
             .clip(RoundedCornerShape(11.dp))
             .background(c.amberSoft)
             .border(1.dp, c.amber, RoundedCornerShape(11.dp))

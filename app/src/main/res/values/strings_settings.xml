@@ -344,6 +344,23 @@
     <!-- The folder that holds the linked notes, like org-roam-directory in Emacs. -->
     <string name="settings_linked_notes_folder">Linked notes folder</string>
     <string name="settings_linked_notes_folder_hint">Only notes in this folder get backlinks and suggestions. Matches org-roam-directory in Emacs.</string>
+    <!-- Folder picker option meaning every file in the vault counts. -->
+    <string name="settings_linked_notes_whole_vault">Whole vault</string>
+    <!-- Folder field placeholder before any folder is picked. -->
+    <string name="settings_linked_notes_folder_placeholder">Choose a folder</string>
+    <!-- Shown under the folder field until a folder is picked. -->
+    <string name="settings_linked_notes_folder_prompt">Pick a folder to turn on backlinks, suggestions and Dailies.</string>
+    <!-- Card shown when the picked folder was renamed or deleted outside the app. %1$s = the folder path, e.g. "org-roam". -->
+    <string name="settings_linked_notes_folder_missing">The folder %1$s is no longer in your vault, so linked notes are paused. Pick another folder.</string>
+    <!-- Action on the missing-folder card; opens the folder picker. -->
+    <string name="settings_linked_notes_folder_missing_action">Choose folder</string>
+    <!-- Confirmation before switching to another linked notes folder. -->
+    <string name="settings_linked_notes_change_folder_title">Change linked notes folder?</string>
+    <!-- %1$s = where day files will be read from, e.g. "notes/daily"; %2$s = the new folder, e.g. "notes". -->
+    <string name="settings_linked_notes_change_folder_body">Day files will be read from %1$s and node templates will save inside %2$s. Existing files stay where they are.</string>
+    <!-- Stands in for an empty path in the change-folder confirmation. -->
+    <string name="settings_linked_notes_change_folder_vault_root">the vault root</string>
+    <string name="settings_linked_notes_change_folder_confirm">Change folder</string>
     <string name="settings_linked_notes_preview_note">These are preview features and are subject to change.</string>
     <string name="settings_linked_notes_backlinks">Show backlinks</string>
     <!-- ID is an org-mode property name; keep it as is. -->
