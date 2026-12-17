@@ -41,7 +41,12 @@ import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -121,18 +126,27 @@ fun SettingsLinkedNotesScreen(
         // dot from its whole trail (menu glyph, drawer, Settings hub row, the row itself).
         MarkNewFeatureSeen(NewAnchors.SETTINGS_LINKED_NOTES_WHOLE_FILE)
 
-        // Bring a focused Dailies field into view once the IME has actually reported itself
-        // visible, not on focus alone: at focus time the keyboard hasn't resized the scroll
-        // viewport yet, so scrolling immediately targets a stale (pre-keyboard) maxValue.
-        // Repeat across the animation window so a later call lands after maxValue has grown
-        // to its final size. Same pattern as Settings § Notebooks' ignore-list field.
+        // Keep a focused Dailies field above the keyboard. The page's imePadding sits inside
+        // the scrolled content, so the viewport still reaches under the keyboard and
+        // bringIntoView alone thinks the field is visible. Instead, follow maxValue (which
+        // grows with the keyboard animation and as the field's list opens) to the bottom,
+        // where the Dailies section, the page's last, sits. Any other scroll (the list's
+        // own bringIntoView, the confirm effect below) cancels an animation in flight, so a
+        // cancelled step is retried rather than ending the follow; a few tries per change
+        // keep it from fighting a user who scrolls away.
         @OptIn(ExperimentalLayoutApi::class)
         val imeVisible = WindowInsets.isImeVisible
         LaunchedEffect(imeVisible, dailiesFieldFocused) {
-            if (imeVisible && dailiesFieldFocused) {
-                repeat(10) {
-                    scrollState.animateScrollTo(scrollState.maxValue)
-                    delay(30)
+            if (!(imeVisible && dailiesFieldFocused)) return@LaunchedEffect
+            snapshotFlow { scrollState.maxValue }.collectLatest { max ->
+                repeat(3) {
+                    try {
+                        scrollState.animateScrollTo(max)
+                        return@collectLatest
+                    } catch (e: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        delay(16)
+                    }
                 }
             }
         }
