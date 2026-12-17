@@ -1,5 +1,8 @@
 package com.rrajath.grove.ui.editor
 
+import kotlinx.coroutines.flow.map
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
@@ -80,6 +83,7 @@ class EditorViewModelIntegrationTest {
         dispatchers = mainDispatcherRule.appDispatchers,
         templatesRepository = templatesRepository,
         attachDirMoves = attachDirMoves,
+        linkedNotesScope = settings.settings.map { LinkedNotesScope.of(it, folderExists = { true }, attach = AttachConfig.Default) },
     )
 
     /** Records what the editor asks of [AttachDirMoves]; reports one broken change per detect when [changes]. */
@@ -659,8 +663,11 @@ class EditorViewModelIntegrationTest {
     fun `roamNodeSuggestionTemplates needs both Linked Notes and its suggestions toggle`() = runTest {
         settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
+        store.write("roam.org", "* A\n")
         try {
             val vm = editor()
+            vm.load(NoteRef("roam.org", 0))
+            advanceUntilIdle()
             backgroundScope.launch { vm.roamNodeSuggestionTemplates.collect {} }
             // The templates DataStore reads on a real IO thread, so wait for it rather
             // than advanceUntilIdle; only typed-title Roam templates are offered.
@@ -682,6 +689,29 @@ class EditorViewModelIntegrationTest {
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.value)
         } finally {
             // The templates DataStore is process-wide; put the defaults back for later tests.
+            templatesRepository.save(DefaultTemplates.all)
+        }
+    }
+
+    @Test
+    fun `roamNodeSuggestionTemplates is empty while editing a file outside the linked notes folder`() = runTest {
+        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
+        templatesRepository.save(listOf(eligibleRoam))
+        store.write("org-roam/learning.org", "* Spaced repetition\n")
+        store.write("projects.org", "* Spaced repetition\n")
+        try {
+            val vm = editor()
+            vm.load(NoteRef("org-roam/learning.org", 0))
+            advanceUntilIdle()
+            backgroundScope.launch { vm.roamNodeSuggestionTemplates.collect {} }
+            // Templates loaded (real IO thread): offered inside the folder.
+            assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.first { it.isNotEmpty() })
+
+            // Same editor, now on a file at the vault root: nothing offered.
+            vm.load(NoteRef("projects.org", 0))
+            advanceUntilIdle()
+            assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
+        } finally {
             templatesRepository.save(DefaultTemplates.all)
         }
     }

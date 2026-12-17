@@ -1,5 +1,8 @@
 package com.rrajath.grove.ui.capture
 
+import kotlinx.coroutines.flow.map
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.settings.LinkedNotesSystem
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -69,6 +72,7 @@ class CaptureViewModelRoamIntegrationTest {
         vaultFlow = vaultFlow,
         settings = settings,
         dispatchers = mainDispatcherRule.appDispatchers,
+        linkedNotesScope = settings.settings.map { LinkedNotesScope.of(it, folderExists = { true }, attach = AttachConfig.Default) },
     )
 
     @After
@@ -232,6 +236,7 @@ class CaptureViewModelRoamIntegrationTest {
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
         try {
             val vm = capture()
+            vm.loadAutoLinkIndex(eligibleRoam)
             backgroundScope.launch { vm.roamNodeSuggestionTemplates.collect {} }
             // The templates DataStore reads on a real IO thread, so wait for it rather
             // than advanceUntilIdle; only typed-title Roam templates are offered.
@@ -253,6 +258,26 @@ class CaptureViewModelRoamIntegrationTest {
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.value)
         } finally {
             // The templates DataStore is process-wide; put the defaults back for later tests.
+            templatesRepository.save(DefaultTemplates.all)
+        }
+    }
+
+    @Test
+    fun `roamNodeSuggestionTemplates is empty while capturing into a folder outside the linked notes folder`() = runTest {
+        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
+        templatesRepository.save(listOf(eligibleRoam))
+        try {
+            val vm = capture()
+            vm.loadAutoLinkIndex(eligibleRoam.copy(roamDirectory = "org-roam/refs"))
+            backgroundScope.launch { vm.roamNodeSuggestionTemplates.collect {} }
+            // Templates loaded (real IO thread): offered for a target inside the folder.
+            assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.first { it.isNotEmpty() })
+
+            // Same capture, now targeting a folder outside it: nothing offered.
+            vm.loadAutoLinkIndex(eligibleRoam.copy(roamDirectory = "notes"))
+            advanceUntilIdle()
+            assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
+        } finally {
             templatesRepository.save(DefaultTemplates.all)
         }
     }

@@ -227,10 +227,15 @@ class CaptureViewModel(
             scope.takeIf { LinkedNotesFeatures.of(scope, s).suggestions }
         }.distinctUntilChanged()
 
+    /** Whether the draft takes link suggestions: suggestions running and its target folder in scope. */
+    private val targetTakesSuggestions: Flow<Boolean> =
+        combine(suggestionScope, suggestionFolder) { scope, folder ->
+            scope != null && folder != null && scope.folderInScope(folder)
+        }.distinctUntilChanged()
+
     val autoLinkIndex: StateFlow<ImmutableList<AutoLinkSuggestion>?> =
-        combine(_autoLinkIndex, suggestionScope, suggestionFolder) { index, scope, folder ->
-            index.takeIf { scope != null && folder != null && scope.folderInScope(folder) }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        combine(_autoLinkIndex, targetTakesSuggestions) { index, takes -> index.takeIf { takes } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
      * Eager load for the typing suggester while capturing with [template] (a node or
@@ -270,11 +275,11 @@ class CaptureViewModel(
     // draft -- same mechanism as EditorViewModel's, see capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]),
-     *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
+     *  Empty unless Linked Notes suggestions are running and the draft's target folder is
+     *  inside the linked notes folder: the same gate as the typing-triggered [autoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.linkedNotesSuggestionsActive },
+        targetTakesSuggestions,
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
         // ROAM_NODE only, not isFilePerTarget: a suggestion creates a node named by the

@@ -1333,11 +1333,11 @@ class EditorViewModel(
     // node. See capture/NodeSuggest.kt.
 
     /** Roam-kind templates whose title the user actually types (see [hasUserDefinedTitle]).
-     *  Empty unless Settings § Linked Notes suggestions are on ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]),
-     *  the same gate as the typing-triggered [loadAutoLinkIndex]. */
+     *  Empty unless Linked Notes suggestions are running and the file being edited is
+     *  inside the linked notes folder: the same gate as the typing-triggered [autoLinkIndex]. */
     val roamNodeSuggestionTemplates: StateFlow<List<CaptureTemplate>> = combine(
         templatesRepository.templates,
-        settings.settings.map { it.linkedNotesSuggestionsActive },
+        fileTakesSuggestions,
     ) { all, suggestionsActive ->
         if (!suggestionsActive) emptyList()
         // ROAM_NODE only: a suggestion creates a node named by the selection (not a Dailies day).
