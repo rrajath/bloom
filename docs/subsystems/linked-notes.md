@@ -12,6 +12,7 @@ Linked Notes is the org-roam style layer over the vault: backlinks, link suggest
 - [States](#states)
 - [The node rule](#the-node-rule)
 - [Exclusions](#exclusions)
+- [Feature gates](#feature-gates)
 - [The missing-folder check](#the-missing-folder-check)
 - [Seams for another system](#seams-for-another-system)
 - [Invariants](#invariants)
@@ -67,6 +68,16 @@ Some paths are never in scope, whichever folder is picked:
 
 `ROAM_EXCLUDE` is a property, so it needs the file's contents. The index stores it at sync time in a `roamExclude` column on both `notebooks` (the file-level drawer) and `notes` (each heading). A file-level exclude is folded into every heading row of that file, so a heading answers from its own row. A value counts when it is non-blank and not `nil`, matching how org reads property values (`linkednotes/RoamExclude.kt`). The `nodeKey(NotebookEntity)` and `nodeKey(NoteEntity)` overloads read the column.
 
+## Feature gates
+
+`LinkedNotesFeatures.of(scope, settings)` (`linkednotes/LinkedNotesFeatures.kt`) answers whether each feature runs at all: every flag is off unless the scope is `Active`, then each follows its Settings > Linked Notes toggle. `GroveApp` (drawer Dailies entry, Backlinks bar, suggestions, whole-file opening) and the share sheet read it, so Off, no folder and a missing folder hide the same things. `GroveSettings.linkedNotesEnabled` only says a folder is picked; it is for the settings page, not a feature gate.
+
+Whether a running feature applies to a given file is the scope's job:
+
+- Whole-file opening: `OutlineScreen` redirects only when `nodeKey(fileName, doc)` is set, so a small file with an `:ID:` outside the folder opens in the outline.
+- Link suggestions and create node from selection: the index (`buildAutoLinkIndex`) keeps only rows with a node key, and `EditorViewModel` / `CaptureViewModel` expose it, and the node templates, only while the edited file (`inScope`) or the capture's target folder (`folderInScope`) is inside the folder.
+- Templates: `TemplateKind.system` names the system a kind belongs to; a kind shows (Capture Templates sections, capture picker, share sheet) only while `TemplateKind.isShown(LinkedNotesFeatures.system)`.
+
 ## The missing-folder check
 
 A folder is missing only when it isn't on disk: renamed or deleted outside Bloom. An empty folder, such as one the user made in a file manager for their first roam notes, is present.
@@ -89,7 +100,7 @@ Settings store the folder and Dailies location per system (`orgRoamFolder`, `org
 
 ## Invariants
 
-- The scope is the one place that decides membership and node identity. Features still being moved onto it check `GroveSettings.linkedNotesEnabled` and `orgId` directly until then; new code must use the scope.
+- The scope is the one place that decides membership and node identity. Backlinks (`LinkedReferencesLoader`) and folder-relative paths (`FilePerTargetPath`, node creation) are still being moved onto it; new code must use the scope.
 - Membership depends only on the current path and the index row, never on stored per-file flags.
 - The scope source never changes settings.
 - Index rows always carry `roamExclude`; a stub row (not parsed yet) reads false until its parse fills it in.
