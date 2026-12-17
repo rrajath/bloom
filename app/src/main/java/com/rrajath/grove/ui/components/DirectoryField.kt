@@ -43,7 +43,7 @@ import com.rrajath.grove.ui.util.asString
  * A vault-directory field with an inline autocomplete list of existing directories and
  * [FilenameValidation.errorForDirectory] inline errors, for a Roam template's target
  * directory. Same expanding-list shape as [NotebookFileField]. A blank [value] means the
- * vault root, always offered as the first suggestion. Typing a directory that doesn't
+ * vault root (or the folder [rootLabel] names), always offered as the first suggestion. Typing a directory that doesn't
  * exist yet is accepted as-is — it's created on the first capture into it, same as
  * [com.rrajath.grove.vault.Vault.createNotebook] already does for notebook files.
  */
@@ -53,7 +53,9 @@ fun DirectoryField(
     onValueChange: (String) -> Unit,
     directories: List<String>,
     modifier: Modifier = Modifier,
-    placeholder: String = stringResource(R.string.directory_vault_root),
+    /** What a blank value means, shown as the first row: the vault root, or the folder it's relative to. */
+    rootLabel: String = stringResource(R.string.directory_vault_root),
+    placeholder: String = rootLabel,
 ) {
     val c = MaterialTheme.grove
     var menuOpen by remember { mutableStateOf(false) }
@@ -104,7 +106,7 @@ fun DirectoryField(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    stringResource(R.string.directory_vault_root), fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
+                    rootLabel, fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(9.dp))

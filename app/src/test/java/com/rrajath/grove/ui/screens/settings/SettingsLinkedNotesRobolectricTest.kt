@@ -248,4 +248,31 @@ class SettingsLinkedNotesRobolectricTest {
         val chevron = folderChevron().fetchSemanticsNode().boundsInRoot
         assertTrue("the chevron sits at the start (left) of an RTL field", chevron.center.x < field.center.x)
     }
+
+    /** The Dailies field's own nodes (the folder field shows hints too). */
+    private fun inDailiesField(text: String) = androidx.compose.ui.test.hasText(text) and
+        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("linked_notes_dailies_location"))
+
+    @Test
+    fun `a blank Dailies location names the linked notes folder, not the vault root`() {
+        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam")
+        composeRule.onNodeWithTag("linked_notes_dailies_location").performScrollTo()
+        // Hint of the empty field, and the first row of its list once opened.
+        composeRule.onNode(inDailiesField("(org-roam)")).assertIsDisplayed()
+        composeRule.onNode(
+            androidx.compose.ui.test.hasText("▾") and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("linked_notes_dailies_location")),
+        ).performClick()
+        composeRule.waitForIdle()
+        assertEquals(2, composeRule.onAllNodes(inDailiesField("(org-roam)")).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodes(inDailiesField("(Vault root)")).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `with Whole vault a blank Dailies location still reads as the vault root`() {
+        setUp(LinkedNotesSystem.ORG_ROAM, folder = "")
+        composeRule.onNodeWithTag("linked_notes_dailies_location").performScrollTo()
+        composeRule.onNode(inDailiesField("(Vault root)")).assertIsDisplayed()
+    }
 }
+

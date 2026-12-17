@@ -210,8 +210,13 @@ fun SettingsLinkedNotesScreen(
                         value = dailiesDirectoryText,
                         onValueChange = { dailiesDirectoryText = it },
                         directories = directories,
+                        // Blank is the linked notes folder itself, so say which one.
+                        rootLabel = settings.orgRoamFolder.takeUnless { it.isNullOrEmpty() }
+                            ?.let { stringResource(R.string.directory_folder_root, it) }
+                            ?: stringResource(R.string.directory_vault_root),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testTag("linked_notes_dailies_location")
                             .onFocusChanged { dailiesFieldFocused = it.isFocused },
                     )
                 }
