@@ -102,6 +102,12 @@ Tapping a chip replaces what you typed with the full key (for example `:CUSTOM_I
 
 The chips work in every editor, including the property drawer editors you open from Read mode. Inside a drawer, `:PRO` suggests property keys rather than a new drawer.
 
+### Link suggestions
+
+With [Linked Notes](/features/settings-overview#linked-notes-preview)' **Show suggestions while typing** on, typing three or more characters while editing a file inside the linked notes folder shows matching nodes (files and headings with an `:ID:` inside that folder) in a strip below the text. Tapping one replaces the word you are typing with an `[[id:…][Title]]` link. The strip only shows while the keyboard is up, never in a file's preface, and never while editing a file outside the folder.
+
+Selecting text in such a file also offers to turn it into a link to a new or existing node; see [Creating a node from a text selection](/features/capture-templates#creating-a-node-from-a-text-selection).
+
 ## Instant Read ↔ Edit switching
 
 The **Read / Edit** toggle at the top swaps modes in place: no navigation transition, no extra back-stack entry. Tap anywhere on the toggle to switch. **Switching to Read mode never saves**: Read mode shows your unsaved text, marked by a green save icon (tap it to save). Leaving the note with unsaved changes asks whether to save or discard them.

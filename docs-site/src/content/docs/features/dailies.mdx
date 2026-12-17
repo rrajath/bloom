@@ -7,16 +7,18 @@ Dailies gives you one note per calendar day, separate from browsing notebook-by-
 
 ## Enabling Dailies
 
-Dailies only appears once Roam Features are turned on, and works with zero configuration beyond that:
+Dailies only appears once [Linked Notes](/features/settings-overview#linked-notes-preview) is set to Org-roam with a linked notes folder picked. It then needs one more choice:
 
-- **Dailies location**, under Settings → Roam Features → Dailies, is the vault-relative folder daily notes live in. Leave it blank to use the vault root.
+- **Dailies location**, under Settings → Linked Notes → Dailies, is the folder daily notes live in, inside the linked notes folder. With the linked notes folder `org-roam` and the location `daily`, day files go to `org-roam/daily/`. The location starts **not set**: until you pick one, the Dailies screen and Dailies captures ask you to pick it and write nothing. A folder that doesn't exist yet is fine; the first day file creates it.
 - How a day's file is named and how a new one starts come from the **first template in the Dailies section** of Settings → [Capture Templates](/features/capture-templates#dailies-templates-preview). A fresh setup has a **Journal** template there, naming files like `2026-12-14.org`. With no Dailies template at all, Dailies uses that same built-in pattern and header.
+
+Changing the linked notes folder later clears the Dailies location, so you pick a new one inside the new folder. Existing day files stay where they are.
 
 The same Dailies templates also appear in the Capture picker, so you can capture straight into today's note without opening Dailies.
 
 ## Opening Dailies
 
-With Roam Features and Dailies both configured, a **Dailies** row appears in the nav drawer, positioned just above Agenda. Unlike every other drawer row, which fills solid when it's the active route, the Dailies row always carries a thin accent border rather than a fill — it opens a different note every day, so there's no single fixed destination to mark "active." The row's trailing edge shows today's date in short form.
+With Linked Notes active, a **Dailies** row appears in the nav drawer, positioned just above Agenda. Unlike every other drawer row, which fills solid when it's the active route, the Dailies row always carries a thin accent border rather than a fill: it opens a different note every day, so there's no single fixed destination to mark "active." The row's trailing edge shows today's date in short form.
 
 ## Navigating between days
 
@@ -40,20 +42,20 @@ If you're mid-edit with unsaved changes, navigating away with a swipe, a pill, t
 - The calendar icon turns the accent color whenever you're viewing a day other than today, as a cue that tapping it takes you back; on today's note it stays neutral.
 - A **Read/Edit toggle** switches between the rendered note and the raw editor, same as everywhere else in Bloom. You can also **double-tap** anywhere on the note in Read mode to jump into Edit mode. Pressing back in Edit mode returns you to Read mode; back from Read mode leaves Dailies. Switching to Read mode never saves: it shows your unsaved text from memory, and leaving Dailies or changing day with unsaved changes asks whether to save or discard them.
 - The Edit-mode formatting toolbar works as in the note editor: **long-press the link button** to pick a file or heading to link to, and **long-press the clock button** to choose a date and time and whether the timestamp is active or inactive.
-- With Roam Features' link suggestions turned on, typing three or more characters in Edit mode shows matching files and headings in a strip below the text, same as in Roam notes. The strip only shows while the keyboard is up.
+- With Linked Notes' link suggestions turned on, typing three or more characters in Edit mode shows matching nodes in a strip below the text, same as in other notes in that folder. The strip only shows while the keyboard is up.
 - A **Save icon** appears next to the back button while in Edit mode: green while there are unsaved changes (tap to save immediately), muted once saved. It also shows, green, in Read mode while there are unsaved changes.
 - The **calendar icon** (see above) is always visible: tap to jump to today, long-press to open the date picker.
 
 ## Empty days
 
-A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately — it seeds an in-memory editor buffer from the first Dailies template's header (its `#+KEY:` lines, with date placeholders such as `%date` filled in for the day you're viewing, not today) and drops you straight into editing. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
+A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately: it seeds an in-memory editor buffer from the first Dailies template's header (its `#+KEY:` lines, with date placeholders such as `%date` filled in for the day you're viewing, not today) and drops you straight into editing. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
 
 ## Backlinks
 
-If Roam Features' backlinks are turned on and the day's note is a roam-linked file, a Backlinks bar sits at the bottom of the screen, same as on other roam files. It shows counts of backlinks and unlinked mentions of the current day; tapping it opens the full references sheet.
+If Linked Notes' backlinks are turned on and the day's note is a node (it has a file-level `:ID:`), a Backlinks bar sits at the bottom of the screen, same as on other nodes. It shows counts of backlinks and unlinked mentions of the current day; tapping it opens the full references sheet.
 
 ## Related
 
 - [Agenda](/features/agenda): the cross-vault view of scheduled and overdue tasks, complementary to Dailies' per-day journaling
-- [Settings Overview](/features/settings-overview): where Roam Features and the Dailies location live
+- [Settings Overview](/features/settings-overview): where Linked Notes and the Dailies location live
 - [Capture Templates](/features/capture-templates#dailies-templates-preview): Dailies templates and how the first one drives this screen

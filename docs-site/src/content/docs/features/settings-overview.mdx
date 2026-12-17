@@ -12,7 +12,7 @@ Settings is reachable from the navigation drawer. It's a single hub screen linki
 <ThemeShot
   light={settingsLight}
   dark={settingsDark}
-  alt="Settings hub listing Look and Feel, Notebooks, Capture Templates, Sync, Notes, Agenda, Widget, Reminders, Roam Features (Preview), Attachments (Preview), and Sharing"
+  alt="Settings hub listing Look and Feel, Notebooks, Capture Templates, Sync, Notes, Agenda, Widget, Reminders, Linked Notes (Preview), Attachments (Preview), and Sharing"
   widths={[340, 680]}
   sizes="340px"
 />
@@ -32,7 +32,7 @@ Settings is reachable from the navigation drawer. It's a single hub screen linki
 | **Reminders** | Enable toggle, lead time, notify for tasks without a time, daily digest, default reminder time | [Reminders](/features/reminders) |
 | **Attachments** | Photo size, default inline image width, attachment folder | [Attachments](/features/attachments#settings) |
 | **Sharing** | Target file or heading for shared content, top or bottom placement, link-title fetching | [Share Intake](/features/share-intake) |
-| **Roam Features** *(Preview)* | Master toggle plus backlinks / typing-suggestions / open-roam-files-in-read-mode sub-toggles | See below |
+| **Linked Notes** *(Preview)* | System (Off or Org-roam), linked notes folder, backlinks / typing-suggestions / open-roam-files-in-read-mode toggles, Dailies location | See below |
 | **Backup** | Export/import all preferences as JSON | [Backup](/features/backup-export-import) |
 
 Below the pages, the hub has three more sections:
@@ -54,23 +54,51 @@ A **Search settings** field sits at the top of the hub. As you type, the page li
 
 Your search stays in place when you open a result and come back, so you can change several settings in a row. Clear it with the `×` in the field.
 
-## Roam Features (preview)
+## Linked Notes (preview)
 
-An opt-in page, badged **Preview** in the hub and on the page, for features that are still settling: the Backlinks bar, inline auto-link suggestions while typing, and **Open roam files directly in read mode**. A master toggle enables the feature area; the sub-toggles then choose which of them are active, each also requiring the master toggle to be on. Backlinks and typing-suggestions default off; **Open roam files directly in read mode** defaults on.
+An opt-in page, badged **Preview** in the hub and on the page, for features that are still settling: the Backlinks bar, inline auto-link suggestions while typing, creating a node from selected text, **Open roam files directly in read mode**, and [Dailies](/features/dailies).
+
+### System and folder
+
+- **System** is **Off** or **Org-roam**. A fresh install starts Off, and while Off none of the features above appear anywhere in the app.
+- **Linked notes folder** appears once you choose Org-roam. It works like `org-roam-directory` in Emacs: only notes inside this folder take part. The list offers the vault's folders plus **Whole vault**. Typing a name that isn't listed offers a **Use "name"** row. There is no default: until you pick a folder, the features stay off and the page asks you to pick one.
+- Picking a folder never creates it. A folder that doesn't exist yet shows a neutral hint that it will be created with your first note, and the features stay on. The same hint shows if the folder is renamed or deleted outside Bloom.
+- The feature toggles and the Dailies section appear once a folder is picked.
+- Switching the system to Off keeps the folder, toggles, Dailies location and templates, so switching back to Org-roam restores them.
+
+### Which notes count
+
+A file or heading is a **node** when its file is inside the linked notes folder, it has an `:ID:`, and it isn't excluded. Files outside the folder are never nodes, even when org-id or [attachments](/features/attachments) gave them an `:ID:`. Inside the folder these are skipped: anything with a `ROAM_EXCLUDE` property, Syncthing conflict copies, `.stversions/`, and the attachment folder.
+
+Membership follows a file's current path, so moving a file into or out of the folder (in Bloom or on another device) takes effect after the next sync. `id:` links still open their target anywhere in the vault, with Linked Notes on or off.
+
+### Changing the folder
+
+Picking a different folder later asks once for confirmation. Existing files stay where they are, the **Dailies location** is cleared, and every [Roam node template](/features/capture-templates#roam-node-templates-preview) folder is reset to the new folder's root. After you confirm, the Dailies field is marked as needing a value and scrolled into view. Cancelling changes nothing.
+
+### Feature toggles
+
+**Show backlinks** and **Show suggestions while typing** default off; **Open roam files directly in read mode** defaults on.
 
 Turning a feature off also stops its background work, not just its UI: with backlinks off, Bloom never scans the vault for references when you open a note, and with typing suggestions off, editors don't load the file and heading list used for suggestions. The search index is unaffected, since search, the agenda, and link following use it too.
 
-Suggestion strips only appear while the keyboard is up; lowering the keyboard hides them. Neither roam link nor roam node suggestions trigger while the cursor is in a file's preface (its leading `#+KEY:` lines).
+Suggestion strips only appear while the keyboard is up and while you're editing a file inside the linked notes folder, and they only offer nodes. Neither link nor node suggestions trigger while the cursor is in a file's preface (its leading `#+KEY:` lines).
 
-**Show suggestions while typing** also governs a second, selection-based suggestion: in a roam file, selecting a run of text offers to turn it into a link to a new or existing roam node — see [Roam node templates](/features/capture-templates#roam-node-templates-preview).
+**Show suggestions while typing** also governs a second, selection-based suggestion: in a file inside the linked notes folder, selecting a run of text offers to turn it into a link to a new or existing node. See [Roam node templates](/features/capture-templates#roam-node-templates-preview).
 
-The master toggle also shows the **Roam nodes** and **Dailies** sections in Settings → Capture Templates; see [Roam node templates](/features/capture-templates#roam-node-templates-preview). The Dailies section here holds only the **Dailies location**: day file names and headers come from the first Dailies capture template.
+The Backlinks bar only appears for nodes: a file inside the folder with a file-level `:ID:`, in its outline, its whole-file Read and Edit views, and Dailies, and only when **Show backlinks** is on. It doesn't appear on a single heading opened from the outline.
 
-The Backlinks bar only ever appears for an org-roam file (one with a file-level `:ID:`) — in its outline, its whole-file Read and Edit views, and Dailies — and only when **Show backlinks** is on. It never appears for a file without a file-level `:ID:`. It also doesn't appear on a single heading opened from the outline.
+- The **Linked** tab groups `[[id:…]]` links from files inside the folder by file. Links from files outside the folder are listed below them under **Outside *folder***, and are counted in the Linked pill. With **Whole vault** chosen this group never appears.
+- The **Unlinked** tab lists plain mentions of the note's title found only in files inside the folder, as org-roam does.
+- Like org-roam, Backlinks looks at heading titles as well as body text: an `[[id:…]]` link in another note's heading title counts as a backlink, and a plain mention of the note's title there counts as an unlinked mention.
 
-Like org-roam, Backlinks looks at heading titles as well as body text: an `[[id:…]]` link in another note's heading title counts as a backlink, and a plain mention of the note's title there counts as an unlinked mention.
+**Open roam files directly in read mode** only decides whether opening a notebook lands on the outline or skips straight to the whole file. It's for org-roam style vaults, where most files are short and have few or no headings. With it on, opening a file inside the linked notes folder that has a file-level `:ID:` and up to 1,000 lines (from the Notebooks list, a `[[file:]]` link or a search file match) skips the outline and lands on the whole file as a single Read/Edit note, in your default note mode. Larger files, and files outside the folder, keep opening in the outline, where the same whole-file view is available from the `⋮` menu's **View file** (see [Outline View](/features/outline-view#viewing-the-whole-file)). Turning it off sends every file back through the outline, regardless of size.
 
-**Open roam files directly in read mode** is a separate lever: it only decides whether opening a notebook lands on the outline or skips straight to the whole file. It's for org-roam style vaults, where most files are short and have few or no headings. With it on, opening an org-roam notebook of up to 1,000 lines (from the Notebooks list, a `[[file:]]` link or a search file match) skips the outline and lands on the whole file as a single Read/Edit note, in your default note mode. Larger notebooks, and non-roam notebooks, keep opening in the outline, where the same whole-file view is available from the `⋮` menu's **View file** (see [Outline View](/features/outline-view#viewing-the-whole-file)). Turning it off sends roam files back through the outline too, regardless of size.
+### Dailies
+
+The Dailies section holds only the **Dailies location**, a folder inside the linked notes folder. The field shows the linked notes folder as a fixed prefix and lists only its subfolders; typing a new name offers **Use "name"**, and the folder is created with the first day file. The location starts **not set** and must be picked before Dailies can write a day file. Picking the row named after the linked notes folder, such as `(org-roam)`, puts daily notes in the linked notes folder itself. Day file names and headers come from the first Dailies capture template.
+
+The page also shows the **Roam nodes** and **Dailies** sections in Settings → Capture Templates; see [Roam node templates](/features/capture-templates#roam-node-templates-preview).
 
 ## Keeping settings in sync with backup
 

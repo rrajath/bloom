@@ -27,7 +27,7 @@ Templates are listed in three sections, the way Emacs splits `org-capture-templa
 - **Roam nodes**: templates that create a new [Roam node](#roam-node-templates-preview) file
 - **Dailies**: templates that capture into the day's [daily note](#dailies-templates-preview)
 
-Each section has its own **＋ Add** button, and a template's section is fixed by the button that created it: there is no switch to change it later. With [Roam Features](/features/settings-overview#roam-features-preview) off, only Org capture is shown. Roam node and Dailies templates are kept, not deleted, and come back when you turn Roam Features on again. The **Capture from notification** toggle sits in its own group at the bottom.
+Each section has its own **＋ Add** button, and a template's section is fixed by the button that created it: there is no switch to change it later. While [Linked Notes](/features/settings-overview#linked-notes-preview) is off or has no folder picked, only Org capture is shown. Roam node and Dailies templates are kept, not deleted, and come back when Linked Notes is active again. The **Capture from notification** toggle sits in its own group at the bottom.
 
 ## Creating and editing a template
 
@@ -64,7 +64,7 @@ Bloom ships with these, all editable or deletable like any other:
 | Quick Note | `inbox.org` | Bottom of file | `* %cursor` |
 | TODO | `tasks.org` | Bottom of file | `* TODO %^{Title}` then `%cursor` |
 
-With Roam Features on, a **Roam node** template (file name pattern `%<%Y%m%d%H%M%S>-%(slug)`, new file `#+title: %?`) and a **Journal** Dailies template (pattern `%<%Y-%m-%d>`, a `#+title:` line, then an empty first heading) are added once if their section is empty. Delete one and it stays deleted.
+With Linked Notes active, a **Roam node** template (file name pattern `%<%Y%m%d%H%M%S>-%(slug)`, new file `#+title: %?`) and a **Journal** Dailies template (pattern `%<%Y-%m-%d>`, a `#+title:` line, then an empty first heading) are added once if their section is empty. Delete one and it stays deleted.
 
 <ThemeShot
   light={templateEditLight}
@@ -76,13 +76,19 @@ With Roam Features on, a **Roam node** template (file name pattern `%<%Y%m%d%H%M
 
 ## Roam node templates (preview)
 
-Gated behind [Roam Features](/features/settings-overview#roam-features-preview): instead of inserting into a fixed target file, a Roam node template computes its target filename from the note's own title, so each capture can land in its own file.
+Gated behind [Linked Notes](/features/settings-overview#linked-notes-preview): instead of inserting into a fixed target file, a Roam node template computes its target filename from the note's own title, so each capture can land in its own file.
 
-- **Directory**: vault-relative folder the file is created in; blank means the vault root. An unseen folder is created on the first capture into it — nothing to set up ahead of time.
-- **File name pattern**: the filename's stem (`.org` is appended automatically), built from `%<...>` strftime tokens (`%Y` `%m` `%d` `%H` `%M` `%S`) and `%(slug)` — the title, lowercase-preserving, with whitespace collapsed to underscores. Tap a token chip under the field to insert it at the cursor.
+- **Directory**: the folder the file is created in, inside the linked notes folder, as with `org-roam-directory` in Emacs. With the linked notes folder `org-roam` and the directory `refs`, a capture writes to `org-roam/refs/`. The list offers only subfolders of the linked notes folder, and its first row, named after that folder (such as `(org-roam)`), means the linked notes folder itself. A folder that doesn't exist yet is created on the first capture into it, along with the linked notes folder if needed, so there's nothing to set up ahead of time.
+- **File name pattern**: the filename's stem (`.org` is appended automatically), built from `%<...>` strftime tokens (`%Y` `%m` `%d` `%H` `%M` `%S`) and `%(slug)`: the title, lowercase-preserving, with whitespace collapsed to underscores. Tap a token chip under the field to insert it at the cursor.
 - **New file template**: the org text a brand-new node file starts with, typically a blank `#+title:` line. You don't write the `:ID:` yourself: every node file automatically gets a `:PROPERTIES:` drawer with a fresh `:ID:` at the top. If the template still has its own `:ID:`, the editor warns you and that `:ID:` is ignored; any other properties in its drawer are kept.
 
-The title is never asked for via a prompt dialog. The draft opens with the cursor already on the blank `#+title:` line; type the title directly into the draft, the same way you'd type any other text. The filename is (re-)computed from that line's current value each time the draft saves or autosaves — same as a regular template's heading is only checked when it saves, not prompted for up front. A blank title blocks saving.
+### When the linked notes folder is picked or changed
+
+Directories are stored relative to the linked notes folder. Templates made before a folder was picked held vault paths, so the first time you pick a folder they're rewritten once: a directory inside the folder keeps pointing at the same place (`org-roam/refs` becomes `refs`), and one outside it is reset to the folder itself. A one-time notice lists each reset template with its old folder.
+
+Changing the linked notes folder later resets every Roam node template's directory to the new folder itself. The change-folder confirmation says so up front, so no notice follows.
+
+The title is never asked for via a prompt dialog. The draft opens with the cursor already on the blank `#+title:` line; type the title directly into the draft, the same way you'd type any other text. The filename is (re-)computed from that line's current value each time the draft saves or autosaves, the same way a regular template's heading is only checked when it saves, not prompted for up front. A blank title blocks saving.
 
 What happens on save depends on whether the computed filename already exists:
 
@@ -95,13 +101,13 @@ Saving (not autosaving) a node closes the capture screen and shows a "Saved" sna
 
 ### Creating a node from a text selection
 
-With [Roam Features](/features/settings-overview#roam-features-preview)' **Show suggestions while typing** on, selecting a run of text in a roam file's body — the main note editor, the whole-file editor, a daily note, or a Roam-kind capture draft (including one appending to an existing file, like a daily note), with or without the keyboard up — offers a chip per eligible Roam node template (one whose title line is actually typed, not derived or fixed). Tapping a chip either links the selection to an already-existing node with that exact title, or creates a brand-new node from the template and links to it — no dialog, no extra screen.
+With [Linked Notes](/features/settings-overview#linked-notes-preview)' **Show suggestions while typing** on, selecting a run of text in the body of a file inside the linked notes folder (in the main note editor, the whole-file editor, a daily note, or a Roam-kind capture draft, including one appending to an existing file, like a daily note), with or without the keyboard up, offers a chip per eligible Roam node template (one whose title line is actually typed, not derived or fixed). Tapping a chip either links the selection to an already-existing node with that exact title, or creates a brand-new node from the template and links to it, with no dialog or extra screen. The new node's file is written inside the linked notes folder. Files outside the folder never offer the chip.
 
 ## Dailies templates (preview)
 
 A Dailies template captures into the day's daily note. It uses the same editor as a Roam node template, with these differences:
 
-- **Directory** is read-only: it is the **Dailies location** from Settings → Roam Features, so changing that setting moves where every Dailies template writes.
+- **Directory** is read-only: it shows the full vault path of the **Dailies location** from Settings → Linked Notes (for example `org-roam/daily`), so changing that setting moves where every Dailies template writes. While the location is not set it reads **Not set**, and a Dailies capture asks you to pick a location instead of writing a file.
 - **File name pattern** starts as `%<%Y-%m-%d>` and must contain `%Y`, `%m` and `%d`. It can't contain `%(slug)`, `%H`, `%M` or `%S`, since one day must map to one file. A pattern that breaks these rules shows an error and can't be saved.
 - **New file template** is split in two: the `#+KEY:` lines at the top form the day file's header, and the rest is the entry. The first capture of a day writes the whole template; later captures that day append only the entry. As with Roam nodes, the `:ID:` drawer is added for you, and a header that already has one doesn't get a second.
 - **Insert at** chooses where later captures that day put their entry: **Bottom of file** (the default) or **Top of file**, which puts it above the day's first heading, below the header. The entry's own blank line under the header moves below it, so entries stay apart either way.

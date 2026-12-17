@@ -40,7 +40,7 @@ ViewModels depend on `SettingsSource`, the read-only slice of the repository, so
 
 Manual Export and Import and the automatic backup share one format, `SettingsSerialization`: a pretty-printed JSON document (`SettingsExport`) with the settings plus optional sections for capture templates, favorites and saved searches (`BackupSection`). It carries a `version`, and the decoder ignores unknown keys, so a newer export still imports into an older build.
 
-Import layers the file over the current settings (`SettingsSerialization.parse` with a `base`): a key missing from the file keeps today's default, and an unknown or out-of-range value falls back or is clamped. Retired keys are still read, so old exports keep their meaning (an export from before a setting was split, renamed or unified maps onto the new fields). Manual Import and Restore both go through `AppViewModel`'s `importFromText`.
+Import layers the file over the current settings (`SettingsSerialization.parse` with a `base`): a key missing from the file keeps today's default, and an unknown or out-of-range value falls back or is clamped. Retired keys are still read, so old exports keep their meaning (an export from before a setting was split, renamed or unified maps onto the new fields). The one deliberate exception is the pre-release Roam Features keys (`roamFeaturesEnabled` and its toggles, and the vault-relative Dailies location): they are not mapped, so such an export imports with Linked Notes Off and its folder and Dailies location not set (see [Linked Notes](linked-notes.md)). Manual Import and Restore both go through `AppViewModel`'s `importFromText`.
 
 ### The contract
 

@@ -65,6 +65,7 @@ re-uploads the APKs to the existing release instead of failing.
 - The share sheet now says when a shared selection arrived without a link, so `%shared_url` isn't silently empty.
 - Linked Notes are now available in every build, including release; turn them on in Settings › Linked Notes.
 - Dailies templates can add entries at the top or bottom of the day's file, with blank lines before and after.
+- Linked Notes only covers a folder you pick, like `org-roam-directory`; Dailies and node templates save inside it.
 
 ### Fixed
 
