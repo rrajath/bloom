@@ -29,6 +29,7 @@ import com.rrajath.grove.attach.LocalAttachment
 import com.rrajath.grove.attach.attachDirLabel
 import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
@@ -896,6 +897,13 @@ class DocumentViewModel(
     private val orgIds: suspend (count: Int) -> List<String> = { n -> List(n) { com.rrajath.grove.org.newOrgId() } },
     private val clockService: ClockService,
     fileIndexed: Flow<String> = emptyFlow(),
+    /**
+     * Which files take part in linked notes ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource]
+     * in the app). Defaults to the scope from settings alone, with the folder taken as present.
+     */
+    linkedNotesScope: Flow<LinkedNotesScope> = settingsRepository.settings.map {
+        LinkedNotesScope.of(it, folderExists = { true }, attach = app.attachConfigSource.current())
+    },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DocumentUiState>(DocumentUiState.Loading)
@@ -922,7 +930,7 @@ class DocumentViewModel(
     val allTags: StateFlow<List<String>> = _allTags
 
     /** Backlinks/mentions for the Backlinks bar+sheet; refreshed by [loadLinkedReferences]. */
-    private val linkedRefs = LinkedReferencesLoader(viewModelScope, database, settingsRepository, dispatchers)
+    private val linkedRefs = LinkedReferencesLoader(viewModelScope, database, settingsRepository, dispatchers, linkedNotesScope)
     val linkedReferences: StateFlow<LinkedReferencesResult> = linkedRefs.result
 
     /** See [LinkedReferencesLoader.load]. */
@@ -2843,6 +2851,7 @@ class DocumentViewModel(
                 it.settingsRepository, it.favoritesRepository, it.dispatchers, it,
                 it.orgIdAllocator::allocate,
                 it.clockService, it.fileIndexed,
+                linkedNotesScope = it.linkedNotesScopeSource.scope,
             )
         }
     }

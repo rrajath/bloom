@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.ui.res.stringResource
 import com.rrajath.grove.R
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.ui.components.GroveDropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -112,11 +113,16 @@ fun ReadFileScreen(
     showPropertyDrawers: Boolean = true,
     /**
      * Settings § Linked Notes (experimental): show the Backlinks bar
-     * (backlinks). Only ever renders for a roam file (one with a file-level
-     * `:ID:`, i.e. `document.fileId != null`) -- this toggle alone doesn't
-     * force it on for a non-roam file.
+     * (backlinks). Only ever renders for a node file (see [linkedNotesScope])
+     * -- this toggle alone doesn't force it on for any other file.
      */
     showBacklinks: Boolean = false,
+    /**
+     * Which files take part in linked notes: the Backlinks bar shows only for a
+     * node file ([LinkedNotesScope.nodeKey]: in the folder, file-level `:ID:`,
+     * not excluded).
+     */
+    linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
     /** Settings § Notes: font-size lever for the rendered file. App chrome is unaffected. */
     readModeFontSize: FontSizePreference = FontSizePreference.MEDIUM,
     /** Favorited headlines in this file, matched per-heading by customId, marked with a ★. */
@@ -135,19 +141,20 @@ fun ReadFileScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val loadedDoc = (state as? DocumentUiState.Loaded)?.document
-    val isRoamFile = loadedDoc?.fileId != null
+    // The file's node key: its :ID: when it is a linked note, else null (no bar, no scan).
+    val nodeKey = loadedDoc?.let { linkedNotesScope.nodeKey(fileName, it) }
+    val isRoamFile = nodeKey != null
     val linkedReferences by viewModel.linkedReferences.collectAsStateWithLifecycle()
     var linkedRefsOpen by remember { mutableStateOf(false) }
-    // Keyed on (fileId, title), not the document: edits re-parse the file but can't
-    // change what links here. No file :ID: means no bar, so no scan.
+    // Keyed on (nodeKey, title), not the document: edits re-parse the file but can't
+    // change what links here. Not a node means no bar, so no scan.
     val fileTitle = loadedDoc?.let { doc ->
         doc.fileTitle ?: fileName.removeSuffix(".org")
     }
-    LaunchedEffect(fileName, loadedDoc?.fileId, fileTitle) {
+    LaunchedEffect(fileName, nodeKey, fileTitle) {
         val title = fileTitle ?: return@LaunchedEffect
-        val fileId = loadedDoc?.fileId
-        if (fileId != null) {
-            viewModel.loadLinkedReferences(fileName, INTRO_LINE_INDEX, fileId, title)
+        if (nodeKey != null) {
+            viewModel.loadLinkedReferences(fileName, INTRO_LINE_INDEX, nodeKey, title)
         } else {
             viewModel.clearLinkedReferences()
         }

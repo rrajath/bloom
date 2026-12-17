@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
@@ -100,6 +101,12 @@ fun DailyNoteScreen(
     onOpenNote: (NoteRef) -> Unit,
     onOpenOutline: (fileName: String) -> Unit,
     showBacklinks: Boolean,
+    /**
+     * Which files take part in linked notes: the Backlinks bar shows only for a
+     * node file ([LinkedNotesScope.nodeKey]: in the folder, file-level `:ID:`,
+     * not excluded).
+     */
+    linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
     /** Settings § Linked Notes suggestions ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]):
      *  gates the Roam providers (file/heading link chips, roam-node chips) in Edit mode. The
      *  suggestion strip slot itself is always reserved there while the keyboard is up. */
@@ -134,7 +141,9 @@ fun DailyNoteScreen(
     // Only the shown day's own document: switching to a day with no file leaves the
     // previous day's parse in docState, whose backlinks must not carry over (RR-315).
     val loadedDaily = currentDailyDocument(docState, nav)
-    val isRoamFile = loadedDaily?.document?.fileId != null
+    // The day file's node key: its :ID: when it is a linked note, else null (no bar, no scan).
+    val dailyNodeKey = loadedDaily?.let { linkedNotesScope.nodeKey(it.fileName, it.document) }
+    val isRoamFile = dailyNodeKey != null
 
     // Set when a Today-button tap / prev-next pill / Back needs to navigate away
     // from a dirty Edit-mode buffer; the leave-confirm dialog below routes there.
@@ -247,14 +256,13 @@ fun DailyNoteScreen(
     // Keyed on (fileName, fileId, title), not the document: every save reloads a new
     // parse, but backlinks come from other files, so only an :ID: or title change can
     // move them. No file :ID: means the bar is hidden, so no scan at all.
-    val dailyFileId = loadedDaily?.document?.fileId
     val dailyTitle = loadedDaily?.let { loaded ->
         loaded.document.fileTitle ?: loaded.fileName.removeSuffix(".org")
     }
-    LaunchedEffect(loadedDaily?.fileName, dailyFileId, dailyTitle) {
+    LaunchedEffect(loadedDaily?.fileName, dailyNodeKey, dailyTitle) {
         val fileName = loadedDaily?.fileName
-        if (fileName != null && dailyFileId != null && dailyTitle != null) {
-            documentViewModel.loadLinkedReferences(fileName, com.rrajath.grove.org.INTRO_LINE_INDEX, dailyFileId, dailyTitle)
+        if (fileName != null && dailyNodeKey != null && dailyTitle != null) {
+            documentViewModel.loadLinkedReferences(fileName, com.rrajath.grove.org.INTRO_LINE_INDEX, dailyNodeKey, dailyTitle)
         } else {
             documentViewModel.clearLinkedReferences()
         }

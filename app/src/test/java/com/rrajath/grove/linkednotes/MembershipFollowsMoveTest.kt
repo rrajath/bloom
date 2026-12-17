@@ -17,6 +17,7 @@ import com.rrajath.grove.ui.vault.LinkedReferencesLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -73,16 +74,17 @@ class MembershipFollowsMoveTest {
 
     /**
      * Files linking to `idea.org`, as the Backlinks bar loads them, and whether each is
-     * in the folder. Part of the load leaves the test dispatcher, so this awaits the
-     * result instead of reading it after [advanceUntilIdle].
+     * listed in the folder's groups (true) or under "Outside org-roam" (false). Part of
+     * the load leaves the test dispatcher, so this awaits the result instead of reading
+     * it after [advanceUntilIdle].
      */
     private suspend fun TestScope.backlinkSources(): Map<String, Boolean> {
-        val loader = LinkedReferencesLoader(backgroundScope, db, settings, mainDispatcherRule.appDispatchers)
+        val loader = LinkedReferencesLoader(backgroundScope, db, settings, mainDispatcherRule.appDispatchers, flowOf(scope))
         loader.load("org-roam/idea.org", INTRO_LINE_INDEX, "idea-id", "Idea")
         val result = withContext(Dispatchers.Default) {
-            withTimeout(5_000) { loader.result.first { it.linkedByFile.isNotEmpty() } }
+            withTimeout(5_000) { loader.result.first { it.linkedCount > 0 } }
         }
-        return result.linkedByFile.associate { it.fileName to scope.inScope(it.fileName) }
+        return result.linkedByFile.associate { it.fileName to true } + result.outsideLinked.associate { it.fileName to false }
     }
 
     @Test

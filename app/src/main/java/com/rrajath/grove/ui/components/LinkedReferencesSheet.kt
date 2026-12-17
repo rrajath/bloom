@@ -69,102 +69,141 @@ fun LinkedReferencesSheet(
     onOpenReference: (fileName: String, lineIndex: Int, id: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val c = MaterialTheme.grove
-    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Linked, 1 = Unlinked
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     GroveModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = c.surface,
+        containerColor = MaterialTheme.grove.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(horizontal = 18.dp)) {
-                Text(
-                    stringResource(R.string.links_references_to).uppercaseForUi(),
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.sp, letterSpacing = 0.07.em, color = c.ink3,
+        LinkedReferencesSheetContent(title, result, onOpenReference, onDismiss)
+    }
+}
+
+/**
+ * The body of [LinkedReferencesSheet]: header, Linked/Unlinked tabs, the
+ * reference list and the footer. Split out so it renders outside the sheet's
+ * own window (screenshot plates).
+ */
+@Composable
+internal fun LinkedReferencesSheetContent(
+    title: String,
+    result: LinkedReferencesResult,
+    onOpenReference: (fileName: String, lineIndex: Int, id: String?) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.grove
+    var tab by rememberSaveable { mutableIntStateOf(0) } // 0 = Linked, 1 = Unlinked
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            Text(
+                stringResource(R.string.links_references_to).uppercaseForUi(),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp, letterSpacing = 0.07.em, color = c.ink3,
+            )
+            Text(
+                title,
+                fontFamily = PlexSerif, fontWeight = FontWeight.SemiBold,
+                fontSize = 21.sp, color = c.ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                ReferenceTab(
+                    label = stringResource(R.string.links_tab_backlinks, result.linkedCount),
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
                 )
-                Text(
-                    title,
-                    fontFamily = PlexSerif, fontWeight = FontWeight.SemiBold,
-                    fontSize = 21.sp, color = c.ink,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (result.unlinkedCount > 0) {
                     ReferenceTab(
-                        label = stringResource(R.string.links_tab_backlinks, result.linkedCount),
-                        selected = tab == 0,
-                        onClick = { tab = 0 },
+                        label = stringResource(R.string.links_tab_unlinked, result.unlinkedCount),
+                        selected = tab == 1,
+                        onClick = { tab = 1 },
                     )
-                    if (result.unlinkedCount > 0) {
-                        ReferenceTab(
-                            label = stringResource(R.string.links_tab_unlinked, result.unlinkedCount),
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+
+        LazyColumn(Modifier.weight(1f).testTag("linked_refs_list")) {
+            if (tab == 0 || result.unlinkedCount == 0) {
+                if (result.linkedCount == 0) {
+                    item {
+                        Text(
+                            stringResource(R.string.links_no_backlinks),
+                            fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                         )
                     }
                 }
-            }
-            Spacer(Modifier.height(14.dp))
-
-            LazyColumn(Modifier.weight(1f).testTag("linked_refs_list")) {
-                if (tab == 0 || result.unlinkedCount == 0) {
-                    if (result.linkedByFile.isEmpty()) {
-                        item {
-                            Text(
-                                stringResource(R.string.links_no_backlinks),
-                                fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                            )
-                        }
+                items(result.linkedByFile, key = { it.fileName }) { group ->
+                    LinkedFileGroupSection(
+                        group = group,
+                        colors = c,
+                        onOpen = onOpenReference,
+                    )
+                }
+                // Links from files outside the linked notes folder, after the
+                // folder's own groups (design §3). Never present for "Whole vault".
+                if (result.outsideLinked.isNotEmpty()) {
+                    item(key = "outside-header") {
+                        // The sheet's "References to" eyebrow, minus the capitals:
+                        // the folder name is a path, so its case stays as typed.
+                        Text(
+                            stringResource(R.string.links_outside_folder, result.folder),
+                            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp, letterSpacing = 0.07.em, color = c.ink3,
+                            modifier = Modifier
+                                .padding(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 2.dp)
+                                .testTag("linked_refs_outside_header"),
+                        )
                     }
-                    items(result.linkedByFile, key = { it.fileName }) { group ->
+                    items(result.outsideLinked, key = { "outside:${it.fileName}" }) { group ->
                         LinkedFileGroupSection(
                             group = group,
                             colors = c,
                             onOpen = onOpenReference,
                         )
                     }
-                } else {
-                    if (result.unlinked.isEmpty()) {
-                        item {
-                            Text(
-                                stringResource(R.string.links_no_unlinked),
-                                fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                            )
-                        }
-                    }
-                    items(result.unlinked, key = { it.fileName to it.lineIndex }) { hit ->
-                        UnlinkedMentionRow(hit = hit, colors = c, onOpen = onOpenReference)
+                }
+            } else {
+                if (result.unlinked.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.links_no_unlinked),
+                            fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                        )
                     }
                 }
-                item { Spacer(Modifier.height(4.dp)) }
+                items(result.unlinked, key = { it.fileName to it.lineIndex }) { hit ->
+                    UnlinkedMentionRow(hit = hit, colors = c, onOpen = onOpenReference)
+                }
             }
+            item { Spacer(Modifier.height(4.dp)) }
+        }
 
-            HorizontalDivider(color = c.line)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.links_tap_to_jump),
-                    fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    stringResource(R.string.action_close),
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp, color = c.accent,
-                    modifier = Modifier.clickable(onClick = onDismiss),
-                )
-            }
+        HorizontalDivider(color = c.line)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.links_tap_to_jump),
+                fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(R.string.action_close),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+                fontSize = 12.5.sp, color = c.accent,
+                modifier = Modifier.clickable(onClick = onDismiss),
+            )
         }
     }
 }

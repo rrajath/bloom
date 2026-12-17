@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.vault
 import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NoteOutlineRow
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.OrgLinkParser
 import com.rrajath.grove.org.OrgLinkTarget
 import com.rrajath.grove.ui.components.orgInlineLinks
@@ -51,10 +52,17 @@ data class UnlinkedMentionHit(
 data class LinkedReferenceFileGroup(val fileName: String, val hits: List<LinkedReferenceHit>)
 
 data class LinkedReferencesResult(
+    /** Links from files inside the linked notes folder, grouped by file. */
     val linkedByFile: List<LinkedReferenceFileGroup>,
+    /** Plain-text mentions, only from files inside the folder. */
     val unlinked: List<UnlinkedMentionHit>,
+    /** Links from files outside the folder, grouped by file; listed after [linkedByFile]. */
+    val outsideLinked: List<LinkedReferenceFileGroup> = emptyList(),
+    /** The folder [outsideLinked] is outside of, vault-relative, for its group header. */
+    val folder: String = "",
 ) {
-    val linkedCount: Int get() = linkedByFile.sumOf { it.hits.size }
+    /** Every linked hit, in the folder or outside it, as the Linked pill counts them. */
+    val linkedCount: Int get() = linkedByFile.sumOf { it.hits.size } + outsideLinked.sumOf { it.hits.size }
     val unlinkedCount: Int get() = unlinked.size
 
     companion object {
@@ -91,16 +99,39 @@ fun buildOwnPathCrumbs(headings: List<NoteOutlineRow>): Map<Pair<String, Int>, S
 
 /** Every file that produced at least one hit in [result], sorted. */
 fun hitFiles(result: LinkedReferencesResult): List<String> =
-    (result.linkedByFile.map { it.fileName } + result.unlinked.map { it.fileName }).distinct().sorted()
+    (result.linkedByFile.map { it.fileName } + result.outsideLinked.map { it.fileName } + result.unlinked.map { it.fileName })
+        .distinct().sorted()
 
 /** [result] with each hit's crumb filled in from [crumbs] (see [buildOwnPathCrumbs]). */
-fun withCrumbs(result: LinkedReferencesResult, crumbs: Map<Pair<String, Int>, String>): LinkedReferencesResult =
-    LinkedReferencesResult(
-        linkedByFile = result.linkedByFile.map { group ->
-            group.copy(hits = group.hits.map { it.copy(crumb = crumbs[it.fileName to it.lineIndex].orEmpty()) })
-        },
+fun withCrumbs(result: LinkedReferencesResult, crumbs: Map<Pair<String, Int>, String>): LinkedReferencesResult {
+    fun List<LinkedReferenceFileGroup>.crumbed() = map { group ->
+        group.copy(hits = group.hits.map { it.copy(crumb = crumbs[it.fileName to it.lineIndex].orEmpty()) })
+    }
+    return result.copy(
+        linkedByFile = result.linkedByFile.crumbed(),
+        outsideLinked = result.outsideLinked.crumbed(),
         unlinked = result.unlinked.map { it.copy(crumb = crumbs[it.fileName to it.lineIndex].orEmpty()) },
     )
+}
+
+/**
+ * [result] limited to the linked notes [scope] (design §3): links from files
+ * in the folder stay in [LinkedReferencesResult.linkedByFile], links from
+ * files outside it move to [LinkedReferencesResult.outsideLinked], and
+ * mentions outside it are dropped, as org-roam only searches its directory.
+ * Excluded files (conflict copies, `.stversions/`, attachment folders) are
+ * dropped from both halves. With "Whole vault" every file is in the folder,
+ * so there is never an outside group. Empty while [scope] is inactive.
+ */
+fun scopeLinkedReferences(result: LinkedReferencesResult, scope: LinkedNotesScope): LinkedReferencesResult {
+    if (!scope.isActive) return LinkedReferencesResult.EMPTY
+    return LinkedReferencesResult(
+        linkedByFile = result.linkedByFile.filter { scope.inScope(it.fileName) },
+        unlinked = result.unlinked.filter { scope.inScope(it.fileName) },
+        outsideLinked = result.linkedByFile.filter { scope.outsideFolder(it.fileName) },
+        folder = scope.folder.orEmpty(),
+    )
+}
 
 /** Escapes `%`, `_`, and `\` in [s] so it can be passed as a literal LIKE needle with `ESCAPE '\\'`. */
 fun escapeLikeNeedle(s: String): String =
@@ -112,7 +143,8 @@ fun escapeLikeNeedle(s: String): String =
  * other note whose heading title or body plainly mentions [title] without
  * linking to it. Both halves look at the title as well as the body, as
  * org-roam does (it scans the whole file). [selfKey] excludes the note itself
- * from both. Pure over pre-fetched
+ * from both, and so does `ROAM_EXCLUDE` on a candidate. Not yet limited to the
+ * linked notes folder: see [scopeLinkedReferences]. Pure over pre-fetched
  * data (see `IndexDao.notesWithTextContaining`) so it's JVM-testable without
  * a database.
  *
@@ -167,7 +199,7 @@ fun linkedHits(
     PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_LINKED) {
         if (targetId != null) for (row in candidates) {
             val key = row.fileName to row.lineIndex
-            if (key == selfKey) continue
+            if (key == selfKey || row.roamExclude) continue
             fun linkIn(text: String) = orgInlineLinks(text).firstOrNull { inline ->
                 val parsed = OrgLinkParser.parse(inline.target, row.fileName)
                 parsed is OrgLinkTarget.Id && parsed.id == targetId
@@ -206,7 +238,7 @@ fun unlinkedHits(
     val unlinked = mutableListOf<UnlinkedMentionHit>()
     if (title.isNotBlank()) for (row in candidates) {
         val key = row.fileName to row.lineIndex
-        if (key == selfKey) continue
+        if (key == selfKey || row.roamExclude) continue
         var inTitle = false
         var idx = orgInlinePlainText(row.body).indexOf(title, ignoreCase = true)
         if (idx < 0) {

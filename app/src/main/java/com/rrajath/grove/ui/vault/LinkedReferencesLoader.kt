@@ -7,11 +7,14 @@ import com.rrajath.grove.data.IndexDao
 import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NotesFts
 import com.rrajath.grove.data.rawQuery
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.search.FtsQuery
 import com.rrajath.grove.settings.SettingsSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +42,7 @@ internal suspend fun IndexDao.notesWithText(text: String): List<BacklinkRow> {
     return if (match != null) {
         backlinkRowsMatching(
             rawQuery(
-                "SELECT fileName, lineIndex, title, body, orgId, customId FROM notes WHERE (fileName, lineIndex) IN " +
+                "SELECT fileName, lineIndex, title, body, orgId, customId, roamExclude FROM notes WHERE (fileName, lineIndex) IN " +
                     "(SELECT fileName, lineIndex FROM ${NotesFts.TABLE} WHERE ${NotesFts.TABLE} MATCH ?)", // i18n: SQL
                 listOf(match),
             ),
@@ -53,12 +56,15 @@ internal suspend fun IndexDao.notesWithText(text: String): List<BacklinkRow> {
  * Backlinks/mentions for the Backlinks bar+sheet, shared by
  * [DocumentViewModel] and `EditorViewModel`. Each [load] cancels the one before
  * it, so a slow scan for an old target can't land after (and overwrite) a newer one.
+ * Results are limited to [linkedNotesScope] ([scopeLinkedReferences]).
  */
 class LinkedReferencesLoader(
     private val scope: CoroutineScope,
     private val database: GroveDatabase,
     private val settings: SettingsSource,
     private val dispatchers: AppDispatchers,
+    /** Which files take part in linked notes ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource] in the app). */
+    private val linkedNotesScope: Flow<LinkedNotesScope>,
 ) {
     private val _result = MutableStateFlow(LinkedReferencesResult.EMPTY)
     val result: StateFlow<LinkedReferencesResult> = _result
@@ -81,7 +87,8 @@ class LinkedReferencesLoader(
     private suspend fun loadNow(fileName: String, lineIndex: Int, targetId: String?, title: String) {
         // Vault-wide body lookups that only the Backlinks bar uses: skip
         // them entirely while that bar can't show.
-        if (!settings.settings.first().linkedNotesBacklinksActive) {
+        val linkedScope = linkedNotesScope.first()
+        if (!LinkedNotesFeatures.of(linkedScope, settings.settings.first()).backlinks) {
             _result.value = LinkedReferencesResult.EMPTY
             return
         }
@@ -123,7 +130,8 @@ class LinkedReferencesLoader(
                         split.maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }, emptyMap(),
                     )
                 }
-                mergeLinkedReferences(linkedList, plain, maybe, candidates)
+                // Split by folder before the crumbs, so dropped files cost no outline query.
+                scopeLinkedReferences(mergeLinkedReferences(linkedList, plain, maybe, candidates), linkedScope)
             }
 
             // Crumbs only for the files that actually produced hits, not every heading in the vault.

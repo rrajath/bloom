@@ -1,7 +1,10 @@
 package com.rrajath.grove.ui.vault
 
+import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NoteOutlineRow
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.settings.LinkedNotesSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +18,7 @@ class LinkedReferencesTest {
         body: String,
         orgId: String? = null,
         customId: String? = null,
+        roamExclude: Boolean = false,
     ) = BacklinkRow(
         fileName = fileName,
         lineIndex = lineIndex,
@@ -22,7 +26,103 @@ class LinkedReferencesTest {
         body = body,
         orgId = orgId,
         customId = customId,
+        roamExclude = roamExclude,
     )
+
+    // --- split by the linked notes folder (design §3) ---------------
+
+    private fun scope(folder: String?, system: LinkedNotesSystem = LinkedNotesSystem.ORG_ROAM) =
+        LinkedNotesScope.of(system, folder, folderExists = { true }, attach = AttachConfig.Default)
+
+    /** Files that link to `idea` and files that mention "Idea", one per vault location worth telling apart. */
+    private val sourceFiles = listOf(
+        "org-roam/a.org", // in the folder
+        "org-roam/sub/b.org", // in a subfolder
+        "inbox.org", // vault root, outside
+        "org-roam2/c.org", // a sibling folder whose name starts with the folder's
+        "org-roam/a.sync-conflict-20261201-120000-ABC.org", // Syncthing conflict copy
+        ".stversions/org-roam/a.org", // Syncthing history
+        "org-roam/data/ab/cdef/notes.org", // attachment folder
+    )
+
+    private fun referencesFromEverywhere(): LinkedReferencesResult {
+        val links = sourceFiles.mapIndexed { i, f -> note(f, i + 1, "Linker $i", "See [[id:idea][Idea]].") }
+        val mentions = sourceFiles.mapIndexed { i, f -> note(f, 100 + i, "Mention $i", "Talked about Idea today.") }
+        return computeLinkedReferences(
+            targetId = "idea",
+            title = "Idea",
+            selfKey = "org-roam/idea.org" to -1,
+            linkCandidates = links,
+            mentionCandidates = mentions,
+            crumbs = emptyMap(),
+        )
+    }
+
+    @Test
+    fun `links split into in-folder groups and an outside group, mentions keep only the folder`() {
+        val result = scopeLinkedReferences(referencesFromEverywhere(), scope("org-roam"))
+
+        assertEquals(listOf("org-roam/a.org", "org-roam/sub/b.org"), result.linkedByFile.map { it.fileName })
+        assertEquals(listOf("inbox.org", "org-roam2/c.org"), result.outsideLinked.map { it.fileName })
+        assertEquals("org-roam", result.folder)
+        assertEquals("outside links count in the Linked pill", 4, result.linkedCount)
+        assertEquals(listOf("org-roam/a.org", "org-roam/sub/b.org"), result.unlinked.map { it.fileName })
+    }
+
+    @Test
+    fun `whole vault never yields an outside group`() {
+        val result = scopeLinkedReferences(referencesFromEverywhere(), scope(""))
+
+        assertTrue(result.outsideLinked.isEmpty())
+        assertEquals(
+            listOf("inbox.org", "org-roam/a.org", "org-roam/sub/b.org", "org-roam2/c.org"),
+            result.linkedByFile.map { it.fileName },
+        )
+        assertEquals(4, result.linkedCount)
+        assertEquals(4, result.unlinkedCount)
+    }
+
+    @Test
+    fun `every linked hit lands in exactly one place, and only excluded files are dropped`() {
+        val all = referencesFromEverywhere()
+        for (folder in listOf("org-roam", "org-roam/sub", "")) {
+            val s = scope(folder)
+            val result = scopeLinkedReferences(all, s)
+            val kept = result.linkedByFile.map { it.fileName } + result.outsideLinked.map { it.fileName }
+            assertEquals("no file in both groups ($folder)", kept.size, kept.toSet().size)
+            val dropped = all.linkedByFile.map { it.fileName } - kept.toSet()
+            assertEquals(
+                "dropped only conflict copies, .stversions and attachments ($folder)",
+                setOf(
+                    "org-roam/a.sync-conflict-20261201-120000-ABC.org",
+                    ".stversions/org-roam/a.org",
+                    "org-roam/data/ab/cdef/notes.org",
+                ),
+                dropped.toSet(),
+            )
+            assertTrue("in-folder group holds only in-scope files ($folder)", result.linkedByFile.all { s.inScope(it.fileName) })
+        }
+    }
+
+    @Test
+    fun `an inactive scope yields nothing`() {
+        val all = referencesFromEverywhere()
+        assertEquals(LinkedReferencesResult.EMPTY, scopeLinkedReferences(all, scope(null)))
+        assertEquals(LinkedReferencesResult.EMPTY, scopeLinkedReferences(all, scope("org-roam", LinkedNotesSystem.OFF)))
+    }
+
+    @Test
+    fun `a ROAM_EXCLUDE heading is neither a backlink nor a mention source`() {
+        val result = computeLinkedReferences(
+            targetId = "idea",
+            title = "Idea",
+            selfKey = "org-roam/idea.org" to -1,
+            linkCandidates = listOf(note("org-roam/journal.org", 3, "Private", "See [[id:idea][Idea]].", roamExclude = true)),
+            mentionCandidates = listOf(note("org-roam/journal.org", 9, "Private too", "Idea again.", roamExclude = true)),
+            crumbs = emptyMap(),
+        )
+        assertEquals(LinkedReferencesResult.EMPTY, result)
+    }
 
     @Test
     fun `a linked id reference is grouped by file and excludes the note's own body`() {

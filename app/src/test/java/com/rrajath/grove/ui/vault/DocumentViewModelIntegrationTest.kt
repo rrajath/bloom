@@ -956,6 +956,68 @@ class DocumentViewModelIntegrationTest {
         )
     }
 
+    /**
+     * The Backlinks load over the real index, with a linked notes folder: links from
+     * outside it form the "Outside" group, mentions outside it and anything under
+     * `ROAM_EXCLUDE` (read back from the index's column) are left out.
+     */
+    @Test
+    fun `backlinks split links by the linked notes folder and drop excluded and outside mentions`() = runTest {
+        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        settingsRepository.setOrgRoamFolder("org-roam")
+        settingsRepository.setLinkedNotesShowBacklinks(true)
+        store.write("org-roam/idea.org", ":PROPERTIES:\n:ID: idea-id\n:END:\n#+title: Idea\n\nBody.\n")
+        store.write("org-roam/near.org", "* Near\nSee [[id:idea-id][Idea]].\n* Mentions\nIdea came up.\n")
+        store.write(
+            "org-roam/journal.org",
+            "* Private\n:PROPERTIES:\n:ROAM_EXCLUDE: t\n:END:\nSee [[id:idea-id][Idea]] and Idea.\n",
+        )
+        store.write("inbox.org", "* Inbox\nSee [[id:idea-id][Idea]].\n* Later\nIdea again.\n")
+        TestVaultSeeder.index(db, store)
+        val vm = loaded("org-roam/idea.org")
+        vm.loadLinkedReferences("org-roam/idea.org", -1, "idea-id", "Idea")
+        settleUntil { vm.linkedReferences.value != LinkedReferencesResult.EMPTY }
+        advanceUntilIdle()
+
+        val result = vm.linkedReferences.value
+        assertEquals(listOf("org-roam/near.org"), result.linkedByFile.map { it.fileName })
+        assertEquals(listOf("inbox.org"), result.outsideLinked.map { it.fileName })
+        assertEquals("org-roam", result.folder)
+        assertEquals(2, result.linkedCount)
+        assertEquals(listOf("org-roam/near.org" to "Mentions"), result.unlinked.map { it.fileName to it.crumb })
+        assertEquals("Inbox", result.outsideLinked.single().hits.single().crumb)
+    }
+
+    /**
+     * `id:` links resolve vault-wide: from a roam note, a link to a heading or a
+     * file outside the linked notes folder opens it, with Linked Notes Off and with
+     * it on and scoped to `org-roam/`.
+     */
+    @Test
+    fun `id links from a roam note reach targets outside the folder whether Linked Notes is off or on`() = runTest {
+        store.write(
+            "org-roam/idea.org",
+            ":PROPERTIES:\n:ID: idea-id\n:END:\n#+title: Idea\n\nSee [[id:ship-id][Ship]] and [[id:shop-id][Shopping]].\n",
+        )
+        store.write("work.org", "* Plans\n** Ship plan\n:PROPERTIES:\n:ID: ship-id\n:END:\nDetails.\n")
+        store.write("shopping.org", ":PROPERTIES:\n:ID: shop-id\n:END:\n#+title: Shopping\n\n* Milk\n")
+        TestVaultSeeder.index(db, store)
+
+        for (system in listOf(LinkedNotesSystem.OFF, LinkedNotesSystem.ORG_ROAM)) {
+            settingsRepository.setLinkedNotesSystem(system)
+            settingsRepository.setOrgRoamFolder("org-roam")
+            val vm = loaded("org-roam/idea.org")
+            val spy = LinkSpy()
+
+            vm.follow("id:ship-id", "org-roam/idea.org", spy)
+            vm.follow("id:shop-id", "org-roam/idea.org", spy)
+            advanceUntilIdle()
+
+            assertEquals("$system: heading", listOf("work.org" to 1), spy.notes.map { it.fileName to it.lineIndex })
+            assertEquals("$system: file-level id", listOf("shopping.org"), spy.outlines)
+        }
+    }
+
     // --- refile ------------------------------------------------------
 
     @Test

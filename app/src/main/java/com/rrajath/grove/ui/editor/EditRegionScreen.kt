@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.linkednotes.fileRoamExcluded
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.RoamNodeResult
 import com.rrajath.grove.capture.formatLink
@@ -242,9 +244,15 @@ fun EditRegionScreen(
     /**
      * Settings § Linked Notes (experimental): show the Backlinks bar
      * (backlinks). Only wired for [EditRegion.WHOLE_FILE], and only ever
-     * renders for a roam file (one with a file-level `:ID:`).
+     * renders for a node file (see [linkedNotesScope]).
      */
     showBacklinks: Boolean = false,
+    /**
+     * Which files take part in linked notes: the Backlinks bar shows only for a
+     * node file ([LinkedNotesScope.nodeKey]: in the folder, file-level `:ID:`,
+     * not excluded).
+     */
+    linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
     /**
      * Settings § Linked Notes (experimental) "Show suggestions while typing"
      * ([com.rrajath.grove.settings.GroveSettings.linkedNotesSuggestionsActive]): gates the
@@ -281,6 +289,20 @@ fun EditRegionScreen(
     // loads, not on every keystroke -- fileId/title don't change mid-edit, and
     // reparsing the whole buffer per keystroke would be wasted work.
     var wholeFileMeta by remember(fileName) { mutableStateOf<Pair<String?, String>?>(null) }
+    /** The loaded file's own `ROAM_EXCLUDE`, for [LinkedNotesScope.nodeKey]. */
+    var wholeFileRoamExcluded by remember(fileName) { mutableStateOf(false) }
+    // The whole file's node key: its :ID: when it is a linked note, else null (no bar, no scan).
+    val backlinksNodeKey = wholeFileMeta?.first
+        ?.takeIf { region == EditRegion.WHOLE_FILE }
+        ?.let { linkedNotesScope.nodeKey(fileName, it, wholeFileRoamExcluded) }
+    LaunchedEffect(backlinksNodeKey, wholeFileMeta?.second) {
+        val title = wholeFileMeta?.second ?: return@LaunchedEffect
+        if (backlinksNodeKey != null) {
+            viewModel.loadLinkedReferences(fileName, INTRO_LINE_INDEX, backlinksNodeKey, title)
+        } else {
+            viewModel.clearLinkedReferences()
+        }
+    }
     val linkedReferences by viewModel.linkedReferences.collectAsStateWithLifecycle()
     var linkedRefsOpen by remember { mutableStateOf(false) }
     // Inline auto-link suggestion strip (whole-file and Intro editors) -- same
@@ -381,12 +403,7 @@ fun EditRegionScreen(
                 val doc = OrgParser.parse(state.buffer, state.keywords)
                 val title = doc.fileTitle ?: fileName.removeSuffix(".org")
                 wholeFileMeta = doc.fileId to title
-                // No file :ID: means no bar, so no scan.
-                if (doc.fileId != null) {
-                    viewModel.loadLinkedReferences(fileName, INTRO_LINE_INDEX, doc.fileId, title)
-                } else {
-                    viewModel.clearLinkedReferences()
-                }
+                wholeFileRoamExcluded = doc.fileRoamExcluded()
             }
         }
     }
@@ -475,7 +492,7 @@ fun EditRegionScreen(
         // ime.getBottom > 0 tracks the live keyboard height, unlike isImeVisible's
         // visibility flag; see EditNoteScreen's identical wiring.
         val imeVisible by rememberImeVisible()
-        val isRoamFile = region == EditRegion.WHOLE_FILE && wholeFileMeta?.first != null
+        val isRoamFile = backlinksNodeKey != null
         // While the Backlinks bar is up it runs to the screen's bottom edge, under
         // the nav bar, exactly like the Read view's Scaffold bottomBar does.
         val backlinksBarShown = showBacklinks && isRoamFile && !imeVisible

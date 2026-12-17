@@ -75,6 +75,8 @@ Some paths are never in scope, whichever folder is picked:
 Whether a running feature applies to a given file is the scope's job:
 
 - Whole-file opening: `OutlineScreen` redirects only when `nodeKey(fileName, doc)` is set, so a small file with an `:ID:` outside the folder opens in the outline.
+- Backlinks: the bar (`OutlineScreen`, `ReadFileScreen`, the whole-file `EditRegionScreen`, `DailyNoteScreen`) shows and loads only when the file's `nodeKey` is set. `LinkedReferencesLoader` keeps its vault-wide FTS candidate query, then `scopeLinkedReferences` splits the result: links from in-scope files stay in `linkedByFile`, links from files outside the folder (`outsideFolder`) go to `outsideLinked` (counted in `linkedCount`, listed under "Outside <folder>" after the folder's groups), and mentions outside the folder are dropped. Excluded paths are dropped from both halves, and `ROAM_EXCLUDE` rows (`BacklinkRow.roamExclude`) are never sources. "Whole vault" never has an outside group.
+- `id:` links are not scoped: `DocumentViewModel.openOrgLink` resolves them across the whole vault, with Linked Notes on or off.
 - Link suggestions and create node from selection: the index (`buildAutoLinkIndex`) keeps only rows with a node key, and `EditorViewModel` / `CaptureViewModel` expose it, and the node templates, only while the edited file (`inScope`) or the capture's target folder (`folderInScope`) is inside the folder.
 - Templates: `TemplateKind.system` names the system a kind belongs to; a kind shows (Capture Templates sections, capture picker, share sheet) only while `TemplateKind.isShown(LinkedNotesFeatures.system)`.
 
@@ -100,7 +102,7 @@ Settings store the folder and Dailies location per system (`orgRoamFolder`, `org
 
 ## Invariants
 
-- The scope is the one place that decides membership and node identity. Backlinks (`LinkedReferencesLoader`) and folder-relative paths (`FilePerTargetPath`, node creation) are still being moved onto it; new code must use the scope.
+- The scope is the one place that decides membership and node identity. Folder-relative paths (`FilePerTargetPath`, node creation) are still being moved onto it; new code must use the scope.
 - Membership depends only on the current path and the index row, never on stored per-file flags.
 - The scope source never changes settings.
 - Index rows always carry `roamExclude`; a stub row (not parsed yet) reads false until its parse fills it in.

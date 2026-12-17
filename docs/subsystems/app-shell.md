@@ -57,7 +57,7 @@ Lines a command captured at tap time (the selection, a heading, a checklist line
 
 ### Linked References loading
 
-`DocumentViewModel` and `EditorViewModel` share one `LinkedReferencesLoader`, which cancels the previous load on each call and builds breadcrumbs only for files with hits (`IndexDao.headingOutlinesFor`). Screens key the load on the target's file, line, `:ID:` and title, not the parsed document, so edits don't rescan; whole-file views skip files without a file-level `:ID:`, where the bar is hidden.
+`DocumentViewModel` and `EditorViewModel` share one `LinkedReferencesLoader`, which cancels the previous load on each call and builds breadcrumbs only for files with hits (`IndexDao.headingOutlinesFor`). Screens key the load on the target's file, line, node key and title, not the parsed document, so edits don't rescan; whole-file views skip files that aren't linked-notes nodes (`LinkedNotesScope.nodeKey`), where the bar is hidden. The loader limits its result to the scope it is given (`scopeLinkedReferences`, see `docs/subsystems/linked-notes.md`).
 
 ## Theme
 

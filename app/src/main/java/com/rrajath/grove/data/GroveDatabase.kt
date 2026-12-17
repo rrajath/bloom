@@ -330,6 +330,8 @@ data class BacklinkRow(
     val body: String,
     val orgId: String? = null,
     val customId: String? = null,
+    /** `ROAM_EXCLUDE` on the heading or its file: never a backlink or mention source. */
+    val roamExclude: Boolean = false,
 )
 
 data class NoteOutlineRow(
@@ -532,7 +534,7 @@ abstract class IndexDao {
      * `%`/`_`/`\` escaped by the caller (see `escapeLikeNeedle`).
      */
     @Query(
-        "SELECT fileName, lineIndex, title, body, orgId, customId FROM notes " +
+        "SELECT fileName, lineIndex, title, body, orgId, customId, roamExclude FROM notes " +
             "WHERE title LIKE '%' || :needle || '%' ESCAPE '\\' " +
             "OR body LIKE '%' || :needle || '%' ESCAPE '\\'"
     )

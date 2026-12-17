@@ -256,7 +256,7 @@ class EditorViewModel(
     private var eventId = 0L
 
     /** Backlinks/mentions for the Backlinks bar+sheet; refreshed by [loadLinkedReferences]. */
-    private val linkedRefs = LinkedReferencesLoader(viewModelScope, database, settings, dispatchers)
+    private val linkedRefs = LinkedReferencesLoader(viewModelScope, database, settings, dispatchers, linkedNotesScope)
     val linkedReferences: StateFlow<LinkedReferencesResult> = linkedRefs.result
 
     /** See [LinkedReferencesLoader.load] -- same loader as `DocumentViewModel`, own copy of the state. */

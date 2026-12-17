@@ -294,11 +294,12 @@ fun OutlineScreen(
     val fileTitle = loadedDoc?.let { doc ->
         doc.fileTitle ?: notebookId.removeSuffix(".org")
     }
-    LaunchedEffect(notebookId, loadedDoc?.fileId, fileTitle) {
+    // The file's node key: its :ID: when it is a linked note, else null (no bar, no scan).
+    val nodeKey = loadedDoc?.let { linkedNotesScope.nodeKey(notebookId, it) }
+    LaunchedEffect(notebookId, nodeKey, fileTitle) {
         val title = fileTitle ?: return@LaunchedEffect
-        val fileId = loadedDoc?.fileId
-        if (fileId != null) {
-            viewModel.loadLinkedReferences(notebookId, INTRO_LINE_INDEX, fileId, title)
+        if (nodeKey != null) {
+            viewModel.loadLinkedReferences(notebookId, INTRO_LINE_INDEX, nodeKey, title)
         } else {
             viewModel.clearLinkedReferences()
         }
@@ -613,10 +614,9 @@ fun OutlineScreen(
             }
         },
         bottomBar = {
-            // Backlinks are roam-only: the bar never shows for a file without a
-            // file-level :ID:, regardless of the "Show backlinks" toggle.
-            val isRoamFile = (state as? DocumentUiState.Loaded)?.document?.fileId != null
-            if (showBacklinks && isRoamFile && selectedLines.isEmpty()) {
+            // Backlinks are for linked notes only: the bar never shows for a file
+            // that isn't a node, regardless of the "Show backlinks" toggle.
+            if (showBacklinks && nodeKey != null && selectedLines.isEmpty()) {
                 LinkedReferencesBar(
                     linkedCount = linkedReferences.linkedCount,
                     unlinkedCount = linkedReferences.unlinkedCount,
