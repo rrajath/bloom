@@ -210,6 +210,8 @@ fun SettingsLinkedNotesScreen(
                         value = dailiesDirectoryText,
                         onValueChange = { dailiesDirectoryText = it },
                         directories = directories,
+                        // Relative to the linked notes folder: only its subfolders are offered.
+                        root = settings.orgRoamFolder.orEmpty(),
                         // Blank is the linked notes folder itself, so say which one.
                         rootLabel = settings.orgRoamFolder.takeUnless { it.isNullOrEmpty() }
                             ?.let { stringResource(R.string.directory_folder_root, it) }

@@ -274,5 +274,18 @@ class SettingsLinkedNotesRobolectricTest {
         composeRule.onNodeWithTag("linked_notes_dailies_location").performScrollTo()
         composeRule.onNode(inDailiesField("(Vault root)")).assertIsDisplayed()
     }
-}
 
+    @Test
+    fun `the Dailies list offers only subfolders of the linked notes folder, relative to it`() {
+        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam")
+        composeRule.onNode(
+            androidx.compose.ui.test.hasText("▾") and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("linked_notes_dailies_location")),
+        ).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(inDailiesField("daily")).assertIsDisplayed()
+        for (outside in listOf("journal", "org-roam", "org-roam/daily")) {
+            assertEquals("$outside is not offered", 0, composeRule.onAllNodes(inDailiesField(outside)).fetchSemanticsNodes().size)
+        }
+    }
+}

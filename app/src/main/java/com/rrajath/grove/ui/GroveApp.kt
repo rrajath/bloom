@@ -1033,6 +1033,7 @@ private fun GroveNavigation(
                         ?.let { k -> com.rrajath.grove.capture.TemplateKind.entries.firstOrNull { it.name == k } }
                         ?: com.rrajath.grove.capture.TemplateKind.PLAIN,
                     dailiesDirectory = linkedNotesScope.resolve(settings.orgRoamDailiesDirectory),
+                    linkedNotesFolder = linkedNotesScope.folder.orEmpty(),
                     onBack = { navController.popBackStack() },
                 )
             }

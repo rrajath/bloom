@@ -44,8 +44,11 @@ import com.rrajath.grove.ui.util.asString
  * [FilenameValidation.errorForDirectory] inline errors, for a Roam template's target
  * directory. Same expanding-list shape as [NotebookFileField]. A blank [value] means the
  * vault root (or the folder [rootLabel] names), always offered as the first suggestion. Typing a directory that doesn't
- * exist yet is accepted as-is — it's created on the first capture into it, same as
+ * exist yet is accepted as-is: it's created on the first capture into it, same as
  * [com.rrajath.grove.vault.Vault.createNotebook] already does for notebook files.
+ *
+ * With a [root], [value] is relative to that folder and the list offers only folders
+ * under it, shown relative to it ([subfoldersOf]).
  */
 @Composable
 fun DirectoryField(
@@ -56,13 +59,16 @@ fun DirectoryField(
     /** What a blank value means, shown as the first row: the vault root, or the folder it's relative to. */
     rootLabel: String = stringResource(R.string.directory_vault_root),
     placeholder: String = rootLabel,
+    /** Vault-relative folder [value] is relative to ("" = the vault root); only folders under it are listed. */
+    root: String = "",
 ) {
     val c = MaterialTheme.grove
     var menuOpen by remember { mutableStateOf(false) }
-    val filteredDirectories by remember(directories, value) {
+    val scoped = remember(directories, root) { subfoldersOf(root, directories) }
+    val filteredDirectories by remember(scoped, value) {
         derivedStateOf {
-            if (value.isBlank()) directories
-            else directories.filter { it.contains(value, ignoreCase = true) }
+            if (value.isBlank()) scoped
+            else scoped.filter { it.contains(value, ignoreCase = true) }
         }
     }
     val error = FilenameValidation.errorForDirectory(value)
@@ -132,6 +138,17 @@ fun DirectoryField(
             }
         }
     }
+}
+
+/**
+ * The folders in [directories] (vault-relative) that sit under [root], relative to it;
+ * [root] itself is left out, since a blank value already means it. An empty [root] is
+ * the vault root and keeps every folder.
+ */
+fun subfoldersOf(root: String, directories: List<String>): List<String> {
+    val r = root.trim('/')
+    if (r.isEmpty()) return directories
+    return directories.mapNotNull { dir -> dir.trim('/').removePrefix("$r/").takeIf { it != dir.trim('/') && it.isNotEmpty() } }
 }
 
 /**

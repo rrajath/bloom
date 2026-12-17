@@ -161,8 +161,9 @@ private val NEW_FILE_TEMPLATE_CHIPS = listOf(
  * Template editor (design spec / PRD §7.6). templateId "new" creates a template of
  * [newKind], the section whose "+ Add" opened the editor. A template's kind never
  * changes here: an org template shows the target file fields, a Roam node or Dailies
- * template the file-per-target ones. [dailiesDirectory] is Settings' Dailies location,
- * shown read-only for a Dailies template.
+ * template the file-per-target ones. [dailiesDirectory] is Settings' Dailies location as a
+ * full vault path, shown read-only for a Dailies template. A Roam node template's folder
+ * is relative to [linkedNotesFolder], so its field lists only that folder's subfolders.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -171,6 +172,8 @@ fun TemplateEditScreen(
     onBack: () -> Unit,
     newKind: TemplateKind = TemplateKind.PLAIN,
     dailiesDirectory: String = "",
+    /** The linked notes folder, vault-relative ("" = whole vault). */
+    linkedNotesFolder: String = "",
     viewModel: TemplatesViewModel = viewModel(factory = TemplatesViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -514,7 +517,12 @@ fun TemplateEditScreen(
                         value = roamDirectory,
                         onValueChange = { roamDirectory = it },
                         directories = directories,
-                        modifier = Modifier.fillMaxWidth(),
+                        root = linkedNotesFolder,
+                        // Blank is the linked notes folder itself, so say which one.
+                        rootLabel = linkedNotesFolder.trim('/').takeIf { it.isNotEmpty() }
+                            ?.let { stringResource(R.string.directory_folder_root, it) }
+                            ?: stringResource(R.string.directory_vault_root),
+                        modifier = Modifier.fillMaxWidth().testTag("template_roam_directory"),
                     )
                 }
 
