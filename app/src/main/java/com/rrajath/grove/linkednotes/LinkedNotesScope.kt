@@ -5,6 +5,7 @@ import com.rrajath.grove.attach.AttachSkipRoots
 import com.rrajath.grove.attach.normalizeVaultPath
 import com.rrajath.grove.data.NoteEntity
 import com.rrajath.grove.data.NotebookEntity
+import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.LinkedNotesSystem
 
@@ -93,6 +94,10 @@ data class LinkedNotesScope(
     /** [nodeKey] for a file, from its index row (file-level `:ID:` and `ROAM_EXCLUDE`). */
     fun nodeKey(notebook: NotebookEntity): String? =
         nodeKey(notebook.fileName, notebook.orgId, notebook.roamExclude)
+
+    /** [nodeKey] for the file [fileName], from its parsed [doc] (file-level `:ID:` and `ROAM_EXCLUDE`). */
+    fun nodeKey(fileName: String, doc: OrgDocument): String? =
+        nodeKey(fileName, doc.fileId, doc.fileRoamExcluded())
 
     /** [nodeKey] for a heading, from its index row (a file-level exclude is folded in at index time). */
     fun nodeKey(note: NoteEntity): String? =

@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens
 
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.ui.components.clock.ClockControl
 import androidx.compose.ui.graphics.compositeOver
 import com.rrajath.grove.ui.components.clock.LiveClockPill
@@ -234,13 +235,16 @@ fun OutlineScreen(
      */
     wholeFileLineLimit: Int = WHOLE_FILE_LINE_LIMIT,
     /**
-     * Settings § Linked Notes "Open roam files directly in read mode", already
-     * combined with the route's `auto` flag by the caller: when the loaded file is
-     * an org-roam file (has a file-level `:ID:`, i.e. `fileId != null`) and fits
-     * under [wholeFileLineLimit], this outline never renders and
-     * [onAutoOpenWholeFile] fires once instead. Off while narrowed.
+     * Settings § Linked Notes "Open small files as one note", already combined
+     * with the route's `auto` flag by the caller: when the loaded file is a node
+     * ([LinkedNotesScope.nodeKey]: inside the linked notes folder, with a
+     * file-level `:ID:`, not excluded) and fits under [wholeFileLineLimit], this
+     * outline never renders and [onAutoOpenWholeFile] fires once instead. Off
+     * while narrowed.
      */
     autoOpenWholeFile: Boolean = false,
+    /** Which files are nodes; only a node file opens whole ([autoOpenWholeFile]). */
+    linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
     onAutoOpenWholeFile: (fileName: String) -> Unit = {},
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
@@ -255,15 +259,15 @@ fun OutlineScreen(
 
     val loadedDoc = (state as? DocumentUiState.Loaded)?.document
 
-    // Roam auto-open: an org-roam file (one with a file-level :ID:, i.e.
-    // loadedDoc.fileId != null) under the line limit skips this outline and
+    // Whole-file auto-open: a node file (in the linked notes folder, with a
+    // file-level :ID:, not excluded) under the line limit skips this outline and
     // lands on the whole-file view instead. Nothing renders here while that is
     // still undecided (loading) or decided (redirecting), so the outline never
     // flashes; a non-roam or over-limit file falls through and renders as usual
     // once loaded.
     val autoOpenPending = autoOpenWholeFile && narrowLineIndex == null
     val redirectToWholeFile = autoOpenPending && loadedDoc != null &&
-        loadedDoc.fileId != null &&
+        linkedNotesScope.nodeKey(notebookId, loadedDoc) != null &&
         fitsWholeFileView(loadedDoc.lines.size, wholeFileLineLimit)
     if (redirectToWholeFile || (autoOpenPending && state is DocumentUiState.Loading)) {
         if (redirectToWholeFile) {
