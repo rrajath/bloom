@@ -101,7 +101,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun linkedNotes() = assertPageTagsItsSpecs(SettingsPageId.LINKED_NOTES) {
-        SettingsLinkedNotesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesState.NoFolder, emptyList(), {}, {}, {}, {}, {}, {}, {})
+        SettingsLinkedNotesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesState.NoFolder, emptyList(), {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test

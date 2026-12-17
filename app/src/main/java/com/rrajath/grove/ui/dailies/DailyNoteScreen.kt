@@ -128,6 +128,7 @@ fun DailyNoteScreen(
     val haptic = LocalHapticFeedback.current
     val nav by dailiesViewModel.state.collectAsStateWithLifecycle()
     val vaultMissing by dailiesViewModel.vaultMissing.collectAsStateWithLifecycle()
+    val locationNotSet by dailiesViewModel.locationNotSet.collectAsStateWithLifecycle()
     // The day being shown. Switching days happens in place on this one screen (not a
     // route per date), so the ViewModels, their day index and prefetched neighbours
     // survive every swipe -- see DailiesViewModel.
@@ -450,6 +451,18 @@ fun DailyNoteScreen(
                     if (vaultMissing) {
                         Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                             Text(stringResource(R.string.dailies_no_sync_folder), fontFamily = PlexSans, color = c.ink2)
+                        }
+                    } else if (locationNotSet) {
+                        // No Dailies location yet: ask for one; no day file is read or created.
+                        Box(
+                            Modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("dailies_location_not_set"),
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) {
+                            Text(
+                                stringResource(R.string.dailies_location_not_set),
+                                fontFamily = PlexSans, color = c.ink2,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
                         }
                     }
                     // else: still loading -- render nothing, a brief transient state.

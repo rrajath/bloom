@@ -19,8 +19,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * App-level linked-notes gates follow the scope, not the settings alone: with every
- * toggle on, Off, no folder and a missing folder each turn every feature off and hide
- * the Dailies drawer entry. The drawer is fed exactly what `GroveApp` feeds it,
+ * toggle on, Off and no folder each turn every feature off and hide the Dailies
+ * drawer entry, while a folder that isn't on disk yet keeps them all on. The drawer is fed exactly what `GroveApp` feeds it,
  * [LinkedNotesFeatures.of] over the scope and settings.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -86,11 +86,11 @@ class LinkedNotesGatesRobolectricTest {
     }
 
     @Test
-    fun `a missing folder hides every feature and the Dailies drawer entry`() {
+    fun `a folder not on disk yet keeps every feature and the Dailies drawer entry`() {
         val f = features(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", folderOnDisk = false)
-        assertEquals(LinkedNotesFeatures.None, f)
+        assertEquals(LinkedNotesFeatures(system = LinkedNotesSystem.ORG_ROAM, dailies = true, backlinks = true, suggestions = true, openWholeFile = true), f)
         renderDrawer(f)
-        assertDailiesHidden()
+        composeRule.onNodeWithText("Dailies").assertIsDisplayed()
     }
 
     @Test

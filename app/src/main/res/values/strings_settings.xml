@@ -350,14 +350,12 @@
     <string name="settings_linked_notes_folder_placeholder">Choose a folder</string>
     <!-- Shown under the folder field until a folder is picked. -->
     <string name="settings_linked_notes_folder_prompt">Pick a folder to turn on backlinks, suggestions and Dailies.</string>
-    <!-- Card shown when the picked folder was renamed or deleted outside the app. %1$s = the folder path, e.g. "org-roam". -->
-    <string name="settings_linked_notes_folder_missing">The folder %1$s is no longer in your vault, so linked notes are paused. Pick another folder.</string>
-    <!-- Action on the missing-folder card; opens the folder picker. -->
-    <string name="settings_linked_notes_folder_missing_action">Choose folder</string>
+    <!-- Neutral hint under the folder field when the picked folder isn't on disk (not created yet, or renamed outside the app). Not an error. %1$s = the folder path, e.g. "custom". -->
+    <string name="settings_linked_notes_folder_not_created">%1$s doesn\'t exist yet. It will be created with your first note.</string>
     <!-- Confirmation before switching to another linked notes folder. -->
     <string name="settings_linked_notes_change_folder_title">Change linked notes folder?</string>
-    <!-- %1$s = where day files will be read from, e.g. "notes/daily"; %2$s = the new folder, e.g. "notes". -->
-    <string name="settings_linked_notes_change_folder_body">Day files will be read from %1$s and node templates will save inside %2$s. Existing files stay where they are.</string>
+    <!-- %1$s = the new folder, e.g. "notes", or "the vault root". -->
+    <string name="settings_linked_notes_change_folder_body">Existing files stay where they are. The Dailies location will be cleared, and node template folders will be reset to %1$s.</string>
     <!-- Stands in for an empty path in the change-folder confirmation. -->
     <string name="settings_linked_notes_change_folder_vault_root">the vault root</string>
     <string name="settings_linked_notes_change_folder_confirm">Change folder</string>
@@ -373,7 +371,11 @@
     <!-- Section header, shown in capitals; write it in normal case. -->
     <string name="settings_linked_notes_section_dailies">Dailies</string>
     <string name="settings_linked_notes_dailies_location">Dailies location</string>
-    <string name="settings_linked_notes_dailies_location_hint">Folder inside the linked notes folder where daily notes are created; blank = the linked notes folder itself.</string>
+    <string name="settings_linked_notes_dailies_location_hint">The folder inside the linked notes folder where daily notes are created.</string>
+    <!-- Neutral prompt under the Dailies location field while no location is picked. -->
+    <string name="settings_linked_notes_dailies_prompt">Pick a folder for daily notes.</string>
+    <!-- Shown in red under the Dailies location field right after the linked notes folder changed, which cleared it. %1$s = the new linked notes folder, e.g. "notes", or "the vault root". -->
+    <string name="settings_linked_notes_dailies_cleared">The Dailies location was cleared. Pick one inside %1$s.</string>
 
     <!-- Settings > Backup. -->
     <string name="settings_backup_intro">Import or export your preferences, capture templates, favorites and saved searches as a JSON file. The sync folder isn\'t included; it stays on this device.</string>

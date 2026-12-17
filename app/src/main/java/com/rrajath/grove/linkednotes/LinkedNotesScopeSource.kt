@@ -5,6 +5,7 @@ import com.rrajath.grove.attach.AttachConfigSource
 import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.sync.SyncResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -21,19 +22,22 @@ import kotlinx.coroutines.flow.stateIn
  * The app's current [LinkedNotesScope], rebuilt from Settings § Linked Notes,
  * the attachment folder, and the vault's folders (design §6).
  *
- * A picked folder counts as missing only when it isn't on disk: renamed or
- * deleted outside Bloom. An empty folder is present. Before the first sync
- * pass ([syncPasses] still null) the folder reads Active without a check;
- * features find no files in the meantime, which is harmless. After that the
- * folder is checked again after every pass, so a folder deleted outside
- * Bloom is reported on the next sync, and one that comes back clears it.
- * The stored folder is never changed here; [SettingsSource] is read-only.
+ * A picked folder is always [LinkedNotesState.Active]; whether it is on disk
+ * only sets [LinkedNotesState.Active.exists], which drives the Linked Notes
+ * page's neutral does-not-exist-yet hint (design §6). A folder that isn't
+ * created yet, or was renamed or deleted outside Bloom, keeps features on;
+ * they find no files until a note is written there. An empty folder exists.
+ * Before the first sync pass ([syncPasses] still null) the folder reads as
+ * existing without a check. After that it's checked again after every pass
+ * and whenever the index gains or loses its last file under the folder, so
+ * the first note written there clears the hint. A failed lookup reads as
+ * present. The stored folder is never changed here; [SettingsSource] is read-only.
  *
  * Two answers keep the check cheap. `folderListed` says, as a live flow,
  * whether the index holds any file under the folder
  * (`IndexDao.anyNotebookUnderFlow` in the app): when it does, the folder is
  * there with no storage call. Only when it doesn't (an empty or a missing
- * folder, or an index being rebuilt) does `dirExists` ask the vault
+ * folder not created yet, or an index being rebuilt) does `dirExists` ask the vault
  * (`FileStore.dirExists` in the app).
  */
 class LinkedNotesScopeSource(
@@ -65,13 +69,23 @@ class LinkedNotesScopeSource(
             if (folder.isNullOrEmpty()) {
                 flowOf(present)
             } else {
-                val missing = LinkedNotesScope(LinkedNotesState.FolderMissing(folder), inputs.attach)
+                val notOnDisk = LinkedNotesScope(LinkedNotesState.Active(folder, exists = false), inputs.attach)
                 combine(syncPasses, folderListed(folder).distinctUntilChanged()) { pass, listed -> pass to listed }
                     .map { (pass, listed) ->
-                        if (pass == null || listed || dirExists(folder)) present else missing
+                        if (pass == null || listed || onDisk(folder, dirExists)) present else notOnDisk
                     }
             }
         }
         .distinctUntilChanged()
         .stateIn(appScope, SharingStarted.Eagerly, LinkedNotesScope.Off)
+
+    /** [dirExists], with a failed lookup read as present: the hint is only for a folder known to be absent. */
+    private suspend fun onDisk(folder: String, dirExists: suspend (String) -> Boolean): Boolean =
+        try {
+            dirExists(folder)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            true
+        }
 }

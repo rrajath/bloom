@@ -12,7 +12,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
- * The first-pick rewrite of Roam node template folders (task 7.3, design §5), asserted
+ * The first-pick rewrite and the later-change reset of Roam node template folders
+ * (tasks 7.3 and 9.6, design §5), keyed on the `folders_relative_to` marker and asserted
  * on what the templates DataStore holds: each test reads the stored list back through a
  * fresh [TemplatesRepository] over the same store, so nothing cached in memory counts.
  */
@@ -104,17 +105,70 @@ class TemplatesFolderRewriteTest {
     }
 
     @Test
-    fun `it runs once, so a later pick or a repeat changes nothing`() = runBlocking {
+    fun `the first pick runs once, so a repeat changes nothing`() = runBlocking {
         repo().save(saved)
         repo().relativizeFolders("org-roam")
         val once = storedAll()
 
         repo().relativizeFolders("org-roam")
-        repo().relativizeFolders("notes")
 
         assertEquals(once, storedAll())
         assertEquals("org-roam", marker())
         assertEquals(2, notice().size)
+    }
+
+    @Test
+    fun `a confirmed later change resets every node folder to the new root, with no notice`() = runBlocking {
+        repo().save(saved)
+        repo().relativizeFolders("org-roam")
+        repo().dismissFolderResetNotice()
+
+        repo().relativizeFolders("notes")
+
+        assertEquals(
+            mapOf("refs" to "", "same" to "", "root" to "", "meeting" to "", "lookalike" to ""),
+            stored(),
+        )
+        assertEquals("notes", marker())
+        assertEquals(emptyList<TemplateFolderReset>(), notice())
+        val after = storedAll()
+        assertEquals("org templates are untouched", org, after.single { it.id == "todo" })
+        assertEquals("Dailies templates are untouched", daily, after.single { it.id == "journal" })
+    }
+
+    @Test
+    fun `a cancelled change leaves the folder setting, so the node folders stay`() = runBlocking {
+        repo().save(saved)
+        repo().relativizeFolders("org-roam")
+        val before = storedAll()
+
+        // Cancel stores nothing, so the folder setting re-emits the same folder (or nothing).
+        repo().relativizeFolders("org-roam")
+
+        assertEquals(before, storedAll())
+        assertEquals("refs", stored()["refs"])
+        assertEquals("org-roam", marker())
+    }
+
+    @Test
+    fun `a crash after a later change was stored re-runs the reset once on a fresh repository`() = runBlocking {
+        repo().save(saved)
+        repo().relativizeFolders("org-roam")
+        repo().dismissFolderResetNotice()
+        // The new folder was written to settings, then the process died before the reset:
+        // the marker still names the old folder.
+        assertEquals("org-roam", marker())
+        assertEquals("refs", stored()["refs"])
+
+        // Next start: fresh repositories over the same store see the mismatch.
+        repo().relativizeFolders("notes")
+        val reset = storedAll()
+        repo().relativizeFolders("notes")
+
+        assertEquals("", stored()["refs"])
+        assertEquals("notes", marker())
+        assertEquals("the second emission changes nothing", reset, storedAll())
+        assertEquals(emptyList<TemplateFolderReset>(), notice())
     }
 
     @Test

@@ -46,12 +46,14 @@ class DailyNoteLookup(
         scope.launch { resolve(date) }
     }
 
-    /** Null when there's no vault or the file couldn't be read: "don't know", so the
-     *  caller waits for the index rather than showing a wrong empty day. */
+    /** Null when there's no vault, the Dailies location isn't set, or the file couldn't
+     *  be read: "don't know", so the caller waits for the index rather than showing a
+     *  wrong empty day. */
     suspend fun resolve(date: LocalDate): Result? {
         val vault = vaultFlow.value ?: return null
         val c = config.first()
-        val fileName = DailiesRepository(vault.fileStore()).resolveFileName(c.directory, c.fileNamePattern, date)
+        val directory = c.directory ?: return null
+        val fileName = DailiesRepository(vault.fileStore()).resolveFileName(directory, c.fileNamePattern, date)
         val doc = try {
             withContext(io) { vault.open(fileName) }
         } catch (e: CancellationException) {

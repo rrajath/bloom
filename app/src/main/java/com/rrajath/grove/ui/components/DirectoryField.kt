@@ -158,7 +158,12 @@ fun subfoldersOf(root: String, directories: List<String>): List<String> {
  * caller can confirm it first. [selected] null means nothing picked yet (the field
  * shows [placeholder]); "" is the whole vault, offered as the first row as
  * [rootLabel]. A typed folder that isn't in [directories] (an empty folder made in
- * a file manager isn't indexed) is offered as a last "Use “…”" row.
+ * a file manager isn't indexed) is offered as a last "Use “…”" row; picking it
+ * creates nothing on disk.
+ *
+ * [prefix] is a fixed, non-editable path the value is relative to (the Dailies
+ * location's `custom/`), drawn by M3 on the start side so it mirrors in RTL. It shows
+ * whenever the field holds a path: a picked subfolder, or a typed filter.
  */
 @Composable
 fun FolderPickerField(
@@ -169,8 +174,11 @@ fun FolderPickerField(
     placeholder: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
-    /** A line under the field (12sp `ink2`), e.g. a prompt to pick a folder. */
+    /** A line under the field (12sp, `ink2`, or `red` with [isError]), e.g. a prompt to pick a folder. */
     supportingText: String? = null,
+    /** Fixed text before the value, e.g. `custom/`; null for none. */
+    prefix: String? = null,
+    /** Focusing the field opens its list, so [FocusRequester.requestFocus] opens it from outside. */
     focusRequester: FocusRequester = remember { FocusRequester() },
 ) {
     val c = MaterialTheme.grove
@@ -191,6 +199,9 @@ fun FolderPickerField(
     }
     val offerTyped = typed.isNotEmpty() && typed !in directories &&
         FilenameValidation.errorForDirectory(typed) == null
+
+    val showPrefix = prefix != null &&
+        (!selected.isNullOrEmpty() || (menuOpen && query.isNotEmpty()))
 
     fun pick(folder: String) {
         menuOpen = false
@@ -213,8 +224,11 @@ fun FolderPickerField(
                     if (!state.isFocused) query = ""
                 },
             isError = isError,
-            supportingText = supportingText?.let { { Text(it, color = c.ink2, fontFamily = PlexSans, fontSize = 12.sp) } },
+            supportingText = supportingText?.let {
+                { Text(it, color = if (isError) c.red else c.ink2, fontFamily = PlexSans, fontSize = 12.sp) }
+            },
             textStyle = TextStyle(fontFamily = PlexMono),
+            prefix = if (showPrefix) ({ Text(prefix.orEmpty(), fontFamily = PlexMono, color = c.ink2) }) else null,
             placeholder = { Text(display.ifEmpty { placeholder }, fontFamily = PlexMono, color = c.ink3) },
             trailingIcon = {
                 Text(

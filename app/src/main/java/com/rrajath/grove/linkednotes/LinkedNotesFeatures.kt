@@ -5,9 +5,9 @@ import com.rrajath.grove.settings.LinkedNotesSystem
 
 /**
  * Which linked-notes features are on right now: the [LinkedNotesScope] is
- * active (a system is chosen, its folder is picked and on disk) and the
- * matching Settings § Linked Notes toggle is on. Every app-level gate reads
- * this, so Off, no folder and a missing folder all hide the same things
+ * active (a system is chosen and its folder is picked, on disk or not yet) and
+ * the matching Settings § Linked Notes toggle is on. Every app-level gate reads
+ * this, so Off and no folder hide the same things
  * (`openspec/changes/linked-notes-folder-scope`, design §1).
  *
  * These gates say only whether a feature runs at all. Whether it applies to

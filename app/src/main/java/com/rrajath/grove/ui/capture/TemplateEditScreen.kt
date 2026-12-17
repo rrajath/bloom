@@ -162,7 +162,7 @@ private val NEW_FILE_TEMPLATE_CHIPS = listOf(
  * [newKind], the section whose "+ Add" opened the editor. A template's kind never
  * changes here: an org template shows the target file fields, a Roam node or Dailies
  * template the file-per-target ones. [dailiesDirectory] is Settings' Dailies location as a
- * full vault path, shown read-only for a Dailies template. A Roam node template's folder
+ * full vault path (null while it isn't set), shown read-only for a Dailies template. A Roam node template's folder
  * is relative to [linkedNotesFolder], so its field lists only that folder's subfolders.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -171,7 +171,7 @@ fun TemplateEditScreen(
     templateId: String,
     onBack: () -> Unit,
     newKind: TemplateKind = TemplateKind.PLAIN,
-    dailiesDirectory: String = "",
+    dailiesDirectory: String? = "",
     /** The linked notes folder, vault-relative ("" = whole vault). */
     linkedNotesFolder: String = "",
     viewModel: TemplatesViewModel = viewModel(factory = TemplatesViewModel.Factory),
@@ -1087,11 +1087,15 @@ private fun EditorNote(text: String, modifier: Modifier = Modifier) {
  * (the same outline as the Roam node folder field) since it can't be edited here.
  */
 @Composable
-private fun DailiesFolderField(dailiesDirectory: String) {
+private fun DailiesFolderField(dailiesDirectory: String?) {
     val c = MaterialTheme.grove
-    val dir = dailiesDirectory.trim('/')
+    val dir = dailiesDirectory?.trim('/').orEmpty()
     OutlinedTextField(
-        value = dir.ifEmpty { stringResource(R.string.template_dailies_folder_root) },
+        value = when {
+            dailiesDirectory == null -> stringResource(R.string.template_dailies_folder_not_set)
+            dir.isEmpty() -> stringResource(R.string.template_dailies_folder_root)
+            else -> dir
+        },
         onValueChange = {},
         readOnly = true,
         enabled = false,

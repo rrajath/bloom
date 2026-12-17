@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -59,7 +60,7 @@ class LinkedNotesSettingsTest {
         val s = runBlocking { repo.settings.first() }
         assertEquals(LinkedNotesSystem.OFF, s.linkedNotesSystem)
         assertNull(s.orgRoamFolder)
-        assertEquals("", s.orgRoamDailiesDirectory)
+        assertNull(s.orgRoamDailiesDirectory)
         assertFalse(s.linkedNotesEnabled)
         assertFalse(s.linkedNotesBacklinksActive)
         assertFalse(s.linkedNotesSuggestionsActive)
@@ -98,6 +99,46 @@ class LinkedNotesSettingsTest {
         assertEquals("", stored()[folderKey])
         assertTrue(after.linkedNotesEnabled)
         assertTrue(after.linkedNotesBacklinksActive)
+    }
+
+    @Test
+    fun `the Dailies location stores not set as an absent key, the folder root as empty, a subfolder as itself`() = runBlocking {
+        repo.setOrgRoamDailiesDirectory("journals")
+        assertEquals("journals", after { it.orgRoamDailiesDirectory == "journals" }.orgRoamDailiesDirectory)
+        assertEquals("journals", stored()[dailiesKey])
+
+        repo.setOrgRoamDailiesDirectory("")
+        after { it.orgRoamDailiesDirectory == "" }
+        assertEquals("", stored()[dailiesKey])
+
+        repo.setOrgRoamDailiesDirectory(null)
+        after { it.orgRoamDailiesDirectory == null }
+        assertFalse(stored().contains(dailiesKey))
+    }
+
+    @Test
+    fun `the first folder pick leaves the Dailies location not set`() = runBlocking {
+        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+        repo.setOrgRoamFolder("custom")
+        val s = after { it.orgRoamFolder == "custom" }
+        assertNull(s.orgRoamDailiesDirectory)
+        assertFalse(stored().contains(dailiesKey))
+    }
+
+    @Test
+    fun `a confirmed folder change stores the folder and clears the Dailies location in one edit`() = runBlocking {
+        repo.setOrgRoamFolder("org-roam")
+        repo.setOrgRoamDailiesDirectory("daily")
+        after { it.orgRoamDailiesDirectory == "daily" }
+        // Every value the settings flow emits from here on: none may pair the new folder with the old location.
+        val seen = java.util.Collections.synchronizedList(mutableListOf<GroveSettings>())
+        val watcher = scope.launch { repo.settings.collect { seen += it } }
+        repo.changeOrgRoamFolder("notes")
+        after { it.orgRoamFolder == "notes" }
+        watcher.cancel()
+        assertEquals("notes", stored()[folderKey])
+        assertFalse(stored().contains(dailiesKey))
+        assertTrue(seen.none { it.orgRoamFolder == "notes" && it.orgRoamDailiesDirectory != null })
     }
 
     @Test

@@ -44,15 +44,16 @@ class LinkedNotesScopeTest {
     }
 
     @Test
-    fun `a picked folder that is not in the vault is FolderMissing and nothing is in scope`() {
+    fun `a picked folder that is not on disk stays active, with exists false`() {
         val scope = orgRoam("org-roam", exists = false)
-        assertEquals(LinkedNotesState.FolderMissing("org-roam"), scope.state)
-        assertFalse(scope.inScope("org-roam/a.org"))
+        assertEquals(LinkedNotesState.Active("org-roam", exists = false), scope.state)
+        assertTrue(scope.isActive)
+        assertTrue(scope.inScope("org-roam/a.org"))
         assertEquals("org-roam", scope.folder)
     }
 
     @Test
-    fun `whole vault is never missing`() {
+    fun `whole vault always exists`() {
         val scope = orgRoam("", exists = false)
         assertEquals(LinkedNotesState.Active(""), scope.state)
     }
@@ -139,7 +140,8 @@ class LinkedNotesScopeTest {
         assertNull("no ID", roam.nodeKey("org-roam/idea.org", null, excluded = false))
         assertNull("blank ID", roam.nodeKey("org-roam/idea.org", " ", excluded = false))
         assertNull("conflict copy", roam.nodeKey("org-roam/idea.sync-conflict-20261201-120000-ABC.org", "abc", false))
-        assertNull("inactive", orgRoam("org-roam", exists = false).nodeKey("org-roam/idea.org", "abc", false))
+        assertNull("inactive", orgRoam(null).nodeKey("org-roam/idea.org", "abc", false))
+        assertEquals("a folder not on disk yet still keys its nodes", "abc", orgRoam("org-roam", exists = false).nodeKey("org-roam/idea.org", "abc", false))
     }
 
     // --- resolve ---

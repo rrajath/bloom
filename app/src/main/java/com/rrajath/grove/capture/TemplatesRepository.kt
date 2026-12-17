@@ -134,30 +134,37 @@ class TemplatesRepository(
     }
 
     /**
-     * The first-pick rewrite (`openspec/changes/linked-notes-folder-scope`, design §5):
-     * the first time a linked notes [folder] is set, each Roam node template folder,
-     * stored until now as a vault path, becomes relative to [folder]. One inside it loses
-     * the folder prefix; one outside it is reset to the folder root and recorded for the
-     * one-time notice ([folderResetNotice]). A blank folder (the vault root) already
-     * means the folder root, so it's left as is and not listed.
+     * Keeps node template folders relative to the linked notes [folder]
+     * (`openspec/changes/linked-notes-folder-scope`, design §5), keyed on the
+     * [FOLDERS_RELATIVE_TO] marker: the folder the stored template folders are relative to.
      *
-     * The rewritten list, the notice and the [FOLDERS_RELATIVE_TO] marker are written in
-     * one DataStore transaction, so the rewrite can neither run twice nor be lost: the
-     * app calls this whenever the folder setting emits, and a crash between storing the
-     * folder and this call is repaired on the next start. A no-op once the marker is
-     * set or while no folder is picked; a later folder change is a separate reset.
+     * - Marker absent (the first pick): each Roam node template folder, stored until now
+     *   as a vault path, becomes relative to [folder]. One inside it loses the folder
+     *   prefix; one outside it is reset to the folder root and recorded for the one-time
+     *   notice ([folderResetNotice]). A blank folder (the vault root) already means the
+     *   folder root, so it's left as is and not listed.
+     * - Marker set but not [folder] (a confirmed later change): every Roam node template
+     *   folder is reset to the new folder's root. No notice; the change-folder dialog
+     *   already said so.
+     *
+     * The templates and the marker (and the notice) are written in one DataStore
+     * transaction, so neither step can run twice or be lost: the app calls this whenever
+     * the folder setting emits, and a crash between storing the folder and this call is
+     * repaired on the next start. A no-op while the marker matches or no folder is picked.
      */
     suspend fun relativizeFolders(folder: String?) {
         if (folder == null) return
         ensureSeeded()
         val f = normalizeVaultPath(folder) ?: ""
-        var rewrote = false
+        var changed = false
         store.edit { prefs ->
-            if (prefs[FOLDERS_RELATIVE_TO] != null) return@edit
+            val marker = prefs[FOLDERS_RELATIVE_TO]
+            if (marker == f) return@edit
             val saved = prefs[KEY]?.let { TemplateSerializer.decode(it) }
             val resets = mutableListOf<TemplateFolderReset>()
             val list = (saved ?: defaults()).map { t ->
                 if (t.kind != TemplateKind.ROAM_NODE) return@map t
+                if (marker != null) return@map t.copy(roamDirectory = "")
                 val dir = normalizeVaultPath(t.roamDirectory) ?: ""
                 when {
                     f.isEmpty() || dir.isEmpty() -> t
@@ -173,9 +180,9 @@ class TemplatesRepository(
             if (list != (saved ?: defaults())) prefs[KEY] = TemplateSerializer.encode(list)
             if (resets.isNotEmpty()) prefs[FOLDER_RESET_NOTICE] = noticeJson.encodeToString(noticeSerializer, resets)
             prefs[FOLDERS_RELATIVE_TO] = f
-            rewrote = true
+            changed = true
         }
-        if (rewrote) saves.update { it + 1 }
+        if (changed) saves.update { it + 1 }
     }
 
     /**

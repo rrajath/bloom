@@ -227,6 +227,38 @@ class CaptureScreenRobolectricTest {
     }
 
     @Test
+    fun aDailiesCaptureWithNoDailiesLocationAsksForOneAndWritesNothing() {
+        env.fakeSettings.update {
+            it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null)
+        }
+        runBlocking {
+            env.templatesRepository.save(
+                listOf(
+                    CaptureTemplate(
+                        id = "journal", name = "Journal", targetFile = "", location = TargetLocation.BottomOfFile,
+                        template = "", kind = TemplateKind.DAILY, filenamePattern = "%<%Y-%m-%d>",
+                        newFileTemplate = "#+title: %date\n\n* %time %?",
+                    ),
+                ),
+            )
+        }
+        val before = runBlocking { env.store.snapshot() }
+        var closed = false
+        editor("journal", onClose = { closed = true })
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("capture_dailies_location_not_set").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Pick a Dailies location in Settings › Linked Notes before capturing to Dailies.")
+            .assertIsDisplayed()
+        composeRule.onAllNodesWithTag("capture_body_field").assertCountEquals(0)
+
+        composeRule.onNodeWithText("OK").performClick()
+        composeRule.waitUntil(timeoutMillis = 3_000) { closed }
+        assertEquals("no day file or folder is written", before, runBlocking { env.store.snapshot() })
+    }
+
+    @Test
     fun editorOpensWithTheExpandedTemplateBody() {
         editor("builtin-quick-note")
         composeRule.waitUntil(timeoutMillis = 5_000) {

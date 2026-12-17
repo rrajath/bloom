@@ -36,9 +36,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Node and Dailies templates follow the linked-notes scope (design §7): Off, no folder
- * and a missing folder each hide them from the capture picker and the share sheet,
- * while org templates stay. Each surface is read the way the app reads it: the
+ * Node and Dailies templates follow the linked-notes scope (design §7): Off and no
+ * folder each hide them from the capture picker and the share sheet, while org
+ * templates stay; a folder not on disk yet keeps them. Each surface is read the way the app reads it: the
  * picker through [CaptureViewModel.pickerTemplates] over the scope, the share sheet
  * through [ShareTemplateRules.sheetTemplates] with [LinkedNotesFeatures.system].
  */
@@ -52,7 +52,7 @@ class TemplateVisibilityByScopeTest {
 
     private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
 
-    /** Whether the linked notes folder is on disk; false reads as a missing folder. */
+    /** Whether the linked notes folder is on disk; false is a folder not created yet. */
     private val folderOnDisk = MutableStateFlow(true)
 
     /** The app's scope over [settings], as `LinkedNotesScopeSource` builds it after a sync pass. */
@@ -128,9 +128,11 @@ class TemplateVisibilityByScopeTest {
     }
 
     @Test
-    fun `a missing folder hides node and Dailies templates while org templates stay`() = runTest {
-        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam"), onDisk = false)
-        assertOnlyOrgTemplates()
+    fun `a folder not on disk yet still offers node and Dailies templates`() = runTest {
+        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "custom"), onDisk = false)
+        val all = listOf("org", "node", "daily")
+        assertEquals(all, pickerIds())
+        assertEquals(all, shareSheetIds())
     }
 
     @Test

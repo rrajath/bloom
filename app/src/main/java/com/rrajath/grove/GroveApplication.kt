@@ -631,9 +631,10 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
         appScope.launch {
             // Node template folders become relative to the linked notes folder the first
-            // time one is set (TemplatesRepository.relativizeFolders). Runs on every
-            // emission, so a crash between storing the folder and rewriting the
-            // templates is repaired on the next start.
+            // time one is set, and reset to its root when it later changes
+            // (TemplatesRepository.relativizeFolders). Runs on every emission, so a crash
+            // between storing the folder and rewriting the templates is repaired on the
+            // next start.
             settingsRepository.settings
                 .map { it.orgRoamFolder }
                 .distinctUntilChanged()

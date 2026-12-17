@@ -69,6 +69,11 @@ class DailiesViewModel(
     private val _vaultMissing = MutableStateFlow(false)
     val vaultMissing: StateFlow<Boolean> = _vaultMissing
 
+    /** True once [refresh] has seen no Dailies location ([DailiesConfig.directory] null):
+     *  the screen asks the user to pick one, and nothing is listed, read or written. */
+    private val _locationNotSet = MutableStateFlow(false)
+    val locationNotSet: StateFlow<Boolean> = _locationNotSet
+
     /** Everything [select] needs to resolve a day without I/O. [existing] is empty (and
      *  [parseable] false) when the filename pattern can't be reverse-parsed, in which
      *  case [select] falls back to [resolveSlow]. */
@@ -76,6 +81,8 @@ class DailiesViewModel(
         val vault: Vault,
         val repo: DailiesRepository,
         val config: DailiesConfig,
+        /** [config]'s Dailies folder, known to be set. */
+        val directory: String,
         val existing: List<LocalDate>,
         val existingSet: Set<LocalDate>,
         val parseable: Boolean,
@@ -141,12 +148,19 @@ class DailiesViewModel(
             }
             _vaultMissing.value = false
             val c = config.first()
+            val directory = c.directory
+            _locationNotSet.value = directory == null
+            if (directory == null) {
+                index = null
+                _state.value = null
+                return@launch
+            }
             val repo = DailiesRepository(vault.fileStore())
             val existing = withContext(dispatchers.default) {
-                repo.existingDates(c.directory, c.fileNamePattern)
+                repo.existingDates(directory, c.fileNamePattern)
             }
             val parseable = FilenamePattern.toDateRegex(c.fileNamePattern) != null
-            index = DayIndex(vault, repo, c, existing, existing.toSet(), parseable)
+            index = DayIndex(vault, repo, c, directory, existing, existing.toSet(), parseable)
             currentDate?.let { select(it) }
         }
     }
@@ -165,7 +179,7 @@ class DailiesViewModel(
         val newDay = idx == null || (idx.parseable && date !in idx.existingSet)
         if (idx != null && idx.parseable && date !in idx.existingSet) {
             val existing = (idx.existing + date).sorted()
-            index = DayIndex(idx.vault, idx.repo, idx.config, existing, existing.toSet(), true)
+            index = DayIndex(idx.vault, idx.repo, idx.config, idx.directory, existing, existing.toSet(), true)
         }
         currentDate?.let { select(it) }
         if (newDay) refresh()
@@ -184,7 +198,7 @@ class DailiesViewModel(
         val next = dailiesForwardTarget(date, today, existing)
         return DailiesNavState(
             date = date,
-            fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
+            fileName = idx.repo.resolveFileName(idx.directory, s.fileNamePattern, date),
             exists = date in idx.existingSet,
             isToday = date == today,
             nextDate = next,
@@ -231,12 +245,12 @@ class DailiesViewModel(
             val nav = withContext(dispatchers.default) {
                 DailiesNavState(
                     date = date,
-                    fileName = idx.repo.resolveFileName(s.directory, s.fileNamePattern, date),
-                    exists = idx.repo.existsForDate(s.directory, s.fileNamePattern, date),
+                    fileName = idx.repo.resolveFileName(idx.directory, s.fileNamePattern, date),
+                    exists = idx.repo.existsForDate(idx.directory, s.fileNamePattern, date),
                     isToday = date == today(),
                     nextDate = date.plusDays(1),
                     nextIsToday = date.plusDays(1) == today(),
-                    previousDate = idx.repo.previousExistingDate(s.directory, s.fileNamePattern, date),
+                    previousDate = idx.repo.previousExistingDate(idx.directory, s.fileNamePattern, date),
                     existingDates = emptySet(),
                 )
             }
@@ -250,7 +264,7 @@ class DailiesViewModel(
         val s = idx.config
         val targets = listOf(nav.date, nav.previousDate, nav.nextDate)
             .filter { !idx.parseable || it in idx.existingSet }
-            .map { idx.repo.resolveFileName(s.directory, s.fileNamePattern, it) }
+            .map { idx.repo.resolveFileName(idx.directory, s.fileNamePattern, it) }
             .filter { it !in docCache }
         if (targets.isEmpty()) return
         viewModelScope.launch {

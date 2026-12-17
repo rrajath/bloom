@@ -33,13 +33,16 @@ object FilePerTargetPath {
  * a Roam node template's own folder, and for a Dailies template [dailiesDirectory]
  * (Settings > Linked Notes > Dailies location), so a Dailies capture always follows the
  * current setting rather than a folder saved with the template. Both are relative to
- * the linked notes folder. Org templates are returned unchanged.
+ * the linked notes folder. Org templates are returned unchanged. While the Dailies
+ * location isn't set ([dailiesDirectory] null) a Dailies template shows the folder
+ * root, but a capture with it asks for a location and writes nothing
+ * (`CaptureViewModel.dailiesLocationSet`).
  */
-fun List<CaptureTemplate>.withLinkedNotesFolders(scope: LinkedNotesScope, dailiesDirectory: String): List<CaptureTemplate> =
+fun List<CaptureTemplate>.withLinkedNotesFolders(scope: LinkedNotesScope, dailiesDirectory: String?): List<CaptureTemplate> =
     map {
         when (it.kind) {
             TemplateKind.PLAIN -> it
             TemplateKind.ROAM_NODE -> it.copy(roamDirectory = scope.resolve(it.roamDirectory))
-            TemplateKind.DAILY -> it.copy(roamDirectory = scope.resolve(dailiesDirectory))
+            TemplateKind.DAILY -> it.copy(roamDirectory = scope.resolve(dailiesDirectory.orEmpty()))
         }
     }

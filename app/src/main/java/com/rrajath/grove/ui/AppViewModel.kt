@@ -579,6 +579,10 @@ class AppViewModel(
     fun setOrgRoamFolder(folder: String?) =
         viewModelScope.launch { settingsRepository.setOrgRoamFolder(folder) }
 
+    /** A confirmed folder change: the new folder and a cleared Dailies location in one settings edit. */
+    fun changeOrgRoamFolder(folder: String) =
+        viewModelScope.launch { settingsRepository.changeOrgRoamFolder(folder) }
+
     fun setLinkedNotesShowBacklinks(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setLinkedNotesShowBacklinks(enabled) }
 
@@ -670,7 +674,7 @@ class AppViewModel(
     fun setLinkedNotesOpenWholeFile(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setLinkedNotesOpenWholeFile(enabled) }
 
-    fun setOrgRoamDailiesDirectory(dir: String) =
+    fun setOrgRoamDailiesDirectory(dir: String?) =
         viewModelScope.launch { settingsRepository.setOrgRoamDailiesDirectory(dir) }
 
 

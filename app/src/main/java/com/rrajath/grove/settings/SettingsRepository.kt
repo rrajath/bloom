@@ -359,8 +359,12 @@ data class GroveSettings(
      * so linked-notes features stay inactive; "" = the whole vault.
      */
     val orgRoamFolder: String? = null,
-    /** Org-roam Dailies location, relative to [orgRoamFolder]; "" = the folder itself. */
-    val orgRoamDailiesDirectory: String = "",
+    /**
+     * Org-roam Dailies location, relative to [orgRoamFolder]. null = not set yet, so the
+     * Dailies screen and Dailies capture ask for one and write nothing; "" = the folder
+     * itself. Stored as an absent key while not set, never as "".
+     */
+    val orgRoamDailiesDirectory: String? = null,
     /** Linked Notes toggle: show the Backlinks bar in Outline/Read/Edit. */
     val linkedNotesShowBacklinks: Boolean = false,
     /** Linked Notes toggle: show file/heading link suggestions while typing in Edit mode. */
@@ -712,7 +716,7 @@ class SettingsRepository(
             notebooksTreeDefaultsApplied = prefs[Keys.notebooksTreeDefaultsApplied] ?: false,
             linkedNotesSystem = LinkedNotesSystem.fromStorage(prefs[Keys.linkedNotesSystem]),
             orgRoamFolder = prefs[Keys.orgRoamFolder],
-            orgRoamDailiesDirectory = prefs[Keys.orgRoamDailiesDirectory] ?: "",
+            orgRoamDailiesDirectory = prefs[Keys.orgRoamDailiesDirectory],
             linkedNotesShowBacklinks = prefs[Keys.linkedNotesShowBacklinks] ?: false,
             linkedNotesShowSuggestions = prefs[Keys.linkedNotesShowSuggestions] ?: false,
             linkedNotesOpenWholeFile = prefs[Keys.linkedNotesOpenWholeFile] ?: true,
@@ -872,7 +876,8 @@ class SettingsRepository(
             p[Keys.lastRefileHeadingPath] = s.lastRefileHeadingPath
             p[Keys.linkedNotesSystem] = s.linkedNotesSystem.storageKey
             if (s.orgRoamFolder == null) p.remove(Keys.orgRoamFolder) else p[Keys.orgRoamFolder] = s.orgRoamFolder
-            p[Keys.orgRoamDailiesDirectory] = s.orgRoamDailiesDirectory
+            if (s.orgRoamDailiesDirectory == null) p.remove(Keys.orgRoamDailiesDirectory)
+            else p[Keys.orgRoamDailiesDirectory] = s.orgRoamDailiesDirectory
             p[Keys.linkedNotesShowBacklinks] = s.linkedNotesShowBacklinks
             p[Keys.linkedNotesShowSuggestions] = s.linkedNotesShowSuggestions
             p[Keys.linkedNotesOpenWholeFile] = s.linkedNotesOpenWholeFile
@@ -1356,8 +1361,25 @@ class SettingsRepository(
         editSettings { if (folder == null) it.remove(Keys.orgRoamFolder) else it[Keys.orgRoamFolder] = folder.trim('/') }
     }
 
-    suspend fun setOrgRoamDailiesDirectory(dir: String) {
-        editSettings { it[Keys.orgRoamDailiesDirectory] = dir }
+    /** Sets the Dailies location (relative to the folder; "" = the folder itself), or clears it with null. */
+    suspend fun setOrgRoamDailiesDirectory(dir: String?) {
+        editSettings {
+            if (dir == null) it.remove(Keys.orgRoamDailiesDirectory)
+            else it[Keys.orgRoamDailiesDirectory] = dir.trim().trim('/')
+        }
+    }
+
+    /**
+     * A confirmed change of the linked notes folder (design §6a): stores [folder] and
+     * clears the Dailies location in one edit, so no reader ever sees the new folder
+     * with the old location. Node template folders follow through the templates'
+     * `foldersRelativeTo` marker (`TemplatesRepository.relativizeFolders`).
+     */
+    suspend fun changeOrgRoamFolder(folder: String) {
+        editSettings {
+            it[Keys.orgRoamFolder] = folder.trim('/')
+            it.remove(Keys.orgRoamDailiesDirectory)
+        }
     }
 
     suspend fun setLinkedNotesShowBacklinks(enabled: Boolean) {

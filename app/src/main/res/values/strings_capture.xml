@@ -96,6 +96,10 @@
     <string name="template_dailies_folder_note">Set in Settings › Linked Notes › Dailies location.</string>
     <!-- Dailies template editor: shown in the read-only folder field when Dailies files go in the top folder. -->
     <string name="template_dailies_folder_root">Vault root</string>
+    <!-- Dailies template editor: shown in the read-only folder field while Settings > Linked Notes > Dailies location isn't picked. -->
+    <string name="template_dailies_folder_not_set">Not set</string>
+    <!-- Capture with a Dailies template while Settings > Linked Notes > Dailies location isn't picked; nothing is written. -->
+    <string name="capture_dailies_location_not_set">Pick a Dailies location in Settings › Linked Notes before capturing to Dailies.</string>
     <!-- Dailies template editor note. -->
     <string name="template_dailies_first_drives">The Dailies screen finds and starts day files with the first template in the Dailies section.</string>
     <!-- Warning on a Dailies template (in the editor and on its row) whose file name pattern differs from the first Dailies template's. -->

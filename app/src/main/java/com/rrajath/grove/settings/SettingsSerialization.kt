@@ -209,7 +209,9 @@ data class SettingsExport(
     val linkedNotesSystem: String = LinkedNotesSystem.OFF.storageKey,
     /** v24+: vault-relative, "" for the whole vault, null when not picked. */
     val orgRoamFolder: String? = null,
-    val orgRoamDailiesDirectory: String = "",
+    /** Relative to [orgRoamFolder]; absent (null) = not set, "" = the folder itself. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val orgRoamDailiesDirectory: String? = null,
     val linkedNotesShowBacklinks: Boolean = false,
     val linkedNotesShowSuggestions: Boolean = false,
     val linkedNotesOpenWholeFile: Boolean = true,
@@ -317,7 +319,7 @@ data class SettingsExport(
         lastRefileHeadingPath = lastRefileHeadingPath,
         linkedNotesSystem = LinkedNotesSystem.fromStorage(linkedNotesSystem),
         orgRoamFolder = orgRoamFolder?.trim('/'),
-        orgRoamDailiesDirectory = orgRoamDailiesDirectory,
+        orgRoamDailiesDirectory = orgRoamDailiesDirectory?.trim()?.trim('/'),
         linkedNotesShowBacklinks = linkedNotesShowBacklinks,
         linkedNotesShowSuggestions = linkedNotesShowSuggestions,
         linkedNotesOpenWholeFile = linkedNotesOpenWholeFile,
@@ -393,6 +395,7 @@ data class SettingsExport(
         // migrated: older exports import with Linked Notes Off and no folder. Also added
         // captureTemplatesFoldersRelativeTo: the folder the templates' node folders are
         // relative to; absent means vault paths, which the first folder pick rewrites.
+        // orgRoamDailiesDirectory is left out while not set ("" is the folder itself).
         const val CURRENT_VERSION = 24
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(

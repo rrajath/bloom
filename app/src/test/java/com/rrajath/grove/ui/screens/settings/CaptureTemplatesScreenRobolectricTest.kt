@@ -91,7 +91,7 @@ class CaptureTemplatesScreenRobolectricTest {
     private var settings by mutableStateOf(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = ""))
     private var addedKind: TemplateKind? = null
 
-    /** Whether the linked notes folder is on disk; false reads as a missing folder. */
+    /** Whether the linked notes folder is on disk; false is a folder not created yet. */
     private var folderOnDisk by mutableStateOf(true)
 
     /** What `GroveApp` passes the page: the active system from the scope over [settings]. */
@@ -186,15 +186,12 @@ class CaptureTemplatesScreenRobolectricTest {
     }
 
     @Test
-    fun missingFolderShowsOnlyOrgCaptureUntilTheFolderIsBack() {
+    fun folderNotOnDiskYetStillShowsNodeAndDailiesSections() {
         store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
-        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam")
+        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "custom")
         folderOnDisk = false
         show()
-        assertOnlyOrgCaptureShown()
-
-        folderOnDisk = true
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(row(TemplateKind.PLAIN, "todo")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.DAILY, "journal")).assertIsDisplayed()
     }

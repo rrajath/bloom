@@ -184,6 +184,16 @@ class CaptureViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
+     * Whether Settings § Linked Notes has a Dailies location. While it doesn't, a capture
+     * with a Dailies template asks for one and writes nothing (the save paths check it
+     * again, so a stale value here can never write).
+     */
+    val dailiesLocationSet: StateFlow<Boolean> = settings.settings
+        .map { it.orgRoamDailiesDirectory != null }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    /**
      * [templates] the picker offers: node and Dailies templates only while their system
      * is the active one (Linked Notes on, folder picked and on disk).
      */
@@ -670,9 +680,12 @@ class CaptureViewModel(
         context: CaptureContext,
         template: CaptureTemplate?,
     ): Pair<String, String> {
-        val currentSettings = settings.settings.first()
+        val currentSettings = settings.current()
         if (currentSettings.vaultTreeUri == null && TestVaultHook.root.value == null) {
             error("No sync folder configured")
+        }
+        if (template?.kind == TemplateKind.DAILY && currentSettings.orgRoamDailiesDirectory == null) {
+            throw DailiesLocationNotSet()
         }
         val vault = vaultFlow.filterNotNull().first()
         val prev = roamDraft
@@ -908,7 +921,11 @@ private fun withoutIdIn(doc: OrgDocument, range: IntRange, id: String): String? 
 }
 
 /** A save failure as shown under the capture editor: a known reason, else the exception's own message. */
+/** A Dailies capture while Settings § Linked Notes has no Dailies location: nothing is written. */
+internal class DailiesLocationNotSet : IllegalStateException("Dailies location not set") // i18n: never shown, see failureText
+
 internal fun failureText(e: Exception): UiText =
-    (e as? CaptureInserter.CaptureTargetNotFound)?.text
+    (e as? DailiesLocationNotSet)?.let { UiText.res(R.string.capture_dailies_location_not_set) }
+        ?: (e as? CaptureInserter.CaptureTargetNotFound)?.text
         ?: e.message?.let(UiText::raw)
         ?: UiText.res(R.string.capture_failed)

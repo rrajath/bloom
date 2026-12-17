@@ -13,7 +13,7 @@ Linked Notes is the org-roam style layer over the vault: backlinks, link suggest
 - [The node rule](#the-node-rule)
 - [Exclusions](#exclusions)
 - [Feature gates](#feature-gates)
-- [The missing-folder check](#the-missing-folder-check)
+- [The folder-exists check](#the-folder-exists-check)
 - [Seams for another system](#seams-for-another-system)
 - [Invariants](#invariants)
 - [Pitfalls](#pitfalls)
@@ -34,14 +34,13 @@ Membership is a pure function of a file's current path. Nothing is stored per fi
 
 ## States
 
-`LinkedNotesState` has four values. Only `Active` turns features on.
+`LinkedNotesState` has three values. Only `Active` turns features on.
 
 | State | When |
 |---|---|
 | `Off` | The system is Off (the default). |
 | `NoFolder` | The system is Org-roam but no folder has been picked (`orgRoamFolder == null`). There is no default folder. |
-| `FolderMissing(folder)` | The picked folder isn't in the vault any more (see [The missing-folder check](#the-missing-folder-check)). The stored setting is kept. |
-| `Active(folder)` | Features run on `folder`. `""` is the whole vault. |
+| `Active(folder, exists)` | Features run on `folder`. `""` is the whole vault. `exists` is false while the folder isn't on disk (see [The folder-exists check](#the-folder-exists-check)); features stay on and find no files. |
 
 The folder is a vault-relative path, normalized on the way in, so a stored `/notes/roam/` reads as `notes/roam`.
 
@@ -70,7 +69,7 @@ Some paths are never in scope, whichever folder is picked:
 
 ## Feature gates
 
-`LinkedNotesFeatures.of(scope, settings)` (`linkednotes/LinkedNotesFeatures.kt`) answers whether each feature runs at all: every flag is off unless the scope is `Active`, then each follows its Settings > Linked Notes toggle. `GroveApp` (drawer Dailies entry, Backlinks bar, suggestions, whole-file opening) and the share sheet read it, so Off, no folder and a missing folder hide the same things. `GroveSettings.linkedNotesEnabled` only says a folder is picked; it is for the settings page, not a feature gate.
+`LinkedNotesFeatures.of(scope, settings)` (`linkednotes/LinkedNotesFeatures.kt`) answers whether each feature runs at all: every flag is off unless the scope is `Active`, then each follows its Settings > Linked Notes toggle. `GroveApp` (drawer Dailies entry, Backlinks bar, suggestions, whole-file opening) and the share sheet read it, so Off and no folder hide the same things; a folder not on disk yet hides nothing. `GroveSettings.linkedNotesEnabled` only says a folder is picked; it is for the settings page, not a feature gate.
 
 Whether a running feature applies to a given file is the scope's job:
 
@@ -80,15 +79,15 @@ Whether a running feature applies to a given file is the scope's job:
 - Link suggestions and create node from selection: the index (`buildAutoLinkIndex`) keeps only rows with a node key, and `EditorViewModel` / `CaptureViewModel` expose it, and the node templates, only while the edited file (`inScope`) or the capture's target folder (`folderInScope`) is inside the folder.
 - Templates: `TemplateKind.system` names the system a kind belongs to; a kind shows (Capture Templates sections, capture picker, share sheet) only while `TemplateKind.isShown(LinkedNotesFeatures.system)`.
 
-## The missing-folder check
+## The folder-exists check
 
-A folder is missing only when it isn't on disk: renamed or deleted outside Bloom. An empty folder, such as one the user made in a file manager for their first roam notes, is present.
+Picking a folder, listed or typed through "Use “…”", only stores its name; nothing is created on disk. The folder appears when the first file is written into it, since `FileStore.create` makes missing parents (`JvmFileStore` through `mkdirs`, `SafFileStore` through `resolveDir(createMissing = true)`, which is also the Seafile workaround). So a folder that isn't on disk is normal and keeps the scope `Active`; `Active.exists` only drives the neutral "doesn't exist yet, created with your first note" hint under the folder field on the Linked Notes page. A folder renamed or deleted outside Bloom shows the same hint. An empty folder exists.
 
-The check runs after every sync pass (`SyncTrigger.lastResult`) and whenever the index gains or loses its last file under the folder. It asks the index first (`IndexDao.anyNotebookUnderFlow`): when any file sits under the folder, the folder is there and no storage call is made. Only when the index has nothing under it does it ask the vault (`FileStore.dirExists`), which is one lookup. A lookup that fails reads as present, since a false "missing" is worse than a late one.
+The check runs after every sync pass (`SyncTrigger.lastResult`) and whenever the index gains or loses its last file under the folder. It asks the index first (`IndexDao.anyNotebookUnderFlow`): when any file sits under the folder, the folder is there and no storage call is made. Only when the index has nothing under it does it ask the vault (`FileStore.dirExists`), which is one lookup. A lookup that fails reads as present, so the hint shows only for a folder known to be absent.
 
-Before the first pass the scope reads `Active` for the picked folder without checking; features find no files in the meantime, which is harmless. The whole vault (`""`) is never missing.
+Before the first pass the folder reads as existing without a check. The whole vault (`""`) always exists.
 
-The scope source never writes settings: a folder renamed outside Bloom stays stored until the user picks another one, and the scope reads `Active` again if the folder comes back.
+The scope source never writes settings: a folder renamed outside Bloom stays stored until the user picks another one, and `exists` turns true again when the folder comes back or its first note is written.
 
 ## Seams for another system
 
@@ -97,6 +96,8 @@ Org-roam is the only system. A later one (Denote) plugs in at three seams, witho
 - `nodeKey` returns a string, the only identity the features need. Denote's key would be the file-name stamp instead of the `:ID:`.
 - `resolve` maps folder-relative paths, so Dailies and node templates don't join paths themselves.
 - `DailyNoteLookup.resolve(date)` is already the day seam (see [Dailies](dailies.md)).
+
+The Dailies location (`orgRoamDailiesDirectory`) is null until picked: the first folder pick leaves it null, and a confirmed change of folder (`SettingsRepository.changeOrgRoamFolder`) stores the new folder and clears it in one settings edit. While it is null, `DailiesConfig.directory` is null, the Dailies screen shows a pick-a-location prompt (`DailiesViewModel.locationNotSet`), and a Dailies capture asks for a location instead of opening the editor; `CaptureViewModel` also refuses the write (`DailiesLocationNotSet`). `""` is a set location, the folder root. In the DataStore and in exports, not set is an absent key, never `""`.
 
 Settings store the folder and Dailies location per system (`orgRoamFolder`, `orgRoamDailiesDirectory`), so a second system gets its own values and switching loses nothing. `LinkedNotesScope.of(system, pickedFolder, ...)` is where a new system's state would be decided.
 
@@ -110,7 +111,7 @@ Settings store the folder and Dailies location per system (`orgRoamFolder`, `org
 ## Pitfalls
 
 - **A prefix match without the separator.** A bare `startsWith` on the folder name takes files in org-roam2 for folder org-roam. Always compare against the folder name plus a slash, as `inScope` does.
-- **Trusting the index alone for "missing".** The index lists only `.org` files, so an empty folder has no rows. Always fall back to `dirExists` before reporting a folder missing.
+- **Trusting the index alone for `exists`.** The index lists only `.org` files, so an empty folder has no rows. Always fall back to `dirExists` before reporting a folder as not on disk.
 - **Equal sync results.** The per-pass recheck keys off `lastResult` emitting once per pass. A `StateFlow` drops a value equal to the last one, so tests need a ticking clock for `completedAt`.
 - **The index version.** Adding `roamExclude` bumped the index to v26; the first launch after an update re-indexes the vault (see [Indexing](indexing.md)).
 
@@ -120,4 +121,4 @@ Settings store the folder and Dailies location per system (`orgRoamFolder`, `org
 - [Capture](capture.md): node and Dailies templates.
 - [Indexing](indexing.md): where `roamExclude` is filled in.
 - [Attachments](attachments.md): the attachment directory the scope excludes.
-- [Sync](sync.md): conflict copies and the pass the missing-folder check waits for.
+- [Sync](sync.md): conflict copies and the pass the folder-exists check waits for.

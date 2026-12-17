@@ -52,7 +52,8 @@ class CaptureViewModelDailyIntegrationTest {
     private val store = FakeFileStore(emptyMap())
     private val vaultFlow = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = mainDispatcherRule.dispatcher))
     private val sync = FakeSyncTrigger()
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    // Dailies location at the folder root: a Dailies capture with no location set writes nothing.
+    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree", orgRoamDailiesDirectory = ""))
     private val db: GroveDatabase = InMemoryGroveDatabase.create(queryCoroutineContext = mainDispatcherRule.dispatcher)
     private val templatesStore = IsolatedPreferencesDataStore()
     private val templatesRepository = TemplatesRepository(templatesStore.store) { emptyList() }

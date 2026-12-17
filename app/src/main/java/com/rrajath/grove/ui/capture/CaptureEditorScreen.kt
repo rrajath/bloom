@@ -294,6 +294,29 @@ fun CaptureEditorScreen(
 
     if (template == null) return
 
+    // A Dailies capture needs Settings § Linked Notes' Dailies location; until one is
+    // picked, ask for it instead of opening the editor, so nothing is ever written.
+    val dailiesLocationSet by viewModel.dailiesLocationSet.collectAsStateWithLifecycle()
+    if (template.kind == TemplateKind.DAILY && !dailiesLocationSet) {
+        AlertDialog(
+            onDismissRequest = onClose,
+            containerColor = c.surface,
+            modifier = Modifier.testTag("capture_dailies_location_not_set"),
+            text = {
+                Text(
+                    stringResource(R.string.capture_dailies_location_not_set),
+                    fontFamily = PlexSans, fontSize = 14.sp, color = c.ink2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onClose) {
+                    Text(stringResource(R.string.action_ok), fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, color = c.accent)
+                }
+            },
+        )
+        return
+    }
+
     val now = remember { LocalDateTime.now() }
     // The capture's org IDs: one per %id / %(id), and always one for a Roam node's
     // file :ID: (captureIdCount). Checking an ID against the vault queries the index,

@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,10 +33,11 @@ import java.io.File
 
 /**
  * The scope provider over a real vault directory, a real sync and a real
- * index. A folder renamed or deleted outside Bloom reads
- * [LinkedNotesState.FolderMissing] after the next sync pass, with the stored
- * folder untouched. A folder that is there but holds no notes (a fresh
- * org-roam folder) is never missing.
+ * index. A folder that isn't on disk (typed but not created yet, or renamed
+ * or deleted outside Bloom) stays [LinkedNotesState.Active] with
+ * `exists = false` after the next sync pass, with the stored folder
+ * untouched; the first file written under it flips `exists` back to true.
+ * A folder that is there but holds no notes (a fresh org-roam folder) exists.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
@@ -101,34 +103,34 @@ class LinkedNotesScopeSourceTest {
     }
 
     @Test
-    fun `a folder renamed outside Bloom reads missing after a sync, and the stored folder is unchanged`() = runBlocking {
+    fun `a folder renamed outside Bloom stays active but not on disk after a sync, and the stored folder is unchanged`() = runBlocking {
         sync()
         awaitState(LinkedNotesState.Active("org-roam"))
 
         renameOutside("org-roam", "notes")
         sync()
 
-        awaitState(LinkedNotesState.FolderMissing("org-roam"))
+        awaitState(LinkedNotesState.Active("org-roam", exists = false))
         assertEquals("org-roam", settings.current.orgRoamFolder)
         assertEquals(LinkedNotesSystem.ORG_ROAM, settings.current.linkedNotesSystem)
     }
 
     @Test
-    fun `a folder deleted outside Bloom reads missing after a sync`() = runBlocking {
+    fun `a folder deleted outside Bloom reads not on disk after a sync`() = runBlocking {
         sync()
         awaitState(LinkedNotesState.Active("org-roam"))
 
         assertTrue(File(root, "org-roam").deleteRecursively())
         sync()
 
-        awaitState(LinkedNotesState.FolderMissing("org-roam"))
+        awaitState(LinkedNotesState.Active("org-roam", exists = false))
     }
 
     @Test
-    fun `an empty folder made outside Bloom for new roam notes is active, not missing`() = runBlocking {
+    fun `an empty folder made outside Bloom for new roam notes exists`() = runBlocking {
         settings.update { it.copy(orgRoamFolder = "roam-new") }
         sync()
-        awaitState(LinkedNotesState.FolderMissing("roam-new"))
+        awaitState(LinkedNotesState.Active("roam-new", exists = false))
 
         // The user creates the folder in a file manager; nothing is in it yet.
         assertTrue(File(root, "roam-new").mkdirs())
@@ -138,10 +140,10 @@ class LinkedNotesScopeSourceTest {
     }
 
     @Test
-    fun `an empty folder deleted outside Bloom reads missing on the next sync`() = runBlocking {
+    fun `an empty folder deleted outside Bloom reads not on disk on the next sync`() = runBlocking {
         settings.update { it.copy(orgRoamFolder = "roam-new") }
         sync()
-        awaitState(LinkedNotesState.FolderMissing("roam-new"))
+        awaitState(LinkedNotesState.Active("roam-new", exists = false))
         assertTrue(File(root, "roam-new").mkdirs())
         sync()
         awaitState(LinkedNotesState.Active("roam-new"))
@@ -150,14 +152,14 @@ class LinkedNotesScopeSourceTest {
         assertTrue(File(root, "roam-new").delete())
         sync()
 
-        awaitState(LinkedNotesState.FolderMissing("roam-new"))
+        awaitState(LinkedNotesState.Active("roam-new", exists = false))
     }
 
     @Test
     fun `a folder whose notes were all deleted is active while the folder is there`() = runBlocking {
         renameOutside("org-roam", "elsewhere")
         sync()
-        awaitState(LinkedNotesState.FolderMissing("org-roam"))
+        awaitState(LinkedNotesState.Active("org-roam", exists = false))
 
         // The folder comes back, but with no notes in it: the index has nothing under it.
         assertTrue(File(root, "org-roam").mkdirs())
@@ -170,7 +172,7 @@ class LinkedNotesScopeSourceTest {
     fun `re-picking the renamed folder makes the scope active on it`() = runBlocking {
         renameOutside("org-roam", "notes")
         sync()
-        awaitState(LinkedNotesState.FolderMissing("org-roam"))
+        awaitState(LinkedNotesState.Active("org-roam", exists = false))
 
         settings.update { it.copy(orgRoamFolder = "notes") }
 
@@ -178,10 +180,10 @@ class LinkedNotesScopeSourceTest {
     }
 
     @Test
-    fun `the folder coming back on a later sync clears the missing state`() = runBlocking {
+    fun `the folder coming back on a later sync reads on disk again`() = runBlocking {
         renameOutside("org-roam", "notes")
         sync()
-        awaitState(LinkedNotesState.FolderMissing("org-roam"))
+        awaitState(LinkedNotesState.Active("org-roam", exists = false))
 
         renameOutside("notes", "org-roam")
         sync()
@@ -190,16 +192,32 @@ class LinkedNotesScopeSourceTest {
     }
 
     @Test
-    fun `whole vault never reads missing`() = runBlocking {
+    fun `whole vault always exists`() = runBlocking {
         settings.update { it.copy(orgRoamFolder = "") }
         sync()
         awaitState(LinkedNotesState.Active(""))
     }
 
     @Test
-    fun `a missing folder sharing a prefix with a real one still reads missing`() = runBlocking {
+    fun `a folder not on disk sharing a prefix with a real one still reads not on disk`() = runBlocking {
         settings.update { it.copy(orgRoamFolder = "org") }
         sync()
-        awaitState(LinkedNotesState.FolderMissing("org"))
+        awaitState(LinkedNotesState.Active("org", exists = false))
+    }
+
+    @Test
+    fun `a typed folder that does not exist is active, and the first file under it flips exists to true`() = runBlocking {
+        settings.update { it.copy(orgRoamFolder = "custom") }
+        sync()
+        awaitState(LinkedNotesState.Active("custom", exists = false))
+        assertFalse(File(root, "custom").exists())
+
+        // The first note written there (a node capture, a day file) creates the folder.
+        File(root, "custom/journals").mkdirs()
+        File(root, "custom/journals/2026-12-16.org").writeText("#+title: 2026-12-16\n")
+        sync()
+
+        awaitState(LinkedNotesState.Active("custom", exists = true))
+        assertEquals("custom", settings.current.orgRoamFolder)
     }
 }

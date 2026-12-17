@@ -1032,7 +1032,7 @@ private fun GroveNavigation(
                     newKind = entry.arguments?.getString("kind")
                         ?.let { k -> com.rrajath.grove.capture.TemplateKind.entries.firstOrNull { it.name == k } }
                         ?: com.rrajath.grove.capture.TemplateKind.PLAIN,
-                    dailiesDirectory = linkedNotesScope.resolve(settings.orgRoamDailiesDirectory),
+                    dailiesDirectory = settings.orgRoamDailiesDirectory?.let(linkedNotesScope::resolve),
                     linkedNotesFolder = linkedNotesScope.folder.orEmpty(),
                     onBack = { navController.popBackStack() },
                 )
@@ -1294,6 +1294,7 @@ private fun GroveNavigation(
                     onBack = { navController.popBackStack() },
                     onSetSystem = viewModel::setLinkedNotesSystem,
                     onSetFolder = viewModel::setOrgRoamFolder,
+                    onChangeFolder = viewModel::changeOrgRoamFolder,
                     onSetShowBacklinks = viewModel::setLinkedNotesShowBacklinks,
                     onSetShowSuggestions = viewModel::setLinkedNotesShowSuggestions,
                     onSetOpenWholeFile = viewModel::setLinkedNotesOpenWholeFile,

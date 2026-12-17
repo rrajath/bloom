@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.capture
 
 import android.app.Application
+import com.rrajath.grove.R
 import com.rrajath.grove.capture.CaptureContext
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.FilePerTargetPath
@@ -21,6 +22,7 @@ import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
+import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -174,5 +176,25 @@ class CaptureFolderRelativePathsTest {
         assertEquals(setOf("org-roam/refs/spaced_repetition.org"), store.snapshot().keys)
         assertTrue(store.read(result.path).contains(":ID: NEW-ID"))
         assertTrue(store.read(result.path).contains("#+title: Spaced repetition"))
+    }
+
+    @Test
+    fun `a Dailies capture while the Dailies location is not set writes nothing`() = runTest {
+        settings.update { it.copy(orgRoamDailiesDirectory = null) }
+        templatesRepository.save(listOf(journal))
+        val vm = capture()
+        val template = vm.liveTemplate("journal")
+        assertEquals(false, vm.dailiesLocationSet.first { !it })
+        // The path the editor would compute; the save must refuse it anyway.
+        val path = FilePerTargetPath.resolve(template, "", now)!!
+        val text = draft(template, "First")
+
+        vm.autosaveRoam(path, text, context, template)
+        advanceUntilIdle()
+        vm.saveRoam(path, text, context, template)
+        advanceUntilIdle()
+
+        assertEquals(SaveState.Failed(UiText.res(R.string.capture_dailies_location_not_set)), vm.saveState.value)
+        assertEquals(emptySet<String>(), store.snapshot().keys)
     }
 }

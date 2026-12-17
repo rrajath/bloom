@@ -524,7 +524,7 @@ class SettingsSerializationTest {
     fun `a pre-v9 export without dailies fields imports at their defaults`() {
         val legacy = """{"version": 8, "roamOpenWholeFile": true}"""
         val restored = SettingsSerialization.import(legacy)
-        assertEquals("", restored.orgRoamDailiesDirectory)
+        assertNull(restored.orgRoamDailiesDirectory)
     }
 
     @Test
@@ -542,6 +542,19 @@ class SettingsSerializationTest {
     }
 
     @Test
+    fun `the Dailies location round-trips as not set, the folder root and a subfolder`() {
+        for (dailies in listOf(null, "", "journals")) {
+            val json = SettingsSerialization.export(GroveSettings(orgRoamFolder = "custom", orgRoamDailiesDirectory = dailies))
+            assertEquals(
+                "not set is an absent key, never \"\" or null",
+                dailies != null,
+                json.contains("\"orgRoamDailiesDirectory\""),
+            )
+            assertEquals(dailies, SettingsSerialization.import(json).orgRoamDailiesDirectory)
+        }
+    }
+
+    @Test
     fun `an export from before Linked Notes imports with Linked Notes off and no folder`() {
         // The roam* and dailiesDirectory keys never shipped in a release, so they are not
         // migrated: Roam Features on in an old export means nothing to this version.
@@ -550,7 +563,7 @@ class SettingsSerializationTest {
         val restored = SettingsSerialization.import(legacy)
         assertEquals(LinkedNotesSystem.OFF, restored.linkedNotesSystem)
         assertEquals(null, restored.orgRoamFolder)
-        assertEquals("", restored.orgRoamDailiesDirectory)
+        assertNull(restored.orgRoamDailiesDirectory)
         assertFalse(restored.linkedNotesEnabled)
         val reExported = SettingsSerialization.export(restored)
         assertFalse(reExported.contains("roamFeaturesEnabled"))

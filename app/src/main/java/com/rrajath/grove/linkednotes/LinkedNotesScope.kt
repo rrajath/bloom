@@ -10,9 +10,10 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.LinkedNotesSystem
 
 /**
- * Where linked notes are on: off, waiting for a folder, pointing at a folder
- * that is gone, or active on a folder. Every non-[Active] state turns every
- * linked-notes feature off.
+ * Where linked notes are on: off, waiting for a folder, or active on a folder.
+ * Every non-[Active] state turns every linked-notes feature off. A folder that
+ * isn't on disk is still [Active] (design §6): it's created by the first file
+ * written into it, and until then features simply find no files.
  */
 sealed interface LinkedNotesState {
     /** Any state in which linked-notes features don't run. */
@@ -24,11 +25,12 @@ sealed interface LinkedNotesState {
     /** A system is chosen but no folder has been picked yet. */
     data object NoFolder : Inactive
 
-    /** The picked [folder] isn't in the vault any more (renamed or deleted outside Bloom). */
-    data class FolderMissing(val folder: String) : Inactive
-
-    /** Linked notes run on [folder], vault-relative; "" is the whole vault. */
-    data class Active(val folder: String) : LinkedNotesState
+    /**
+     * Linked notes run on [folder], vault-relative; "" is the whole vault. [exists] is
+     * false while the folder isn't on disk (not created yet, or renamed or deleted
+     * outside Bloom); it only drives the Linked Notes page's does-not-exist-yet hint.
+     */
+    data class Active(val folder: String, val exists: Boolean = true) : LinkedNotesState
 }
 
 /**
@@ -60,14 +62,10 @@ data class LinkedNotesScope(
 
     /**
      * The folder this scope resolves against, vault-relative ("" = whole vault):
-     * the active folder, the missing one, or null while Off or unpicked.
+     * the active folder, or null while Off or unpicked.
      */
     val folder: String?
-        get() = when (state) {
-            is LinkedNotesState.Active -> state.folder
-            is LinkedNotesState.FolderMissing -> state.folder
-            LinkedNotesState.Off, LinkedNotesState.NoFolder -> null
-        }
+        get() = (state as? LinkedNotesState.Active)?.folder
 
     /**
      * Whether the vault-relative [path] is inside the active folder and not
@@ -169,8 +167,8 @@ data class LinkedNotesScope(
 
         /**
          * The scope for [settings]. [folderExists] answers whether a picked,
-         * non-root folder is in the vault; [attach] supplies the attachment
-         * folder to exclude.
+         * non-root folder is on disk (only [LinkedNotesState.Active.exists] depends
+         * on it); [attach] supplies the attachment folder to exclude.
          */
         fun of(
             settings: GroveSettings,
@@ -189,10 +187,10 @@ data class LinkedNotesScope(
                 LinkedNotesSystem.OFF -> LinkedNotesState.Off
                 LinkedNotesSystem.ORG_ROAM -> {
                     val folder = pickedFolder?.let { normalizeVaultPath(it) ?: "" }
-                    when {
-                        folder == null -> LinkedNotesState.NoFolder
-                        folder.isEmpty() || folderExists(folder) -> LinkedNotesState.Active(folder)
-                        else -> LinkedNotesState.FolderMissing(folder)
+                    if (folder == null) {
+                        LinkedNotesState.NoFolder
+                    } else {
+                        LinkedNotesState.Active(folder, exists = folder.isEmpty() || folderExists(folder))
                     }
                 }
             }

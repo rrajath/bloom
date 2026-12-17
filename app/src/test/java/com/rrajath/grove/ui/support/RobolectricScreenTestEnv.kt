@@ -69,7 +69,7 @@ class RobolectricScreenTestEnv(
 
     private val dispatchers = AppDispatchers()
 
-    /** Whether the linked notes folder is on disk; false makes [linkedNotesScope] read FolderMissing. */
+    /** Whether the linked notes folder is on disk; false makes [linkedNotesScope] read Active with exists = false. */
     val linkedNotesFolderOnDisk = MutableStateFlow(true)
 
     /** The app's scope over [fakeSettings], as `LinkedNotesScopeSource` builds it after a sync pass. */
