@@ -120,6 +120,11 @@ fun DailyNoteScreen(
     showLineNumbers: Boolean = false,
     /** Opens an inline image in the full-screen viewer. */
     onOpenImage: ((path: String, name: String) -> Unit)? = null,
+    /**
+     * Opens Settings › Linked Notes at the Dailies location row, from the not-set
+     * prompt's link. Null renders the prompt without a link.
+     */
+    onOpenDailiesSettings: (() -> Unit)? = null,
     dailiesViewModel: DailiesViewModel = viewModel(factory = DailiesViewModel.Factory),
     documentViewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
     editorViewModel: EditorViewModel = viewModel(factory = EditorViewModel.Factory),
@@ -458,9 +463,10 @@ fun DailyNoteScreen(
                             Modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("dailies_location_not_set"),
                             contentAlignment = androidx.compose.ui.Alignment.Center,
                         ) {
-                            Text(
-                                stringResource(R.string.dailies_location_not_set),
-                                fontFamily = PlexSans, color = c.ink2,
+                            com.rrajath.grove.ui.components.PromptLinkText(
+                                prompt = stringResource(R.string.dailies_location_not_set),
+                                linkText = stringResource(R.string.dailies_location_settings_link),
+                                onLink = { onOpenDailiesSettings?.invoke() },
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                         }

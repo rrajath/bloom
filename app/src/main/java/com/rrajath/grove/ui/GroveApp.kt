@@ -66,6 +66,7 @@ import com.rrajath.grove.ui.capture.TemplateEditScreen
 import com.rrajath.grove.ui.components.GroveActionSnackbar
 import com.rrajath.grove.ui.components.GroveUndoSnackbar
 import com.rrajath.grove.ui.nav.DeepLinks
+import com.rrajath.grove.ui.screens.settings.dailiesLocationSettingsRoute
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.theme.groveColorsFor
 import com.rrajath.grove.ui.attach.AttachmentViewerScreen
@@ -720,6 +721,9 @@ private fun GroveNavigation(
                     onBack = { navController.popBackStack() },
                     onOpenNote = { target -> navController.navigate(Routes.note(target.encode())) },
                     onOpenOutline = { target -> navController.navigate(Routes.outline(target)) },
+                    onOpenDailiesSettings = {
+                        navController.navigate(dailiesLocationSettingsRoute())
+                    },
                     showBacklinks = linkedNotes.backlinks,
                     linkedNotesScope = linkedNotesScope,
                     roamSuggestionsEnabled = linkedNotes.suggestions,
@@ -1024,6 +1028,14 @@ private fun GroveNavigation(
                     highlightCurrentLine = settings.highlightCurrentLine,
                     roamSuggestionsEnabled = linkedNotes.suggestions,
                     onOpenImage = { path, name -> navController.navigate(Routes.attachmentViewer(path, name)) },
+                    onOpenDailiesSettings = {
+                        // Into Settings instead of out of the capture flow, as onManage
+                        // does: reaching Settings must not finish the Activity.
+                        closeActivityOnExit = false
+                        navController.navigate(dailiesLocationSettingsRoute()) {
+                            popUpTo(Routes.CAPTURE_TEMPLATE) { inclusive = true }
+                        }
+                    },
                 )
             }
             screen(Routes.TEMPLATE_EDIT) { entry ->
@@ -1286,7 +1298,7 @@ private fun GroveNavigation(
                     )
                 }
             }
-            settingsScreen(Routes.SETTINGS_LINKED_NOTES) {
+            settingsScreen(Routes.SETTINGS_LINKED_NOTES, deepLink = true) {
                 SettingsLinkedNotesScreen(
                     settings = settings,
                     state = linkedNotesScope.state,
@@ -1514,7 +1526,7 @@ private fun GroveNavigation(
  * [Routes.settingsPagePattern] and hands the page its `highlight` argument
  * (read by `SettingsPageScaffold`) through [LocalSettingsHighlight].
  */
-private fun NavGraphBuilder.settingsScreen(
+internal fun NavGraphBuilder.settingsScreen(
     route: String,
     /** Also reachable as `bloom://<route>`, for a page opened from outside the NavHost (the share sheet). */
     deepLink: Boolean = false,

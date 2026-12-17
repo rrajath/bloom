@@ -246,6 +246,12 @@ fun CaptureEditorScreen(
      * flushes an open editor before a new share replaces it.
      */
     flushRequests: Flow<Unit>? = null,
+    /**
+     * Opens Settings › Linked Notes at the Dailies location row, from the Dailies
+     * capture's not-set prompt. The caller leaves the capture as part of it. Null
+     * renders the prompt without a link.
+     */
+    onOpenDailiesSettings: (() -> Unit)? = null,
     viewModel: CaptureViewModel = viewModel(factory = CaptureViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -303,9 +309,11 @@ fun CaptureEditorScreen(
             containerColor = c.surface,
             modifier = Modifier.testTag("capture_dailies_location_not_set"),
             text = {
-                Text(
-                    stringResource(R.string.capture_dailies_location_not_set),
-                    fontFamily = PlexSans, fontSize = 14.sp, color = c.ink2,
+                com.rrajath.grove.ui.components.PromptLinkText(
+                    prompt = stringResource(R.string.capture_dailies_location_not_set_prompt),
+                    linkText = stringResource(R.string.dailies_location_settings_link),
+                    onLink = { onOpenDailiesSettings?.invoke() },
+                    fontSize = 14.sp,
                 )
             },
             confirmButton = {

@@ -431,3 +431,11 @@ object SettingSpecs {
 
     fun byId(id: String): SettingSpec? = all.firstOrNull { it.id == id }
 }
+
+/**
+ * Settings › Linked Notes scrolled to the Dailies location row and flashing it, as a
+ * settings-search hit does: where the Dailies screen's and Dailies capture's not-set
+ * prompts link to.
+ */
+fun dailiesLocationSettingsRoute(): String =
+    Routes.settingsPage(Routes.SETTINGS_LINKED_NOTES, SettingSpecs.LinkedNotesDailiesLocation.id)

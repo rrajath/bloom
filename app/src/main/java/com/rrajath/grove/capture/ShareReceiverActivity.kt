@@ -43,6 +43,7 @@ import com.rrajath.grove.ui.capture.savedEntryNoteRef
 import com.rrajath.grove.ui.capture.shareTargetLabel
 import com.rrajath.grove.ui.components.GroveModalBottomSheet
 import com.rrajath.grove.ui.nav.DeepLinks
+import com.rrajath.grove.ui.screens.settings.dailiesLocationSettingsRoute
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.theme.ContentFontScale
 import com.rrajath.grove.ui.theme.GroveTheme
@@ -173,6 +174,11 @@ class ShareReceiverActivity : ComponentActivity() {
                         roamSuggestionsEnabled = linkedNotes.suggestions,
                         share = ui.payload,
                         flushRequests = editorFlush,
+                        // Same exit as the prompt's OK (onClose), into Settings instead.
+                        onOpenDailiesSettings = {
+                            startActivity(openInAppIntent(DeepLinks.settingsPage(dailiesLocationSettingsRoute())))
+                            finish()
+                        },
                         // One per share, so a replaced share's draft bookkeeping never reaches the next one.
                         viewModel = viewModel(key = "share-capture-${viewModel.generation}", factory = CaptureViewModel.Factory),
                     )

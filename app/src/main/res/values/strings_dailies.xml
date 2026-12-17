@@ -13,7 +13,10 @@
     <string name="dailies_nav_today">Today</string>
     <string name="dailies_no_sync_folder">No sync folder configured</string>
     <!-- Dailies screen while Settings > Linked Notes > Dailies location isn't picked; no day file is created. -->
-    <string name="dailies_location_not_set">Pick a Dailies location in Settings › Linked Notes to start daily notes.</string>
+    <!-- %1$s = dailies_location_settings_link, shown as a tappable link to that setting. -->
+    <string name="dailies_location_not_set">Pick a Dailies location in %1$s to start daily notes.</string>
+    <!-- The tappable link in the Dailies screen and Dailies capture not-set prompts; opens Settings > Linked Notes at the Dailies location row. -->
+    <string name="dailies_location_settings_link">Settings › Linked Notes</string>
     <!-- Leaving the screen with unsaved edits. -->
     <string name="dailies_unsaved_title">Save changes?</string>
     <string name="dailies_unsaved_body">This daily note has unsaved changes.</string>

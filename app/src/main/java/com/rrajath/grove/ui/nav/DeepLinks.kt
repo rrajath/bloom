@@ -30,6 +30,13 @@ object DeepLinks {
     /** Settings › Capture templates, opened from the share sheet's no-templates card. */
     fun captureTemplatesSettings(): String = "$SCHEME://${Routes.SETTINGS_CAPTURE_TEMPLATES}"
 
+    /**
+     * A settings page by its [Routes.settingsPage] route (optionally with a `highlight`
+     * row), opened from outside the NavHost. The page's destination must be registered
+     * with `deepLink = true`.
+     */
+    fun settingsPage(pageRoute: String): String = "$SCHEME://$pageRoute"
+
     /** [templateId] is a template id or a name slug (`templateSlug`). */
     fun captureTemplate(templateId: String): String = "$SCHEME://${Routes.capture(templateId)}"
 
