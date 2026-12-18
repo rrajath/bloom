@@ -168,8 +168,11 @@ class TemplatesRepository(
      */
     suspend fun relativizeFolders(folder: String?) {
         if (folder == null) return
-        ensureSeeded()
         val f = normalizeVaultPath(folder) ?: ""
+        // The usual cold start: already relative to this folder. A plain read
+        // instead of an edit transaction (the edit below re-checks the marker).
+        if (store.data.first()[FOLDERS_RELATIVE_TO] == f) return
+        ensureSeeded()
         var changed = false
         store.edit { prefs ->
             val marker = prefs[FOLDERS_RELATIVE_TO]
