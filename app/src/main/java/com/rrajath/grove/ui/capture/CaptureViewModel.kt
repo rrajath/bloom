@@ -52,8 +52,7 @@ import com.rrajath.grove.ui.editor.AutoLinkSuggestion
 import com.rrajath.grove.ui.editor.DiskHeadingMarks
 import com.rrajath.grove.ui.editor.autoLinkIndex
 import com.rrajath.grove.ui.util.UiText
-import com.rrajath.grove.ui.vault.NotebookItem
-import com.rrajath.grove.ui.vault.allFolderDirs
+import com.rrajath.grove.ui.vault.sortedFolderDirs
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import kotlinx.collections.immutable.ImmutableList
@@ -66,6 +65,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -827,15 +827,15 @@ class TemplatesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Existing vault notebook file names, for the target-file picker dropdown. */
-    val notebooks: StateFlow<List<String>> = database.indexDao().notebooksFlow()
-        .map { list -> list.map { it.fileName }.sorted() }
+    val notebooks: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .map { it.sorted() }
+        .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Existing vault directories, for a Roam template's directory field. */
-    val directories: StateFlow<List<String>> = database.indexDao().notebooksFlow()
-        .map { list ->
-            allFolderDirs(list.map { NotebookItem(it.fileName, 0, 0, false) }).sorted()
-        }
+    val directories: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .map(::sortedFolderDirs)
+        .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // The editor pops right after Save, clearing this ViewModel; NonCancellable lets the

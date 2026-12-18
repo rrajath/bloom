@@ -477,4 +477,17 @@ class NotebookTreeTest {
             rows,
         )
     }
+
+    @Test
+    fun `invariant - sortedFolderDirs over bare paths matches allFolderDirs over notebook items`() {
+        val paths = listOf(
+            "inbox.org", "a/b/c/deep.org", "a/top.org", "org-roam/daily/2026-12-17.org",
+            "org-roam/node.org", "x/.stversions/old.org", "/lead/slash.org", "a/b/sibling.org",
+        )
+        assertEquals(
+            allFolderDirs(paths.map { NotebookItem(it, 0, 0, false) }).sorted(),
+            sortedFolderDirs(paths),
+        )
+        assertEquals(emptyList<String>(), sortedFolderDirs(listOf("root.org")))
+    }
 }

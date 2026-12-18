@@ -442,6 +442,10 @@ abstract class IndexDao {
     @Query("SELECT * FROM notebooks")
     abstract fun notebooksFlow(): Flow<List<NotebookEntity>>
 
+    /** Every indexed notebook's path, for folder and file pickers that need nothing else. */
+    @Query("SELECT fileName FROM notebooks") // i18n: SQL
+    abstract fun notebookFileNamesFlow(): Flow<List<String>>
+
     @Query("SELECT fileName, revision, conflictFileName, isIndexed FROM notebooks")
     abstract suspend fun notebookSyncStates(): List<NotebookSyncState>
 

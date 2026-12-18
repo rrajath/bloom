@@ -48,10 +48,9 @@ import com.rrajath.grove.settings.ThemePreference
 import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.newbadge.NewBadgeState
 import com.rrajath.grove.ui.editor.LinkSearchItem
-import com.rrajath.grove.ui.vault.NotebookItem
 import com.rrajath.grove.ui.vault.RefileNotebook
 import com.rrajath.grove.ui.vault.RefileUiState
-import com.rrajath.grove.ui.vault.allFolderDirs
+import com.rrajath.grove.ui.vault.sortedFolderDirs
 import com.rrajath.grove.ui.vault.loadRefileSearchIndex
 import com.rrajath.grove.ui.vault.withSearchHit
 import com.rrajath.grove.ui.vault.headlineAtLine
@@ -67,6 +66,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -221,8 +221,9 @@ class AppViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Existing vault directories, for the Dailies location field. */
-    val directories: StateFlow<List<String>> = database.indexDao().notebooksFlow()
-        .map { list -> allFolderDirs(list.map { NotebookItem(it.fileName, 0, 0, false) }).sorted() }
+    val directories: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .map(::sortedFolderDirs)
+        .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val savedSearches: StateFlow<List<SavedSearch>> = searchRepository.savedSearches

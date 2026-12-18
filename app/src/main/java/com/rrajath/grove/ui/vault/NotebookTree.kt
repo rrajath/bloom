@@ -130,6 +130,10 @@ private fun parentOf(dir: String): String = dir.substringBeforeLast('/', "")
 fun allFolderDirs(items: List<NotebookItem>): Set<String> =
     items.flatMapTo(mutableSetOf()) { ancestorDirs(it.dir) }
 
+/** [allFolderDirs] for bare vault paths, sorted: the folder pickers' list. */
+fun sortedFolderDirs(fileNames: List<String>): List<String> =
+    fileNames.flatMapTo(mutableSetOf()) { ancestorDirs(it.substringBeforeLast('/', "")) }.sorted()
+
 /** Mutable tally for one directory while [buildFolderNodes] walks the file list. */
 private class FolderTally {
     var recursiveOrgCount = 0
