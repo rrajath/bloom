@@ -71,6 +71,8 @@ Some paths are never in scope, whichever folder is picked:
 
 `LinkedNotesFeatures.of(scope, settings)` (`linkednotes/LinkedNotesFeatures.kt`) answers whether each feature runs at all: every flag is off unless the scope is `Active`, then each follows its Settings > Linked Notes toggle. `GroveApp` (drawer Dailies entry, Backlinks bar, suggestions, whole-file opening) and the share sheet read it, so Off and no folder hide the same things; a folder not on disk yet hides nothing. `GroveSettings.linkedNotesEnabled` only says a folder is picked; it is for the settings page, not a feature gate.
 
+Search's Linked Notes scope chip is gated on `LinkedNotesScope.isActive` directly, not on a `LinkedNotesFeatures` flag: `SearchViewModel` reads the scope flow and drops the scope while inactive (see [Search](search.md#search-scopes)).
+
 Whether a running feature applies to a given file is the scope's job:
 
 - Whole-file opening: `OutlineScreen` redirects only when `nodeKey(fileName, doc)` is set, so a small file with an `:ID:` outside the folder opens in the outline.

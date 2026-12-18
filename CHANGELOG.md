@@ -67,6 +67,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies templates can add entries at the top or bottom of the day's file, with blank lines before and after.
 - Linked Notes only covers a folder you pick, like `org-roam-directory`; Dailies and node templates save inside it.
 - Dailies "pick a location" prompts now link straight to the Dailies location setting.
+- Search has a Linked Notes scope that finds org-roam nodes by title.
 
 ### Fixed
 

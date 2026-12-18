@@ -81,9 +81,12 @@ Scopes (`ui/search/SearchScope.kt`) narrow where text terms match. `SearchViewMo
 
 - **Headings** sets `MatchOptions.titleOnly`, so the matcher tests the heading title only (no body, no tags), and the candidate query qualifies every FTS term with the `title` column so the lookup stays on the index. Intro rows and body snippets are dropped.
 - **Filenames** skips the candidate query and runs only `FilenameMatcher` (file names and `#+title:`).
-- **Both** is the union; **none** is the unscoped search.
+- **Linked Notes** matches org-roam node titles only. The heading pass runs titles-only and keeps a heading only when `LinkedNotesScope.nodeKey(fileName, orgId, roamExclude)` is non-null (an `:ID:`, in the linked notes folder, not `ROAM_EXCLUDE`d). The name pass gets only node files, as `FilenameMatcher.Candidate(matchPath = false)`, so they match on `#+title:` and never on the path. `NoteMeta.roamExclude` and `NotebookName.orgId`/`roamExclude` carry the index columns this reads.
+- Several scopes are the union (a result shows if any selected scope keeps it); **none** is the unscoped search.
 
 A query with no text terms runs unscoped, since there is nothing to narrow.
+
+The Linked Notes scope follows the `StateFlow<LinkedNotesScope>` the ViewModel takes (`LinkedNotesScopeSource.scope`). `SearchUiState.linkedNotesAvailable` is its `isActive`, and `SearchScopeRow` shows the chip only then. While inactive the scope is removed from the selection and from the effective scopes, and `toggleScope` ignores it, so a hidden chip never narrows results. The scope flow is part of the search trigger, so a folder change re-runs an open search. The meta row names every selected scope in chip order, joined by `search_scope_separator` (`scopeSummary`).
 
 ### The agenda view
 
