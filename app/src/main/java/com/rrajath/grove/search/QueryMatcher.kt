@@ -28,6 +28,9 @@ data class NoteMeta(
     /** The heading's own `:ID:` and `:CUSTOM_ID:`, for `id.` searches. */
     val orgId: String? = null,
     val customId: String? = null,
+    /** `ROAM_EXCLUDE` on the heading or its file ([com.rrajath.grove.data.NoteEntity.roamExclude]):
+     *  never a linked-notes node. Read by the Linked Notes search scope. */
+    val roamExclude: Boolean = false,
     /** Closed mode-line clock minutes at index time (see `NoteEntity.clockedMinutes`). */
     val clockedMinutes: Int = 0,
 ) {

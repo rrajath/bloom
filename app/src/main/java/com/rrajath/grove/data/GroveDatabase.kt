@@ -309,8 +309,16 @@ data class NoteKey(val fileName: String, val lineIndex: Int)
  * A notebook's path, `#+title:` and mtime, for matching a search's text against
  * notebook names and titles (see `FilenameMatcher`). Read from `notebooks`, not
  * `notes`, so a file with no notes at all (a fresh org-roam node) still counts.
+ * [orgId] (the file-level `:ID:`) and [roamExclude] tell the Linked Notes search
+ * scope whether the file is a node.
  */
-data class NotebookName(val fileName: String, val title: String?, val lastModified: Long)
+data class NotebookName(
+    val fileName: String,
+    val title: String?,
+    val lastModified: Long,
+    val orgId: String? = null,
+    val roamExclude: Boolean = false,
+)
 
 /**
  * One heading's outline position + title, for the editor's link-picker search
@@ -574,11 +582,11 @@ abstract class IndexDao {
     abstract fun notesChanged(): Flow<Int>
 
     /** Every indexed notebook's [NotebookName], re-emitted on every `notebooks` write. */
-    @Query("SELECT fileName, title, lastModified FROM notebooks") // i18n: SQL
+    @Query("SELECT fileName, title, lastModified, orgId, roamExclude FROM notebooks") // i18n: SQL
     abstract fun notebookNamesFlow(): Flow<List<NotebookName>>
 
     /** One-shot [notebookNamesFlow]. */
-    @Query("SELECT fileName, title, lastModified FROM notebooks") // i18n: SQL
+    @Query("SELECT fileName, title, lastModified, orgId, roamExclude FROM notebooks") // i18n: SQL
     abstract suspend fun notebookNames(): List<NotebookName>
 
     /**

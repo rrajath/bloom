@@ -25,6 +25,7 @@ fun NoteEntity.toNoteMeta() = NoteMeta(
     searchText = title + "\n" + body,
     orgId = orgId,
     customId = customId,
+    roamExclude = roamExclude,
     clockedMinutes = clockedMinutes,
 )
 

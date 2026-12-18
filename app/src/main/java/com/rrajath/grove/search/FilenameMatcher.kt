@@ -17,8 +17,17 @@ object FilenameMatcher {
      *  Ordinal order matters: it is the rank key for floating files. */
     enum class Quality { CONTAINS, PREFIX, EXACT }
 
-    /** A notebook to match: its vault-relative path and its `#+title:`, if any. */
-    data class Candidate(val fileName: String, val title: String? = null)
+    /**
+     * A notebook to match: its vault-relative path and its `#+title:`, if any.
+     * With [matchPath] false only the title is searched (positive and negated
+     * terms alike) and the hit carries no base-name ranges; the Linked Notes
+     * search scope uses this to find org-roam nodes by title alone.
+     */
+    data class Candidate(
+        val fileName: String,
+        val title: String? = null,
+        val matchPath: Boolean = true,
+    )
 
     data class Hit(
         val fileName: String,
@@ -63,9 +72,10 @@ object FilenameMatcher {
         if (groups.isEmpty()) return emptyList()
 
         return files.distinctBy { it.fileName }.mapNotNull { file ->
-            val lowerPath = file.fileName.lowercase()
+            val lowerPath = if (file.matchPath) file.fileName.lowercase() else ""
             val lowerTitle = file.title?.lowercase().orEmpty()
-            fun has(term: String) = lowerPath.contains(term) || lowerTitle.contains(term)
+            fun has(term: String) =
+                (file.matchPath && lowerPath.contains(term)) || lowerTitle.contains(term)
             groups.firstNotNullOfOrNull { g ->
                 when {
                     g.negatives.any(::has) -> null
@@ -92,7 +102,8 @@ object FilenameMatcher {
     }
 
     private fun hitFor(file: Candidate, terms: List<String>): Hit {
-        val base = file.fileName.substringAfterLast('/')
+        // A title-only candidate has no base name to score or highlight.
+        val base = if (file.matchPath) file.fileName.substringAfterLast('/') else ""
         val lowerBase = base.lowercase()
         val baseStem = lowerBase.removeSuffix(".org")
         val lowerTitle = file.title?.trim()?.lowercase().orEmpty()

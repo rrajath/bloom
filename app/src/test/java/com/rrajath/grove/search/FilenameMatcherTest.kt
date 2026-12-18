@@ -133,4 +133,28 @@ class FilenameMatcherTest {
             FilenameMatcher.match(vault.map { FilenameMatcher.Candidate(it) }, QueryParser.parse("journal")),
         )
     }
+
+    @Test
+    fun `title-only candidate ignores its path`() {
+        val byPath = FilenameMatcher.match(
+            listOf(FilenameMatcher.Candidate("roam/miso-path.org", "Tofu", matchPath = false)),
+            QueryParser.parse("miso"),
+        )
+        assertTrue(byPath.isEmpty())
+
+        val byTitle = FilenameMatcher.match(
+            listOf(FilenameMatcher.Candidate("roam/miso-path.org", "Miso soup", matchPath = false)),
+            QueryParser.parse("miso"),
+        ).single()
+        assertEquals("roam/miso-path.org", byTitle.fileName)
+        assertTrue(byTitle.ranges.isEmpty())
+        assertEquals(listOf(0..3), byTitle.titleRanges)
+    }
+
+    @Test
+    fun `title-only candidate drops on a negated title term, not a negated path term`() {
+        val c = listOf(FilenameMatcher.Candidate("roam/broth.org", "Miso soup", matchPath = false))
+        assertEquals(1, FilenameMatcher.match(c, QueryParser.parse("miso .broth")).size)
+        assertTrue(FilenameMatcher.match(c, QueryParser.parse("miso .soup")).isEmpty())
+    }
 }
