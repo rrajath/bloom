@@ -11,4 +11,11 @@ enum class SearchScope {
 
     /** Notebook file names (vault-relative paths) only. */
     FILENAMES,
+
+    /**
+     * Org-roam node titles in the linked notes folder only: ID'd headings by
+     * title, ID'd files by `#+title:` (never by path). Only offered while
+     * linked notes are active; see [com.rrajath.grove.linkednotes.LinkedNotesScope.nodeKey].
+     */
+    LINKED_NOTES,
 }

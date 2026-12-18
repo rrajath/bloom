@@ -17,6 +17,7 @@ import com.rrajath.grove.data.NotebookName
 import com.rrajath.grove.data.NoteEntity
 import com.rrajath.grove.data.NoteFacetRow
 import com.rrajath.grove.data.toNoteMeta
+import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.INTRO_LINE_INDEX
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgDocument
@@ -287,6 +288,8 @@ data class SearchUiState(
     val matchedTerms: ImmutableList<String> = persistentListOf(),
     /** Selected search scopes; empty = full text search. Reset each visit. */
     val scopes: ImmutableSet<SearchScope> = persistentSetOf(),
+    /** Linked notes are active, so the Linked Notes scope chip is offered. */
+    val linkedNotesAvailable: Boolean = false,
 )
 
 /** Full-text + faceted search, results grouped by file (design spec §9 "Search
@@ -300,6 +303,7 @@ class SearchViewModel(
     private val settings: SettingsSource,
     private val dispatchers: AppDispatchers,
     private val attachFollow: AttachmentFollow = AttachmentFollow.None,
+    private val linkedNotesScope: StateFlow<LinkedNotesScope> = MutableStateFlow(LinkedNotesScope.Off),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SearchUiState())
@@ -390,6 +394,19 @@ class SearchViewModel(
                 }
         }
         viewModelScope.launch {
+            // While linked notes are inactive the chip is hidden, so a selected
+            // Linked Notes scope is dropped instead of silently narrowing results.
+            linkedNotesScope.collect { scope ->
+                if (!scope.isActive) scopesFlow.update { it - SearchScope.LINKED_NOTES }
+                _state.update {
+                    it.copy(
+                        linkedNotesAvailable = scope.isActive,
+                        scopes = scopesFlow.value.toPersistentSet(),
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             database.indexDao().notebookNamesFlow()
                 .flowOn(dispatchers.default)
                 .collect { notebookNames.value = it }
@@ -407,13 +424,15 @@ class SearchViewModel(
             // once. Typing and filter taps are not delayed by it.
             val index = combine(facets.filterNotNull(), notebookNames.filterNotNull()) { f, n -> f to n }
                 .debounce(INDEX_RERUN_DEBOUNCE_MS)
+            // A linked notes folder change re-runs the search: node membership moved.
+            val scoping = combine(scopesFlow, linkedNotesScope) { s, l -> s to l }
             combine(
                 queryFlow.debounce(300),
                 index,
                 filtersFlow,
-                scopesFlow,
+                scoping,
             ) { q, _, f, s -> Triple(q, f, s) }
-                .collectLatest { (q, f, s) -> runSearch(q, f, s) }
+                .collectLatest { (q, f, s) -> runSearch(q, f, s.first, s.second) }
         }
         viewModelScope.launch {
             // Mirrors Filters-panel selections into the editable query field as
@@ -689,8 +708,10 @@ class SearchViewModel(
         filtersFlow.update { it.copy(notebooks = setOf(name), excludedNotebooks = emptySet()) }
     }
 
-    /** Adds or removes [scope] from the selected search scopes. */
+    /** Adds or removes [scope] from the selected search scopes. Linked Notes is
+     *  ignored while linked notes are inactive (its chip isn't shown). */
     fun toggleScope(scope: SearchScope) {
+        if (scope == SearchScope.LINKED_NOTES && !linkedNotesScope.value.isActive) return
         val next = scopesFlow.updateAndGet { if (scope in it) it - scope else it + scope }
         _state.update { it.copy(scopes = next.toPersistentSet()) }
     }
@@ -746,11 +767,32 @@ class SearchViewModel(
         }
     }
 
-    private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
+    /**
+     * The notebooks the name pass matches. All scopes or Filenames: every file by
+     * path and title. Otherwise Linked Notes: only node files, by `#+title:` alone.
+     */
+    private fun nameCandidates(
+        names: List<NotebookName>,
+        byPath: Boolean,
+        linkedScope: LinkedNotesScope,
+    ): List<FilenameMatcher.Candidate> =
+        if (byPath) {
+            names.map { FilenameMatcher.Candidate(it.fileName, it.title) }
+        } else {
+            names.filter { linkedScope.nodeKey(it.fileName, it.orgId, it.roamExclude) != null }
+                .map { FilenameMatcher.Candidate(it.fileName, it.title, matchPath = false) }
+        }
+
+    private suspend fun runSearch(
+        raw: String,
+        filters: SearchFilters,
+        scopes: Set<SearchScope> = emptySet(),
+        linkedScope: LinkedNotesScope = LinkedNotesScope.Off,
+    ) {
         searchRuns.incrementAndGet()
         val firstPage = PerfTrace.Span(PerfTrace.SEARCH_FIRST_PAGE)
         try {
-            PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes, firstPage::end) }
+            PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes, linkedScope, firstPage::end) }
         } finally {
             firstPage.end()
         }
@@ -764,15 +806,27 @@ class SearchViewModel(
         raw: String,
         filters: SearchFilters,
         scopes: Set<SearchScope>,
+        linkedScope: LinkedNotesScope,
         onFirstPage: () -> Unit = {},
     ) {
         val textQuery = if (raw.isBlank()) null else QueryParser.parse(raw)
         // Scopes narrow where text terms match; a query with no text terms
         // (facets only) has nothing to narrow and runs unscoped.
-        val effectiveScopes = if (textQuery?.textTerms.isNullOrEmpty()) emptySet() else scopes
-        val headingsOnly = SearchScope.HEADINGS in effectiveScopes
-        val contentPass = effectiveScopes.isEmpty() || headingsOnly
-        val namePass = effectiveScopes.isEmpty() || SearchScope.FILENAMES in effectiveScopes
+        // Linked Notes only counts while linked notes are active; inactive, it
+        // never narrows (its chip is hidden).
+        val effectiveScopes = when {
+            textQuery?.textTerms.isNullOrEmpty() -> emptySet()
+            linkedScope.isActive -> scopes
+            else -> scopes - SearchScope.LINKED_NOTES
+        }
+        val allScopes = effectiveScopes.isEmpty()
+        val headingsScope = SearchScope.HEADINGS in effectiveScopes
+        val filenamesScope = SearchScope.FILENAMES in effectiveScopes
+        val linked = SearchScope.LINKED_NOTES in effectiveScopes
+        // Any scope that reads headings reads titles only.
+        val headingsOnly = headingsScope || linked
+        val contentPass = allScopes || headingsOnly
+        val namePass = allScopes || filenamesScope || linked
 
         // Nothing typed and nothing filtered: the screen shows the quick-start
         // cards, so there are no results to build. The Filters sheet still wants
@@ -840,6 +894,12 @@ class SearchViewModel(
             val notesByFile = LinkedHashMap<String, MutableList<NoteMeta>>()
             filtered.forEach { note ->
                 if (headingsOnly && note.lineIndex == INTRO_LINE_INDEX) return@forEach
+                // Linked Notes alone keeps only node headings; with Headings, all headings.
+                if (!allScopes && !headingsScope &&
+                    linkedScope.nodeKey(note.fileName, note.orgId, note.roamExclude) == null
+                ) {
+                    return@forEach
+                }
                 notesByFile.getOrPut(note.fileName) { mutableListOf() } += note
             }
 
@@ -850,7 +910,7 @@ class SearchViewModel(
             val (nameHits, nameFiles) = PerfTrace.section(PerfTrace.SEARCH_NAMES) {
                 val hits = textQuery
                     ?.takeIf { namePass }
-                    ?.let { q -> FilenameMatcher.match(names.map { FilenameMatcher.Candidate(it.fileName, it.title) }, q) }
+                    ?.let { q -> FilenameMatcher.match(nameCandidates(names, allScopes || filenamesScope, linkedScope), q) }
                     ?.filter { hit ->
                         (filters.notebooks.isEmpty() || hit.fileName in filters.notebooks) &&
                             hit.fileName !in filters.excludedNotebooks
@@ -1244,6 +1304,7 @@ class SearchViewModel(
                 it.vault, it.syncManager, it.searchRepository, it.database,
                 it.keywords, it.settingsRepository, it.dispatchers,
                 attachFollow = it.attachmentFollow,
+                linkedNotesScope = it.linkedNotesScopeSource.scope,
             )
         }
 
