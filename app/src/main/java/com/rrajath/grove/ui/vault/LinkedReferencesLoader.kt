@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.vault
 
+import androidx.annotation.VisibleForTesting
 import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.data.GroveDatabase
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /** SQLite's host-parameter limit is 999 on older Android; stay well under it. */
 private const val OUTLINE_QUERY_CHUNK = 500
@@ -71,6 +73,10 @@ class LinkedReferencesLoader(
 
     private var job: Job? = null
 
+    /** Mention rows handed to [unlinkedHits] so far, for tests: only in-scope rows are parsed. */
+    @VisibleForTesting
+    internal val mentionRowsParsed = AtomicInteger()
+
     /**
      * Loads what elsewhere in the vault links to (or plainly mentions) this
      * note: [targetId] is the heading's own `:ID:` (or the file's, for the
@@ -103,7 +109,7 @@ class LinkedReferencesLoader(
                         targetId
                             ?.let { dao.notesWithText("id:$it") }
                             .orEmpty()
-                    }
+                    }.filter { linkedScope.inOrOutside(it.fileName) }
                     linkedHits(targetId, fileName to lineIndex, candidates, emptyMap())
                 }
                 val mentions = async {
@@ -112,8 +118,9 @@ class LinkedReferencesLoader(
                             .takeIf { it.isNotBlank() }
                             ?.let { dao.notesWithText(it) }
                             .orEmpty()
-                    }
+                    }.filter { linkedScope.inScope(it.fileName) } // mentions outside the folder are never shown
                     val split = splitMentionCandidates(targetId, candidates)
+                    mentionRowsParsed.addAndGet(split.plain.size)
                     val plain = PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_UNLINKED) {
                         unlinkedHits(title, fileName to lineIndex, split.plain, emptyMap())
                     }
@@ -125,12 +132,13 @@ class LinkedReferencesLoader(
                 // of them link, and the merge drops those anyway.
                 val linkedKeys = linkedList.mapTo(HashSet()) { it.fileName to it.lineIndex }
                 val maybe = PerfTrace.section(PerfTrace.LINKED_NOTES_BACKLINKS_UNLINKED_DEFERRED) {
-                    unlinkedHits(
-                        title, fileName to lineIndex,
-                        split.maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }, emptyMap(),
-                    )
+                    val deferred = split.maybeLinked.filter { (it.fileName to it.lineIndex) !in linkedKeys }
+                    mentionRowsParsed.addAndGet(deferred.size)
+                    unlinkedHits(title, fileName to lineIndex, deferred, emptyMap())
                 }
-                // Split by folder before the crumbs, so dropped files cost no outline query.
+                // Candidates were already limited by folder before parsing; this
+                // splits links into the folder and "Outside" groups, before the
+                // crumbs so dropped files cost no outline query.
                 scopeLinkedReferences(mergeLinkedReferences(linkedList, plain, maybe, candidates), linkedScope)
             }
 

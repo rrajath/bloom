@@ -110,6 +110,19 @@ data class LinkedNotesScope(
     }
 
     /**
+     * [inScope] or [outsideFolder] in one pass: whether the vault-relative [path]
+     * is any file the linked half of Backlinks can list, inside the folder or in
+     * its "Outside" group. False only for excluded files, or while inactive.
+     */
+    fun inOrOutside(path: String): Boolean {
+        if (state !is LinkedNotesState.Active) return false
+        val p = path.trim('/')
+        if (p.isEmpty()) return false
+        if (p.substringAfterLast('/').contains(SYNC_CONFLICT_MARKER)) return false
+        return !isExcludedDir(p.substringBeforeLast('/', missingDelimiterValue = ""))
+    }
+
+    /**
      * The node key of a file or heading at [path] carrying [id], or null when
      * it isn't a node: out of scope, no `:ID:`, or [excluded] by `ROAM_EXCLUDE`.
      * Org-roam's key is the `:ID:` itself.
