@@ -119,7 +119,7 @@ class DailiesConfigTest {
     }
 
     @Test
-    fun `an empty past day starts from the header expanded for that day, with one file ID`() = runTest(main.dispatcher) {
+    fun `an empty past day starts from the header expanded for that day, with one file ID and a blank line`() = runTest(main.dispatcher) {
         templates.save(listOf(daily("journal", "%<%Y-%m-%d>")))
         val vm = viewModel(FakeFileStore(emptyMap()))
         val nav = open(vm, dec10)
@@ -127,7 +127,8 @@ class DailiesConfigTest {
         val start = vm.expandedHeaderFor(dec10)
 
         assertEquals("journal/2026-12-10.org", nav.fileName)
-        assertEquals(":PROPERTIES:\n:ID: ID-1\n:END:\n#+title: 2026-12-10\n", start.text)
+        // RR-331: a blank line under the head, then the cursor two lines under #+title.
+        assertEquals(":PROPERTIES:\n:ID: ID-1\n:END:\n#+title: 2026-12-10\n\n", start.text)
         assertEquals(start.text.length, start.cursorOffset)
     }
 
@@ -146,7 +147,19 @@ class DailiesConfigTest {
 
         val start = vm.expandedHeaderFor(dec10)
 
-        assertEquals(":PROPERTIES:\n:ID: ID-1\n:ROAM_ALIASES: today\n:END:\n#+title: 2026-12-10\n", start.text)
+        assertEquals(":PROPERTIES:\n:ID: ID-1\n:ROAM_ALIASES: today\n:END:\n#+title: 2026-12-10\n\n", start.text)
         assertEquals(1, Regex("(?m)^:ID:").findAll(start.text).count())
+    }
+
+    @Test
+    fun `a header that already ends on a blank line gets no second one`() = runTest(main.dispatcher) {
+        templates.save(listOf(daily("journal", "%<%Y-%m-%d>", "#+title: %date\n\n")))
+        val vm = viewModel(FakeFileStore(emptyMap()))
+        open(vm, dec10)
+
+        val start = vm.expandedHeaderFor(dec10)
+
+        assertTrue(start.text, start.text.endsWith("#+title: 2026-12-10\n\n"))
+        assertEquals(start.text.length, start.cursorOffset)
     }
 }

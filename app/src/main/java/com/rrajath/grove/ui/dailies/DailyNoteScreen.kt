@@ -141,6 +141,9 @@ fun DailyNoteScreen(
     var mode by rememberSaveable(date) { mutableStateOf("read") }
     val seedScope = androidx.compose.runtime.rememberCoroutineScope()
     var seedingHeader by remember { mutableStateOf(false) }
+    // Set when a tap seeds a brand-new day: the editor takes focus (keyboard up) once
+    // the seeded buffer reaches the field, so the user can type straight away.
+    var focusSeededDay by remember { mutableStateOf(false) }
     val editState by editorViewModel.state.collectAsStateWithLifecycle()
     val docState by documentViewModel.state.collectAsStateWithLifecycle()
     val linkedReferences by documentViewModel.linkedReferences.collectAsStateWithLifecycle()
@@ -204,6 +207,7 @@ fun DailyNoteScreen(
         // purpose; clear it so the idle auto-save can't resurrect a discarded one.
         editorViewModel.reset()
         date = newDate
+        focusSeededDay = false
         val n = dailiesViewModel.select(newDate) ?: return
         if (n.exists) dailiesViewModel.cachedDocument(n.fileName)?.let { documentViewModel.show(n.fileName, it) }
     }
@@ -225,6 +229,7 @@ fun DailyNoteScreen(
                     val expanded = dailiesViewModel.expandedHeaderFor(day)
                     if (date == day && editorViewModel.state.value.fileName != n.fileName) {
                         editorViewModel.loadNewWholeFile(n.fileName, expanded.text, expanded.cursorOffset)
+                        focusSeededDay = true
                         mode = "edit"
                     }
                 } finally {
@@ -589,6 +594,10 @@ fun DailyNoteScreen(
                                 selection = TextRange(cursor.coerceIn(0, editState.buffer.length))
                             }
                             fieldLoaded = true
+                            if (focusSeededDay) {
+                                focusSeededDay = false
+                                focusRequester.requestFocus()
+                            }
                         }
                     }
                     LaunchedEffect(Unit) {

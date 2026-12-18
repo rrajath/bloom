@@ -72,14 +72,15 @@ class DailiesRepository(private val store: FileStore) {
      * whose drawer already has an `:ID:` keeps that drawer and its other properties, with
      * the one `:ID:` line set to `ids.first()` (what its `%(id)` expands to anyway, being
      * the first ID). Without a `%?` / `%cursor`
-     * the text ends on a fresh line and the cursor goes there.
+     * the text ends on a blank line and then a fresh one, and the cursor goes there.
      */
     fun newDayText(headerTemplate: String, date: LocalDate, ids: List<String> = listOf(newOrgId())): ExpandedTemplate {
         val fileId = ids.firstOrNull() ?: newOrgId()
         val expanded = expandHeaderTemplate(headerTemplate, date, listOf(fileId) + ids.drop(1))
         val cursorAtEnd = expanded.cursorOffset >= expanded.text.length
-        val text = if (cursorAtEnd && expanded.text.isNotEmpty() && !expanded.text.endsWith("\n")) {
-            expanded.text + "\n"
+        // A blank line under the head, so the body starts two lines below #+title.
+        val text = if (cursorAtEnd && expanded.text.isNotEmpty()) {
+            expanded.text.trimEnd('\n') + "\n\n"
         } else {
             expanded.text
         }

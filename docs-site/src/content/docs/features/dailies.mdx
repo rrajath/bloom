@@ -48,7 +48,7 @@ If you're mid-edit with unsaved changes, navigating away with a swipe, a pill, t
 
 ## Empty days
 
-A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately: it seeds an in-memory editor buffer from the first Dailies template's header (its `#+KEY:` lines, with date placeholders such as `%date` filled in for the day you're viewing, not today) and drops you straight into editing. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
+A day with no note yet renders an empty state instead of a blank editor: "Nothing here yet. Tap to start typing and create `<filename>`." Tapping it doesn't create the file immediately: it seeds an in-memory editor buffer from the first Dailies template's header (its `#+KEY:` lines, with date placeholders such as `%date` filled in for the day you're viewing, not today) and drops you straight into editing, with the keyboard up and the cursor two lines below `#+title`. The file itself is only written to disk on the first autosave (about five seconds after you stop typing) or a manual save. The empty state also reminds you that long-pressing the calendar icon opens the date picker, in case you meant to land on a different day.
 
 ## Backlinks
 

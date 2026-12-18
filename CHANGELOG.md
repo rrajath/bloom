@@ -69,6 +69,10 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies "pick a location" prompts now link straight to the Dailies location setting.
 - Search has a Linked Notes scope that finds org-roam nodes by title.
 
+### Changed
+
+- Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
+
 ### Fixed
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
