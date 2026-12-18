@@ -2,6 +2,7 @@ package com.rrajath.grove.settings
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
@@ -36,7 +37,8 @@ class LinkedNotesSettingsTest {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val repo = SettingsRepository(ApplicationProvider.getApplicationContext(), scope, store.store)
 
-    private val systemKey = stringPreferencesKey("linked_notes_system")
+    /** The removed system choice's key: a preview build may have left it in the store. */
+    private val staleSystemKey = stringPreferencesKey("linked_notes_system")
     private val folderKey = stringPreferencesKey("org_roam_folder")
     private val dailiesKey = stringPreferencesKey("org_roam_dailies_directory")
     private val backlinksKey = booleanPreferencesKey("linked_notes_show_backlinks")
@@ -56,21 +58,18 @@ class LinkedNotesSettingsTest {
     private fun stored(): Preferences = runBlocking { store.store.data.first() }
 
     @Test
-    fun `a fresh store reads Off with no folder and nothing enabled`() {
+    fun `a fresh store reads no folder and nothing enabled`() {
         val s = runBlocking { repo.settings.first() }
-        assertEquals(LinkedNotesSystem.OFF, s.linkedNotesSystem)
         assertNull(s.orgRoamFolder)
         assertNull(s.orgRoamDailiesDirectory)
         assertFalse(s.linkedNotesEnabled)
         assertFalse(s.linkedNotesBacklinksActive)
         assertFalse(s.linkedNotesSuggestionsActive)
-        assertNull(stored()[systemKey])
         assertNull(stored()[folderKey])
     }
 
     @Test
     fun `every setter writes its snake_case key`() = runBlocking {
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         repo.setOrgRoamFolder("org-roam/")
         repo.setOrgRoamDailiesDirectory("daily")
         repo.setLinkedNotesShowBacklinks(true)
@@ -78,7 +77,6 @@ class LinkedNotesSettingsTest {
         repo.setLinkedNotesOpenWholeFile(false)
         val s = after { !it.linkedNotesOpenWholeFile }
         val p = stored()
-        assertEquals("org_roam", p[systemKey])
         assertEquals("org-roam", p[folderKey])
         assertEquals("daily", p[dailiesKey])
         assertEquals(true, p[backlinksKey])
@@ -89,7 +87,6 @@ class LinkedNotesSettingsTest {
 
     @Test
     fun `Org-roam without a folder stays inactive until one is picked`() = runBlocking {
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         repo.setLinkedNotesShowBacklinks(true)
         val before = after { it.linkedNotesShowBacklinks }
         assertFalse(before.linkedNotesEnabled)
@@ -118,7 +115,6 @@ class LinkedNotesSettingsTest {
 
     @Test
     fun `the first folder pick leaves the Dailies location not set`() = runBlocking {
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         repo.setOrgRoamFolder("custom")
         val s = after { it.orgRoamFolder == "custom" }
         assertNull(s.orgRoamDailiesDirectory)
@@ -152,42 +148,20 @@ class LinkedNotesSettingsTest {
 
     @Test
     fun `importing an old export over a configured device turns Linked Notes off`() = runBlocking {
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         repo.setOrgRoamFolder("org-roam")
         after { it.orgRoamFolder == "org-roam" }
         val old = SettingsSerialization.import("""{"version": 23, "roamFeaturesEnabled": true}""")
         repo.applyImported(old)
         val s = after { it.orgRoamFolder == null }
-        assertEquals(LinkedNotesSystem.OFF, s.linkedNotesSystem)
-        assertEquals("off", stored()[systemKey])
+        assertFalse(s.linkedNotesEnabled)
         assertFalse(stored().contains(folderKey))
     }
 
     @Test
-    fun `turning the system Off and back on keeps the folder, toggles and Dailies location`() = runBlocking {
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
+    fun `a picked folder turns Linked Notes on even with a stale Off system key from a preview build`() = runBlocking {
+        store.store.edit { it[staleSystemKey] = "off" }
         repo.setOrgRoamFolder("org-roam")
-        repo.setOrgRoamDailiesDirectory("daily")
-        repo.setLinkedNotesShowBacklinks(true)
-        repo.setLinkedNotesShowSuggestions(false)
-        repo.setLinkedNotesOpenWholeFile(true)
-        after { it.linkedNotesOpenWholeFile && it.orgRoamDailiesDirectory == "daily" }
-        val before = stored()
-
-        repo.setLinkedNotesSystem(LinkedNotesSystem.OFF)
-        val off = after { it.linkedNotesSystem == LinkedNotesSystem.OFF }
-        assertFalse(off.linkedNotesEnabled)
-        assertEquals("off", stored()[systemKey])
-
-        repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
-        val back = after { it.linkedNotesSystem == LinkedNotesSystem.ORG_ROAM }
-        // Only the system key changed along the way; every other stored value is as it was.
-        assertEquals(before.asMap(), stored().asMap())
-        assertEquals("org-roam", back.orgRoamFolder)
-        assertEquals("daily", back.orgRoamDailiesDirectory)
-        assertTrue(back.linkedNotesEnabled)
-        assertTrue(back.linkedNotesShowBacklinks)
-        assertFalse(back.linkedNotesShowSuggestions)
-        assertTrue(back.linkedNotesOpenWholeFile)
+        val s = after { it.orgRoamFolder == "org-roam" }
+        assertTrue(s.linkedNotesEnabled)
     }
 }

@@ -1141,7 +1141,7 @@ private fun GroveNavigation(
             settingsScreen(Routes.SETTINGS_CAPTURE_TEMPLATES, deepLink = true) {
                 SettingsCaptureTemplatesScreen(
                     settings = settings,
-                    activeSystem = linkedNotes.system,
+                    linkedNotes = linkedNotes,
                     linkedNotesScope = linkedNotesScope,
                     onBack = { navController.popBackStack() },
                     onEditTemplate = { id -> navController.navigate(Routes.templateEdit(id)) },
@@ -1304,7 +1304,6 @@ private fun GroveNavigation(
                     state = linkedNotesScope.state,
                     directories = viewModel.directories.collectAsStateWithLifecycle().value,
                     onBack = { navController.popBackStack() },
-                    onSetSystem = viewModel::setLinkedNotesSystem,
                     onSetFolder = viewModel::setOrgRoamFolder,
                     onChangeFolder = viewModel::changeOrgRoamFolder,
                     onSetShowBacklinks = viewModel::setLinkedNotesShowBacklinks,

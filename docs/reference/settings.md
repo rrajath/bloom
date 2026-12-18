@@ -110,10 +110,9 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | Id | Label | Kind | Description |
 |---|---|---|---|
 | `linkedNotes.backlinks` | Show backlinks | toggle, inline | Show the Backlinks bar on roam files (file-level ID) in the Outline and the whole-file Read and Edit views. |
-| `linkedNotes.dailiesLocation` | Dailies location | other | Folder inside the linked notes folder where daily notes are created; blank = the linked notes folder itself. |
+| `linkedNotes.dailiesLocation` | Dailies location | other | The folder inside the linked notes folder where daily notes are created. |
 | `linkedNotes.folder` | Linked notes folder | other | Only notes in this folder get backlinks and suggestions. Matches org-roam-directory in Emacs. |
 | `linkedNotes.suggestions` | Show suggestions while typing | toggle, inline | Suggest matching files or headings to link to as you type in Edit mode. |
-| `linkedNotes.system` | System | choice, inline | Off hides backlinks, link suggestions and Dailies everywhere. |
 | `linkedNotes.wholeFile` | Open roam files directly in read mode | toggle, inline | Open org-roam files (file-level :ID:) of up to 1000 lines as one note instead of an outline. |
 
 ## Attachments

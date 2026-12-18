@@ -3,7 +3,6 @@ package com.rrajath.grove.ui.editor
 import kotlinx.coroutines.flow.map
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.attach.AttachConfig
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
 import kotlinx.coroutines.test.advanceTimeBy
@@ -661,7 +660,7 @@ class EditorViewModelIntegrationTest {
 
     @Test
     fun `roamNodeSuggestionTemplates needs both Linked Notes and its suggestions toggle`() = runTest {
-        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", linkedNotesShowSuggestions = true) }
+        settings.update { it.copy(orgRoamFolder = "", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
         store.write("roam.org", "* A\n")
         try {
@@ -679,12 +678,12 @@ class EditorViewModelIntegrationTest {
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            // The sub-toggle alone is inert without the Linked Notes master switch.
-            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.OFF, linkedNotesShowSuggestions = true) }
+            // The sub-toggle alone is inert without a linked notes folder.
+            settings.update { it.copy(orgRoamFolder = null, linkedNotesShowSuggestions = true) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
+            settings.update { it.copy(orgRoamFolder = "") }
             advanceUntilIdle()
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.value)
         } finally {
@@ -695,7 +694,7 @@ class EditorViewModelIntegrationTest {
 
     @Test
     fun `roamNodeSuggestionTemplates is empty while editing a file outside the linked notes folder`() = runTest {
-        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
+        settings.update { it.copy(orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam))
         store.write("org-roam/learning.org", "* Spaced repetition\n")
         store.write("projects.org", "* Spaced repetition\n")

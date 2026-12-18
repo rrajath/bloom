@@ -139,7 +139,7 @@ class ShareReceiverActivity : ComponentActivity() {
                 app.settingsRepository.settings,
                 app.linkedNotesScopeSource.scope,
             ) { all, s, scope ->
-                ShareTemplateRules.sheetTemplates(all, com.rrajath.grove.linkednotes.LinkedNotesFeatures.of(scope, s).system)
+                ShareTemplateRules.sheetTemplates(all, com.rrajath.grove.linkednotes.LinkedNotesFeatures.of(scope, s))
             }
         }
         val templates by templatesFlow.collectAsStateWithLifecycle(null)

@@ -6,7 +6,6 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.data.rawQuery
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.sync.SyncEngine
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.InMemoryGroveDatabase
@@ -39,7 +38,7 @@ class RoamExcludeIndexTest {
     fun tearDown() = db.close()
 
     private val scope = LinkedNotesScope.of(
-        GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam"),
+        GroveSettings(orgRoamFolder = "org-roam"),
         folderExists = { true },
         attach = AttachConfig.Default,
     )

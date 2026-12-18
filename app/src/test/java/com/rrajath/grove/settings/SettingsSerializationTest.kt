@@ -1,6 +1,5 @@
 package com.rrajath.grove.settings
 
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.org.NotePlacement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,7 +88,6 @@ class SettingsSerializationTest {
         shareInsertPlacement = NotePlacement.TOP,
         lastRefileFile = "projects.org",
         lastRefileHeadingPath = "Active/Grove",
-        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
         orgRoamFolder = "org-roam",
         orgRoamDailiesDirectory = "daily",
         linkedNotesShowBacklinks = true,
@@ -177,7 +175,6 @@ class SettingsSerializationTest {
         assertEquals(sample.shareInsertPlacement, restored.shareInsertPlacement)
         assertEquals(sample.lastRefileFile, restored.lastRefileFile)
         assertEquals(sample.lastRefileHeadingPath, restored.lastRefileHeadingPath)
-        assertEquals(sample.linkedNotesSystem, restored.linkedNotesSystem)
         assertEquals(sample.orgRoamFolder, restored.orgRoamFolder)
         assertEquals(sample.orgRoamDailiesDirectory, restored.orgRoamDailiesDirectory)
         assertEquals(sample.linkedNotesShowBacklinks, restored.linkedNotesShowBacklinks)
@@ -561,7 +558,6 @@ class SettingsSerializationTest {
         val legacy = """{"version": 23, "roamFeaturesEnabled": true, "roamShowBacklinks": true,
             "roamShowSuggestions": true, "dailiesDirectory": "journal"}"""
         val restored = SettingsSerialization.import(legacy)
-        assertEquals(LinkedNotesSystem.OFF, restored.linkedNotesSystem)
         assertEquals(null, restored.orgRoamFolder)
         assertNull(restored.orgRoamDailiesDirectory)
         assertFalse(restored.linkedNotesEnabled)
@@ -571,10 +567,27 @@ class SettingsSerializationTest {
     }
 
     @Test
+    fun `export carries no system choice`() {
+        val json = SettingsSerialization.export(GroveSettings(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = "daily"))
+        assertFalse(json.contains("linkedNotesSystem"))
+    }
+
+    @Test
+    fun `a v24 export with the system Off and a folder imports with Linked Notes active`() {
+        val v24 = """{"version": 24, "linkedNotesSystem": "off", "orgRoamFolder": "org-roam",
+            "orgRoamDailiesDirectory": "daily", "linkedNotesShowBacklinks": true}"""
+        val restored = SettingsSerialization.import(v24)
+        assertEquals("org-roam", restored.orgRoamFolder)
+        assertEquals("daily", restored.orgRoamDailiesDirectory)
+        assertTrue(restored.linkedNotesShowBacklinks)
+        assertTrue(restored.linkedNotesEnabled)
+    }
+
+    @Test
     fun `Whole vault and no folder stay distinct through export and import`() {
-        val wholeVault = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "")
+        val wholeVault = GroveSettings(orgRoamFolder = "")
         assertEquals("", SettingsSerialization.import(SettingsSerialization.export(wholeVault)).orgRoamFolder)
-        val notPicked = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = null)
+        val notPicked = GroveSettings(orgRoamFolder = null)
         assertEquals(null, SettingsSerialization.import(SettingsSerialization.export(notPicked)).orgRoamFolder)
     }
 

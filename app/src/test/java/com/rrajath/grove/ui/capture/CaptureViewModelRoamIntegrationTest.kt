@@ -3,7 +3,6 @@ package com.rrajath.grove.ui.capture
 import kotlinx.coroutines.flow.map
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.attach.AttachConfig
-import com.rrajath.grove.settings.LinkedNotesSystem
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.R
@@ -232,7 +231,7 @@ class CaptureViewModelRoamIntegrationTest {
 
     @Test
     fun `roamNodeSuggestionTemplates needs both Linked Notes and its suggestions toggle`() = runTest {
-        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", linkedNotesShowSuggestions = true) }
+        settings.update { it.copy(orgRoamFolder = "", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam, fixedTitleRoam, plain))
         try {
             val vm = capture()
@@ -248,12 +247,12 @@ class CaptureViewModelRoamIntegrationTest {
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            // The sub-toggle alone is inert without the Linked Notes master switch.
-            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.OFF, linkedNotesShowSuggestions = true) }
+            // The sub-toggle alone is inert without a linked notes folder.
+            settings.update { it.copy(orgRoamFolder = null, linkedNotesShowSuggestions = true) }
             advanceUntilIdle()
             assertEquals(emptyList<CaptureTemplate>(), vm.roamNodeSuggestionTemplates.value)
 
-            settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
+            settings.update { it.copy(orgRoamFolder = "") }
             advanceUntilIdle()
             assertEquals(listOf(eligibleRoam), vm.roamNodeSuggestionTemplates.value)
         } finally {
@@ -264,7 +263,7 @@ class CaptureViewModelRoamIntegrationTest {
 
     @Test
     fun `roamNodeSuggestionTemplates is empty while capturing into a folder outside the linked notes folder`() = runTest {
-        settings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
+        settings.update { it.copy(orgRoamFolder = "org-roam", linkedNotesShowSuggestions = true) }
         templatesRepository.save(listOf(eligibleRoam))
         try {
             val vm = capture()

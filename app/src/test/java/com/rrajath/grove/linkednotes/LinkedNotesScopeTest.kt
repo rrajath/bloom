@@ -2,7 +2,6 @@ package com.rrajath.grove.linkednotes
 
 import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +13,7 @@ class LinkedNotesScopeTest {
 
     private fun orgRoam(folder: String?, exists: Boolean = true, attach: AttachConfig = AttachConfig.Default) =
         LinkedNotesScope.of(
-            GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = folder),
+            GroveSettings(orgRoamFolder = folder),
             folderExists = { exists },
             attach = attach,
         )
@@ -25,22 +24,25 @@ class LinkedNotesScopeTest {
     // --- state ---
 
     @Test
-    fun `system Off is inactive whatever the folder`() {
-        val scope = LinkedNotesScope.of(
-            GroveSettings(linkedNotesSystem = LinkedNotesSystem.OFF, orgRoamFolder = "org-roam"),
-            folderExists = { true },
-            attach = AttachConfig.Default,
-        )
-        assertEquals(LinkedNotesState.Off, scope.state)
+    fun `no folder picked is inactive`() {
+        val scope = orgRoam(null)
+        assertEquals(LinkedNotesState.NoFolder, scope.state)
         assertFalse(scope.isActive)
-        assertFalse(scope.inScope("org-roam/a.org"))
+        assertFalse(scope.inScope("a.org"))
     }
 
     @Test
-    fun `Org-roam with no folder picked is inactive`() {
-        val scope = orgRoam(null)
-        assertEquals(LinkedNotesState.NoFolder, scope.state)
-        assertFalse(scope.inScope("a.org"))
+    fun `Whole vault counts as picked`() {
+        val scope = orgRoam("")
+        assertEquals(LinkedNotesState.Active(""), scope.state)
+        assertTrue(scope.isActive)
+        assertTrue(scope.inScope("a.org"))
+    }
+
+    @Test
+    fun `the pre-load constant is the no-folder state`() {
+        assertEquals(LinkedNotesState.NoFolder, LinkedNotesScope.Off.state)
+        assertFalse(LinkedNotesScope.Off.isActive)
     }
 
     @Test

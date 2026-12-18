@@ -5,7 +5,6 @@ import com.rrajath.grove.attach.FixedAttachConfigSource
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.sync.SyncEngine
 import com.rrajath.grove.sync.SyncResult
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -69,7 +68,7 @@ class LinkedNotesScopeSourceTest {
     private val engine by lazy { SyncEngine(store, RoomNoteIndex(db)) { ++clock } }
     private val lastResult = MutableStateFlow<SyncResult?>(null)
     private val settings = FakeSettingsRepository(
-        GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam")
+        GroveSettings(orgRoamFolder = "org-roam")
     )
 
     private val source by lazy {
@@ -112,7 +111,6 @@ class LinkedNotesScopeSourceTest {
 
         awaitState(LinkedNotesState.Active("org-roam", exists = false))
         assertEquals("org-roam", settings.current.orgRoamFolder)
-        assertEquals(LinkedNotesSystem.ORG_ROAM, settings.current.linkedNotesSystem)
     }
 
     @Test

@@ -26,7 +26,6 @@ import com.rrajath.grove.reminders.AlarmScheduler
 import com.rrajath.grove.reminders.ExactAlarmPrompt
 import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.search.SearchRepository
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.AgendaCalendarWeekColumns
 import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.settings.ClockCardPlacement
@@ -573,9 +572,6 @@ class AppViewModel(
 
     fun setAutoArchiveDoneItems(enabled: Boolean) =
         viewModelScope.launch { settingsRepository.setAutoArchiveDoneItems(enabled) }
-
-    fun setLinkedNotesSystem(system: LinkedNotesSystem) =
-        viewModelScope.launch { settingsRepository.setLinkedNotesSystem(system) }
 
     fun setOrgRoamFolder(folder: String?) =
         viewModelScope.launch { settingsRepository.setOrgRoamFolder(folder) }

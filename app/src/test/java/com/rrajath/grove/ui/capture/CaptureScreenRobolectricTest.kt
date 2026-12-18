@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.capture
 
-import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -125,7 +124,7 @@ class CaptureScreenRobolectricTest {
 
     @Test
     fun pickerGroupsTemplatesUnderOneHeaderPerKindInSectionOrder() {
-        env.fakeSettings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
+        env.fakeSettings.update { it.copy(orgRoamFolder = "", orgRoamDailiesDirectory = "daily") }
         // Saved interleaved: the sheet must group them, keeping each kind's own order.
         runBlocking {
             env.templatesRepository.save(
@@ -178,7 +177,7 @@ class CaptureScreenRobolectricTest {
 
     @Test
     fun pickerOmitsSectionsWithNoTemplates() {
-        env.fakeSettings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
+        env.fakeSettings.update { it.copy(orgRoamFolder = "", orgRoamDailiesDirectory = "daily") }
         runBlocking {
             env.templatesRepository.save(
                 listOf(template("Note A", TemplateKind.PLAIN), template("Journal", TemplateKind.DAILY)),
@@ -195,8 +194,8 @@ class CaptureScreenRobolectricTest {
 
     @Test
     fun pickerShowsNoHeadersWhenOnlyOneKindIsOffered() {
-        // Linked Notes off hides the Roam node, leaving only Org capture templates.
-        env.fakeSettings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.OFF) }
+        // No linked notes folder hides the Roam node, leaving only Org capture templates.
+        env.fakeSettings.update { it.copy(orgRoamFolder = null) }
         runBlocking {
             env.templatesRepository.save(
                 listOf(
@@ -229,7 +228,7 @@ class CaptureScreenRobolectricTest {
     @Test
     fun aDailiesCaptureWithNoDailiesLocationAsksForOneAndWritesNothing() {
         env.fakeSettings.update {
-            it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null)
+            it.copy(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null)
         }
         runBlocking {
             env.templatesRepository.save(

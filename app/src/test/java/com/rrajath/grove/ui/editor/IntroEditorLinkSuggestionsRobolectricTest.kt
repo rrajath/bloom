@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.editor
 
-import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -41,7 +40,7 @@ class IntroEditorLinkSuggestionsRobolectricTest {
         "note.org" to ":PROPERTIES:\n:ID: note-id\n:END:\n#+title: Note\n\nIntro body text.\n* Heading\n",
     )
 
-    private val roamOn = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "", linkedNotesShowSuggestions = true)
+    private val roamOn = GroveSettings(orgRoamFolder = "", linkedNotesShowSuggestions = true)
 
     private var env: RobolectricScreenTestEnv? = null
 

@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.vault
 
-import com.rrajath.grove.settings.LinkedNotesSystem
 import kotlinx.coroutines.test.advanceTimeBy
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
@@ -899,15 +898,14 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
-    fun `linked references are not computed while Linked Notes are off`() = runTest {
-        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.OFF)
+    fun `linked references are not computed while no linked notes folder is picked`() = runTest {
+        settingsRepository.setOrgRoamFolder(null)
         settingsRepository.setLinkedNotesShowBacklinks(true)
         assertEquals(LinkedReferencesResult.EMPTY, linkedRefsForShipRelease())
     }
 
     @Test
     fun `linked references are not computed while the backlinks toggle is off`() = runTest {
-        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         settingsRepository.setOrgRoamFolder("")
         settingsRepository.setLinkedNotesShowBacklinks(false)
         assertEquals(LinkedReferencesResult.EMPTY, linkedRefsForShipRelease())
@@ -915,7 +913,6 @@ class DocumentViewModelIntegrationTest {
 
     @Test
     fun `linked references are computed when Linked Notes and backlinks are on`() = runTest {
-        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         settingsRepository.setOrgRoamFolder("")
         settingsRepository.setLinkedNotesShowBacklinks(true)
         val result = linkedRefsForShipRelease(awaitNonEmpty = true)
@@ -931,7 +928,6 @@ class DocumentViewModelIntegrationTest {
      */
     @Test
     fun `links and mentions in another heading's title count as backlinks`() = runTest {
-        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         settingsRepository.setOrgRoamFolder("")
         settingsRepository.setLinkedNotesShowBacklinks(true)
         val hubId = "950cde69-1f0e-4c4b-9a4e-2b1d6c7e8f90"
@@ -963,7 +959,6 @@ class DocumentViewModelIntegrationTest {
      */
     @Test
     fun `backlinks split links by the linked notes folder and drop excluded and outside mentions`() = runTest {
-        settingsRepository.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
         settingsRepository.setOrgRoamFolder("org-roam")
         settingsRepository.setLinkedNotesShowBacklinks(true)
         store.write("org-roam/idea.org", ":PROPERTIES:\n:ID: idea-id\n:END:\n#+title: Idea\n\nBody.\n")
@@ -990,8 +985,8 @@ class DocumentViewModelIntegrationTest {
 
     /**
      * `id:` links resolve vault-wide: from a roam note, a link to a heading or a
-     * file outside the linked notes folder opens it, with Linked Notes Off and with
-     * it on and scoped to `org-roam/`.
+     * file outside the linked notes folder opens it, with no folder picked and with
+     * the folder `org-roam/`.
      */
     @Test
     fun `id links from a roam note reach targets outside the folder whether Linked Notes is off or on`() = runTest {
@@ -1003,9 +998,8 @@ class DocumentViewModelIntegrationTest {
         store.write("shopping.org", ":PROPERTIES:\n:ID: shop-id\n:END:\n#+title: Shopping\n\n* Milk\n")
         TestVaultSeeder.index(db, store)
 
-        for (system in listOf(LinkedNotesSystem.OFF, LinkedNotesSystem.ORG_ROAM)) {
-            settingsRepository.setLinkedNotesSystem(system)
-            settingsRepository.setOrgRoamFolder("org-roam")
+        for (folder in listOf(null, "org-roam")) {
+            settingsRepository.setOrgRoamFolder(folder)
             val vm = loaded("org-roam/idea.org")
             val spy = LinkSpy()
 
@@ -1013,8 +1007,8 @@ class DocumentViewModelIntegrationTest {
             vm.follow("id:shop-id", "org-roam/idea.org", spy)
             advanceUntilIdle()
 
-            assertEquals("$system: heading", listOf("work.org" to 1), spy.notes.map { it.fileName to it.lineIndex })
-            assertEquals("$system: file-level id", listOf("shopping.org"), spy.outlines)
+            assertEquals("$folder: heading", listOf("work.org" to 1), spy.notes.map { it.fileName to it.lineIndex })
+            assertEquals("$folder: file-level id", listOf("shopping.org"), spy.outlines)
         }
     }
 

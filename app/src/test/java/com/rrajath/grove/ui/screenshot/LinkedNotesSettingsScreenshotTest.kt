@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.ThemePreference
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.settings.SettingsLinkedNotesScreen
@@ -92,7 +91,6 @@ class LinkedNotesSettingsScreenshotTest(private val variant: Variant) {
                             state = state,
                             directories = listOf("journal", "org-roam", "org-roam/daily"),
                             onBack = {},
-                            onSetSystem = {},
                             onSetFolder = {},
                             onChangeFolder = { settings = settings.copy(orgRoamFolder = it, orgRoamDailiesDirectory = null) },
                             onSetShowBacklinks = {},
@@ -112,14 +110,10 @@ class LinkedNotesSettingsScreenshotTest(private val variant: Variant) {
     }
 
     private val orgRoam = GroveSettings(
-        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
         orgRoamFolder = "org-roam",
         orgRoamDailiesDirectory = "daily",
         linkedNotesShowBacklinks = true,
     )
-
-    @Test
-    fun linked_notes_off() = capture("linked_notes_off", GroveSettings(), LinkedNotesState.Off)
 
     @Test
     fun linked_notes_no_folder() =

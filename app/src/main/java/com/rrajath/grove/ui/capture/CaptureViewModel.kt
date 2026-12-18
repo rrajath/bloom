@@ -194,15 +194,15 @@ class CaptureViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     /**
-     * [templates] the picker offers: node and Dailies templates only while their system
-     * is the active one (Linked Notes on, folder picked and on disk).
+     * [templates] the picker offers: node templates only while the linked notes folder is
+     * picked, Dailies templates only while the Dailies location is set too.
      */
     val pickerTemplates: StateFlow<List<CaptureTemplate>> = combine(
         captureTemplates,
         settings.settings,
         linkedNotesScope,
     ) { all, s, scope ->
-        all.forPicker(LinkedNotesFeatures.of(scope, s).system)
+        all.forPicker(LinkedNotesFeatures.of(scope, s))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _saveState = MutableStateFlow<SaveState>(SaveState.Idle)

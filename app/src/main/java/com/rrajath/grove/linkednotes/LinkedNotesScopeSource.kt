@@ -2,7 +2,6 @@ package com.rrajath.grove.linkednotes
 
 import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.attach.AttachConfigSource
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.sync.SyncResult
 import kotlinx.coroutines.CancellationException
@@ -50,7 +49,6 @@ class LinkedNotesScopeSource(
     appScope: CoroutineScope,
 ) {
     private data class Inputs(
-        val system: LinkedNotesSystem,
         val folder: String?,
         val attach: AttachConfig,
     )
@@ -60,11 +58,11 @@ class LinkedNotesScopeSource(
         settings.settings,
         attachConfig.config,
     ) { s, attach ->
-        Inputs(s.linkedNotesSystem, s.orgRoamFolder, attach ?: attachConfig.current())
+        Inputs(s.orgRoamFolder, attach ?: attachConfig.current())
     }
         .distinctUntilChanged()
         .flatMapLatest { inputs ->
-            val present = LinkedNotesScope.of(inputs.system, inputs.folder, { true }, inputs.attach)
+            val present = LinkedNotesScope.of(inputs.folder, { true }, inputs.attach)
             val folder = (present.state as? LinkedNotesState.Active)?.folder
             if (folder.isNullOrEmpty()) {
                 flowOf(present)

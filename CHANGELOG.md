@@ -63,7 +63,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Capture templates are grouped into sections, and a Dailies template now shapes new daily notes and Dailies captures.
 - Tips & Tricks has a Linked Notes section: create a roam node from selected text, and jump to any day in Dailies.
 - The share sheet now says when a shared selection arrived without a link, so `%shared_url` isn't silently empty.
-- Linked Notes are now available in every build, including release; turn them on in Settings › Linked Notes.
+- Linked Notes now work in every build, including release; pick a folder in Settings › Linked Notes to start.
 - Dailies templates can add entries at the top or bottom of the day's file, with blank lines before and after.
 - Linked Notes only covers a folder you pick, like `org-roam-directory`; Dailies and node templates save inside it.
 - Dailies "pick a location" prompts now link straight to the Dailies location setting.

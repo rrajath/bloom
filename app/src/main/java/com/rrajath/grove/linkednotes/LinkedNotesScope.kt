@@ -7,11 +7,11 @@ import com.rrajath.grove.data.NoteEntity
 import com.rrajath.grove.data.NotebookEntity
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 
 /**
- * Where linked notes are on: off, waiting for a folder, or active on a folder.
- * Every non-[Active] state turns every linked-notes feature off. A folder that
+ * Where linked notes are on: waiting for a folder, or active on a folder.
+ * [NoFolder] turns every linked-notes feature off; picking a folder is the gate
+ * (`openspec/changes/linked-notes-folder-gate`). A folder that
  * isn't on disk is still [Active] (design §6): it's created by the first file
  * written into it, and until then features simply find no files.
  */
@@ -19,10 +19,7 @@ sealed interface LinkedNotesState {
     /** Any state in which linked-notes features don't run. */
     sealed interface Inactive : LinkedNotesState
 
-    /** Settings § Linked Notes system is Off. */
-    data object Off : Inactive
-
-    /** A system is chosen but no folder has been picked yet. */
+    /** No linked notes folder has been picked yet. */
     data object NoFolder : Inactive
 
     /**
@@ -50,7 +47,8 @@ data class LinkedNotesScope(
     val state: LinkedNotesState,
     /**
      * The attachment folder setting; files under an attachment directory are
-     * never in scope. Null only for [Off], which never checks a path; `data/`
+     * never in scope. Null only for [Off] (before settings load), which never
+     * checks a path; `data/`
      * folders are excluded either way.
      */
     val attach: AttachConfig?,
@@ -62,7 +60,7 @@ data class LinkedNotesScope(
 
     /**
      * The folder this scope resolves against, vault-relative ("" = whole vault):
-     * the active folder, or null while Off or unpicked.
+     * the active folder, or null while no folder is picked.
      */
     val folder: String?
         get() = (state as? LinkedNotesState.Active)?.folder
@@ -175,8 +173,8 @@ data class LinkedNotesScope(
         private const val SYNC_CONFLICT_MARKER = ".sync-conflict-" // i18n: Syncthing file name, never translated
         private const val STVERSIONS = ".stversions" // i18n: Syncthing folder name, never translated
 
-        /** Linked notes off: what every consumer sees before settings load. */
-        val Off = LinkedNotesScope(LinkedNotesState.Off, attach = null)
+        /** No folder picked: what every consumer sees before settings load. */
+        val Off = LinkedNotesScope(LinkedNotesState.NoFolder, attach = null)
 
         /**
          * The scope for [settings]. [folderExists] answers whether a picked,
@@ -187,25 +185,19 @@ data class LinkedNotesScope(
             settings: GroveSettings,
             folderExists: (String) -> Boolean,
             attach: AttachConfig,
-        ): LinkedNotesScope = of(settings.linkedNotesSystem, settings.orgRoamFolder, folderExists, attach)
+        ): LinkedNotesScope = of(settings.orgRoamFolder, folderExists, attach)
 
-        /** [of] from the two settings that decide the state: the system and its picked folder (null = none). */
+        /** [of] from the setting that decides the state: the picked folder (null = none, "" = whole vault). */
         fun of(
-            system: LinkedNotesSystem,
             pickedFolder: String?,
             folderExists: (String) -> Boolean,
             attach: AttachConfig,
         ): LinkedNotesScope {
-            val state = when (system) {
-                LinkedNotesSystem.OFF -> LinkedNotesState.Off
-                LinkedNotesSystem.ORG_ROAM -> {
-                    val folder = pickedFolder?.let { normalizeVaultPath(it) ?: "" }
-                    if (folder == null) {
-                        LinkedNotesState.NoFolder
-                    } else {
-                        LinkedNotesState.Active(folder, exists = folder.isEmpty() || folderExists(folder))
-                    }
-                }
+            val folder = pickedFolder?.let { normalizeVaultPath(it) ?: "" }
+            val state = if (folder == null) {
+                LinkedNotesState.NoFolder
+            } else {
+                LinkedNotesState.Active(folder, exists = folder.isEmpty() || folderExists(folder))
             }
             return LinkedNotesScope(state, attach)
         }

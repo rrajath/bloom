@@ -10,7 +10,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
@@ -50,7 +49,6 @@ class LinkSuggestionScopeRobolectricTest {
     )
 
     private val linkedNotes = GroveSettings(
-        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
         orgRoamFolder = "org-roam",
         linkedNotesShowSuggestions = true,
     )

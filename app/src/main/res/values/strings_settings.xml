@@ -336,11 +336,8 @@
     <string name="settings_attach_move_failed">Couldn\'t move the attachments. They\'re still in their old folders.</string>
 
     <!-- Settings > Linked Notes. -->
-    <!-- System choice: Off, or the org-roam system. "Org-roam" is a product name. -->
-    <string name="settings_linked_notes_system">System</string>
-    <string name="settings_linked_notes_system_hint">Off hides backlinks, link suggestions and Dailies everywhere.</string>
-    <string name="settings_linked_notes_system_off">Off</string>
-    <string name="settings_linked_notes_system_org_roam">Org-roam</string>
+    <!-- Page note above the folder field: org-roam is the only linked-notes system. "Org-roam" is a product name. -->
+    <string name="settings_linked_notes_org_roam_only">Linked notes follow org-roam, the only supported system for now. Pick your org-roam folder to turn them on.</string>
     <!-- The folder that holds the linked notes, like org-roam-directory in Emacs. -->
     <string name="settings_linked_notes_folder">Linked notes folder</string>
     <string name="settings_linked_notes_folder_hint">Only notes in this folder get backlinks and suggestions. Matches org-roam-directory in Emacs.</string>

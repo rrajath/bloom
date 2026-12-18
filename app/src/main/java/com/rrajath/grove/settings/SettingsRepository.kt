@@ -350,13 +350,9 @@ data class GroveSettings(
     /** True once the first-open folder-expansion heuristic has run for this vault. */
     val notebooksTreeDefaultsApplied: Boolean = false,
     /**
-     * Settings § Linked Notes: which linked-notes system is on. [LinkedNotesSystem.OFF]
-     * (the default) hides every linked-notes feature, whatever the toggles below say.
-     */
-    val linkedNotesSystem: LinkedNotesSystem = LinkedNotesSystem.OFF,
-    /**
      * Org-roam's folder (org-roam-directory), vault-relative. null = not picked yet,
-     * so linked-notes features stay inactive; "" = the whole vault.
+     * so linked-notes features stay inactive; "" = the whole vault. Picking it is
+     * the only Linked Notes on switch; once picked it can be changed, not cleared.
      */
     val orgRoamFolder: String? = null,
     /**
@@ -400,13 +396,13 @@ data class GroveSettings(
         get() = ClockOutPolicy(whenDone = clockOutWhenDone, removeZero = discardZeroClocks)
 
     /**
-     * Linked Notes is on and a folder is picked, from settings alone: what the
-     * Linked Notes page shows. Feature gates must use
+     * A linked notes folder is picked, from settings alone: what the Linked Notes
+     * page shows. Feature gates must use
      * `linkednotes/LinkedNotesFeatures` instead, which also turns everything
      * off while the picked folder is missing.
      */
     val linkedNotesEnabled: Boolean
-        get() = linkedNotesSystem != LinkedNotesSystem.OFF && orgRoamFolder != null
+        get() = orgRoamFolder != null
 
     /** Backlinks are both enabled and visible; the backlinks scan runs only then. */
     val linkedNotesBacklinksActive: Boolean
@@ -564,7 +560,6 @@ class SettingsRepository(
         val quickAddHeadingPath = stringPreferencesKey("quick_add_heading_path")
         val expandedFolders = stringPreferencesKey("expanded_folders")
         val notebooksTreeDefaultsApplied = booleanPreferencesKey("notebooks_tree_defaults_applied")
-        val linkedNotesSystem = stringPreferencesKey("linked_notes_system")
         val orgRoamFolder = stringPreferencesKey("org_roam_folder")
         val orgRoamDailiesDirectory = stringPreferencesKey("org_roam_dailies_directory")
         val linkedNotesShowBacklinks = booleanPreferencesKey("linked_notes_show_backlinks")
@@ -714,7 +709,6 @@ class SettingsRepository(
             quickAddHeadingPath = prefs[Keys.quickAddHeadingPath] ?: "",
             expandedFolders = decodeFolderSet(prefs[Keys.expandedFolders]),
             notebooksTreeDefaultsApplied = prefs[Keys.notebooksTreeDefaultsApplied] ?: false,
-            linkedNotesSystem = LinkedNotesSystem.fromStorage(prefs[Keys.linkedNotesSystem]),
             orgRoamFolder = prefs[Keys.orgRoamFolder],
             orgRoamDailiesDirectory = prefs[Keys.orgRoamDailiesDirectory],
             linkedNotesShowBacklinks = prefs[Keys.linkedNotesShowBacklinks] ?: false,
@@ -874,7 +868,6 @@ class SettingsRepository(
             if (s.lastRefileFile == null) p.remove(Keys.lastRefileFile)
             else p[Keys.lastRefileFile] = s.lastRefileFile
             p[Keys.lastRefileHeadingPath] = s.lastRefileHeadingPath
-            p[Keys.linkedNotesSystem] = s.linkedNotesSystem.storageKey
             if (s.orgRoamFolder == null) p.remove(Keys.orgRoamFolder) else p[Keys.orgRoamFolder] = s.orgRoamFolder
             if (s.orgRoamDailiesDirectory == null) p.remove(Keys.orgRoamDailiesDirectory)
             else p[Keys.orgRoamDailiesDirectory] = s.orgRoamDailiesDirectory
@@ -1350,10 +1343,6 @@ class SettingsRepository(
     suspend fun setAttachAutoTag(tag: String) {
         val normalized = AttachAutoTag.normalize(tag) ?: return
         dataStore.edit { it[Keys.attachAutoTag] = normalized }
-    }
-
-    suspend fun setLinkedNotesSystem(system: LinkedNotesSystem) {
-        editSettings { it[Keys.linkedNotesSystem] = system.storageKey }
     }
 
     /** [folder] is vault-relative, "" for the whole vault; null clears the choice. */

@@ -17,6 +17,7 @@ import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.SettingsScreen
 import com.rrajath.grove.ui.theme.GroveTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,11 +109,18 @@ class SettingsSearchRobolectricTest {
     }
 
     @Test
-    fun linkedNotesFindsThePageAndTheSystemChoice() {
+    fun linkedNotesFindsTheFolder() {
         showHub()
         search("linked notes")
-        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.LinkedNotesSystem.id}").assertExists()
         composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.LinkedNotesFolder.id}").assertExists()
+    }
+
+    @Test
+    fun orgRoamListsNoSystemChoiceRow() {
+        showHub()
+        search("org-roam")
+        composeRule.onNodeWithTag("settings_search_result:linkedNotes.system").assertDoesNotExist()
+        assertTrue(SettingSpecs.all.none { it.id == "linkedNotes.system" })
     }
 
     @Test
@@ -140,12 +148,7 @@ class SettingsSearchRobolectricTest {
                 node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result:linkedNotes.") == true
             },
         ).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.toSet()
-        // The system choice's description mentions Dailies too, so it may match; the
-        // Dailies section itself must list only the location.
-        assertEquals(
-            setOf("settings_search_result:${SettingSpecs.LinkedNotesDailiesLocation.id}"),
-            roamTags - "settings_search_result:${SettingSpecs.LinkedNotesSystem.id}",
-        )
+        assertEquals(setOf("settings_search_result:${SettingSpecs.LinkedNotesDailiesLocation.id}"), roamTags)
         for (removed in listOf("header template", "file name pattern")) {
             composeRule.onNode(hasSetTextAction().and(hasAnyAncestor(hasTestTag("settings_search_field"))))
                 .performTextReplacement(removed)

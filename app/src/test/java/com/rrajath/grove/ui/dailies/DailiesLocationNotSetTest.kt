@@ -5,7 +5,6 @@ import com.rrajath.grove.dailies.DailyNoteLookup
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.Vault
@@ -38,7 +37,7 @@ class DailiesLocationNotSetTest {
     private val day = LocalDate.of(2026, 12, 16)
     private val scope = LinkedNotesScope(LinkedNotesState.Active("org-roam"), attach = null)
     private val settings = MutableStateFlow(
-        GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null),
+        GroveSettings(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null),
     )
     private val config = DailiesConfig.flow(settings, flowOf(emptyList()), flowOf(scope))
     private val store = FakeFileStore(mapOf("org-roam/idea.org" to "#+title: Idea\n"))

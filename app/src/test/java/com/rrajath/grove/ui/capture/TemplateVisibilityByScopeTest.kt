@@ -11,7 +11,7 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
+import com.rrajath.grove.ui.screens.settings.shownTemplateKinds
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
@@ -36,11 +36,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Node and Dailies templates follow the linked-notes scope (design §7): Off and no
- * folder each hide them from the capture picker and the share sheet, while org
- * templates stay; a folder not on disk yet keeps them. Each surface is read the way the app reads it: the
- * picker through [CaptureViewModel.pickerTemplates] over the scope, the share sheet
- * through [ShareTemplateRules.sheetTemplates] with [LinkedNotesFeatures.system].
+ * Node and Dailies templates follow their gates (`linked-notes-folder-gate`, design §2):
+ * no folder hides both, a folder without a Dailies location hides only Dailies, and a
+ * folder not on disk yet keeps them. Org templates always stay. Each surface is read the
+ * way the app reads it: the Capture Templates page through [shownTemplateKinds], the
+ * picker through [CaptureViewModel.pickerTemplates] over the scope, and the share sheet
+ * through [ShareTemplateRules.sheetTemplates], each fed [LinkedNotesFeatures.of].
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -105,41 +106,49 @@ class TemplateVisibilityByScopeTest {
         return vm.pickerTemplates.value.map { it.id }
     }
 
-    private suspend fun shareSheetIds(): List<String> {
-        val system = LinkedNotesFeatures.of(scope.first(), settings.current).system
-        return ShareTemplateRules.sheetTemplates(templatesRepository.templates.first(), system).map { it.id }
+    private suspend fun features() = LinkedNotesFeatures.of(scope.first(), settings.current)
+
+    private suspend fun shareSheetIds(): List<String> =
+        ShareTemplateRules.sheetTemplates(templatesRepository.templates.first(), features()).map { it.id }
+
+    /** The templates the Capture Templates page lists: those in its shown sections. */
+    private suspend fun pageIds(): List<String> {
+        val kinds = shownTemplateKinds(features())
+        return templatesRepository.templates.first().filter { it.kind in kinds }.map { it.id }
     }
 
-    private suspend fun TestScope.assertOnlyOrgTemplates() {
-        assertEquals(listOf("org"), pickerIds())
-        assertEquals(listOf("org"), shareSheetIds())
+    /** The invariant: the page, the picker and the share sheet offer the same templates. */
+    private suspend fun TestScope.assertEverySurfaceOffers(ids: List<String>) {
+        assertEquals("Capture Templates page", ids, pageIds())
+        assertEquals("capture picker", ids, pickerIds())
+        assertEquals("share sheet", ids, shareSheetIds())
     }
+
+    private suspend fun TestScope.assertOnlyOrgTemplates() = assertEverySurfaceOffers(listOf("org"))
 
     @Test
-    fun `Off hides node and Dailies templates while org templates stay`() = runTest {
-        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.OFF, orgRoamFolder = "org-roam"))
-        assertOnlyOrgTemplates()
+    fun `a folder without a Dailies location offers node templates but no Dailies template on every surface`() = runTest {
+        use(GroveSettings(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null))
+        assertEverySurfaceOffers(listOf("org", "node"))
+        // Hidden, not deleted.
+        assertEquals(3, templatesRepository.templates.first().size)
     }
 
     @Test
     fun `no folder picked hides node and Dailies templates while org templates stay`() = runTest {
-        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = null))
+        use(GroveSettings(orgRoamFolder = null))
         assertOnlyOrgTemplates()
     }
 
     @Test
     fun `a folder not on disk yet still offers node and Dailies templates`() = runTest {
-        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "custom"), onDisk = false)
-        val all = listOf("org", "node", "daily")
-        assertEquals(all, pickerIds())
-        assertEquals(all, shareSheetIds())
+        use(GroveSettings(orgRoamFolder = "custom", orgRoamDailiesDirectory = "daily"), onDisk = false)
+        assertEverySurfaceOffers(listOf("org", "node", "daily"))
     }
 
     @Test
     fun `an active folder offers every kind in section order`() = runTest {
-        use(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "org-roam"))
-        val all = listOf("org", "node", "daily")
-        assertEquals(all, pickerIds())
-        assertEquals(all, shareSheetIds())
+        use(GroveSettings(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = "daily"))
+        assertEverySurfaceOffers(listOf("org", "node", "daily"))
     }
 }

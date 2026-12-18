@@ -6,7 +6,6 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.org.INTRO_LINE_INDEX
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.sync.SyncEngine
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -56,7 +55,6 @@ class MembershipFollowsMoveTest {
     )
     private val settings = FakeSettingsRepository(
         GroveSettings(
-            linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
             orgRoamFolder = "org-roam",
             linkedNotesShowBacklinks = true,
             linkedNotesShowSuggestions = true,

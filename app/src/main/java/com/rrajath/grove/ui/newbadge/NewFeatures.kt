@@ -144,6 +144,9 @@ object NewAnchors {
     /** The Settings hub row leading to the Linked Notes page. */
     const val SETTINGS_LINKED_NOTES = "settings.linkedNotes"
 
+    /** The Linked Notes settings page itself. */
+    const val SETTINGS_LINKED_NOTES_PAGE = "settings.linkedNotes.page"
+
     /** The "Open small files as one note" toggle inside Settings § Linked Notes. */
     const val SETTINGS_LINKED_NOTES_WHOLE_FILE = "settings.linkedNotes.wholeFile"
 
@@ -822,6 +825,20 @@ val NEW_FEATURES: List<NewFeature> = listOf(
         destination = NewAnchors.SETTINGS_ABOUT_WEBSITE,
     ),
 ) + listOfNotNull(
+    // Linked Notes (org-roam backlinks, link suggestions, Dailies): turned on by picking
+    // a folder in Settings › Linked Notes. Leaving that page retires the dot.
+    // `since` is the versionCode of the release that ships it: bump it to match
+    // `gradle.properties` versionName when cutting the release.
+    NewFeature(
+        id = "linked-notes",
+        since = 12000,
+        anchors = setOf(
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_LINKED_NOTES,
+            NewAnchors.SETTINGS_LINKED_NOTES_PAGE,
+        ),
+        destination = NewAnchors.SETTINGS_LINKED_NOTES_PAGE,
+    ),
     // Tips & Tricks gained a Linked Notes section; its entry on creating a roam node from
     // selected text carries the dot.
     // `since` is the versionCode of the release that ships it: bump it to match

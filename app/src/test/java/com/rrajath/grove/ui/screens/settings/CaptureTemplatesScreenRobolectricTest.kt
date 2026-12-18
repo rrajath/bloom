@@ -3,7 +3,6 @@ package com.rrajath.grove.ui.screens.settings
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.attach.AttachConfig
-import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,18 +87,18 @@ class CaptureTemplatesScreenRobolectricTest {
         repo.templates.first().filter { t -> templates.none { it.id == t.id } }.forEach { repo.delete(it.id) }
     }
 
-    private var settings by mutableStateOf(GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = ""))
+    private var settings by mutableStateOf(GroveSettings(orgRoamFolder = "", orgRoamDailiesDirectory = "daily"))
     private var addedKind: TemplateKind? = null
 
     /** Whether the linked notes folder is on disk; false is a folder not created yet. */
     private var folderOnDisk by mutableStateOf(true)
 
-    /** What `GroveApp` passes the page: the active system from the scope over [settings]. */
-    private val activeSystem: LinkedNotesSystem?
+    /** What `GroveApp` passes the page: the features from the scope over [settings]. */
+    private val linkedNotes: LinkedNotesFeatures
         get() = LinkedNotesFeatures.of(
             LinkedNotesScope.of(settings, folderExists = { folderOnDisk }, attach = AttachConfig.Default),
             settings,
-        ).system
+        )
 
     private fun show() {
         composeRule.setContent {
@@ -109,7 +108,7 @@ class CaptureTemplatesScreenRobolectricTest {
                 Column {
                     CaptureTemplatesContent(
                         settings = settings,
-                        activeSystem = activeSystem,
+                        linkedNotes = linkedNotes,
                         templates = templates,
                         onEditTemplate = {},
                         onAddTemplate = { addedKind = it },
@@ -163,7 +162,7 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun roamOffShowsOnlyOrgCaptureAndTurningItBackOnRestoresTheTemplate() {
         store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
-        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.OFF)
+        settings = GroveSettings(orgRoamFolder = null)
         show()
         assertEquals(listOf(row(TemplateKind.PLAIN, "todo")), rowTags())
         composeRule.onNodeWithTag("templates_add_ROAM_NODE").assertDoesNotExist()
@@ -171,7 +170,7 @@ class CaptureTemplatesScreenRobolectricTest {
         // Hidden, not deleted.
         assertEquals(3, runBlocking { repo.templates.first() }.size)
 
-        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "")
+        settings = GroveSettings(orgRoamFolder = "", orgRoamDailiesDirectory = "daily")
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assert(hasText("Literature note"))
@@ -180,7 +179,7 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun noFolderPickedShowsOnlyOrgCapture() {
         store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
-        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = null)
+        settings = GroveSettings(orgRoamFolder = null)
         show()
         assertOnlyOrgCaptureShown()
     }
@@ -188,11 +187,27 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun folderNotOnDiskYetStillShowsNodeAndDailiesSections() {
         store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
-        settings = GroveSettings(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "custom")
+        settings = GroveSettings(orgRoamFolder = "custom", orgRoamDailiesDirectory = "daily")
         folderOnDisk = false
         show()
         composeRule.onNodeWithTag(row(TemplateKind.PLAIN, "todo")).assertIsDisplayed()
         composeRule.onNodeWithTag(row(TemplateKind.ROAM_NODE, "lit")).assertIsDisplayed()
+        composeRule.onNodeWithTag(row(TemplateKind.DAILY, "journal")).assertIsDisplayed()
+    }
+
+    @Test
+    fun folderPickedWithoutDailiesLocationShowsRoamNodesButNotDailies() {
+        store(org("todo", "TODO"), roam("lit", "Literature note"), daily("journal", "Journal"))
+        settings = GroveSettings(orgRoamFolder = "org-roam", orgRoamDailiesDirectory = null)
+        show()
+        assertEquals(listOf(row(TemplateKind.PLAIN, "todo"), row(TemplateKind.ROAM_NODE, "lit")), rowTags())
+        composeRule.onNodeWithTag("templates_add_ROAM_NODE").assertIsDisplayed()
+        composeRule.onNodeWithTag("templates_add_DAILY").assertDoesNotExist()
+        // Hidden, not deleted.
+        assertEquals(3, runBlocking { repo.templates.first() }.size)
+
+        settings = settings.copy(orgRoamDailiesDirectory = "daily")
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag(row(TemplateKind.DAILY, "journal")).assertIsDisplayed()
     }
 
@@ -261,7 +276,7 @@ class CaptureTemplatesScreenRobolectricTest {
     @Test
     fun dailiesAddThenSaveLandsUnderDailiesAndTheEditorHasNoTypeControl() {
         store(org("todo", "TODO"))
-        env.fakeSettings.update { it.copy(linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "") }
+        env.fakeSettings.update { it.copy(orgRoamFolder = "") }
         val vm = env.templatesViewModel()
         var editing by mutableStateOf<TemplateKind?>(null)
         composeRule.setContent {
@@ -273,7 +288,7 @@ class CaptureTemplatesScreenRobolectricTest {
                     val templates by repo.templates.collectAsState(emptyList())
                     Column {
                         CaptureTemplatesContent(
-                            settings = settings, activeSystem = activeSystem, templates = templates, onEditTemplate = {},
+                            settings = settings, linkedNotes = linkedNotes, templates = templates, onEditTemplate = {},
                             onAddTemplate = { editing = it }, onMove = { _, _ -> }, onDelete = {},
                             onSetCaptureNotification = {},
                         )

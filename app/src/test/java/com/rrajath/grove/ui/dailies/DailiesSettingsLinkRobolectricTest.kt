@@ -31,7 +31,6 @@ import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.dailies.DailiesConfig
 import com.rrajath.grove.dailies.DailyNoteLookup
 import com.rrajath.grove.linkednotes.LinkedNotesScope
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.capture.CaptureEditorScreen
 import com.rrajath.grove.ui.nav.Routes
@@ -108,7 +107,6 @@ class DailiesSettingsLinkRobolectricTest {
         env.fakeSettings.update {
             it.copy(
                 vaultTreeUri = "content://grove-test-vault",
-                linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
                 orgRoamFolder = "org-roam",
                 orgRoamDailiesDirectory = null,
             )
@@ -140,7 +138,7 @@ class DailiesSettingsLinkRobolectricTest {
                                 settings = settings,
                                 state = LinkedNotesScope.of(settings, folderExists = { true }, attach = AttachConfig.Default).state,
                                 directories = listOf("org-roam", "org-roam/daily"),
-                                onBack = {}, onSetSystem = {}, onSetFolder = {}, onChangeFolder = {},
+                                onBack = {}, onSetFolder = {}, onChangeFolder = {},
                                 onSetShowBacklinks = {}, onSetShowSuggestions = {}, onSetOpenWholeFile = {},
                                 onSetDailiesDirectory = {},
                             )

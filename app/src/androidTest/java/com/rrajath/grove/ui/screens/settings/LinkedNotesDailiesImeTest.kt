@@ -23,7 +23,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.support.setGroveContent
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -69,7 +68,6 @@ class LinkedNotesDailiesImeTest {
     fun confirmedFolderChangeKeepsTheDailiesFieldAboveTheKeyboard() {
         var settings by mutableStateOf(
             GroveSettings(
-                linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
                 orgRoamFolder = "org-roam",
                 orgRoamDailiesDirectory = "daily",
             ),
@@ -81,7 +79,6 @@ class LinkedNotesDailiesImeTest {
                 state = LinkedNotesScope.of(settings, folderExists = { true }, attach = AttachConfig.Default).state,
                 directories = directories,
                 onBack = {},
-                onSetSystem = {},
                 onSetFolder = { settings = settings.copy(orgRoamFolder = it) },
                 // In the app the settings write (DataStore) lands after the click; held here
                 // and released once the keyboard is up, like on a device.

@@ -29,7 +29,6 @@ import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.settings.SettingsRepository
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
@@ -92,18 +91,16 @@ class SettingsLinkedNotesRobolectricTest {
         runBlocking { withTimeout(5_000) { repo.settings.first(done) } }
 
     private fun setUp(
-        system: LinkedNotesSystem,
         folder: String?,
         dailies: String? = null,
         direction: LayoutDirection = LayoutDirection.Ltr,
     ) {
         runBlocking {
-            repo.setLinkedNotesSystem(system)
             repo.setOrgRoamFolder(folder)
             repo.setOrgRoamDailiesDirectory(dailies)
         }
         val initial = awaitSettings {
-            it.linkedNotesSystem == system && it.orgRoamFolder == folder && it.orgRoamDailiesDirectory == dailies
+            it.orgRoamFolder == folder && it.orgRoamDailiesDirectory == dailies
         }
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
@@ -121,7 +118,6 @@ class SettingsLinkedNotesRobolectricTest {
             state = LinkedNotesScope.of(settings, folderExists = ::onDisk, attach = AttachConfig.Default).state,
             directories = directories,
             onBack = {},
-            onSetSystem = { scope.launch { repo.setLinkedNotesSystem(it) } },
             onSetFolder = { scope.launch { repo.setOrgRoamFolder(it) } },
             onChangeFolder = { scope.launch { repo.changeOrgRoamFolder(it) } },
             onSetShowBacklinks = {},
@@ -157,17 +153,37 @@ class SettingsLinkedNotesRobolectricTest {
     }
 
     @Test
-    fun `Off shows only the system choice`() {
-        setUp(LinkedNotesSystem.OFF, folder = null)
-        composeRule.onNodeWithTag("linked_notes_system").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodes(hasTestTag("linked_notes_folder")).fetchSemanticsNodes().size)
+    fun `a fresh install shows the org-roam-only message and an empty folder field, with no system choice`() {
+        setUp(folder = null)
+        composeRule.onNodeWithTag("linked_notes_org_roam_only").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Linked notes follow org-roam, the only supported system for now. Pick your org-roam folder to turn them on.",
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag("linked_notes_folder").assertIsDisplayed()
+        assertGone("System")
+        assertGone("Off")
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("linked_notes_system")).fetchSemanticsNodes().size)
         assertGone("Show backlinks")
         assertGone("Dailies location")
     }
 
     @Test
-    fun `Org-roam with no folder shows the field and the prompt but no toggles`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = null)
+    fun `with a folder picked there is no off control and no way to clear the folder`() {
+        setUp(folder = "org-roam", dailies = "daily")
+        composeRule.onNodeWithTag("linked_notes_org_roam_only").assertIsDisplayed()
+        assertGone("Off")
+        assertEquals(0, composeRule.onAllNodes(hasTestTag("linked_notes_system")).fetchSemanticsNodes().size)
+        // The folder list offers only Whole vault and folders; picking from it can't store "no folder".
+        openFolderPicker()
+        composeRule.onNodeWithText("Whole vault").assertIsDisplayed()
+        assertGone("None")
+        assertGone("Clear")
+        assertEquals("org-roam", stored(folderKey))
+    }
+
+    @Test
+    fun `no folder shows the field and the prompt but no toggles`() {
+        setUp(folder = null)
         composeRule.onNodeWithTag("linked_notes_folder").assertIsDisplayed()
         composeRule.onNodeWithText("Pick a folder to turn on backlinks, suggestions and Dailies.").assertIsDisplayed()
         composeRule.onNodeWithText("Choose a folder").assertIsDisplayed()
@@ -177,7 +193,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `picking Whole vault saves it at once and reveals the toggles and Dailies`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = null)
+        setUp(folder = null)
         openFolderPicker()
         composeRule.onNodeWithText("Whole vault").performClick()
         awaitSettings { it.orgRoamFolder == "" }
@@ -191,7 +207,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `the first folder pick leaves the Dailies location not set, with a neutral prompt`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = null)
+        setUp(folder = null)
         openFolderPicker()
         composeRule.onNodeWithText("org-roam").performClick()
         awaitSettings { it.orgRoamFolder == "org-roam" }
@@ -203,7 +219,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `typing only filters, and an unlisted folder is picked through its Use row`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = null)
+        setUp(folder = null)
         composeRule.onNodeWithTag("linked_notes_folder").performScrollTo()
         composeRule.onNode(hasSetTextAction()).performTextInput("roam")
         composeRule.waitForIdle()
@@ -220,7 +236,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `picking Use custom shows the neutral does-not-exist-yet hint, not an error`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = null)
+        setUp(folder = null)
         composeRule.onNodeWithTag("linked_notes_folder").performScrollTo()
         composeRule.onNode(hasSetTextAction()).performTextInput("custom")
         composeRule.waitForIdle()
@@ -239,13 +255,13 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `a folder on disk shows no hint`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", dailies = "daily")
+        setUp(folder = "org-roam", dailies = "daily")
         assertGone("org-roam doesn't exist yet. It will be created with your first note.")
     }
 
     @Test
     fun `the does-not-exist-yet hint lays out in RTL under the field`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "custom", direction = LayoutDirection.Rtl)
+        setUp(folder = "custom", direction = LayoutDirection.Rtl)
         val hint = composeRule.onNode(
             inFolderField("custom doesn't exist yet. It will be created with your first note."),
             useUnmergedTree = true,
@@ -258,7 +274,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `changing the folder asks first, and cancelling keeps the folder and the Dailies location`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", dailies = "daily")
+        setUp(folder = "org-roam", dailies = "daily")
         openFolderPicker()
         composeRule.onNodeWithText("journal").performClick()
         composeRule.waitForIdle()
@@ -280,7 +296,7 @@ class SettingsLinkedNotesRobolectricTest {
     @Test
     @Config(qualifiers = "w411dp-h600dp")
     fun `confirming the change stores the folder and clears Dailies, then opens the Dailies field in error`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", dailies = "daily")
+        setUp(folder = "org-roam", dailies = "daily")
         openFolderPicker()
         composeRule.onNodeWithText("journal").performClick()
         composeRule.waitForIdle()
@@ -310,7 +326,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `picking the current folder again asks nothing`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam")
+        setUp(folder = "org-roam")
         openFolderPicker()
         // The list row (the last match; the field's hint also reads org-roam).
         composeRule.onAllNodes(hasText("org-roam") and hasClickAction() and hasAnyAncestor(hasTestTag("linked_notes_folder")))
@@ -322,7 +338,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `the page lays out in RTL with the field and toggles`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", direction = LayoutDirection.Rtl)
+        setUp(folder = "org-roam", direction = LayoutDirection.Rtl)
         composeRule.onNodeWithTag("linked_notes_folder").assertIsDisplayed()
         composeRule.onNodeWithText("Show backlinks").performScrollTo().assertIsDisplayed()
         val field = composeRule.onNodeWithTag("linked_notes_folder").fetchSemanticsNode().boundsInRoot
@@ -332,7 +348,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `a Dailies location at the folder root names the linked notes folder, not the vault root`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam", dailies = "")
+        setUp(folder = "org-roam", dailies = "")
         composeRule.onNodeWithTag("linked_notes_dailies_location").performScrollTo()
         composeRule.onNode(inDailiesField("(org-roam)")).assertIsDisplayed()
         openDailiesPicker()
@@ -342,7 +358,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `with Whole vault a root Dailies location reads as the vault root, with no prefix`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "", dailies = "")
+        setUp(folder = "", dailies = "")
         composeRule.onNodeWithTag("linked_notes_dailies_location").performScrollTo()
         composeRule.onNode(inDailiesField("(Vault root)")).assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodes(inDailiesField("/")).fetchSemanticsNodes().size)
@@ -350,7 +366,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `the Dailies list offers only subfolders of the linked notes folder, relative to it`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "org-roam")
+        setUp(folder = "org-roam")
         openDailiesPicker()
         composeRule.onNode(inDailiesField("daily")).assertIsDisplayed()
         for (outside in listOf("journal", "org-roam", "org-roam/daily")) {
@@ -371,7 +387,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `with a folder that does not exist yet, Use journals sets the Dailies location under a fixed prefix`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "custom")
+        setUp(folder = "custom")
         openDailiesPicker()
         // Only the folder root is offered: custom has no subfolders yet.
         composeRule.onNode(listRow("linked_notes_dailies_location", "(custom)")).assertIsDisplayed()
@@ -390,7 +406,7 @@ class SettingsLinkedNotesRobolectricTest {
 
     @Test
     fun `the Dailies prefix sits on the start side in RTL`() {
-        setUp(LinkedNotesSystem.ORG_ROAM, folder = "custom", direction = LayoutDirection.Rtl)
+        setUp(folder = "custom", direction = LayoutDirection.Rtl)
         pickTypedDailies("journals")
         val prefix = composeRule.onNode(inDailiesField("custom/"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val value = composeRule.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("linked_notes_dailies_location")))

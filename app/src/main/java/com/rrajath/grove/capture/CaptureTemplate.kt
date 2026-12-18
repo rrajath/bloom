@@ -2,7 +2,7 @@ package com.rrajath.grove.capture
 
 import android.content.Context
 import com.rrajath.grove.R
-import com.rrajath.grove.settings.LinkedNotesSystem
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.ui.util.UiText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -110,25 +110,38 @@ fun templateSlug(name: String): String =
 @Serializable
 enum class TemplateKind(
     /**
-     * The linked-notes system these templates belong to, or null for kinds that are
-     * always shown. A kind shows only while its system is the active one
-     * ([isShown]), so a new system adds its kinds here with no gating change.
+     * What must be set before templates of this kind are offered ([isShown]); a new
+     * linked-notes kind picks its gate here with no change at the surfaces.
      */
-    val system: LinkedNotesSystem?,
+    val gate: TemplateGate,
 ) {
-    PLAIN(null),
-    ROAM_NODE(LinkedNotesSystem.ORG_ROAM),
-    DAILY(LinkedNotesSystem.ORG_ROAM),
+    PLAIN(TemplateGate.NONE),
+    ROAM_NODE(TemplateGate.LINKED_NOTES_FOLDER),
+    DAILY(TemplateGate.DAILIES_LOCATION),
+}
+
+/** What a [TemplateKind] needs before its templates are offered. */
+enum class TemplateGate {
+    /** Always offered. */
+    NONE,
+
+    /** The linked notes folder is picked ([LinkedNotesFeatures.nodes]). */
+    LINKED_NOTES_FOLDER,
+
+    /** The folder is picked and the Dailies location is set ([LinkedNotesFeatures.dailies]). */
+    DAILIES_LOCATION,
 }
 
 /**
- * Whether templates of this kind are shown (Settings > Capture Templates sections, the
- * capture picker, the share sheet) while [activeSystem] is the active linked-notes
- * system ([com.rrajath.grove.linkednotes.LinkedNotesFeatures.system]; null while Linked
- * Notes is off, has no folder or its folder is missing).
+ * Whether templates of this kind are shown while [features] are on. The one rule behind
+ * Settings > Capture Templates sections, the capture picker and the share sheet, so the
+ * three never disagree. Hidden templates are kept, not deleted.
  */
-fun TemplateKind.isShown(activeSystem: LinkedNotesSystem?): Boolean =
-    system == null || system == activeSystem
+fun TemplateKind.isShown(features: LinkedNotesFeatures): Boolean = when (gate) {
+    TemplateGate.NONE -> true
+    TemplateGate.LINKED_NOTES_FOLDER -> features.nodes
+    TemplateGate.DAILIES_LOCATION -> features.dailies
+}
 
 @Serializable
 data class CaptureTemplate(
@@ -195,10 +208,10 @@ fun List<CaptureTemplate>.pickerSections(): List<Pair<TemplateKind, List<Capture
 
 /**
  * The templates the capture picker offers: those whose kind [TemplateKind.isShown] for
- * [activeSystem], in section order.
+ * [features], in section order.
  */
-fun List<CaptureTemplate>.forPicker(activeSystem: LinkedNotesSystem?): List<CaptureTemplate> =
-    filter { it.kind.isShown(activeSystem) }.inSectionOrder()
+fun List<CaptureTemplate>.forPicker(features: LinkedNotesFeatures): List<CaptureTemplate> =
+    filter { it.kind.isShown(features) }.inSectionOrder()
 
 /**
  * A blank template of [kind], as "+ Add" in that section of Settings > Capture Templates

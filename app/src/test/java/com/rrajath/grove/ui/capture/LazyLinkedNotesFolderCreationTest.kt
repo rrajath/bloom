@@ -14,7 +14,6 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
@@ -68,7 +67,6 @@ class LazyLinkedNotesFolderCreationTest {
     private val settings = FakeSettingsRepository(
         GroveSettings(
             vaultTreeUri = "content://vault/tree",
-            linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
             orgRoamFolder = "custom",
             orgRoamDailiesDirectory = "journals",
         ),

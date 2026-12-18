@@ -3,7 +3,6 @@ package com.rrajath.grove.debug
 
 import android.content.Context
 import android.content.Intent
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureTemplate
@@ -194,7 +193,6 @@ object DebugTestVault {
         val repo = (context.applicationContext as GroveApplication).settingsRepository
         runBlocking {
             val s = repo.settings.first()
-            if (s.linkedNotesSystem != LinkedNotesSystem.ORG_ROAM) repo.setLinkedNotesSystem(LinkedNotesSystem.ORG_ROAM)
             if (s.orgRoamFolder != "") repo.setOrgRoamFolder("")
             if (!s.linkedNotesShowBacklinks) repo.setLinkedNotesShowBacklinks(true)
             if (!s.linkedNotesShowSuggestions) repo.setLinkedNotesShowSuggestions(true)

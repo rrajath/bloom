@@ -18,23 +18,23 @@ import com.rrajath.grove.capture.dailiesPatternMismatch
 import com.rrajath.grove.capture.sectionLabel
 import com.rrajath.grove.capture.isShown
 import com.rrajath.grove.capture.withLinkedNotesFolders
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.capture.TemplatesViewModel
 
 /**
  * Settings § Capture Templates: one section per [TemplateKind] (Org capture, Roam nodes,
  * Dailies), each with its own "+ Add", then the "Capture from notification" group. A
- * section shows only while its kind [TemplateKind.isShown] for [activeSystem]; the
- * Roam sections are hidden, not deleted, while Linked Notes is off, has no folder or
- * its folder is missing.
+ * section shows only while its kind [TemplateKind.isShown] for [linkedNotes]: Roam nodes
+ * once the linked notes folder is picked, Dailies once the Dailies location is set too.
+ * Hidden sections' templates are kept, not deleted.
  */
 @Composable
 fun SettingsCaptureTemplatesScreen(
     settings: GroveSettings,
-    /** [com.rrajath.grove.linkednotes.LinkedNotesFeatures.system]. */
-    activeSystem: LinkedNotesSystem?,
+    /** The linked-notes gates the Roam nodes and Dailies sections follow. */
+    linkedNotes: LinkedNotesFeatures,
     /** Resolves the template folders shown on each row (relative to the linked notes folder). */
     linkedNotesScope: LinkedNotesScope,
     onBack: () -> Unit,
@@ -47,7 +47,7 @@ fun SettingsCaptureTemplatesScreen(
     SettingsPageScaffold(title = stringResource(R.string.settings_page_capture_templates_title), onBack = onBack) {
         CaptureTemplatesContent(
             settings = settings,
-            activeSystem = activeSystem,
+            linkedNotes = linkedNotes,
             linkedNotesScope = linkedNotesScope,
             templates = templates,
             onEditTemplate = onEditTemplate,
@@ -59,11 +59,15 @@ fun SettingsCaptureTemplatesScreen(
     }
 }
 
+/** The page's sections, in order: every [TemplateKind] that [TemplateKind.isShown] for [linkedNotes]. */
+internal fun shownTemplateKinds(linkedNotes: LinkedNotesFeatures): List<TemplateKind> =
+    TemplateKind.entries.filter { it.isShown(linkedNotes) }
+
 /** The page body, split out so tests can render it over a plain list. */
 @Composable
 internal fun CaptureTemplatesContent(
     settings: GroveSettings,
-    activeSystem: LinkedNotesSystem?,
+    linkedNotes: LinkedNotesFeatures,
     templates: List<CaptureTemplate>,
     onEditTemplate: (String) -> Unit,
     onAddTemplate: (TemplateKind) -> Unit,
@@ -79,7 +83,7 @@ internal fun CaptureTemplatesContent(
     val shown = remember(templates, linkedNotesScope, settings.orgRoamDailiesDirectory) {
         templates.withLinkedNotesFolders(linkedNotesScope, settings.orgRoamDailiesDirectory)
     }
-    val kinds = TemplateKind.entries.filter { it.isShown(activeSystem) }
+    val kinds = shownTemplateKinds(linkedNotes)
     kinds.forEach { kind ->
         TemplateSection(
             kind = kind,

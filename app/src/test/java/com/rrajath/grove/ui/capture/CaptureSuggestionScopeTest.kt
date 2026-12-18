@@ -10,7 +10,6 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.sync.SyncEngine
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -55,7 +54,6 @@ class CaptureSuggestionScopeTest {
     private val settings = FakeSettingsRepository(
         GroveSettings(
             vaultTreeUri = "content://vault/tree",
-            linkedNotesSystem = LinkedNotesSystem.ORG_ROAM,
             orgRoamFolder = "org-roam",
             linkedNotesShowSuggestions = true,
         ),

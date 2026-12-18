@@ -205,8 +205,12 @@ data class SettingsExport(
     val showClockOnNotebooks: Boolean? = null,
     val lastRefileFile: String? = null,
     val lastRefileHeadingPath: String = "",
-    /** v24+: a [LinkedNotesSystem] storage key. Older exports carry roamFeaturesEnabled instead, which is ignored. */
-    val linkedNotesSystem: String = LinkedNotesSystem.OFF.storageKey,
+    /**
+     * v24 only: the removed Off / Org-roam system choice. Kept so v24 files decode; never
+     * written and never read on import (the picked folder alone turns Linked Notes on).
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val linkedNotesSystem: String? = null,
     /** v24+: vault-relative, "" for the whole vault, null when not picked. */
     val orgRoamFolder: String? = null,
     /** Relative to [orgRoamFolder]; absent (null) = not set, "" = the folder itself. */
@@ -317,7 +321,6 @@ data class SettingsExport(
         clockCardPlacement = ClockCardPlacement.fromStorage(clockCardPlacement, showClockOnNotebooks),
         lastRefileFile = lastRefileFile,
         lastRefileHeadingPath = lastRefileHeadingPath,
-        linkedNotesSystem = LinkedNotesSystem.fromStorage(linkedNotesSystem),
         orgRoamFolder = orgRoamFolder?.trim('/'),
         orgRoamDailiesDirectory = orgRoamDailiesDirectory?.trim()?.trim('/'),
         linkedNotesShowBacklinks = linkedNotesShowBacklinks,
@@ -396,7 +399,10 @@ data class SettingsExport(
         // captureTemplatesFoldersRelativeTo: the folder the templates' node folders are
         // relative to; absent means vault paths, which the first folder pick rewrites.
         // orgRoamDailiesDirectory is left out while not set ("" is the folder itself).
-        const val CURRENT_VERSION = 24
+        // v25: linkedNotesSystem dropped; a picked orgRoamFolder alone turns Linked Notes on.
+        // A v24 export's linkedNotesSystem is ignored, so one with "off" and a folder
+        // imports with Linked Notes active.
+        const val CURRENT_VERSION = 25
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -481,7 +487,6 @@ data class SettingsExport(
             clockCardPlacement = s.clockCardPlacement.storageKey,
             lastRefileFile = s.lastRefileFile,
             lastRefileHeadingPath = s.lastRefileHeadingPath,
-            linkedNotesSystem = s.linkedNotesSystem.storageKey,
             orgRoamFolder = s.orgRoamFolder,
             orgRoamDailiesDirectory = s.orgRoamDailiesDirectory,
             linkedNotesShowBacklinks = s.linkedNotesShowBacklinks,

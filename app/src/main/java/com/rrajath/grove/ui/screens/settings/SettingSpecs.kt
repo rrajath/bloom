@@ -328,29 +328,25 @@ object SettingSpecs {
     )
 
     // Linked Notes
-    val LinkedNotesSystem = s(
-        "linkedNotes.system", SettingsPageId.LINKED_NOTES,
-        R.string.settings_linked_notes_system, R.string.settings_linked_notes_system_hint, CHOICE, inline = true,
-    )
     val LinkedNotesFolder = s(
         "linkedNotes.folder", SettingsPageId.LINKED_NOTES,
-        R.string.settings_linked_notes_folder, R.string.settings_linked_notes_folder_hint, fallback = "linkedNotes.system",
+        R.string.settings_linked_notes_folder, R.string.settings_linked_notes_folder_hint,
     )
     val LinkedNotesBacklinks = s(
         "linkedNotes.backlinks", SettingsPageId.LINKED_NOTES,
-        R.string.settings_linked_notes_backlinks, R.string.settings_linked_notes_backlinks_hint, TOGGLE, inline = true, fallback = "linkedNotes.system",
+        R.string.settings_linked_notes_backlinks, R.string.settings_linked_notes_backlinks_hint, TOGGLE, inline = true, fallback = "linkedNotes.folder",
     )
     val LinkedNotesSuggestions = s(
         "linkedNotes.suggestions", SettingsPageId.LINKED_NOTES,
-        R.string.settings_linked_notes_suggestions, R.string.settings_linked_notes_suggestions_hint, TOGGLE, inline = true, fallback = "linkedNotes.system",
+        R.string.settings_linked_notes_suggestions, R.string.settings_linked_notes_suggestions_hint, TOGGLE, inline = true, fallback = "linkedNotes.folder",
     )
     val LinkedNotesWholeFile = s(
         "linkedNotes.wholeFile", SettingsPageId.LINKED_NOTES, R.string.settings_linked_notes_whole_file, R.string.settings_linked_notes_whole_file_hint,
-        TOGGLE, inline = true, args = listOf(WHOLE_FILE_LINE_LIMIT), fallback = "linkedNotes.system",
+        TOGGLE, inline = true, args = listOf(WHOLE_FILE_LINE_LIMIT), fallback = "linkedNotes.folder",
     )
     val LinkedNotesDailiesLocation = s(
         "linkedNotes.dailiesLocation", SettingsPageId.LINKED_NOTES,
-        R.string.settings_linked_notes_dailies_location, R.string.settings_linked_notes_dailies_location_hint, fallback = "linkedNotes.system",
+        R.string.settings_linked_notes_dailies_location, R.string.settings_linked_notes_dailies_location_hint, fallback = "linkedNotes.folder",
     )
 
     // Attachments
@@ -419,7 +415,7 @@ object SettingSpecs {
         WidgetTransparency, WidgetDaysAhead, WidgetShowFileName, WidgetShowTags, WidgetShowPriority,
         WidgetQuickAddTarget, WidgetFontSize,
         RemindersEnable, RemindersLeadTime, RemindersUntimed, RemindersMorningBrief, RemindersSendAt,
-        LinkedNotesSystem, LinkedNotesFolder, LinkedNotesBacklinks, LinkedNotesSuggestions, LinkedNotesWholeFile, LinkedNotesDailiesLocation,
+        LinkedNotesFolder, LinkedNotesBacklinks, LinkedNotesSuggestions, LinkedNotesWholeFile, LinkedNotesDailiesLocation,
         AttachPhotoSize, AttachImageWidth, AttachFolder, AttachTag,
         SharingTarget, SharingPlacement, SharingFetchTitles,
         BackupAuto, BackupFolder, BackupRestore, BackupFile,

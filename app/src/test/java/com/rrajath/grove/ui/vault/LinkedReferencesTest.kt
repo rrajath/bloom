@@ -4,7 +4,6 @@ import com.rrajath.grove.attach.AttachConfig
 import com.rrajath.grove.data.BacklinkRow
 import com.rrajath.grove.data.NoteOutlineRow
 import com.rrajath.grove.linkednotes.LinkedNotesScope
-import com.rrajath.grove.settings.LinkedNotesSystem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,8 +30,8 @@ class LinkedReferencesTest {
 
     // --- split by the linked notes folder (design §3) ---------------
 
-    private fun scope(folder: String?, system: LinkedNotesSystem = LinkedNotesSystem.ORG_ROAM) =
-        LinkedNotesScope.of(system, folder, folderExists = { true }, attach = AttachConfig.Default)
+    private fun scope(folder: String?) =
+        LinkedNotesScope.of(folder, folderExists = { true }, attach = AttachConfig.Default)
 
     /** Files that link to `idea` and files that mention "Idea", one per vault location worth telling apart. */
     private val sourceFiles = listOf(
@@ -108,7 +107,6 @@ class LinkedReferencesTest {
     fun `an inactive scope yields nothing`() {
         val all = referencesFromEverywhere()
         assertEquals(LinkedReferencesResult.EMPTY, scopeLinkedReferences(all, scope(null)))
-        assertEquals(LinkedReferencesResult.EMPTY, scopeLinkedReferences(all, scope("org-roam", LinkedNotesSystem.OFF)))
     }
 
     @Test

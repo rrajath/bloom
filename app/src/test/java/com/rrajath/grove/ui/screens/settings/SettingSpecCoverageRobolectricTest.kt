@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.screens.settings
 
-import com.rrajath.grove.settings.LinkedNotesSystem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -34,7 +33,7 @@ class SettingSpecCoverageRobolectricTest {
         syncMode = SyncMode.PERIODIC,
         remindersEnabled = true,
         morningBriefEnabled = true,
-        linkedNotesSystem = LinkedNotesSystem.ORG_ROAM, orgRoamFolder = "",
+        orgRoamFolder = "",
     )
 
     private fun assertPageTagsItsSpecs(page: SettingsPageId, content: @Composable () -> Unit) {
@@ -59,7 +58,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun captureTemplates() = assertPageTagsItsSpecs(SettingsPageId.CAPTURE_TEMPLATES) {
-        SettingsCaptureTemplatesScreen(settings, LinkedNotesSystem.ORG_ROAM, com.rrajath.grove.linkednotes.LinkedNotesScope.Off, {}, {}, {}, {})
+        SettingsCaptureTemplatesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesFeatures(nodes = true, dailies = true, backlinks = false, suggestions = false, openWholeFile = false), com.rrajath.grove.linkednotes.LinkedNotesScope.Off, {}, {}, {}, {})
     }
 
     @Test
@@ -101,7 +100,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun linkedNotes() = assertPageTagsItsSpecs(SettingsPageId.LINKED_NOTES) {
-        SettingsLinkedNotesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesState.NoFolder, emptyList(), {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsLinkedNotesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesState.NoFolder, emptyList(), {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test

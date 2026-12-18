@@ -32,7 +32,7 @@ Settings is reachable from the navigation drawer. It's a single hub screen linki
 | **Reminders** | Enable toggle, lead time, notify for tasks without a time, daily digest, default reminder time | [Reminders](/features/reminders) |
 | **Attachments** | Photo size, default inline image width, attachment folder | [Attachments](/features/attachments#settings) |
 | **Sharing** | Target file or heading for shared content, top or bottom placement, link-title fetching | [Share Intake](/features/share-intake) |
-| **Linked Notes** *(Preview)* | System (Off or Org-roam), linked notes folder, backlinks / typing-suggestions / open-roam-files-in-read-mode toggles, Dailies location | See below |
+| **Linked Notes** *(Preview)* | Linked notes folder, backlinks / typing-suggestions / open-roam-files-in-read-mode toggles, Dailies location | See below |
 | **Backup** | Export/import all preferences as JSON | [Backup](/features/backup-export-import) |
 
 Below the pages, the hub has three more sections:
@@ -58,13 +58,13 @@ Your search stays in place when you open a result and come back, so you can chan
 
 An opt-in page, badged **Preview** in the hub and on the page, for features that are still settling: the Backlinks bar, inline auto-link suggestions while typing, creating a node from selected text, **Open roam files directly in read mode**, and [Dailies](/features/dailies).
 
-### System and folder
+### Folder
 
-- **System** is **Off** or **Org-roam**. A fresh install starts Off, and while Off none of the features above appear anywhere in the app.
-- **Linked notes folder** appears once you choose Org-roam. It works like `org-roam-directory` in Emacs: only notes inside this folder take part. The list offers the vault's folders plus **Whole vault**. Typing a name that isn't listed offers a **Use "name"** row. There is no default: until you pick a folder, the features stay off and the page asks you to pick one.
+- Org-roam is the only supported system for now, and the page says so above the folder field. A fresh install has no folder picked, and until you pick one none of the features above appear anywhere in the app.
+- **Linked notes folder** works like `org-roam-directory` in Emacs: only notes inside this folder take part. The list offers the vault's folders plus **Whole vault**. Typing a name that isn't listed offers a **Use "name"** row. There is no default: until you pick a folder, the features stay off and the page asks you to pick one.
 - Picking a folder never creates it. A folder that doesn't exist yet shows a neutral hint that it will be created with your first note, and the features stay on. The same hint shows if the folder is renamed or deleted outside Bloom.
-- The feature toggles and the Dailies section appear once a folder is picked.
-- Switching the system to Off keeps the folder, toggles, Dailies location and templates, so switching back to Org-roam restores them.
+- The feature toggles and the Dailies section appear once a folder is picked. Dailies itself appears once you also set its location.
+- There is no off switch: once picked, the folder can be changed to another one but not cleared. Turn off individual features with their toggles.
 
 ### Which notes count
 

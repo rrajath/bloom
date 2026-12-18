@@ -79,6 +79,19 @@ class NewBadgeStateTest {
     }
 
     @Test
+    fun `the Linked Notes dot shows on the Settings hub row on an update and clears once the page is left`() {
+        val before = NewBadgeState.from(settings(baseline = 11900))
+        assertTrue(before.isNew(NewAnchors.DRAWER_SETTINGS))
+        assertTrue(before.isNew(NewAnchors.SETTINGS_LINKED_NOTES))
+
+        // What MarkNewFeatureSeen on the Linked Notes page reports when the user leaves it.
+        val reached = before.featuresReachedAt(NewAnchors.SETTINGS_LINKED_NOTES_PAGE)
+        assertTrue("linked-notes" in reached)
+        val after = NewBadgeState.from(settings(baseline = 11900, seen = reached.toSet()))
+        assertFalse(after.isNew(NewAnchors.SETTINGS_LINKED_NOTES))
+    }
+
+    @Test
     fun `the shipped registry stays internally consistent`() {
         NEW_FEATURES.forEach { f ->
             assertTrue(

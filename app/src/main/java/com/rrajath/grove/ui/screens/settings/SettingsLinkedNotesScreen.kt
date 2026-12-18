@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.settings.GroveSettings
-import com.rrajath.grove.settings.LinkedNotesSystem
 import com.rrajath.grove.ui.components.subfoldersOf
 import com.rrajath.grove.ui.components.FolderPickerField
 import com.rrajath.grove.linkednotes.LinkedNotesState
@@ -34,7 +33,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
-import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -54,8 +52,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onSizeChanged
 
 /**
- * Settings § Linked Notes (preview): the system choice (Off / Org-roam), the
- * linked notes folder, three toggles for the Backlinks bar, inline auto-link
+ * Settings § Linked Notes (preview): a note that org-roam is the only supported
+ * system, the linked notes folder (always shown; picking it is the only on switch,
+ * and once picked it can be changed but never cleared), three toggles for the Backlinks bar, inline auto-link
  * suggestions and opening small files as one note, and a Dailies section that
  * holds only the Dailies location (relative to the folder). The folder is picked
  * from a list ("Whole vault", a vault folder, or a typed name), saved at once the
@@ -79,7 +78,6 @@ fun SettingsLinkedNotesScreen(
     state: LinkedNotesState,
     directories: List<String>,
     onBack: () -> Unit,
-    onSetSystem: (LinkedNotesSystem) -> Unit,
     /** The first folder pick (no folder stored yet). */
     onSetFolder: (String?) -> Unit,
     /** A confirmed change to another folder: stores it and clears the Dailies location in one edit. */
@@ -125,6 +123,8 @@ fun SettingsLinkedNotesScreen(
         // Leaving this screen retires the "Open roam files directly in read mode"
         // dot from its whole trail (menu glyph, drawer, Settings hub row, the row itself).
         MarkNewFeatureSeen(NewAnchors.SETTINGS_LINKED_NOTES_WHOLE_FILE)
+        // Leaving it also retires the Linked Notes dot (drawer Settings, Settings hub row).
+        MarkNewFeatureSeen(NewAnchors.SETTINGS_LINKED_NOTES_PAGE)
 
         // Keep a focused Dailies field above the keyboard. The page's imePadding sits inside
         // the scrolled content, so the viewport still reaches under the keyboard and
@@ -165,41 +165,34 @@ fun SettingsLinkedNotesScreen(
                 fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
             )
+            Text(
+                stringResource(R.string.settings_linked_notes_org_roam_only),
+                fontFamily = PlexSans, fontSize = 12.5.sp, color = c.ink2,
+                modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 10.dp).testTag("linked_notes_org_roam_only"),
+            )
         }
         SettingsGroup {
-            SettingsRow(spec = SettingSpecs.LinkedNotesSystem) {}
+            SettingsRow(spec = SettingSpecs.LinkedNotesFolder) {}
             Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 14.dp)) {
-                SegmentedControl(
-                    options = LinkedNotesSystem.entries.map { stringResource(it.labelRes) },
-                    selectedIndex = settings.linkedNotesSystem.ordinal,
-                    onSelect = { onSetSystem(LinkedNotesSystem.entries[it]) },
-                    modifier = Modifier.fillMaxWidth().testTag("linked_notes_system"),
+                FolderPickerField(
+                    selected = folder,
+                    onPick = { picked ->
+                        when (folder) {
+                            picked -> Unit
+                            null -> onSetFolder(picked)
+                            else -> pendingFolder = picked
+                        }
+                    },
+                    directories = directories,
+                    rootLabel = stringResource(R.string.settings_linked_notes_whole_vault),
+                    placeholder = stringResource(R.string.settings_linked_notes_folder_placeholder),
+                    supportingText = when {
+                        folder == null -> stringResource(R.string.settings_linked_notes_folder_prompt)
+                        notCreated != null -> stringResource(R.string.settings_linked_notes_folder_not_created, notCreated)
+                        else -> null
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("linked_notes_folder"),
                 )
-            }
-            if (settings.linkedNotesSystem != LinkedNotesSystem.OFF) {
-                RowDivider()
-                SettingsRow(spec = SettingSpecs.LinkedNotesFolder) {}
-                Box(Modifier.fillMaxWidth().padding(start = 15.dp, end = 15.dp, bottom = 14.dp)) {
-                    FolderPickerField(
-                        selected = folder,
-                        onPick = { picked ->
-                            when (folder) {
-                                picked -> Unit
-                                null -> onSetFolder(picked)
-                                else -> pendingFolder = picked
-                            }
-                        },
-                        directories = directories,
-                        rootLabel = stringResource(R.string.settings_linked_notes_whole_vault),
-                        placeholder = stringResource(R.string.settings_linked_notes_folder_placeholder),
-                        supportingText = when {
-                            folder == null -> stringResource(R.string.settings_linked_notes_folder_prompt)
-                            notCreated != null -> stringResource(R.string.settings_linked_notes_folder_not_created, notCreated)
-                            else -> null
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("linked_notes_folder"),
-                    )
-                }
             }
             if (settings.linkedNotesEnabled) {
                 RowDivider()
