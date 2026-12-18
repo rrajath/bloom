@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.search
 
 import androidx.annotation.StringRes
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +61,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -354,7 +356,12 @@ class SearchViewModel(
     // Every indexed notebook's path and #+title, for the name pass. Read from the
     // notebooks table, not facets, so a file with no notes (a fresh org-roam node
     // is only a property drawer and #+ keywords) can still match by name or title.
-    private val notebookNames = MutableStateFlow<List<NotebookName>>(emptyList())
+    // Null until Room's first emission, so the first search waits for it.
+    private val notebookNames = MutableStateFlow<List<NotebookName>?>(null)
+
+    /** Searches started so far, for tests: one index write should start one. */
+    @VisibleForTesting
+    internal val searchRuns = AtomicInteger()
 
     /** Whole-vault totals, for the Filters sheet's count while nothing is narrowed. */
     private var vaultNoteCount = 0
@@ -393,13 +400,19 @@ class SearchViewModel(
             // changes under an active query (e.g. a sync finishing while the
             // search screen is up). collectLatest cancels a search the next
             // trigger has made outdated instead of letting it run to the end.
+            //
+            // A sync batch writes `notes` and `notebooks` in one transaction, but
+            // Room re-emits facets and names separately: the two are joined into
+            // one index signal and debounced, so one write re-runs the search
+            // once. Typing and filter taps are not delayed by it.
+            val index = combine(facets.filterNotNull(), notebookNames.filterNotNull()) { f, n -> f to n }
+                .debounce(INDEX_RERUN_DEBOUNCE_MS)
             combine(
                 queryFlow.debounce(300),
-                facets.filterNotNull(),
-                notebookNames,
+                index,
                 filtersFlow,
                 scopesFlow,
-            ) { q, _, _, f, s -> Triple(q, f, s) }
+            ) { q, _, f, s -> Triple(q, f, s) }
                 .collectLatest { (q, f, s) -> runSearch(q, f, s) }
         }
         viewModelScope.launch {
@@ -734,6 +747,7 @@ class SearchViewModel(
     }
 
     private suspend fun runSearch(raw: String, filters: SearchFilters, scopes: Set<SearchScope> = emptySet()) {
+        searchRuns.incrementAndGet()
         val firstPage = PerfTrace.Span(PerfTrace.SEARCH_FIRST_PAGE)
         try {
             PerfTrace.asyncSection(PerfTrace.SEARCH_QUERY) { runSearchNow(raw, filters, scopes, firstPage::end) }
@@ -783,7 +797,7 @@ class SearchViewModel(
         } else {
             emptyList()
         }
-        val names = notebookNames.value
+        val names = notebookNames.value.orEmpty()
 
         withContext(dispatchers.default) {
             val now = LocalDateTime.now()
@@ -1218,6 +1232,12 @@ class SearchViewModel(
          * broad 2k-file search puts it on screen in about a quarter of its time.
          */
         internal const val FIRST_PAGE_FILES = 50
+
+        /**
+         * How long an index change waits for the other index table's re-emission
+         * before re-running the open search, so one sync batch runs it once.
+         */
+        internal const val INDEX_RERUN_DEBOUNCE_MS = 100L
 
         val Factory = factory {
             SearchViewModel(

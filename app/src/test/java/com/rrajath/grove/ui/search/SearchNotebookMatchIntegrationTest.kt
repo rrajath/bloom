@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.data.GroveDatabase
+import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.search.SearchRepository
 import com.rrajath.grove.testing.FakeFileStore
@@ -98,6 +99,28 @@ class SearchNotebookMatchIntegrationTest {
         vm.onQueryChange(text)
         advanceTimeBy(400)
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `one index write re-runs an open search once`() = runTest {
+        val vm = indexedVm()
+        query(vm, "ramen")
+        assertEquals(listOf("work.org"), vm.state.value.groups.map { it.fileName })
+        val before = vm.searchRuns.get()
+
+        // One file indexed the way a sync does: `notes` and `notebooks` change in
+        // one transaction, and Room re-emits each table's flow on its own.
+        RoomNoteIndex(db).indexNotebook(
+            fileName = "food.org",
+            revision = "1:1",
+            text = "* Ramen shops\nnear the station\n",
+            lastModified = 1L,
+            conflictFileName = null,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, vm.searchRuns.get() - before)
+        assertEquals(setOf("work.org", "food.org"), vm.state.value.groups.mapTo(HashSet()) { it.fileName })
     }
 
     @Test
