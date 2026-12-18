@@ -22,6 +22,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Line height of a wrapped title, as a multiple of its font size. */
 private const val WRAPPED_LINE_HEIGHT = 1.25f
@@ -66,6 +68,38 @@ internal fun largestFittingFontSize(
 }
 
 /**
+ * [largestFittingFontSize] for text whose one-line width at a size is
+ * [widthAt] (px), from about two measurements instead of one per step.
+ *
+ * Unhinted text width scales with font size, so the width at [maxSp] predicts
+ * the size that fills [maxWidth]; that size, snapped down to the [stepSp] grid,
+ * is checked with one more measurement. Widths are whole pixels rounded up, so
+ * the prediction can be a hair low: a grid point the rounding could hide is
+ * measured too. A size that still overflows falls back to stepping down.
+ */
+internal fun estimatedFittingFontSize(
+    maxSp: Float,
+    minSp: Float,
+    stepSp: Float,
+    maxWidth: Int,
+    widthAt: (Float) -> Int,
+): Float? {
+    val widthAtMax = widthAt(maxSp)
+    if (widthAtMax <= maxWidth) return maxSp
+    fun fits(sp: Float) = widthAt(sp) <= maxWidth
+    // Grid points are maxSp - k * stepSp, as largestFittingFontSize visits them.
+    fun snapDown(sp: Float): Float = maxSp - ceil((maxSp - sp) / stepSp - 0.001f).coerceAtLeast(1f) * stepSp
+    val lowestGrid = maxSp - floor((maxSp - minSp) / stepSp + 0.002f) * stepSp
+    // The largest size the rounding could allow: width at maxSp at most 1px over its true value.
+    val upper = snapDown(maxSp * maxWidth / (widthAtMax - 1).coerceAtLeast(1))
+    if (upper < lowestGrid - 0.001f) return null
+    var sp = snapDown(maxSp * maxWidth / widthAtMax).coerceAtLeast(lowestGrid)
+    if (!fits(sp)) return largestFittingFontSize(sp - stepSp, minSp, stepSp, ::fits)
+    while (sp + stepSp <= upper + 0.001f && fits(sp + stepSp)) sp += stepSp
+    return sp
+}
+
+/**
  * A top bar title (a file name) that stays on one line by shrinking from
  * [maxFontSize] toward [minFontSize]. Past [minFontSize] it wraps at that size
  * onto up to [maxLines] lines, breaking at delimiters (see
@@ -99,13 +133,13 @@ fun FitOrWrapTitle(
             if (maxWidth == Constraints.Infinity) {
                 maxFontSize.value
             } else {
-                largestFittingFontSize(maxFontSize.value, minFontSize.value, stepSp = 0.5f) { sp ->
+                estimatedFittingFontSize(maxFontSize.value, minFontSize.value, stepSp = 0.5f, maxWidth) { sp ->
                     measurer.measure(
                         text,
                         TextStyle(fontFamily = fontFamily, fontWeight = fontWeight, fontSize = sp.sp),
                         softWrap = false,
                         maxLines = 1,
-                    ).size.width <= maxWidth
+                    ).size.width
                 }
             }
         }
