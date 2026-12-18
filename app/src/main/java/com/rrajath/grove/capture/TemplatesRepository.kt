@@ -83,8 +83,22 @@ class TemplatesRepository(
         ensureSeeded()
         emitAll(saves.flatMapLatest { store.data })
     }
-        .map { prefs -> prefs[KEY]?.let { TemplateSerializer.decode(it) } ?: defaults() }
+        .map { prefs -> prefs[KEY]?.let(::decodeOnce) ?: defaults() }
         .distinctUntilChanged()
+
+    /** The last stored JSON and its decoded list; see [decodeOnce]. */
+    @Volatile private var lastDecoded: Pair<String, List<CaptureTemplate>>? = null
+
+    /**
+     * [json] decoded, reusing the last result while the stored JSON is unchanged.
+     * [templates] is cold: every collector (the Dailies config, each
+     * `DailyNoteLookup.resolve`, the capture picker) re-reads DataStore, and
+     * without this each one decoded the whole list again.
+     */
+    private fun decodeOnce(json: String): List<CaptureTemplate> {
+        lastDecoded?.let { (cached, list) -> if (cached == json) return list }
+        return TemplateSerializer.decode(json).also { lastDecoded = json to it }
+    }
 
     private val seedLock = Mutex()
     @Volatile private var seedChecked = false
