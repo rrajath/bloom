@@ -313,7 +313,11 @@ fun SearchScreen(
             }
 
             if (fieldFocused) {
-                SearchScopeRow(scopes = state.scopes, onToggle = viewModel::toggleScope)
+                SearchScopeRow(
+                    scopes = state.scopes,
+                    linkedNotesAvailable = state.linkedNotesAvailable,
+                    onToggle = viewModel::toggleScope,
+                )
             }
 
             // Meta row: result count on the left (hidden until there's an active

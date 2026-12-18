@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.support
 
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.test.core.app.ApplicationProvider
@@ -91,7 +92,9 @@ class RobolectricScreenTestEnv(
         templatesStore.close()
     }
 
-    fun searchViewModel() = SearchViewModel(
+    fun searchViewModel(
+        linkedNotesScope: StateFlow<LinkedNotesScope> = MutableStateFlow(LinkedNotesScope.Off),
+    ) = SearchViewModel(
         vaultFlow = vaultFlow,
         sync = sync,
         searchRepository = searchRepository,
@@ -99,6 +102,7 @@ class RobolectricScreenTestEnv(
         keywordsFlow = keywords,
         settings = fakeSettings,
         dispatchers = dispatchers,
+        linkedNotesScope = linkedNotesScope,
     )
 
     fun notebooksViewModel() = NotebooksViewModel(

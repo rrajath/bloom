@@ -13,8 +13,10 @@
     <string name="search_scope_headings">Headings</string>
     <!-- Search scope pill: match notebook file names only. -->
     <string name="search_scope_filenames">Filenames</string>
-    <!-- Both scopes selected, as named in the result summary. -->
-    <string name="search_scope_both">Headings, Filenames</string>
+    <!-- Search scope pill: match org-roam node titles in the linked notes folder only. -->
+    <string name="search_scope_linked_notes">Linked Notes</string>
+    <!-- Joins the selected scope names in the result summary, e.g. "Headings, Filenames". -->
+    <string name="search_scope_separator">", "</string>
     <!-- Result summary plus the selected search scopes, e.g. "3 results · 2 notebooks · Headings". -->
     <string name="search_result_summary_with_scope">%1$s · %2$s</string>
     <plurals name="search_result_count">

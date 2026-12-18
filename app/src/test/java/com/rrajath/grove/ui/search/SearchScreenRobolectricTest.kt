@@ -10,12 +10,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.vault.NoteRef
 import org.junit.After
 import org.junit.Assert.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +36,9 @@ class SearchScreenRobolectricTest {
     val composeRule = createComposeRule()
 
     private lateinit var env: RobolectricScreenTestEnv
-    private val vm by lazy { env.searchViewModel() }
+    /** Read once, when [vm] is first built: set it through [content]. */
+    private var linkedScope: LinkedNotesScope = LinkedNotesScope.Off
+    private val vm by lazy { env.searchViewModel(MutableStateFlow(linkedScope)) }
 
     @Before
     fun setUp() {
@@ -49,7 +54,9 @@ class SearchScreenRobolectricTest {
         initialQuery: String? = null,
         onOpenNote: (NoteRef) -> Unit = {},
         onOpenTextMatch: (NoteRef, Int) -> Unit = { ref, _ -> onOpenNote(ref) },
+        linkedNotes: LinkedNotesScope = LinkedNotesScope.Off,
     ) {
+        linkedScope = linkedNotes
         composeRule.setGroveContent {
             SearchScreen(
                 initialQuery = initialQuery,
@@ -149,6 +156,49 @@ class SearchScreenRobolectricTest {
 
         composeRule.onNodeWithTag("search_scope_row").assertDoesNotExist()
         composeRule.onNodeWithText("· Headings", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun linkedNotesChipHiddenWhileOff() {
+        content()
+        composeRule.onNodeWithTag("search_field").performClick()
+        composeRule.onNodeWithTag("search_scope_row").assertIsDisplayed()
+        composeRule.onNodeWithText("Linked Notes").assertDoesNotExist()
+    }
+
+    @Test
+    fun linkedNotesChipHiddenWithNoFolder() {
+        content(linkedNotes = LinkedNotesScope(LinkedNotesState.NoFolder, attach = null))
+        composeRule.onNodeWithTag("search_field").performClick()
+        composeRule.onNodeWithTag("search_scope_row").assertIsDisplayed()
+        composeRule.onNodeWithText("Linked Notes").assertDoesNotExist()
+    }
+
+    @Test
+    fun linkedNotesChipShownWhenActive() {
+        content(linkedNotes = LinkedNotesScope(LinkedNotesState.Active(""), attach = null))
+        composeRule.onNodeWithTag("search_field").performClick()
+        composeRule.onNodeWithText("Linked Notes").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Linked Notes").performClick()
+        composeRule.waitForIdle()
+        assertEquals(setOf(SearchScope.LINKED_NOTES), vm.state.value.scopes)
+    }
+
+    @Test
+    fun summaryNamesEverySelectedScope() {
+        content(linkedNotes = LinkedNotesScope(LinkedNotesState.Active(""), attach = null))
+        composeRule.onNodeWithText("Headings").performClick()
+        composeRule.onNodeWithText("Filenames").performClick()
+        composeRule.onNodeWithText("Linked Notes").performClick()
+        composeRule.onNodeWithTag("search_field").performTextInput("leaves")
+        waitForRows()
+
+        composeRule.onNodeWithTag("search_results_list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("search_scope_row").assertDoesNotExist()
+        composeRule.onNodeWithText("· Headings, Filenames, Linked Notes", substring = true).assertIsDisplayed()
     }
 
     @Test

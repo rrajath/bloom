@@ -24,7 +24,8 @@ import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 
 /**
- * "Search scope:" followed by one pill per [SearchScope]. Shown under the
+ * "Search scope:" followed by one pill per [SearchScope] (Linked Notes only
+ * when [linkedNotesAvailable]). Shown under the
  * search field only while the field is focused; the screen's meta row names
  * the selected scopes while this row is hidden. Pills reuse the Filters
  * sheet's [PanelChip] so selection reads the same in both places.
@@ -32,6 +33,7 @@ import com.rrajath.grove.ui.theme.grove
 @Composable
 internal fun SearchScopeRow(
     scopes: Set<SearchScope>,
+    linkedNotesAvailable: Boolean,
     onToggle: (SearchScope) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,15 +62,32 @@ internal fun SearchScopeRow(
             PanelChip(stringResource(R.string.search_scope_filenames), included = SearchScope.FILENAMES in scopes) {
                 onToggle(SearchScope.FILENAMES)
             }
+            if (linkedNotesAvailable) {
+                PanelChip(
+                    stringResource(R.string.search_scope_linked_notes),
+                    included = SearchScope.LINKED_NOTES in scopes,
+                ) { onToggle(SearchScope.LINKED_NOTES) }
+            }
         }
     }
 }
 
-/** The selected scopes as the result summary names them; null when none is selected. */
+/**
+ * The selected scopes as the result summary names them, in chip order, joined
+ * by a localized separator; null when none is selected.
+ */
 @Composable
-internal fun scopeSummary(scopes: Set<SearchScope>): String? = when {
-    scopes.size == 2 -> stringResource(R.string.search_scope_both)
-    SearchScope.HEADINGS in scopes -> stringResource(R.string.search_scope_headings)
-    SearchScope.FILENAMES in scopes -> stringResource(R.string.search_scope_filenames)
-    else -> null
+internal fun scopeSummary(scopes: Set<SearchScope>): String? {
+    if (scopes.isEmpty()) return null
+    val names = SearchScope.entries.filter { it in scopes }.map { scopeName(it) }
+    return names.joinToString(stringResource(R.string.search_scope_separator))
 }
+
+@Composable
+private fun scopeName(scope: SearchScope): String = stringResource(
+    when (scope) {
+        SearchScope.HEADINGS -> R.string.search_scope_headings
+        SearchScope.FILENAMES -> R.string.search_scope_filenames
+        SearchScope.LINKED_NOTES -> R.string.search_scope_linked_notes
+    },
+)
