@@ -97,11 +97,33 @@ class IgnorePatternsTest {
     }
 
     @Test
-    fun `excluded directory is still walked when a later line negates`() {
-        val patterns = IgnorePatterns("*\n!todos.org")
-        assertFalse(patterns.isDirIgnored("projects", "projects"))
-        assertFalse(patterns.isFileIgnored("todos.org", "projects/todos.org"))
-        assertTrue(patterns.isFileIgnored("other.org", "projects/other.org"))
+    fun `a later negation cannot re-include files inside an excluded folder`() {
+        val patterns = IgnorePatterns("archive\n!projects.org")
+        assertTrue(patterns.isDirIgnored("archive", "archive"))
+        assertTrue(patterns.isFileIgnored("projects.org", "archive/projects.org"))
+        assertTrue(patterns.isFileIgnored("resources.org", "archive/resources.org"))
+    }
+
+    @Test
+    fun `excluding a folder's contents lets a negation keep one file`() {
+        val patterns = IgnorePatterns("archive/*\n!projects.org")
+        assertFalse(patterns.isDirIgnored("archive", "archive"))
+        assertFalse(patterns.isFileIgnored("projects.org", "archive/projects.org"))
+        assertTrue(patterns.isFileIgnored("resources.org", "archive/resources.org"))
+    }
+
+    @Test
+    fun `star whitelist reaches nested files only with a folder negation`() {
+        val reaching = IgnorePatterns("*\n!*/\n!todos.org")
+        assertFalse(reaching.isDirIgnored("projects", "projects"))
+        assertFalse(reaching.isFileIgnored("todos.org", "todos.org"))
+        assertFalse(reaching.isFileIgnored("todos.org", "projects/todos.org"))
+        assertTrue(reaching.isFileIgnored("notes.org", "projects/notes.org"))
+
+        val plain = IgnorePatterns("*\n!todos.org")
+        assertTrue(plain.isDirIgnored("projects", "projects"))
+        assertFalse(plain.isFileIgnored("todos.org", "todos.org"))
+        assertTrue(plain.isFileIgnored("todos.org", "projects/todos.org"))
     }
 
     @Test

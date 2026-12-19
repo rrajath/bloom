@@ -133,11 +133,21 @@ class JvmFileStoreTest {
     }
 
     @Test
-    fun `list keeps only whitelisted files, nested ones included`() = runTest {
+    fun `star whitelist lists only the root file, as gitignore does`() = runTest {
         listOf("todos.org", "other.org", "projects/todos.org", "projects/plan.org")
             .forEach { tmp.root.resolve(it).apply { parentFile!!.mkdirs() }.writeText("x") }
 
+        // `*` ignores the `projects` folder itself, and nothing inside an ignored folder can be re-included.
         val s = JvmFileStore(tmp.root, IgnorePatterns("*\n!todos.org"))
+        assertEquals(listOf("todos.org"), s.list().map { it.name }.sorted())
+    }
+
+    @Test
+    fun `star whitelist with a folder negation lists nested whitelisted files`() = runTest {
+        listOf("todos.org", "other.org", "projects/todos.org", "projects/plan.org")
+            .forEach { tmp.root.resolve(it).apply { parentFile!!.mkdirs() }.writeText("x") }
+
+        val s = JvmFileStore(tmp.root, IgnorePatterns("*\n!*/\n!todos.org"))
         assertEquals(listOf("projects/todos.org", "todos.org"), s.list().map { it.name }.sorted())
     }
 
