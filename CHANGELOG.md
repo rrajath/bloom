@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
 - Long-pressing the link button now opens the link picker in roam notes, the whole-file editor and the Intro editor.
 - Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.
+- The Clock in/out widget now resizes to 4 columns wide instead of stopping at 3 on Pixel phones.
 
 ### Changed
 

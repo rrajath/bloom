@@ -41,6 +41,8 @@ class CalendarWidgetProviderSizeTest {
         "calendar_two_weeks_widget_info.xml" to (4 to 4),
         // The Agenda (ledger) widget follows the same launcher rule.
         "ledger_widget_info.xml" to (4 to 3),
+        // So does the Clock in/out widget: 2x1 by default, resizable to the full width.
+        "clock_widget_info.xml" to (2 to 1),
     )
 
     private fun span(dp: Float, cell: Int, gap: Int): Int =
@@ -53,6 +55,25 @@ class CalendarWidgetProviderSizeTest {
 
     private fun Map<String, String>.dp(name: String): Float? = get(name)?.removeSuffix("dp")?.toFloat()
 
+    /** Cells a widget can take on the grid, over every profile. */
+    private data class Spans(val minX: Int, val maxX: Int, val minY: Int, val maxY: Int)
+
+    private fun spans(a: Map<String, String>): Spans {
+        var minSpanX = 0
+        var minSpanY = 0
+        var maxSpanX = columns
+        var maxSpanY = rows
+        for (p in profiles) {
+            minSpanX = max(minSpanX, span(a.dp("minResizeWidth") ?: a.dp("minWidth")!!, p.cellX, p.gapX))
+            minSpanY = max(minSpanY, span(a.dp("minResizeHeight") ?: a.dp("minHeight")!!, p.cellY, p.gapY))
+            minSpanX = max(minSpanX, span(a.dp("minWidth")!!, p.cellX, p.gapX))
+            minSpanY = max(minSpanY, span(a.dp("minHeight")!!, p.cellY, p.gapY))
+            a.dp("maxResizeWidth")?.let { maxSpanX = min(maxSpanX, span(it, p.cellX, p.gapX)) }
+            a.dp("maxResizeHeight")?.let { maxSpanY = min(maxSpanY, span(it, p.cellY, p.gapY)) }
+        }
+        return Spans(minSpanX, maxSpanX, minSpanY, maxSpanY)
+    }
+
     @Test
     fun everyCalendarWidgetIsListedAndPlacesAtItsTargetOnA4x5Grid() {
         for ((file, target) in expectedTargets) {
@@ -61,23 +82,22 @@ class CalendarWidgetProviderSizeTest {
             val targetY = a.getValue("targetCellHeight").toInt()
             assertEquals("$file default cells", target, targetX to targetY)
 
-            var minSpanX = 0
-            var minSpanY = 0
-            var maxSpanX = columns
-            var maxSpanY = rows
-            for (p in profiles) {
-                minSpanX = max(minSpanX, span(a.dp("minResizeWidth") ?: a.dp("minWidth")!!, p.cellX, p.gapX))
-                minSpanY = max(minSpanY, span(a.dp("minResizeHeight") ?: a.dp("minHeight")!!, p.cellY, p.gapY))
-                minSpanX = max(minSpanX, span(a.dp("minWidth")!!, p.cellX, p.gapX))
-                minSpanY = max(minSpanY, span(a.dp("minHeight")!!, p.cellY, p.gapY))
-                a.dp("maxResizeWidth")?.let { maxSpanX = min(maxSpanX, span(it, p.cellX, p.gapX)) }
-                a.dp("maxResizeHeight")?.let { maxSpanY = min(maxSpanY, span(it, p.cellY, p.gapY)) }
-            }
-            assertTrue("$file needs $minSpanX x $minSpanY cells: hidden from a ${columns}x$rows picker", minSpanX <= columns && minSpanY <= rows)
+            val s = spans(a)
+            assertTrue("$file needs ${s.minX} x ${s.minY} cells: hidden from a ${columns}x$rows picker", s.minX <= columns && s.minY <= rows)
             assertTrue(
-                "$file target ${targetX}x$targetY is outside its spans [$minSpanX..$maxSpanX] x [$minSpanY..$maxSpanY], so the launcher ignores it",
-                targetX in minSpanX..maxSpanX && targetY in minSpanY..maxSpanY,
+                "$file target ${targetX}x$targetY is outside its spans [${s.minX}..${s.maxX}] x [${s.minY}..${s.maxY}], so the launcher ignores it",
+                targetX in s.minX..s.maxX && targetY in s.minY..s.maxY,
             )
+        }
+    }
+
+    /** A default narrower than the grid (the clock's 2x1) passes the target check even when a cap stops the resize short. */
+    @Test
+    fun everyFullWidthWidgetResizesToAllFourColumns() {
+        for (file in expectedTargets.keys) {
+            val a = attrs(file)
+            assertTrue("$file doesn't resize horizontally", "horizontal" in a.getValue("resizeMode"))
+            assertEquals("$file widest span", columns, spans(a).maxX)
         }
     }
 }
