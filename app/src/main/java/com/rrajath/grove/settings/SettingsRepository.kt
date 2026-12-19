@@ -562,6 +562,8 @@ class SettingsRepository(
         val notebooksTreeDefaultsApplied = booleanPreferencesKey("notebooks_tree_defaults_applied")
         val orgRoamFolder = stringPreferencesKey("org_roam_folder")
         val orgRoamDailiesDirectory = stringPreferencesKey("org_roam_dailies_directory")
+        /** Retired Off / Org-roam choice; never read, purged by [editSettings]. */
+        val retiredLinkedNotesSystem = stringPreferencesKey("linked_notes_system")
         val linkedNotesShowBacklinks = booleanPreferencesKey("linked_notes_show_backlinks")
         val linkedNotesShowSuggestions = booleanPreferencesKey("linked_notes_show_suggestions")
         val linkedNotesOpenWholeFile = booleanPreferencesKey("linked_notes_open_whole_file")
@@ -581,8 +583,14 @@ class SettingsRepository(
      * TestDispatcher is never advanced again). Hopping to [Dispatchers.IO] first
      * makes the captured caller context one that always runs.
      */
+    /** Every settings write also drops retired keys, so a preview build's leftovers go on the next edit. */
     private suspend fun editSettings(transform: suspend (MutablePreferences) -> Unit): Preferences =
-        withContext(Dispatchers.IO) { dataStore.edit(transform) }
+        withContext(Dispatchers.IO) {
+            dataStore.edit {
+                it.remove(Keys.retiredLinkedNotesSystem)
+                transform(it)
+            }
+        }
 
     /**
      * Shared, hot: one `GroveSettings` build per DataStore write, fanned out to all

@@ -164,4 +164,17 @@ class LinkedNotesSettingsTest {
         val s = after { it.orgRoamFolder == "org-roam" }
         assertTrue(s.linkedNotesEnabled)
     }
+
+    @Test
+    fun `any settings write purges the stale system key`() = runBlocking {
+        store.store.edit {
+            it[staleSystemKey] = "off"
+            it[folderKey] = "org-roam"
+        }
+        repo.setLastSeenChangelogBuild(12000)
+        after { it.lastSeenChangelogBuild == 12000 }
+        val p = stored()
+        assertFalse(p.contains(staleSystemKey))
+        assertEquals("org-roam", p[folderKey])
+    }
 }
