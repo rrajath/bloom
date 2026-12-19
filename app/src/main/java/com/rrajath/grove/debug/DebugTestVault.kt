@@ -7,6 +7,7 @@ import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TargetLocation
+import com.rrajath.grove.settings.DockAction
 import com.rrajath.grove.vault.TestVaultHook
 import java.io.File
 import java.time.LocalDate
@@ -87,7 +88,8 @@ object DebugTestVault {
 
     /**
      * Boolean extra: turn on Linked Notes (Org-roam over the whole vault), Backlinks and
-     * Suggestions, and set the dailies location to `daily` (the generated Roam vaults' layout).
+     * Suggestions, set the dailies location to `daily` (the generated Roam vaults' layout), and
+     * put Linked Notes Lookup in the Notebooks dock's left slot.
      */
     const val EXTRA_ROAM = "grove_test_roam"
 
@@ -197,6 +199,8 @@ object DebugTestVault {
             if (!s.linkedNotesShowBacklinks) repo.setLinkedNotesShowBacklinks(true)
             if (!s.linkedNotesShowSuggestions) repo.setLinkedNotesShowSuggestions(true)
             if (s.orgRoamDailiesDirectory != ROAM_DAILIES_DIR) repo.setOrgRoamDailiesDirectory(ROAM_DAILIES_DIR)
+            // The Lookup macrobenchmark opens the sheet from the dock's start slot.
+            if (s.notebooksDockLeft != DockAction.LINKED_NOTES_LOOKUP) repo.setNotebooksDockLeft(DockAction.LINKED_NOTES_LOOKUP)
         }
     }
 

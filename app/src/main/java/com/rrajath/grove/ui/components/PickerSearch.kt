@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -187,6 +188,8 @@ fun PickerRow(
     crumb: String? = null,
     meta: String?,
     onClick: () -> Unit,
+    /** When set, the icon or asterisk is centered in a slot this wide, so titles line up across mixed file and heading rows. */
+    leadingSlot: Dp? = null,
 ) {
     val c = MaterialTheme.grove
     Row(
@@ -198,10 +201,15 @@ fun PickerRow(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(15.dp))
-        } else if (asterisk) {
-            BrandMarkGlyph(size = 10.dp, color = c.accent)
+        Box(
+            if (leadingSlot != null) Modifier.width(leadingSlot) else Modifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = c.accent, modifier = Modifier.size(15.dp))
+            } else if (asterisk) {
+                BrandMarkGlyph(size = 10.dp, color = c.accent)
+            }
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {

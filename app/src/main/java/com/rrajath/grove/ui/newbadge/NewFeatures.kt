@@ -878,6 +878,7 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.DRAWER_SETTINGS,
             NewAnchors.SETTINGS_NOTEBOOKS,
             NewAnchors.SETTINGS_NOTEBOOKS_DOCK,
+            NewAnchors.LINKED_NOTES_LOOKUP_SHEET,
         ),
         destination = NewAnchors.LINKED_NOTES_LOOKUP_SHEET,
     ),

@@ -150,6 +150,8 @@ import com.rrajath.grove.ui.vault.NotebookEditEvent
 import com.rrajath.grove.attach.AttachmentInventory
 import com.rrajath.grove.ui.attach.NotebookDeleteAttachmentsSheet
 import com.rrajath.grove.ui.attach.NotebookMoveAttachmentsSheet
+import com.rrajath.grove.ui.components.LinkedNotesLookupSheet
+import com.rrajath.grove.ui.vault.LookupTarget
 import com.rrajath.grove.ui.vault.NotebooksUiState
 import com.rrajath.grove.ui.vault.NotebooksViewModel
 import com.rrajath.grove.ui.vault.PinnedRow
@@ -171,6 +173,11 @@ fun NotebooksScreen(
     dock: Pair<DockAction, DockAction> = DockAction.DEFAULT_LEFT to DockAction.DEFAULT_RIGHT,
     onOpenAgenda: () -> Unit = {},
     onOpenDailies: () -> Unit = {},
+    /** A node picked in the Linked Notes Lookup sheet, already resolved by its `:ID:`; the sheet is closed. */
+    onOpenLinkedNode: (LookupTarget) -> Unit = {},
+    /** The Linked Notes Lookup sheet (open, dismiss); tests pass one backed by their own store. */
+    lookupSheet: @Composable (onOpen: (LookupTarget) -> Unit, onDismiss: () -> Unit) -> Unit =
+        { onOpen, onDismiss -> LinkedNotesLookupSheet(onOpen = onOpen, onDismiss = onDismiss) },
     /** The running clock, if any: a live pill on its notebook, and the banner when [showClockBanner]. */
     liveClock: LiveClock? = null,
     /** Settings › Clocking › Show clock on Notebooks. */
@@ -714,6 +721,16 @@ fun NotebooksScreen(
             )
         }
         }
+    }
+
+    if (showLinkedNotesLookup) {
+        lookupSheet(
+            { target ->
+                showLinkedNotesLookup = false
+                onOpenLinkedNode(target)
+            },
+            { showLinkedNotesLookup = false },
+        )
     }
 
     createInDir?.let { dir ->

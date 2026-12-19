@@ -133,6 +133,10 @@ fun dailiesIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_n
 @Composable
 fun documentSearchIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_document_search)
 
+/** The history icon (Material Symbols history, weight 200; mirrors in RTL): the Lookup sheet's Recent header. */
+@Composable
+fun historyIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_history)
+
 /**
  * Amber filled star marking a favorited heading (outline rows, read-mode headings).
  *

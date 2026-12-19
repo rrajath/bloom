@@ -491,6 +491,7 @@ private fun GroveNavigation(
                     dock = com.rrajath.grove.settings.resolveDock(settings.notebooksDockLeft, settings.notebooksDockRight, linkedNotes),
                     onOpenAgenda = { navController.navigate(Routes.AGENDA) },
                     onOpenDailies = { navController.navigate(Routes.dailies()) },
+                    onOpenLinkedNode = { target -> lookupTargetRoute(target)?.let { navController.navigate(it) } },
                     liveClock = liveClock,
                     showClockBanner = settings.clockCardPlacement.onNotebooks,
                     onOpenClock = { clock ->
@@ -1543,4 +1544,17 @@ internal fun NavGraphBuilder.settingsScreen(
             content(entry)
         }
     }
+}
+
+/**
+ * Where a node picked in the Linked Notes Lookup sheet opens (design D6): a file
+ * node takes the notebook-tap route (so "Open small files as one note" and the
+ * line limit apply in `OutlineScreen`); a heading opens as a Read-mode note or a
+ * narrowed outline, as the ViewModel already decided. Null for a node not found.
+ */
+internal fun lookupTargetRoute(target: com.rrajath.grove.ui.vault.LookupTarget): String? = when (target) {
+    is com.rrajath.grove.ui.vault.LookupTarget.File -> Routes.outline(target.fileName, autoOpen = true)
+    is com.rrajath.grove.ui.vault.LookupTarget.Note -> Routes.note(target.ref.encode(), mode = "read")
+    is com.rrajath.grove.ui.vault.LookupTarget.NarrowedOutline -> Routes.outline(target.fileName, narrowTo = target.lineIndex)
+    com.rrajath.grove.ui.vault.LookupTarget.NotFound -> null
 }

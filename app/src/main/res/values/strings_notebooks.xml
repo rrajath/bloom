@@ -172,4 +172,17 @@
 
     <!-- Linked Notes Lookup: the dock button (screen reader) and the sheet's title. -->
     <string name="linked_notes_lookup_title">Linked Notes Lookup</string>
+    <!-- Linked Notes Lookup sheet: placeholder in the search field, which filters notes by title. -->
+    <string name="linked_notes_lookup_search_placeholder">Search linked notes</string>
+    <!-- Linked Notes Lookup sheet: header of the section listing the notes picked most recently. -->
+    <string name="linked_notes_lookup_recent">Recent</string>
+    <!-- Linked Notes Lookup sheet: header of the folder section when the linked notes folder is the whole vault (no folder name to show). -->
+    <string name="linked_notes_lookup_whole_vault">Linked notes</string>
+    <!-- Linked Notes Lookup sheet: shown in place of the sections when no note title contains the typed text. -->
+    <string name="linked_notes_lookup_no_matches">No matching notes</string>
+    <!-- Linked Notes Lookup sheet: toast when a picked note no longer exists (deleted, or lost its ID). -->
+    <string name="linked_notes_lookup_not_found">Couldn\'t find that note</string>
+    <!-- Linked Notes Lookup sheet, screen reader: state of a section header, which collapses or expands its list of notes. -->
+    <string name="linked_notes_lookup_section_expanded">Expanded</string>
+    <string name="linked_notes_lookup_section_collapsed">Collapsed</string>
 </resources>

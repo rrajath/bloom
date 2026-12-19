@@ -1,0 +1,11 @@
+<!-- Material Symbols Outlined "history", 24dp, weight 200, fill 0, grade 0. Linked Notes Lookup's Recent section header. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="true">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M11.96,20Q8.92,20,6.65,18.01T4.03,13H5.04q0.41,2.58,2.35,4.29T11.96,19q2.93,0,4.96,-2.04Q18.96,14.93,18.96,12q0,-2.93,-2.04,-4.96T11.96,5Q10.41,5,9.04,5.66T6.63,7.46H9.12v1H4.96V4.31h1V6.7Q7.12,5.42,8.68,4.71T11.96,4q1.66,0,3.12,0.63t2.54,1.71t1.71,2.54T19.96,12t-0.63,3.12t-1.71,2.54t-2.54,1.71T11.96,20Zm3.2,-4.15L11.52,12.21V7h1v4.79l3.35,3.35l-0.71,0.71Z" />
+</vector>

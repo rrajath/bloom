@@ -68,6 +68,8 @@ re-uploads the APKs to the existing release instead of failing.
 - Linked Notes only covers a folder you pick, like `org-roam-directory`; Dailies and node templates save inside it.
 - Dailies "pick a location" prompts now link straight to the Dailies location setting.
 - Search has a Linked Notes scope that finds org-roam nodes by title.
+- The Notebooks dock's side buttons are configurable: Search, New notebook, Agenda, Dailies or Linked Notes Lookup.
+- Linked Notes Lookup: a sheet that finds linked notes by title, with Recent, folder and Dailies sections.
 
 ### Changed
 
