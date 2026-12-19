@@ -74,6 +74,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 
 - Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
+- Swipe the Dailies date picker to slide between months, like the app's other calendars.
 
 ### Fixed
 

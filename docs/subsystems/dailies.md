@@ -38,7 +38,7 @@ The Dailies screen switches days in place: one screen instance and one ViewModel
 
 Previous is the nearest earlier day with a note, or the day before when there is none. Next comes from `dailiesForwardTarget` (`ui/dailies/DailiesViewModel.kt`): from today it is always tomorrow, so the user can step past today's note into new days; from a past day it is the nearest later note but never past today, so walking forward through old notes returns to today instead of stepping through empty days; from a future day it is the nearest later note or the next day. `DailiesNavState.nextIsToday` makes the forward pill read "Today" instead of a date. The provisional and unparseable-pattern states have no index, so their Next is a plain one-day step.
 
-Horizontal swipes change the day only when they are deliberate: `isDeliberateSwipe` requires both a minimum share of the screen width and a minimum release velocity, so dragging a text-selection handle across the screen or a short flick never turns the page. A rightward drag reveals the previous day. `DailyDatePickerSheet` jumps to any date, with dots on the days that have a note.
+Horizontal swipes change the day only when they are deliberate: `isDeliberateSwipe` requires both a minimum share of the screen width and a minimum release velocity, so dragging a text-selection handle across the screen or a short flick never turns the page. A rightward drag reveals the previous day. `DailyDatePickerSheet` jumps to any date, with dots on the days that have a note. Its months sit in a `HorizontalPager` like the Planning dates calendar: a swipe follows the finger, the ‹ / › arrows animate the same slide, and the month label follows the page under the finger.
 
 ## A new day
 
