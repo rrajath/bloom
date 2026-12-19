@@ -25,6 +25,8 @@ How settings are stored, read, exported, imported and backed up, and what a new 
 
 Settings live in one Preferences DataStore (`settings`), owned by `SettingsRepository`. `GroveSettings` (in `settings/SettingsRepository.kt`; the enums it uses are in `settings/Preferences.kt`) is the typed snapshot the rest of the app reads; `SettingsRepository` maps it to and from preference keys, falling back to a default for any key that is missing or holds an unknown enum value. Setters are `suspend` functions on the repository, called from `AppViewModel` (or a screen's ViewModel).
 
+The Notebooks dock's side buttons are two enum settings (`notebooksDockLeft` / `notebooksDockRight`, `settings/DockAction.kt`), stored and exported by `DockAction.storageKey`; an unknown key falls back to that slot's default. Availability is never written back: `resolveDock` substitutes a default at display time, so a choice survives its feature being off for a while.
+
 Capture templates, saved searches and favorites have their own stores (favorites in `data/FavoritesRepository.kt`), but they travel with settings in import, export and backup.
 
 ### Reading settings
@@ -45,6 +47,7 @@ Import layers the file over the current settings (`SettingsSerialization.parse` 
 ### The contract
 
 - **Every user-facing setting is exported and imported.** Adding, changing or removing a setting means changing `SettingsExport` (its field, `SettingsExport.fromSettings` and `SettingsExport.applyTo`) in the same change, with a round-trip case in `SettingsSerializationTest`. Nothing enforces this automatically; it is a project convention in `CLAUDE.md`.
+- **The Linked Notes Lookup sheet's Recent list and collapsed sections are not settings.** They live in their own DataStore (`linkednotes/LinkedNotesLookupStore.kt`), which `SettingsSerialization` never sees (see [Linked Notes](linked-notes.md#lookup-sheet)).
 - **Device-local state never travels.** The vault folder, onboarding state, the automatic backup's own folder and status, and per-device permission and provider flags are neither exported nor overwritten on import, so restoring on a new phone doesn't point it at a folder it can't open. `SettingsSerializationTest` pins each of these.
 - **Old exports stay importable.** When a field changes shape, keep reading the old key and add a test for an export from before the change.
 - **A removed setting is just ignored on import.** The decoder skips unknown keys, so dropping a field (as the Dailies file name pattern and header were, when the first Dailies capture template took them over) needs no mapping, only a test that an export still carrying it imports.

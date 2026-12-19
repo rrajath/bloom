@@ -43,6 +43,8 @@ The list-bearing UI state classes (`SearchUiState`, `AgendaUiState`, `EditorUiSt
 `ui/vault/` holds the view models behind the Notebooks list and a notebook's Outline, plus their pure helpers:
 
 - `NotebooksViewModel` and `ui/vault/NotebookTree.kt`: the Notebooks screen's folder tree, built as a pure model from the flat list of vault-relative paths. A folder holding more `.org` files than `FOLDER_DRILL_THRESHOLD` opens a drill-down view instead of expanding in place (a debug-only in-memory override lives in `ui/vault/FolderDrillThreshold.kt`), with a breadcrumb (`ui/vault/BreadcrumbLabel.kt`).
+- The Notebooks dock (`NotebooksDock` in `ui/screens/NotebooksScreen.kt`): Capture is fixed in the middle; the two side slots are `DockAction`s from Settings › Notebooks, passed in already resolved by `resolveDock` (`settings/DockAction.kt`) against `LinkedNotesFeatures`, so an unavailable saved choice shows its slot default without the setting changing. `NotebooksScreen` handles New notebook (it needs `drillDir`) and Linked Notes Lookup (the sheet is the screen's) itself and forwards Search, Agenda and Dailies to `GroveApp`.
+- `LinkedNotesLookupViewModel` and `ui/vault/LinkedNotesLookup.kt`: the Linked Notes Lookup sheet (see [Linked Notes](linked-notes.md#lookup-sheet)).
 - `DocumentViewModel`: one open notebook's Outline and Read mode, including the pending buffer (see [Editor and Read mode](editor.md#the-pending-buffer)) and every structural edit.
 - `ui/vault/BulkMetadata.kt`: what the metadata sheet shows for several headings at once (shared values only).
 - `ui/vault/RefileSearch.kt`: the refile picker's vault-wide file and heading index, built from the Room index alone and shared with the link picker through `HeadingOutlineCache`.

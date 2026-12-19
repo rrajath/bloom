@@ -39,6 +39,45 @@ Every notebook card displays:
 
 While a sync pass runs, a thin bar under the top bar shows indexing progress: it slides while Bloom checks for changed files, then fills as each changed file is re-indexed. Pull-to-refresh shows its spinner only when you pull down yourself.
 
+## Bottom dock
+
+A dock at the bottom of the screen keeps your most used actions in thumb reach. **Capture** always sits in the middle. The buttons on either side are yours to choose in **Settings → Notebooks → Dock**:
+
+| Option | What a tap does |
+|---|---|
+| **Search** | Opens [Search](/features/search) |
+| **New notebook** | Opens the new notebook dialog for the folder you're looking at |
+| **Agenda** | Opens [Agenda](/features/agenda) |
+| **Dailies** | Opens today's [daily note](/features/dailies) |
+| **Linked Notes Lookup** | Opens the [lookup sheet](#linked-notes-lookup) |
+
+Out of the box the left button is Search and the right one is New notebook. The two buttons can't hold the same option. In right-to-left languages the dock mirrors, so the left button sits at the right edge.
+
+Two options depend on other features. **Linked Notes Lookup** needs a linked notes folder, and **Dailies** needs the Dailies location to be set. If a saved choice stops being available (say, after importing settings with no linked notes folder), that button shows its default for now. Your choice is kept, and it comes back once the feature does.
+
+### Linked Notes Lookup
+
+The lookup sheet finds a [linked notes](/features/settings-overview#linked-notes-preview) node by its title and opens it. It lists only nodes: files and headings inside your linked notes folder that have an `:ID:`. A file shows a notebook icon. A heading shows Bloom's asterisk, with its file's title underneath.
+
+The search field has the cursor and the keyboard is up as soon as the sheet opens, so you can start typing right away. Typing narrows every section to titles that contain what you typed, ignoring case.
+
+The list is split into sections you can collapse with a tap on their header. Bloom remembers which ones you collapsed:
+
+- **Recent**: the last 10 nodes you picked here, newest first. It survives restarts, isn't part of settings export, and only appears once you've picked something.
+- **Your linked notes folder**, named after the folder ("Linked notes" when the folder is the whole vault).
+- **Your Dailies folder**, when the Dailies location is set. Daily notes appear only here, not in the folder section.
+
+The folder and Dailies sections are sorted alphabetically. While you're typing, every section with a match is shown open, and clearing the field puts collapsed sections back.
+
+Picking a node closes the sheet and follows **Open roam files directly in read mode**:
+
+- A **file** opens just as it would from this list: the whole file as one note when the setting is on and the file is small enough, otherwise its outline.
+- A **heading** opens on its own: as a note in Read mode when the setting is on, otherwise the outline narrowed to that heading.
+
+Bloom finds the node by its `:ID:` when you tap it, so it still opens the right heading if the file changed since the list was built. If the node is gone, the sheet stays open, says it couldn't find the note, and drops it from Recent. Closing the sheet without picking (Back, swipe down, or a tap outside) changes nothing.
+
+The list comes from Bloom's index, so a node created on another device shows up after the next sync.
+
 ## Long-press menu
 
 Long-pressing a notebook card opens a context menu with:
@@ -83,6 +122,7 @@ Use a slash to put the notebook inside folders that don't exist yet: `work/ideas
 - **Flatten folders**: hide the folder tree and list every note in one flat list, each note showing its folder path as a subtitle (see [Flat list](#flat-list) above). Off by default.
 - **Notebook display name**: whether the list labels each notebook by its **Filename** or by its `#+TITLE:` (**Title**), falling back to the filename when a note has no title. The monogram letter follows the filename either way.
 - **Notebooks sort order**: **Alphabetical** or **Last modified**, plus a separate **Ascending / Descending** toggle. The order applies everywhere — top-level notebooks, folders (a folder sorts by its most recently edited note), notes inside folders, the drill-down view, and flat mode. **Pinned notebooks and folders are excluded**; they always keep their pinned order. Default: Alphabetical, ascending.
+- **Dock → Left button / Right button**: what the buttons on either side of Capture open (see [Bottom dock](#bottom-dock)). Default: Search on the left, New notebook on the right. An option the other button already holds is greyed out, and so is one whose feature isn't set up yet, with a line saying why. Both choices are included in settings export and import.
 - **Ignore list**: files, folders, and patterns to exclude from indexing and sync entirely — an excluded folder is never even scanned, not just hidden after the fact. One entry per line: a bare name (`archive`) matches anywhere in the vault at any depth; a path (`projects/archive`) matches only that exact location; `*`/`?` wildcards match within one path segment (`*.bak`) but don't cross folders. Empty by default. If you were using an `.orgzlyignore` file from an older version, its rules were imported into this list automatically the first time you opened the app after updating.
 
 ## Navigation drawer

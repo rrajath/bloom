@@ -14,6 +14,7 @@ Linked Notes is the org-roam style layer over the vault: backlinks, link suggest
 - [Exclusions](#exclusions)
 - [Feature gates](#feature-gates)
 - [The folder-exists check](#the-folder-exists-check)
+- [Lookup sheet](#lookup-sheet)
 - [Seams for another system](#seams-for-another-system)
 - [Invariants](#invariants)
 - [Pitfalls](#pitfalls)
@@ -89,6 +90,14 @@ The check runs after every sync pass (`SyncTrigger.lastResult`) and whenever the
 Before the first pass the folder reads as existing without a check. The whole vault (`""`) always exists.
 
 The scope source never writes settings: a folder renamed outside Bloom stays stored until the user picks another one, and `exists` turns true again when the folder comes back or its first note is written.
+
+## Lookup sheet
+
+The Linked Notes Lookup sheet (`ui/components/LinkedNotesLookupSheet.kt`, opened from a Notebooks dock slot) lists nodes by title and opens the one picked. It reads only what link suggestions already build: `HeadingOutlineCache.Snapshot.autoLinkIndex(scope)`, so it lists exactly the nodes the scope allows and never reads the vault until a tap.
+
+- **Sections** (`ui/vault/LinkedNotesLookup.kt`): `buildLookupSections` sorts the index once per (snapshot, folder, Dailies location) with a PRIMARY-strength locale collator (`lookupCollator`), ties broken by path, and splits off nodes under the Dailies location unless it equals the folder. `sectionNodes` then adds Recent (looked up by id, so renamed nodes show their new title and deleted ones drop out) and filters by lowercase substring; a query shows every matching section open.
+- **Memory** (`linkednotes/LinkedNotesLookupStore.kt`): Recent ids (at most 10) and collapsed sections live in their own DataStore file, `linked_notes_lookup`, outside `GroveSettings`, so settings export can't include them and import can't change them. Each write is one `updateData`, so two quick picks both land.
+- **Opening** (`LinkedNotesLookupViewModel.open`): the node is found by its `:ID:` at tap time. A file node takes the notebook-tap route (`Routes.outline(file, autoOpen = true)`, so whole-file opening applies). A heading is found with `findById` in the file as it is now, then through `IndexDao.noteLocationByOrgId` if it moved, and opens as a Read-mode note when `openWholeFile` is on or as the narrowed outline when off. A node not found is removed from Recent and the sheet stays open with a toast. `GroveApp.lookupTargetRoute` maps the result to a route.
 
 ## Seams for another system
 
