@@ -148,6 +148,11 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
     val searchRepository: SearchRepository by lazy { SearchRepository(this) }
 
+    /** Linked Notes Lookup's Recent picks and collapsed sections; its own DataStore, never exported. */
+    val linkedNotesLookupStore: com.rrajath.grove.linkednotes.LinkedNotesLookupStore by lazy {
+        com.rrajath.grove.linkednotes.DataStoreLinkedNotesLookupStore(this)
+    }
+
     val favoritesRepository: FavoritesRepository by lazy { FavoritesRepository(this) }
 
     /** Writes `<app name>-settings.json` (`bloom-settings.json`) into the backup folder (Restore reads it back through [find][com.rrajath.grove.settings.backup.SafBackupWriter.find]). */

@@ -82,6 +82,12 @@ internal object PerfTrace {
     /** Building the link suggestion index, once per index snapshot. */
     const val LINKED_NOTES_SUGGEST_INDEX = "LinkedNotes:suggestIndex"
 
+    /** Sorting the node index into the Lookup sheet's folder and Dailies sections, once per index snapshot (off main). */
+    const val LINKED_NOTES_LOOKUP_SECTIONS = "LinkedNotes:lookupSections"
+
+    /** One Lookup sheet state: Recent plus the query filter over the sorted sections (off main). */
+    const val LINKED_NOTES_LOOKUP_FILTER = "LinkedNotes:lookupFilter"
+
     /**
      * One full sync pass ([com.rrajath.grove.sync.SyncEngine.sync]): list, diff,
      * read, parse and index every changed file (async). A first index and a
