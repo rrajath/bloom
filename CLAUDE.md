@@ -157,5 +157,36 @@ When a feature isn't in this table, grep inside the closest matching package bef
 - New user-visible text goes into `res/values/strings_<area>.xml` (numbered placeholders, a context comment when ambiguous), never a Kotlin literal; ViewModels pass `UiText`. `NoHardcodedUiStringsTest` fails if a file's hardcoded-literal count changes; after extracting strings, regenerate its baseline with `UPDATE_I18N_BASELINE=1 ./gradlew testDebugUnitTest --tests "*NoHardcodedUiStringsTest" --rerun`. Text that must stay English or literal (org syntax, logs) gets an `// i18n: <why>` comment.
 - No ktlint/detekt/Spotless is configured; match surrounding style by hand.
 
+## Writing performant code
+Past perf audits (`internal/perf-audit/`) keep finding the same mistakes. Avoid them when writing code.
+
+**Flows and Room**
+- A Room Flow re-emits on every write to its tables, and a sync writes per file. Before costly work: `distinctUntilChanged()` before `map`, `.conflate()` after `flowOn` (`shareIn` after `flowOn` buffers 64 values; this caused an Agenda OOM), and share one flow instead of N collectors each running the query.
+- Never create a Flow inside a composable; `remember` it or expose it from the ViewModel.
+- One trigger per logical change: don't `combine` flows invalidated by the same write, and don't redraw from both a live collector and an explicit refresh.
+- Bulk writes go in one transaction per batch, not one per item.
+
+**Threads**
+- Work that scales with vault, file or list size runs off Main, including mapping after a Room query and lazy caches first touched from composition.
+- User-driven recompute uses `collectLatest`/`mapLatest`; long CPU loops call `ensureActive()`.
+- Serialized mutations read current state inside the Mutex, never at tap time.
+
+**Do work once**
+- Parse, stat, read or measure once and pass the result along.
+- Lookups inside loops use a map or set built once; no per-item scans or O(n²) parent walks.
+- Filter and limit before costly work, in SQL where possible. Pass `Text` only the slice it shows.
+- Every SAF/ContentResolver call is an IPC round trip: list a dir once, stop at the first hit, cache misses too.
+
+**Compose**
+- Read fast-changing state (ticker, scroll, text, animation) in the smallest leaf or in draw/layout lambdas, not in a screen root.
+- `derivedStateOf` over a freshly built array or list never dedupes; derive the primitive you need.
+- No state writes in the composition body, no `composed {}`, heavy derivations in `remember(keys)`.
+- Hoist per-item setup (`rememberTextMeasurer`, probe layouts) to the parent.
+- No infinite animations on long-lived screens; they render every frame.
+
+**Limits**
+- Never put unbounded user content in a Bundle, Intent, SavedStateHandle or RemoteViews (1 MB Binder limit). Keep one copy, or a key.
+- A new screen or process entry point (activity, share target, widget) gets a `BaselineProfileGenerator` journey.
+
 ## Key Design Decisions
 Recorded as ADRs in `docs/decisions/`; start from the index, `docs/decisions/README.md`.
