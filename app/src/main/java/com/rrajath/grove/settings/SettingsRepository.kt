@@ -246,6 +246,10 @@ data class GroveSettings(
     val notebookSortKey: NotebookSortKey = NotebookSortKey.ALPHABETICAL,
     /** Notebook list sort direction (pairs with [notebookSortKey]); true = A→Z / oldest→newest. */
     val notebookSortAscending: Boolean = true,
+    /** Saved choice for the Notebooks dock's start-side button; the dock shows [resolveDock]'s result. */
+    val notebooksDockLeft: DockAction = DockAction.DEFAULT_LEFT,
+    /** Saved choice for the Notebooks dock's end-side button; the dock shows [resolveDock]'s result. */
+    val notebooksDockRight: DockAction = DockAction.DEFAULT_RIGHT,
     /** Destination file of the most recent successful refile; null until one has happened. */
     val lastRefileFile: String? = null,
     /** '/'-separated heading path within [lastRefileFile]; empty = top level. */
@@ -516,6 +520,8 @@ class SettingsRepository(
         val flattenNotebookFolders = booleanPreferencesKey("flatten_notebook_folders")
         val notebookSortKey = stringPreferencesKey("notebook_sort_key")
         val notebookSortAscending = booleanPreferencesKey("notebook_sort_ascending")
+        val notebooksDockLeft = stringPreferencesKey("notebooks_dock_left")
+        val notebooksDockRight = stringPreferencesKey("notebooks_dock_right")
         val lastRefileFile = stringPreferencesKey("last_refile_file")
         val lastRefileHeadingPath = stringPreferencesKey("last_refile_heading_path")
         val autoArchiveDoneItems = booleanPreferencesKey("auto_archive_done_items")
@@ -670,6 +676,8 @@ class SettingsRepository(
             flattenNotebookFolders = prefs[Keys.flattenNotebookFolders] ?: false,
             notebookSortKey = NotebookSortKey.fromStorage(prefs[Keys.notebookSortKey]),
             notebookSortAscending = prefs[Keys.notebookSortAscending] ?: true,
+            notebooksDockLeft = DockAction.fromStorage(prefs[Keys.notebooksDockLeft], DockAction.DEFAULT_LEFT),
+            notebooksDockRight = DockAction.fromStorage(prefs[Keys.notebooksDockRight], DockAction.DEFAULT_RIGHT),
             lastRefileFile = prefs[Keys.lastRefileFile],
             lastRefileHeadingPath = prefs[Keys.lastRefileHeadingPath] ?: "",
             autoArchiveDoneItems = prefs[Keys.autoArchiveDoneItems] ?: false,
@@ -830,6 +838,8 @@ class SettingsRepository(
             p[Keys.notebookDisplayNameMode] = s.notebookDisplayNameMode.storageKey
             p[Keys.showNotebookFileIcons] = s.showNotebookFileIcons
             p[Keys.flattenNotebookFolders] = s.flattenNotebookFolders
+            p[Keys.notebooksDockLeft] = s.notebooksDockLeft.storageKey
+            p[Keys.notebooksDockRight] = s.notebooksDockRight.storageKey
             p[Keys.remindersEnabled] = s.remindersEnabled
             p[Keys.morningBriefEnabled] = s.morningBriefEnabled
             p[Keys.notifyUntimedTasks] = s.notifyUntimedTasks
@@ -1184,6 +1194,14 @@ class SettingsRepository(
 
     suspend fun setNotebookSortKey(key: NotebookSortKey) {
         editSettings { it[Keys.notebookSortKey] = key.storageKey }
+    }
+
+    suspend fun setNotebooksDockLeft(action: DockAction) {
+        editSettings { it[Keys.notebooksDockLeft] = action.storageKey }
+    }
+
+    suspend fun setNotebooksDockRight(action: DockAction) {
+        editSettings { it[Keys.notebooksDockRight] = action.storageKey }
     }
 
     suspend fun setNotebookSortAscending(ascending: Boolean) {

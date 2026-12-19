@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,9 +31,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.rrajath.grove.R
+import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import com.rrajath.grove.settings.DockAction
+import com.rrajath.grove.settings.DockUnavailableReason
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.settings.dockActionAvailability
+import com.rrajath.grove.settings.dockFeatureUnavailableReason
 import com.rrajath.grove.settings.NotebookDisplayNameMode
 import com.rrajath.grove.settings.NotebookSortKey
+import com.rrajath.grove.ui.components.DropdownPicker
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -56,6 +63,10 @@ fun SettingsNotebooksScreen(
     onSetNotebookSortKey: (NotebookSortKey) -> Unit,
     onSetNotebookSortAscending: (Boolean) -> Unit,
     onSetIgnoreList: (String) -> Unit,
+    /** Gates the Dailies and Linked Notes Lookup dock options. */
+    linkedNotes: LinkedNotesFeatures = LinkedNotesFeatures.None,
+    onSetNotebooksDockLeft: (DockAction) -> Unit = {},
+    onSetNotebooksDockRight: (DockAction) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     var ignoreListText by remember(settings.ignoreList) { mutableStateOf(settings.ignoreList) }
@@ -196,5 +207,83 @@ fun SettingsNotebooksScreen(
                 )
             }
         }
+        Spacer(Modifier.height(20.dp))
+        SectionLabel(
+            stringResource(R.string.settings_notebooks_section_dock),
+            trailing = { NewDot(NewAnchors.SETTINGS_NOTEBOOKS_DOCK) },
+        )
+        SettingsGroup {
+            DockSlotPicker(
+                spec = SettingSpecs.NotebooksDockLeft,
+                saved = settings.notebooksDockLeft,
+                otherSlot = settings.notebooksDockRight,
+                linkedNotes = linkedNotes,
+                onSet = onSetNotebooksDockLeft,
+            )
+            RowDivider()
+            DockSlotPicker(
+                spec = SettingSpecs.NotebooksDockRight,
+                saved = settings.notebooksDockRight,
+                otherSlot = settings.notebooksDockLeft,
+                linkedNotes = linkedNotes,
+                onSet = onSetNotebooksDockRight,
+            )
+        }
     }
+}
+
+/**
+ * One Notebooks dock side-button picker: the option the other button holds, and
+ * options whose feature is off, are disabled with a reason line. A saved choice
+ * that is unavailable stays selected and the row says why the dock shows its
+ * default instead ([resolveDock]).
+ */
+@Composable
+private fun DockSlotPicker(
+    spec: SettingSpec,
+    saved: DockAction,
+    otherSlot: DockAction,
+    linkedNotes: LinkedNotesFeatures,
+    onSet: (DockAction) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    val availability = dockActionAvailability(linkedNotes, otherSlot)
+    val savedReason = dockFeatureUnavailableReason(saved, linkedNotes)
+    Column(Modifier.settingAnchor(spec).padding(horizontal = 15.dp, vertical = 10.dp)) {
+        Text(
+            spec.labelText(),
+            fontFamily = PlexSans, fontWeight = FontWeight.Medium,
+            fontSize = 14.5.sp, color = c.ink,
+            modifier = Modifier.padding(bottom = 2.dp),
+        )
+        Text(
+            if (savedReason == null) {
+                spec.descriptionText().orEmpty()
+            } else {
+                stringResource(
+                    R.string.settings_notebooks_dock_unavailable_value,
+                    stringResource(saved.labelRes),
+                    stringResource(savedReason.labelRes()),
+                )
+            },
+            fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+            modifier = Modifier.padding(bottom = 10.dp),
+        )
+        DropdownPicker(
+            options = DockAction.entries.map { stringResource(it.labelRes) },
+            selectedIndex = saved.ordinal,
+            onSelect = { onSet(DockAction.entries[it]) },
+            // An unavailable saved choice stays checked but disabled, with its reason line.
+            disabledReasons = DockAction.entries.map { action ->
+                availability[action]?.let { stringResource(it.labelRes()) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun DockUnavailableReason.labelRes(): Int = when (this) {
+    DockUnavailableReason.OTHER_SLOT -> R.string.settings_dock_unavailable_other_slot
+    DockUnavailableReason.NEEDS_LINKED_NOTES_FOLDER -> R.string.settings_dock_unavailable_linked_notes
+    DockUnavailableReason.NEEDS_DAILIES_LOCATION -> R.string.settings_dock_unavailable_dailies
 }

@@ -124,6 +124,15 @@ class SettingsSearchRobolectricTest {
     }
 
     @Test
+    fun buttonFindsBothDockPickersAndOpensOne() {
+        showHub()
+        search("button")
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.NotebooksDockLeft.id}").assertExists()
+        composeRule.onNodeWithTag("settings_search_result:${SettingSpecs.NotebooksDockRight.id}").performClick()
+        assertEquals(SettingSpecs.NotebooksDockRight, opened)
+    }
+
+    @Test
     fun plannedDatesFindsTheCalendarDoneToggle() {
         showHub()
         search("planned dates")

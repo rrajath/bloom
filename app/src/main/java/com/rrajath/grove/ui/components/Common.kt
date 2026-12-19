@@ -129,6 +129,10 @@ fun notebookIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_
 @Composable
 fun dailiesIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_note_stack_add)
 
+/** The Linked Notes Lookup icon (Material Symbols document_search, weight 200), tinted per call site. */
+@Composable
+fun documentSearchIcon(): ImageVector = ImageVector.vectorResource(id = R.drawable.ic_document_search)
+
 /**
  * Amber filled star marking a favorited heading (outline rows, read-mode headings).
  *
@@ -623,6 +627,10 @@ private fun ThemeDots(dots: List<Color>) {
  * trigger row sharing [ThemeDropdownPicker]'s chrome, expanding into a list of options with a
  * checkmark on the active one. Unlike [ThemeDropdownPicker] this is a general-purpose picker for
  * any small list of string options, no swatches.
+ *
+ * [disabledReasons] (parallel to [options], may be shorter) disables each option with a non-null
+ * entry: it renders in `ink3`, can't be tapped, and shows the reason as a line under its label.
+ * A disabled option can still be the selected one (a saved choice that is unavailable right now).
  */
 @Composable
 fun DropdownPicker(
@@ -630,6 +638,7 @@ fun DropdownPicker(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    disabledReasons: List<String?> = emptyList(),
 ) {
     val c = MaterialTheme.grove
     var open by rememberSaveable { mutableStateOf(false) }
@@ -676,12 +685,13 @@ fun DropdownPicker(
             ) {
                 options.forEachIndexed { i, label ->
                     val active = i == selectedIndex
+                    val disabledReason = disabledReasons.getOrNull(i)
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(9.dp))
                             .background(if (active) c.accentSoft else Color.Transparent)
-                            .clickable {
+                            .clickable(enabled = disabledReason == null) {
                                 onSelect(i)
                                 open = false
                             }
@@ -689,18 +699,28 @@ fun DropdownPicker(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            label,
-                            // accentInk is for text on the solid accent fill; on the translucent
-                            // accentSoft tint it washes out, so the label stays ink.
-                            color = c.ink,
-                            fontFamily = PlexSans,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            fontSize = 13.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                label,
+                                // accentInk is for text on the solid accent fill; on the translucent
+                                // accentSoft tint it washes out, so the label stays ink.
+                                color = if (disabledReason == null) c.ink else c.ink3,
+                                fontFamily = PlexSans,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                fontSize = 13.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (disabledReason != null) {
+                                Text(
+                                    disabledReason,
+                                    color = c.ink3,
+                                    fontFamily = PlexSans,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
                         if (active) {
                             Icon(
                                 Icons.Default.Check,

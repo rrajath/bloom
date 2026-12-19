@@ -13,6 +13,13 @@
     <string name="settings_notebooks_sort_alphabetical">Alphabetical</string>
     <string name="settings_notebooks_sort_last_modified">Last modified</string>
 
+    <!-- Settings > Notebooks, dock button options (settings/DockAction.kt). Each names what a Notebooks dock side button opens. -->
+    <string name="settings_dock_action_search">Search</string>
+    <string name="settings_dock_action_new_notebook">New notebook</string>
+    <string name="settings_dock_action_agenda">Agenda</string>
+    <string name="settings_dock_action_dailies">Dailies</string>
+    <string name="settings_dock_action_linked_notes_lookup">Linked Notes Lookup</string>
+
     <!-- Settings > Attachments, photo size options (AttachPhotoSize). Short: four share one segmented control. -->
     <string name="settings_attach_photo_size_original">Original</string>
     <string name="settings_attach_photo_size_large">Large</string>
@@ -185,6 +192,22 @@
     <!-- Sort direction options. Short: two share one segmented control. -->
     <string name="settings_notebooks_order_ascending">Ascending</string>
     <string name="settings_notebooks_order_descending">Descending</string>
+    <!-- Section header for the Notebooks screen's bottom dock rows. Shown in capitals; write it in normal case. -->
+    <string name="settings_notebooks_section_dock">Dock</string>
+    <!-- Picks the dock's first side button. It sits on the left in LTR and on the right in RTL; translators may use "start" wording. -->
+    <string name="settings_notebooks_dock_left">Left button</string>
+    <!-- Picks the dock's last side button. It sits on the right in LTR and on the left in RTL; translators may use "end" wording. -->
+    <string name="settings_notebooks_dock_right">Right button</string>
+    <!-- Helper under the two dock button rows. -->
+    <string name="settings_notebooks_dock_hint">Choose the buttons on either side of Capture at the bottom of Notebooks</string>
+    <!-- Reason line under a disabled dock option already used by the other button. -->
+    <string name="settings_dock_unavailable_other_slot">Already on the other button</string>
+    <!-- Reason line under the disabled Linked Notes Lookup dock option. -->
+    <string name="settings_dock_unavailable_linked_notes">Pick a linked notes folder first</string>
+    <!-- Reason line under the disabled Dailies dock option. -->
+    <string name="settings_dock_unavailable_dailies">Set the Dailies location first</string>
+    <!-- Shown on a dock button row when its saved choice can't be shown right now; %1$s is the saved option, %2$s the reason. -->
+    <string name="settings_notebooks_dock_unavailable_value">%1$s (unavailable: %2$s)</string>
     <string name="settings_notebooks_ignore_list">Ignore list</string>
     <string name="settings_notebooks_ignore_list_hint">Files, folders, and patterns listed below are skipped during indexing. One per line.</string>
     <!-- .orgzlyignore is a file name; keep it as is. -->

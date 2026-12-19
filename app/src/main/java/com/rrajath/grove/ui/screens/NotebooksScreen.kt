@@ -110,12 +110,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.capture.FilenameValidation
+import com.rrajath.grove.settings.DockAction
 import com.rrajath.grove.settings.PinKind
 import com.rrajath.grove.settings.PinnedItem
 import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.ui.components.ChangeIconColorDialog
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.MonogramTile
+import com.rrajath.grove.ui.components.agendaIcon
+import com.rrajath.grove.ui.components.dailiesIcon
+import com.rrajath.grove.ui.components.documentSearchIcon
 import com.rrajath.grove.ui.components.notebookIcon
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.ReminderPermissionBanner
@@ -163,6 +167,10 @@ fun NotebooksScreen(
     onOpenCapture: () -> Unit,
     onOpenNotebook: (String) -> Unit,
     onOpenConflict: (String) -> Unit,
+    /** The dock's side buttons, start to end, already resolved for availability ([resolveDock]). */
+    dock: Pair<DockAction, DockAction> = DockAction.DEFAULT_LEFT to DockAction.DEFAULT_RIGHT,
+    onOpenAgenda: () -> Unit = {},
+    onOpenDailies: () -> Unit = {},
     /** The running clock, if any: a live pill on its notebook, and the banner when [showClockBanner]. */
     liveClock: LiveClock? = null,
     /** Settings › Clocking › Show clock on Notebooks. */
@@ -185,6 +193,8 @@ fun NotebooksScreen(
     // Non-null while the "New notebook" dialog is open; the value is the target
     // directory ("" = vault root, or the folder being browsed in the drill view).
     var createInDir by remember { mutableStateOf<String?>(null) }
+    // The Linked Notes Lookup sheet, opened from a dock slot.
+    var showLinkedNotesLookup by rememberSaveable { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var styleTarget by remember { mutableStateOf<String?>(null) }
     var moveTarget by remember { mutableStateOf<String?>(null) }
@@ -683,14 +693,23 @@ fun NotebooksScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = padding.calculateTopPadding()),
         )
-        // Reachability dock: Search / Capture / New notebook all sit in the
-        // thumb zone. Shown on the tree view and while drilling a folder;
+        // Reachability dock: two configurable side buttons around Capture, all in
+        // the thumb zone. Shown on the tree view and while drilling a folder;
         // "New notebook" targets the folder currently in view.
         if (state is NotebooksUiState.Loaded) {
             NotebooksDock(
-                onSearch = onOpenSearch,
+                left = dock.first,
+                right = dock.second,
                 onCapture = onOpenCapture,
-                onNewNotebook = { createInDir = drillDir ?: "" },
+                onAction = { action ->
+                    when (action) {
+                        DockAction.SEARCH -> onOpenSearch()
+                        DockAction.NEW_NOTEBOOK -> createInDir = drillDir ?: ""
+                        DockAction.AGENDA -> onOpenAgenda()
+                        DockAction.DAILIES -> onOpenDailies()
+                        DockAction.LINKED_NOTES_LOOKUP -> showLinkedNotesLookup = true
+                    }
+                },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
@@ -1670,19 +1689,24 @@ private val DOCK_CLEARANCE = 96.dp
  * Home-screen reachability dock — replaces the old Capture FAB. M3 Expressive's
  * floating toolbar (design variant 1e): a single `surface2` capsule
  * (`RoundedCornerShape(30.dp)`, `1dp` `line` border, 6dp inner padding, 4dp gap)
- * centred at the bottom of the screen, holding a Search icon button, a raised
+ * centred at the bottom of the screen, holding the [left] icon button, a raised
  * pill-shaped "＋ Capture" button in the middle (the primary action — 72dp tall
  * via `requiredHeight`, so it overhangs the capsule ~6dp top and bottom and reads
- * as lifted), and a New notebook icon button. The capsule carries a layered drop
+ * as lifted), and the [right] icon button. The capsule carries a layered drop
  * shadow so it floats above the list scrolling behind it; the Capture pill adds
  * its own accent-tinted shadow. Shown on the tree view and while drilling a
- * folder; the caller points New notebook at whichever folder is in view.
+ * folder.
+ *
+ * [left] / [right] are the already-resolved side buttons ([resolveDock]); a Row
+ * lays them out start to end, so they mirror in RTL. Each tap reports its
+ * [DockAction] through [onAction].
  */
 @Composable
-private fun NotebooksDock(
-    onSearch: () -> Unit,
+internal fun NotebooksDock(
+    left: DockAction,
+    right: DockAction,
     onCapture: () -> Unit,
-    onNewNotebook: () -> Unit,
+    onAction: (DockAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.grove
@@ -1720,9 +1744,7 @@ private fun NotebooksDock(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NewDotBadge(NewAnchors.DOCK_SEARCH, ringColor = c.surface2) {
-                DockIconButton(searchIcon(), stringResource(R.string.nav_search), onSearch)
-            }
+            DockSlotButton(left, onAction)
             // requiredHeight ignores the 48dp content slot so the pill grows to
             // 72dp and, centred, overhangs the capsule by ~6dp top and bottom.
             Row(
@@ -1744,8 +1766,36 @@ private fun NotebooksDock(
                     fontSize = 15.sp, color = c.accentInk,
                 )
             }
-            DockIconButton(notebookIcon(), stringResource(R.string.notebooks_new_notebook), onNewNotebook)
+            DockSlotButton(right, onAction)
         }
+    }
+}
+
+/** NEW-badge anchor for a dock side button, so a feature's dot follows whichever slot holds it. */
+internal fun dockNewAnchor(action: DockAction): String? = when (action) {
+    DockAction.SEARCH -> NewAnchors.DOCK_SEARCH
+    DockAction.LINKED_NOTES_LOOKUP -> NewAnchors.DOCK_LINKED_NOTES_LOOKUP
+    DockAction.NEW_NOTEBOOK, DockAction.AGENDA, DockAction.DAILIES -> null
+}
+
+@Composable
+private fun DockSlotButton(action: DockAction, onAction: (DockAction) -> Unit) {
+    val (icon, description) = when (action) {
+        DockAction.SEARCH -> searchIcon() to stringResource(R.string.nav_search)
+        DockAction.NEW_NOTEBOOK -> notebookIcon() to stringResource(R.string.notebooks_new_notebook)
+        DockAction.AGENDA -> agendaIcon() to stringResource(R.string.nav_agenda)
+        DockAction.DAILIES -> dailiesIcon() to stringResource(R.string.nav_dailies)
+        DockAction.LINKED_NOTES_LOOKUP -> documentSearchIcon() to stringResource(R.string.linked_notes_lookup_title)
+    }
+    val button = @Composable {
+        // Tagged by storage key, so tests and Maestro flows find a slot whatever the locale.
+        DockIconButton(icon, description, "dock_" + action.storageKey) { onAction(action) }
+    }
+    val anchor = dockNewAnchor(action)
+    if (anchor != null) {
+        NewDotBadge(anchor, ringColor = MaterialTheme.grove.surface2) { button() }
+    } else {
+        button()
     }
 }
 
@@ -1753,6 +1803,7 @@ private fun NotebooksDock(
 private fun DockIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
+    testTag: String,
     onClick: () -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -1761,7 +1812,7 @@ private fun DockIconButton(
             .size(48.dp)
             .clip(RoundedCornerShape(percent = 50))
             .clickable(onClick = onClick)
-            .testTag("dock_" + contentDescription.lowercase().replace(' ', '_')),
+            .testTag(testTag),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

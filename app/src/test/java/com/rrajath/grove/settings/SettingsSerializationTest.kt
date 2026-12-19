@@ -733,4 +733,37 @@ class SettingsSerializationTest {
         assertEquals(AgendaCalendarView.MONTH, restored.agendaCalendarView)
         assertEquals(AgendaCalendarWeekColumns.FIVE, restored.agendaCalendarWeekColumns)
     }
+
+    @Test
+    fun `the dock slots survive an export then import`() {
+        val json = SettingsSerialization.export(
+            GroveSettings(notebooksDockLeft = DockAction.AGENDA, notebooksDockRight = DockAction.LINKED_NOTES_LOOKUP),
+        )
+        assertTrue(json.contains("\"notebooksDockLeft\": \"agenda\""))
+        val restored = SettingsSerialization.import(json, GroveSettings())
+        assertEquals(DockAction.AGENDA, restored.notebooksDockLeft)
+        assertEquals(DockAction.LINKED_NOTES_LOOKUP, restored.notebooksDockRight)
+    }
+
+    @Test
+    fun `an unknown dock slot imports as that slot's default and the rest still applies`() {
+        val restored = SettingsSerialization.import(
+            """{"notebooksDockLeft":"agenda","notebooksDockRight":"hologram","showLineNumbers":true}""",
+            GroveSettings(notebooksDockRight = DockAction.DAILIES),
+        )
+        assertEquals(DockAction.AGENDA, restored.notebooksDockLeft)
+        assertEquals(DockAction.NEW_NOTEBOOK, restored.notebooksDockRight)
+        assertEquals(true, restored.showLineNumbers)
+    }
+
+    @Test
+    fun `a v25 export without dock slots imports the defaults`() {
+        val restored = SettingsSerialization.import(
+            """{"version":25,"showLineNumbers":true}""",
+            GroveSettings(notebooksDockLeft = DockAction.AGENDA, notebooksDockRight = DockAction.DAILIES),
+        )
+        assertEquals(DockAction.SEARCH, restored.notebooksDockLeft)
+        assertEquals(DockAction.NEW_NOTEBOOK, restored.notebooksDockRight)
+        assertEquals(true, restored.showLineNumbers)
+    }
 }

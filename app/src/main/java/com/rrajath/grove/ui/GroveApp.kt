@@ -488,6 +488,9 @@ private fun GroveNavigation(
                     // file under the line limit lands on the whole-file view instead.
                     onOpenNotebook = { id -> navController.navigate(Routes.outline(id, autoOpen = true)) },
                     onOpenConflict = { id -> navController.navigate(Routes.conflict(id)) },
+                    dock = com.rrajath.grove.settings.resolveDock(settings.notebooksDockLeft, settings.notebooksDockRight, linkedNotes),
+                    onOpenAgenda = { navController.navigate(Routes.AGENDA) },
+                    onOpenDailies = { navController.navigate(Routes.dailies()) },
                     liveClock = liveClock,
                     showClockBanner = settings.clockCardPlacement.onNotebooks,
                     onOpenClock = { clock ->
@@ -1136,6 +1139,9 @@ private fun GroveNavigation(
                     onSetNotebookSortKey = viewModel::setNotebookSortKey,
                     onSetNotebookSortAscending = viewModel::setNotebookSortAscending,
                     onSetIgnoreList = viewModel::setIgnoreList,
+                    linkedNotes = linkedNotes,
+                    onSetNotebooksDockLeft = viewModel::setNotebooksDockLeft,
+                    onSetNotebooksDockRight = viewModel::setNotebooksDockRight,
                 )
             }
             settingsScreen(Routes.SETTINGS_CAPTURE_TEMPLATES, deepLink = true) {

@@ -169,4 +169,7 @@
     <string name="notebooks_clock_open">Open</string>
     <!-- Screen reader label for the live timer pill on the notebook (or folder) holding the running clock. -->
     <string name="notebooks_clock_pill">Clock running</string>
+
+    <!-- Linked Notes Lookup: the dock button (screen reader) and the sheet's title. -->
+    <string name="linked_notes_lookup_title">Linked Notes Lookup</string>
 </resources>

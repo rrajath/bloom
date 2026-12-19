@@ -161,6 +161,9 @@ data class SettingsExport(
     val flattenNotebookFolders: Boolean = false,
     val notebookSortKey: String = NotebookSortKey.ALPHABETICAL.storageKey,
     val notebookSortAscending: Boolean = true,
+    /** v26. Unknown or absent values import as the slot's default. */
+    val notebooksDockLeft: String = DockAction.DEFAULT_LEFT.storageKey,
+    val notebooksDockRight: String = DockAction.DEFAULT_RIGHT.storageKey,
     val remindersEnabled: Boolean = true,
     val morningBriefEnabled: Boolean = true,
     val notifyUntimedTasks: Boolean = false,
@@ -280,6 +283,8 @@ data class SettingsExport(
         flattenNotebookFolders = flattenNotebookFolders,
         notebookSortKey = NotebookSortKey.fromStorage(notebookSortKey),
         notebookSortAscending = notebookSortAscending,
+        notebooksDockLeft = DockAction.fromStorage(notebooksDockLeft, DockAction.DEFAULT_LEFT),
+        notebooksDockRight = DockAction.fromStorage(notebooksDockRight, DockAction.DEFAULT_RIGHT),
         remindersEnabled = remindersEnabled,
         morningBriefEnabled = morningBriefEnabled,
         notifyUntimedTasks = notifyUntimedTasks,
@@ -402,7 +407,9 @@ data class SettingsExport(
         // v25: linkedNotesSystem dropped; a picked orgRoamFolder alone turns Linked Notes on.
         // A v24 export's linkedNotesSystem is ignored, so one with "off" and a folder
         // imports with Linked Notes active.
-        const val CURRENT_VERSION = 25
+        // v26: notebooksDockLeft / notebooksDockRight (Notebooks dock side buttons). An
+        // unknown value imports as that slot's default; older builds ignore both keys.
+        const val CURRENT_VERSION = 26
 
         fun fromSettings(s: GroveSettings): SettingsExport = SettingsExport(
             theme = s.themeSelection.let { if (it.mode == ThemeMode.DARK) it.dark else it.light }.storageKey,
@@ -447,6 +454,8 @@ data class SettingsExport(
             flattenNotebookFolders = s.flattenNotebookFolders,
             notebookSortKey = s.notebookSortKey.storageKey,
             notebookSortAscending = s.notebookSortAscending,
+            notebooksDockLeft = s.notebooksDockLeft.storageKey,
+            notebooksDockRight = s.notebooksDockRight.storageKey,
             remindersEnabled = s.remindersEnabled,
             morningBriefEnabled = s.morningBriefEnabled,
             notifyUntimedTasks = s.notifyUntimedTasks,

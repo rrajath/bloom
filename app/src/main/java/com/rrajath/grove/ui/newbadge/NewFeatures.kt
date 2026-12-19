@@ -180,6 +180,15 @@ object NewAnchors {
     /** The Search button in the Notebooks screen's bottom dock. */
     const val DOCK_SEARCH = "dock.search"
 
+    /** The Linked Notes Lookup button in the Notebooks dock, whichever slot holds it. */
+    const val DOCK_LINKED_NOTES_LOOKUP = "dock.linkedNotesLookup"
+
+    /** The "Left button" / "Right button" dock pickers inside Settings § Notebooks. */
+    const val SETTINGS_NOTEBOOKS_DOCK = "settings.notebooks.dock"
+
+    /** The Linked Notes Lookup sheet itself; seeing it retires the feature's dot. */
+    const val LINKED_NOTES_LOOKUP_SHEET = "linkedNotesLookup.sheet"
+
     /** The Search screen's scope row (Headings / Filenames pills). */
     const val SEARCH_SCOPES = "search.scopes"
 
@@ -854,5 +863,22 @@ val NEW_FEATURES: List<NewFeature> = listOf(
             NewAnchors.tipsItem("linked-notes", "node-from-selection"),
         ),
         destination = NewAnchors.tipsItem("linked-notes", "node-from-selection"),
+    ),
+    // Linked Notes Lookup: a dock button that opens a sheet for jumping to a linked
+    // notes node by title. The dot shows on its dock slot when one holds it, and on
+    // the Settings › Notebooks dock pickers so users who haven't added it find it.
+    // Opening the sheet retires it.
+    // `since` is the versionCode of the release that ships it: bump it to match
+    // `gradle.properties` versionName when cutting the release.
+    NewFeature(
+        id = "linked-notes-lookup",
+        since = 12000,
+        anchors = setOf(
+            NewAnchors.DOCK_LINKED_NOTES_LOOKUP,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_NOTEBOOKS,
+            NewAnchors.SETTINGS_NOTEBOOKS_DOCK,
+        ),
+        destination = NewAnchors.LINKED_NOTES_LOOKUP_SHEET,
     ),
 )

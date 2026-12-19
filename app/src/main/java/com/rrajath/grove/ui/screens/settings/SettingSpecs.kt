@@ -159,6 +159,14 @@ object SettingSpecs {
         R.string.settings_notebooks_sort, R.string.settings_notebooks_sort_hint, CHOICE, inline = true,
     )
     val NotebooksOrder = s("notebooks.order", SettingsPageId.NOTEBOOKS, R.string.settings_notebooks_order, kind = CHOICE, inline = true)
+    val NotebooksDockLeft = s(
+        "notebooks.dockLeft", SettingsPageId.NOTEBOOKS,
+        R.string.settings_notebooks_dock_left, R.string.settings_notebooks_dock_hint, CHOICE,
+    )
+    val NotebooksDockRight = s(
+        "notebooks.dockRight", SettingsPageId.NOTEBOOKS,
+        R.string.settings_notebooks_dock_right, R.string.settings_notebooks_dock_hint, CHOICE,
+    )
     val NotebooksIgnoreList = s(
         "notebooks.ignoreList", SettingsPageId.NOTEBOOKS,
         R.string.settings_notebooks_ignore_list, R.string.settings_notebooks_ignore_list_hint,
@@ -404,6 +412,7 @@ object SettingSpecs {
     val all: List<SettingSpec> = listOf(
         AppearanceTheme, AppearanceSyncIcon, AppearanceTextSize, AppearanceDateLanguage,
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
+        NotebooksDockLeft, NotebooksDockRight,
         TemplatesNotification,
         SyncFolder, SyncAuto, SyncInterval, SyncLog,
         NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,

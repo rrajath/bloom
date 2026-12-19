@@ -380,6 +380,12 @@ class AppViewModel(
     fun setNotebookSortKey(key: com.rrajath.grove.settings.NotebookSortKey) =
         viewModelScope.launch { settingsRepository.setNotebookSortKey(key) }
 
+    fun setNotebooksDockLeft(action: com.rrajath.grove.settings.DockAction) =
+        viewModelScope.launch { settingsRepository.setNotebooksDockLeft(action) }
+
+    fun setNotebooksDockRight(action: com.rrajath.grove.settings.DockAction) =
+        viewModelScope.launch { settingsRepository.setNotebooksDockRight(action) }
+
     fun setNotebookSortAscending(ascending: Boolean) =
         viewModelScope.launch { settingsRepository.setNotebookSortAscending(ascending) }
 

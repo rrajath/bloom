@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.rrajath.grove.ui.theme.grove
 
@@ -75,7 +76,8 @@ fun NewDotBadge(
                     .padding(top = 6.dp, end = 6.dp)
                     .size(DotSize + 3.dp)
                     .clip(CircleShape)
-                    .background(ringColor),
+                    .background(ringColor)
+                    .testTag("new_dot_badge:$anchorKey"),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
