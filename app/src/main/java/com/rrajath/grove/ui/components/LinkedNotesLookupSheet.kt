@@ -55,8 +55,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
 import com.rrajath.grove.linkednotes.LookupSection
-import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
-import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.editor.AutoLinkHeadingSuggestion
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -99,8 +97,6 @@ fun LinkedNotesLookupSheet(
     var toast by remember { mutableStateOf<OutlineToast?>(null) }
     val currentOnOpen by rememberUpdatedState(onOpen)
 
-    // Opening the sheet is reaching the feature: its NEW dots retire when the sheet closes.
-    MarkNewFeatureSeen(NewAnchors.LINKED_NOTES_LOOKUP_SHEET)
     // A fresh query and the latest index snapshot each time the sheet opens.
     LaunchedEffect(Unit) { viewModel.refresh() }
     // Design D7: focus only once the show animation has settled. Requested any

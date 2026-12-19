@@ -2,6 +2,9 @@ package com.rrajath.grove.ui.screens
 
 import android.app.Application
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,7 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The dock's NEW dots follow whichever slot holds their action (design D3). */
+/** The dock's Search dot follows its slot; Lookup's dot never sits on the dock (design D3). */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [34])
 class NotebooksDockNewBadgeTest {
@@ -62,10 +65,13 @@ class NotebooksDockNewBadgeTest {
     }
 
     @Test
-    fun `the Lookup dot follows the Lookup slot`() {
+    fun `the Lookup button never carries a NEW dot`() {
         setDock(DockAction.LINKED_NOTES_LOOKUP, DockAction.NEW_NOTEBOOK)
-        val dot = composeRule.onNodeWithTag(dotTag(NewAnchors.DOCK_LINKED_NOTES_LOOKUP)).getBoundsInRoot()
-        val capture = composeRule.onNodeWithTag("notebooks_capture").getBoundsInRoot()
-        assertTrue("dot is before Capture", dot.right <= capture.left)
+        val dots = composeRule.onAllNodes(
+            SemanticsMatcher("any NEW dot") { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("new_dot_badge:") == true
+            },
+        ).fetchSemanticsNodes()
+        assertEquals(0, dots.size)
     }
 }

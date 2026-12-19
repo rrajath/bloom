@@ -1791,8 +1791,7 @@ internal fun NotebooksDock(
 /** NEW-badge anchor for a dock side button, so a feature's dot follows whichever slot holds it. */
 internal fun dockNewAnchor(action: DockAction): String? = when (action) {
     DockAction.SEARCH -> NewAnchors.DOCK_SEARCH
-    DockAction.LINKED_NOTES_LOOKUP -> NewAnchors.DOCK_LINKED_NOTES_LOOKUP
-    DockAction.NEW_NOTEBOOK, DockAction.AGENDA, DockAction.DAILIES -> null
+    DockAction.LINKED_NOTES_LOOKUP, DockAction.NEW_NOTEBOOK, DockAction.AGENDA, DockAction.DAILIES -> null
 }
 
 @Composable

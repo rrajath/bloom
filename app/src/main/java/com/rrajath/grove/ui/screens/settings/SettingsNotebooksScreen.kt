@@ -85,6 +85,8 @@ fun SettingsNotebooksScreen(
         // Leaving this screen retires the "Ignore list" NEW dot from its whole
         // trail (menu glyph, drawer, Settings hub row, the block itself).
         MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTEBOOKS_IGNORE_LIST)
+        // Same for Linked Notes Lookup, whose dot leads only to the Dock section here.
+        MarkNewFeatureSeen(NewAnchors.SETTINGS_NOTEBOOKS_DOCK)
         // Bring the field into view once the IME has actually reported itself visible, not on
         // focus alone: at focus time the keyboard hasn't resized the scroll viewport yet, so
         // scrolling immediately targets a stale (pre-keyboard) maxValue. Repeat across the

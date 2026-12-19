@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,8 +20,12 @@ import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.settings.DockAction
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.newbadge.LocalNewBadges
+import com.rrajath.grove.ui.newbadge.NewBadgeState
+import com.rrajath.grove.ui.newbadge.NewBadges
 import com.rrajath.grove.ui.theme.GroveTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +64,39 @@ class SettingsNotebooksDockRobolectricTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun `leaving Settings Notebooks retires the Linked Notes Lookup NEW dot`() {
+        // An update from a very old build: every registered feature is NEW, through the real registry.
+        val allNew = NewBadgeState.from(GroveSettings(newBadgeBaseline = 1))
+        val seen = mutableListOf<String>()
+        var showPage by mutableStateOf(true)
+        composeRule.setContent {
+            GroveTheme {
+                CompositionLocalProvider(LocalNewBadges provides NewBadges(allNew) { seen += it }) {
+                    if (showPage) {
+                        SettingsNotebooksScreen(
+                            settings = settings,
+                            onBack = {},
+                            onSetShowNotebookFileIcons = {},
+                            onSetFlattenNotebookFolders = {},
+                            onSetNotebookDisplayNameMode = {},
+                            onSetNotebookSortKey = {},
+                            onSetNotebookSortAscending = {},
+                            onSetIgnoreList = {},
+                            linkedNotes = remember { folderAndDailies },
+                            onSetNotebooksDockLeft = {},
+                            onSetNotebooksDockRight = {},
+                        )
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        showPage = false
+        composeRule.waitForIdle()
+        assertTrue("seen: $seen", "linked-notes-lookup" in seen)
     }
 
     private fun inPicker(spec: SettingSpec) = hasAnyAncestor(hasTestTag(spec.testTag))
