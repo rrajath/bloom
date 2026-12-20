@@ -78,7 +78,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
 - Swipe the Dailies date picker to slide between months, like the app's other calendars.
 - Bloom rereads `.orgzlyignore` on every sync and applies it before your own Ignore list lines.
-- Ignore list lines follow gitignore rules exactly, so nothing inside an ignored folder can be re-included.
+- Ignore list lines follow gitignore rules exactly, so nothing inside an ignored folder can be re-included. (Thanks @ghislainv)
 - The capture picker shows Org capture, Roam nodes and Dailies headers when it offers more than one kind.
 - The capture picker opens fully expanded, so every template is visible without dragging the sheet up.
 - In Dailies, the forward pill on a past day jumps to the next note or straight back to Today.
