@@ -42,7 +42,9 @@ import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.sync.SyncManager
 import com.rrajath.grove.vault.FileStore
-import com.rrajath.grove.vault.IgnorePatterns
+import com.rrajath.grove.vault.OrgzlyIgnoreFile
+import com.rrajath.grove.vault.OrgzlyIgnoreReloader
+import com.rrajath.grove.settings.IgnoreListLiveMigration
 import com.rrajath.grove.widget.CaptureNotification
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
@@ -83,14 +85,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  * [onCreate] (`testing.TestGroveApplication`); production has exactly one
  * instance, created by the framework.
  */
-/**
- * Historical ignore-file name from the now-superseded `.orgzlyignore`
- * mechanism (see [com.rrajath.grove.vault.IgnorePatterns]). Hardcoded as a
- * literal rather than a shared constant, since the class that used to own it
- * was deleted once every caller of it was migrated.
- */
-private const val LEGACY_IGNORE_FILE_NAME = ".orgzlyignore"
-
 open class GroveApplication : Application(), SingletonImageLoader.Factory {
 
     /** Coil's singleton loader, built lazily on the first image request (attachments). */
@@ -265,6 +259,21 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 widgetRefreshRequests.tryEmit(Unit)
             },
             withVaultWriteLock = { block -> vault.value?.withWriteLock { block() } ?: block() },
+            beforeSyncPass = ::reloadIgnoreRules,
+        )
+    }
+
+    /**
+     * [SyncManager]'s pre-pass hook: re-reads `.orgzlyignore`, and on a change caches it, which
+     * rebuilds [fileStore]; true tells the pass to end, since the rebuilt store syncs on attach.
+     */
+    internal suspend fun reloadIgnoreRules(store: FileStore, log: (String) -> Unit): Boolean =
+        orgzlyIgnoreReloader.reload(store, log)
+
+    private val orgzlyIgnoreReloader: OrgzlyIgnoreReloader by lazy {
+        OrgzlyIgnoreReloader(
+            cached = { settingsRepository.current().let { it.orgzlyIgnoreText to it.orgzlyIgnoreReadAt } },
+            save = { text, readAt -> settingsRepository.setOrgzlyIgnoreCache(text, readAt) },
         )
     }
 
@@ -277,14 +286,16 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     val fileStore: StateFlow<FileStore?> by lazy {
         combine(
             settingsRepository.settings.map { it.vaultTreeUri }.distinctUntilChanged(),
-            settingsRepository.settings.map { it.ignoreList }.distinctUntilChanged(),
+            // `.orgzlyignore` as the last sync read it, then Bloom's own lines: a change to
+            // either builds a new store (see OrgzlyIgnoreReloader).
+            settingsRepository.settings.map { it.orgzlyIgnoreText to it.ignoreList }.distinctUntilChanged(),
             TestVaultHook.root,
             // Like the ignore list, a new config builds a new store: fresh listing caches, and
             // SyncManager.attach requests the sync that reindexes under the new shard skip.
             // Null until settings load, so a store never exists under a stand-in config.
             attachConfigSource.config,
-        ) { uriString, ignoreListText, testRoot, attachConfig ->
-            val ignore = IgnorePatterns(ignoreListText)
+        ) { uriString, (orgzlyIgnoreText, ignoreListText), testRoot, attachConfig ->
+            val ignore = OrgzlyIgnoreFile.rulesFor(orgzlyIgnoreText, ignoreListText)
             val attachRoots = attachConfig?.let { com.rrajath.grove.attach.AttachSkipRoots.of(it) }
             when {
                 attachRoots == null -> null
@@ -649,41 +660,6 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
 
         appScope.launch {
-            // .orgzlyignore is superseded by the ignoreList setting (see
-            // IgnorePatterns). Import its lines into
-            // ignoreList exactly once, then never read the file again — the file
-            // itself is left on disk, untouched.
-            val store = fileStore.filterNotNull().first()
-            val settings = settingsRepository.settings.first()
-            if (!settings.ignoreListImportCheckDone) {
-                val legacyText = runCatching { store.read(LEGACY_IGNORE_FILE_NAME) }.getOrNull()
-                val imported = legacyText
-                    ?.lineSequence()
-                    ?.map { it.trim() }
-                    // `!` lines are kept: IgnorePatterns supports negation (whitelists).
-                    ?.filter { it.isNotEmpty() && !it.startsWith("#") }
-                    ?.toList()
-                    ?: emptyList()
-                // Always write both flags explicitly (not just on the true
-                // branch) so this corrects any stale value left over from a
-                // prior buggy run — e.g. an older build that unconditionally
-                // marked ignoreListImportedFromFile true regardless of outcome.
-                // This block only ever runs once per install (guarded by
-                // ignoreListImportCheckDone above), so it's the one chance to
-                // make the persisted flags authoritative.
-                settingsRepository.setIgnoreListImportedFromFile(imported.isNotEmpty())
-                settingsRepository.setIgnoreListLegacyFileEmpty(imported.isEmpty() && legacyText != null)
-                if (imported.isNotEmpty()) {
-                    val merged = (settings.ignoreList.lineSequence().filter { it.isNotBlank() } + imported)
-                        .distinct()
-                        .joinToString("\n")
-                    settingsRepository.setIgnoreList(merged)
-                }
-                settingsRepository.markIgnoreListImportCheckDone()
-            }
-        }
-
-        appScope.launch {
             // Notifications bake in their color at post time, so a theme switch
             // would otherwise leave everything already in the shade wearing the
             // previous theme's mark while the launcher icon had moved on.
@@ -736,6 +712,11 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             // Preferences are already cached by the read above.
             withTimeoutOrNull(5_000) {
                 keywords.first { it == OrgKeywords.parse(settings.todoKeywords) }
+            }
+            // Before the first sync: an old one-time import may have left a bare `*` in
+            // Bloom's list that would hide the whole vault until the step ran.
+            IgnoreListLiveMigration.run(settingsRepository) {
+                withTimeoutOrNull(5_000) { fileStore.filterNotNull().first() }
             }
             fileStore.collect { syncManager.attach(it) }
         }

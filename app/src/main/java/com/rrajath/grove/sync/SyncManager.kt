@@ -71,6 +71,12 @@ class SyncManager(
      * holds the [FileStore], so the app passes the lock in.
      */
     private val withVaultWriteLock: suspend (block: suspend () -> Unit) -> Unit = { it() },
+    /**
+     * Runs at the start of every full pass, before the vault is listed. Returning true ends
+     * the pass without indexing: the app re-reads `.orgzlyignore` here, and a changed file
+     * rebuilds the store, whose [attach] then syncs under the new rules.
+     */
+    private val beforeSyncPass: suspend (store: FileStore, log: (String) -> Unit) -> Boolean = { _, _ -> false },
 ) : SyncTrigger {
     private val mutex = Mutex()
     private var engine: SyncEngine? = null
@@ -127,8 +133,14 @@ class SyncManager(
     /** One full sync pass. Serialized by [coalescer] (and [mutex]); never run concurrently. */
     private suspend fun runSyncPass(reason: String) {
         val engine = engine ?: return
+        val store = store ?: return
         val messages = java.util.concurrent.ConcurrentLinkedQueue<String>()
         messages.add("sync started ($reason)")  // i18n: sync log, stays English
+        if (beforeSyncPass(store) { messages.add(it) }) {
+            messages.add("sync ended early: ignore rules changed")  // i18n: sync log, stays English
+            logBatch(messages.toList())
+            return
+        }
         val result = engine.sync(log = { msg -> messages.add(msg) })
         if (result != null) {
             _lastResult.value = result

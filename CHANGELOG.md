@@ -75,10 +75,12 @@ re-uploads the APKs to the existing release instead of failing.
 
 - Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
 - Swipe the Dailies date picker to slide between months, like the app's other calendars.
+- Bloom rereads `.orgzlyignore` on every sync and applies it before your own Ignore list lines.
 
 ### Fixed
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
+- A whitelist `.orgzlyignore` (`*`, then `!todos.org`) no longer hides every notebook.
 - Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
 - Long-pressing the link button now opens the link picker in roam notes, the whole-file editor and the Intro editor.
 - Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.

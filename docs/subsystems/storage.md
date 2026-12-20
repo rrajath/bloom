@@ -35,7 +35,7 @@ Vault                 parse cache, notebook and folder operations, write lock
         JvmFileStore      tests and Maestro/benchmark test vaults: plain java.io
 ```
 
-`GroveApplication.fileStore` builds the store from the vault URI, the ignore list and the attachment-folder configuration, and builds a new one whenever any of them changes: a new store starts with fresh listing caches, and attaching it to `SyncManager` runs the sync that reindexes under the new rules. `GroveApplication.vault` wraps the current store in a `Vault`.
+`GroveApplication.fileStore` builds the store from the vault URI, the ignore rules (the cached `.orgzlyignore` text followed by the Settings ignore list, `OrgzlyIgnoreFile.rulesFor`) and the attachment-folder configuration, and builds a new one whenever any of them changes: a new store starts with fresh listing caches, and attaching it to `SyncManager` runs the sync that reindexes under the new rules. `GroveApplication.vault` wraps the current store in a `Vault`.
 
 ## FileStore
 
@@ -56,6 +56,8 @@ Traversal skips, in every implementation (`isSkippedVaultDir`):
 - dot-directories (`.stversions`, `.stfolder`, `.git` and any other name starting with `.`), so Syncthing's version history never shows up as notebooks;
 - org-attach shard folders inside an attachment folder, so syncs, the index and the notebook tree never walk attachment content;
 - files and folders matching the ignore rules (`IgnorePatterns`): the vault's `.orgzlyignore` followed by the Settings ignore list. Matching follows gitignore exactly, as Orgzly Revived does: the last matching line wins, `!` re-includes, a leading or middle `/` anchors to the vault root, a trailing `/` matches folders only, and `**` crosses folders. Nothing inside an ignored folder can be re-included, so the walk never enters one. `scripts/gen-ignore-fixtures.sh` records `git check-ignore` answers into `ignore-fixtures.tsv`, and `IgnorePatternsGitParityTest` holds the matcher to every row.
+
+`.orgzlyignore` is read with the raw `openInput`, so a `*` line can't hide the rule file. `OrgzlyIgnoreReloader` re-reads it before every sync pass (see [Sync](sync.md#one-sync-pass)) and caches the normalized text (BOM dropped, LF line ends) in device-local settings; the store is built from that cache, so a cold start applies the last-read rules before any sync runs. A read error, or a missing file while the vault root lists nothing (how SAF reports an unreachable provider), keeps the cached rules. Only the exact name is read, never a `.orgzlyignore.sync-conflict-*` copy. On the first launch after rules became live, `IgnoreListLiveMigration` removes from the Settings list the lines an older one-time import had copied from the file.
 
 Ignore rules shape listing and indexing only. Name-addressed calls (`stat`, `read`, `write`, `create`, `exists`, `rename`, `delete`) reach an ignored file or folder like any other, so captures, shares, daily notes and auto-archive into ignored paths save normally. After an in-app save, `GroveApplication.reindexNow` and `SyncEngine.reindexOne` skip ignored files, so they stay out of the index between syncs. System folders (the first two bullets) stay unreachable by name, as before.
 

@@ -176,6 +176,28 @@ data class GroveSettings(
      * included in SettingsSerialization — same treatment as [onboardingDone].
      */
     val ignoreListLegacyFileEmpty: Boolean = false,
+    /**
+     * Device-local: the vault's `.orgzlyignore` as a sync last read it (BOM dropped, LF line
+     * ends), or null when the vault had no such file. The store's ignore rules are these lines
+     * followed by [ignoreList]. Not exported: it belongs to the vault, not to Bloom.
+     */
+    val orgzlyIgnoreText: String? = null,
+    /**
+     * Device-local: epoch millis when a sync last read `.orgzlyignore` and found a result
+     * different from [orgzlyIgnoreText] (or read it for the first time); null when never read.
+     * Not bumped on unchanged reads, so a sync pass doesn't write settings. Not exported.
+     */
+    val orgzlyIgnoreReadAt: Long? = null,
+    /**
+     * Device-local: true once the one-time step that drops lines the old import copied from
+     * `.orgzlyignore` into [ignoreList] has run (whether or not it removed anything). Not exported.
+     */
+    val ignoreListLiveMigrationDone: Boolean = false,
+    /**
+     * Device-local: true while Settings › Notebooks still owes the one-time note that
+     * `.orgzlyignore` is now read directly; cleared once shown. Not exported.
+     */
+    val ignoreListMigrationNotePending: Boolean = false,
     /** Default priority for the metadata sheet; null = none. */
     val defaultPriority: Char? = null,
     val addIdToNewNotes: Boolean = false,
@@ -479,6 +501,10 @@ class SettingsRepository(
         val ignoreListImportCheckDone = booleanPreferencesKey("ignore_list_import_check_done")
         val ignoreListImportedFromFile = booleanPreferencesKey("ignore_list_imported_from_file")
         val ignoreListLegacyFileEmpty = booleanPreferencesKey("ignore_list_legacy_file_empty")
+        val orgzlyIgnoreText = stringPreferencesKey("orgzly_ignore_text")
+        val orgzlyIgnoreReadAt = longPreferencesKey("orgzly_ignore_read_at")
+        val ignoreListLiveMigrationDone = booleanPreferencesKey("ignore_list_live_migration_done")
+        val ignoreListMigrationNotePending = booleanPreferencesKey("ignore_list_migration_note_pending")
         val defaultPriority = stringPreferencesKey("default_priority")
         val addIdToNewNotes = booleanPreferencesKey("add_id_to_new_notes")
         val addCreatedToNewNotes = booleanPreferencesKey("add_created_to_new_notes")
@@ -649,6 +675,10 @@ class SettingsRepository(
             ignoreListImportCheckDone = prefs[Keys.ignoreListImportCheckDone] ?: false,
             ignoreListImportedFromFile = prefs[Keys.ignoreListImportedFromFile] ?: false,
             ignoreListLegacyFileEmpty = prefs[Keys.ignoreListLegacyFileEmpty] ?: false,
+            orgzlyIgnoreText = prefs[Keys.orgzlyIgnoreText],
+            orgzlyIgnoreReadAt = prefs[Keys.orgzlyIgnoreReadAt],
+            ignoreListLiveMigrationDone = prefs[Keys.ignoreListLiveMigrationDone] ?: false,
+            ignoreListMigrationNotePending = prefs[Keys.ignoreListMigrationNotePending] ?: false,
             defaultPriority = prefs[Keys.defaultPriority]?.firstOrNull(),
             addIdToNewNotes = prefs[Keys.addIdToNewNotes] ?: false,
             addCreatedToNewNotes = prefs[Keys.addCreatedToNewNotes] ?: true,
@@ -1124,6 +1154,36 @@ class SettingsRepository(
 
     suspend fun setIgnoreListLegacyFileEmpty(value: Boolean) {
         editSettings { it[Keys.ignoreListLegacyFileEmpty] = value }
+    }
+
+    /** Caches a sync's read of `.orgzlyignore`: its normalized [text], or null when the file is absent. */
+    suspend fun setOrgzlyIgnoreCache(text: String?, readAt: Long) {
+        editSettings { p ->
+            if (text == null) p.remove(Keys.orgzlyIgnoreText) else p[Keys.orgzlyIgnoreText] = text
+            p[Keys.orgzlyIgnoreReadAt] = readAt
+        }
+    }
+
+    /**
+     * Finishes the one-time live-`.orgzlyignore` migration in one edit: stores [ignoreList]
+     * when non-null, raises the Settings note when [showNote], and marks the step done.
+     */
+    suspend fun completeIgnoreListLiveMigration(ignoreList: String?, showNote: Boolean) {
+        editSettings { p ->
+            if (ignoreList != null) p[Keys.ignoreList] = ignoreList
+            if (showNote) p[Keys.ignoreListMigrationNotePending] = true
+            p[Keys.ignoreListLiveMigrationDone] = true
+        }
+    }
+
+    /** Debug and tests: lets the live-`.orgzlyignore` migration run again. */
+    suspend fun setIgnoreListLiveMigrationDone(value: Boolean) {
+        editSettings { it[Keys.ignoreListLiveMigrationDone] = value }
+    }
+
+    /** Settings › Notebooks has shown the one-time migration note. */
+    suspend fun clearIgnoreListMigrationNote() {
+        editSettings { it.remove(Keys.ignoreListMigrationNotePending) }
     }
 
     suspend fun setDefaultPriority(priority: Char?) {

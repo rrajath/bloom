@@ -39,6 +39,8 @@ There are no Merging, Pushing or Conflict states. Conflicts are reported inside 
 
 ## One sync pass
 
+Before the engine runs, `SyncManager.runSyncPass` calls its `beforeSyncPass` hook, which the app wires to `GroveApplication.reloadIgnoreRules`. It re-reads `.orgzlyignore`; when the text changed, it caches the new text and the pass ends without indexing. The cache change rebuilds `GroveApplication.fileStore`, and attaching the new store runs a pass under the new rules (see [Storage](storage.md#what-a-walk-skips)). An unchanged file costs one small read and writes nothing.
+
 `SyncEngine.sync`:
 
 1. Lists the whole vault once (`FileStore.list`). The store already skips dot-directories, Syncthing's own folders and attachment shards (see [Storage](storage.md#what-a-walk-skips)).
