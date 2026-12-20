@@ -201,6 +201,8 @@ object DebugTestVault {
             if (s.orgRoamDailiesDirectory != ROAM_DAILIES_DIR) repo.setOrgRoamDailiesDirectory(ROAM_DAILIES_DIR)
             // The Lookup macrobenchmark opens the sheet from the dock's start slot.
             if (s.notebooksDockLeft != DockAction.LINKED_NOTES_LOOKUP) repo.setNotebooksDockLeft(DockAction.LINKED_NOTES_LOOKUP)
+            // The baseline profile's Roam journey opens Dailies from the end slot.
+            if (s.notebooksDockRight != DockAction.DAILIES) repo.setNotebooksDockRight(DockAction.DAILIES)
         }
     }
 

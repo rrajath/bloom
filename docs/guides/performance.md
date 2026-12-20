@@ -71,7 +71,7 @@ scripts/gen-roam-perf-vault.py --scale 10k --ignore-rules   # BloomPerf-10000-ig
 
 ## Baseline profile
 
-The profile is a checked-in source file in `app/src/release/generated/baselineProfiles/`, so F-Droid's rebuild matches. `BaselineProfileGenerator` collects it from four journeys: `startup`, `journeys` (Outline, Search, Agenda and Calendar), `clockJourneys` and `captureJourneys`. Regenerate it before every release (`scripts/release.sh` refuses a profile unchanged since the previous tag), on an emulator, and commit the result.
+The profile is a checked-in source file in `app/src/release/generated/baselineProfiles/`, so F-Droid's rebuild matches. `BaselineProfileGenerator` collects it from five journeys: `startup`, `journeys` (Outline, Search, Agenda and Calendar), `clockJourneys`, `captureJourneys` and `roamJourneys` (Linked Notes Lookup from the dock, a node with its Backlinks bar, and the Dailies date pager; `grove_test_roam` puts Lookup and Dailies in the dock). Regenerate it before every release (`scripts/release.sh` refuses a profile unchanged since the previous tag), on an emulator, and commit the result.
 
 ```bash
 ./gradlew :app:generateBaselineProfile

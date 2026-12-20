@@ -27,13 +27,12 @@ import org.junit.runner.RunWith
  * Run: `./gradlew :app:generateBaselineProfile` (needs a connected API 33+
  * device or emulator). Output lands in `app/src/release/generated/baselineProfiles/`:
  * commit it, and regenerate before each release (`scripts/release.sh` refuses to tag without it).
- * All four tests' rules are merged into one profile.
+ * All five tests' rules are merged into one profile.
  *
  * The clock journeys use the clocked synthetic vault (`grove_test_clock`), as
- * `ClockScrollBenchmark` does.
- *
- * Dailies has no journey: it is behind the Roam toggle, which only debug
- * builds honour, so release code never reaches it.
+ * `ClockScrollBenchmark` does. The Roam journeys turn Linked Notes on
+ * (`grove_test_roam`) over the bundled fixtures, whose `links-*.org` files are
+ * org-roam nodes.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -137,6 +136,70 @@ class BaselineProfileGenerator {
         planningDatesJourney()
 
         shareJourney()
+    }
+
+    /**
+     * Linked Notes surfaces (PERFORMANCE_AUDIT_2026-12-20 #2): the Lookup sheet from the
+     * Notebooks dock (sections, a typed filter, opening a node with its Backlinks bar), and
+     * Dailies with the date picker's month pager.
+     */
+    @Test
+    fun roamJourneys() = rule.collect(
+        packageName = BenchmarkVault.TARGET_PACKAGE,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        startActivityAndWait { it.withSeededVault(roam = true) }
+        device.awaitNotebooks()
+
+        lookupJourney()
+        dailiesJourney()
+    }
+
+    /** Lookup from the dock's start slot, type a node's title, open it, back out. */
+    private fun MacrobenchmarkScope.lookupJourney() {
+        device.awaitObject(DOCK_LOOKUP, "Lookup dock button")
+        device.findObject(By.res(DOCK_LOOKUP)).click()
+        device.awaitObject(LOOKUP_LIST, "Lookup list")
+        // The sheet focuses its field on open, so keys go straight in.
+        "hub".forEach { ch ->
+            device.executeShellCommand("input text $ch")
+            device.waitForIdle()
+        }
+        device.awaitSelector(By.text(LOOKUP_NODE_TITLE), "Lookup row for $LOOKUP_NODE_TITLE").click()
+        check(device.wait(Until.hasObject(By.res(NODE_SCREEN)), BenchmarkVault.LAUNCH_TIMEOUT_MS)) {
+            "Opening $LOOKUP_NODE_TITLE from Lookup showed no outline or Read screen"
+        }
+        device.waitForIdle()
+        backToNotebooks()
+    }
+
+    /** Dailies from the dock's end slot, long-press Today for the picker, page a month, back out. */
+    private fun MacrobenchmarkScope.dailiesJourney() {
+        device.awaitObject(DOCK_DAILIES, "Dailies dock button")
+        device.findObject(By.res(DOCK_DAILIES)).click()
+        // A press that lands while the screen is still coming in can be dropped: retry.
+        for (attempt in 1..MAX_PICKER_ATTEMPTS) {
+            device.waitForIdle()
+            awaitSettled(By.res(DAILIES_TODAY), "Dailies Today button").click(LONG_PRESS_MS)
+            if (device.wait(Until.hasObject(By.res(DAILIES_PAGER)), PICKER_OPEN_MS)) break
+        }
+        device.awaitObject(DAILIES_PAGER, "Dailies month pager")
+        device.findObject(By.res(DAILIES_PAGER)).swipe(Direction.LEFT, 0.8f)
+        device.waitForIdle()
+        device.findObject(By.res(DAILIES_PREV_MONTH))?.click()
+        device.waitForIdle()
+        backToNotebooks()
+    }
+
+    /** Back until Notebooks shows (a sheet, the keyboard and a screen can each take one). */
+    private fun MacrobenchmarkScope.backToNotebooks() {
+        repeat(MAX_BACKS) {
+            if (device.hasObject(By.res(BenchmarkVault.NOTEBOOKS_LIST))) return
+            device.pressBack()
+            device.wait(Until.hasObject(By.res(BenchmarkVault.NOTEBOOKS_LIST)), BACK_WAIT_MS)
+        }
+        device.awaitNotebooks()
     }
 
     /** projects.org: swipe a heading's row open, Schedule, page the calendar a month, back out. */
@@ -335,5 +398,21 @@ class BaselineProfileGenerator {
         val CALENDAR_DAY_SHEET: Pattern = Pattern.compile("calendar_day_sheet_(rows|empty)")
         const val CALENDAR_VIEW_WEEK = "calendar_view_week"
         const val CALENDAR_WEEK_GRID = "calendar_week_scroll"
+
+        const val MAX_BACKS = 4
+        const val BACK_WAIT_MS = 2_000L
+        /** The dock's slots under `grove_test_roam`: Lookup at the start, Dailies at the end. */
+        const val DOCK_LOOKUP = "dock_linked_notes_lookup"
+        const val DOCK_DAILIES = "dock_dailies"
+        const val LOOKUP_LIST = "linked_notes_lookup_list"
+        /** links-hub.org's `#+TITLE:`, a file node in the bundled fixtures. */
+        const val LOOKUP_NODE_TITLE = "Links Hub"
+        /** Where opening a node lands: its outline or Read mode, depending on settings. */
+        val NODE_SCREEN: Pattern = Pattern.compile("outline_list|read_file_scroll|read_note_scroll")
+        const val DAILIES_TODAY = "dailies_today_button"
+        const val DAILIES_PAGER = "dailies_calendar_pager"
+        const val DAILIES_PREV_MONTH = "dailies_month_prev"
+        const val MAX_PICKER_ATTEMPTS = 3
+        const val PICKER_OPEN_MS = 3_000L
     }
 }

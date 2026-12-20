@@ -96,11 +96,17 @@ object BenchmarkVault {
      * 0 uses the small canonical fixture set (startup benchmark). [clock] adds
      * clock data and one running clock to the large vault.
      */
-    fun Intent.withSeededVault(vaultSize: Int = 0, clock: Boolean = false, shareTemplates: Boolean = false): Intent = apply {
+    fun Intent.withSeededVault(
+        vaultSize: Int = 0,
+        clock: Boolean = false,
+        shareTemplates: Boolean = false,
+        roam: Boolean = false,
+    ): Intent = apply {
         putExtra(EXTRA_DIRECT_VAULT, true)
         if (vaultSize > 0) putExtra(EXTRA_VAULT_SIZE, vaultSize) else putExtra(EXTRA_SEED, true)
         if (clock) putExtra(EXTRA_CLOCK, true)
         if (shareTemplates) putExtra(EXTRA_SEED_SHARE_TEMPLATES, true)
+        if (roam) putExtra(EXTRA_ROAM, true)
     }
 
     /** Block until the Notebooks list is on screen; fail loudly if it never is. */
