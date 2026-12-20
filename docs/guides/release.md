@@ -90,7 +90,7 @@ When asked for one, a release blog post goes in `docs-site/src/content/docs/blog
 
 ## Pitfalls
 
-- **The follow-links smoke flow fails on Google Play emulator images for reasons outside the app.** Chrome's first-run dialog hides the address bar the flow asserts on, and Gmail answers `mailto:` links, so the expected "Couldn't open" toast never shows. Dismiss Chrome's first run once and disable Gmail for the run, or use an AOSP image. Check the failure's screen hierarchy under `build/release-smoke/` for a Chrome or Gmail package before suspecting a regression.
+- **The follow-links smoke flow fails on Google Play emulator images for reasons outside the app.** Chrome's first-run dialog hides the address bar the flow asserts on, and Gmail answers `mailto:` links, so the expected "Couldn't open" toast never shows. Chrome can also show a "Chrome notifications make things easier" dialog over the page, and leftover open tabs keep Back inside Chrome instead of returning to Bloom. Dismiss Chrome's first run and that dialog once, close all Chrome tabs, and disable Gmail for the run (`adb shell pm disable-user --user 0 com.google.android.gm`, then `pm enable` after), or use an AOSP image. Check the failure's screen hierarchy under `build/release-smoke/` for a Chrome or Gmail package before suspecting a regression.
 - **`--skip-device-smoke` skips the only R8 check before users get the build.** Use it only when no emulator can run, and run the smoke gate yourself before pushing the tag.
 
 ## Related
