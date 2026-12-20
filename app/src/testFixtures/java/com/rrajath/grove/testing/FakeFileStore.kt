@@ -63,8 +63,18 @@ class FakeFileStore(
         files[key]?.let { FileEntry(key, it.modified, it.content.length.toLong()) }
     }
 
-    override suspend fun read(name: String): String = mutex.withLock {
-        files[normalize(name)]?.content ?: throw FileNotFoundException(name)
+    /**
+     * When set, every [read] suspends until it completes, so a test can hold a
+     * screen in its loading state deterministically (no sleeps). Null by default.
+     */
+    @Volatile
+    var readGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    override suspend fun read(name: String): String {
+        readGate?.await()
+        return mutex.withLock {
+            files[normalize(name)]?.content ?: throw FileNotFoundException(name)
+        }
     }
 
     override suspend fun write(name: String, content: String) = mutex.withLock {

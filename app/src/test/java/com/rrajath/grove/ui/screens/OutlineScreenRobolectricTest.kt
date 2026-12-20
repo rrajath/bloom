@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,6 +25,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,6 +144,24 @@ class OutlineScreenRobolectricTest {
             composeRule.onAllNodesWithText("Jan 15, 2099", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Jan 15, 2099", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun fabIsHiddenUntilTheFileLoads() {
+        // A tap during Loading used to be silently dropped (mutate() needs a Loaded
+        // state), so the FAB must not be offered until the document is there.
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        env.store.readGate = gate
+        content()
+        composeRule.waitForIdle()
+        assertTrue(vm.state.value is com.rrajath.grove.ui.vault.DocumentUiState.Loading)
+        composeRule.onAllNodesWithTag("outline_fab").assertCountEquals(0)
+
+        gate.complete(Unit)
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("outline_fab").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(vm.state.value is com.rrajath.grove.ui.vault.DocumentUiState.Loaded)
     }
 
     @Test

@@ -627,7 +627,8 @@ fun OutlineScreen(
         floatingActionButton = {
             // PRD §5.3: FAB adds a new top-level note to this notebook. Hidden while
             // narrowed: adding a top-level note doesn't belong to the focused subtree.
-            if (narrowTarget == null) {
+            // Also hidden until the file loads: the ViewModel drops edits made before then.
+            if (loadedDoc != null && narrowTarget == null) {
                 Box(
                     Modifier
                         .size(54.dp)

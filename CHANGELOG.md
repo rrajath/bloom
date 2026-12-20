@@ -89,6 +89,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Fixed
 
+- The outline's + button now appears only once the file has loaded, so an early tap is no longer ignored.
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
 - A whitelist `.orgzlyignore` (`*`, then `!todos.org`) no longer hides every notebook.
 - Saves into an ignored file now land in it, instead of failing or creating an `inbox (1).org` copy.
