@@ -231,6 +231,7 @@ class AppViewModel(
 
     /** Existing vault directories, for the Dailies location field. */
     val directories: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .distinctUntilChanged()
         .map(::sortedFolderDirs)
         .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())

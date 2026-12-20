@@ -830,12 +830,14 @@ class TemplatesViewModel(
 
     /** Existing vault notebook file names, for the target-file picker dropdown. */
     val notebooks: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .distinctUntilChanged()
         .map { it.sorted() }
         .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Existing vault directories, for a Roam template's directory field. */
     val directories: StateFlow<List<String>> = database.indexDao().notebookFileNamesFlow()
+        .distinctUntilChanged()
         .map(::sortedFolderDirs)
         .flowOn(dispatchers.default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
