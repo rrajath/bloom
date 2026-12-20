@@ -79,6 +79,13 @@ re-uploads the APKs to the existing release instead of failing.
 - Swipe the Dailies date picker to slide between months, like the app's other calendars.
 - Bloom rereads `.orgzlyignore` on every sync and applies it before your own Ignore list lines.
 - Ignore list lines follow gitignore rules exactly, so nothing inside an ignored folder can be re-included.
+- The capture picker shows Org capture, Roam nodes and Dailies headers when it offers more than one kind.
+- The capture picker opens fully expanded, so every template is visible without dragging the sheet up.
+- In Dailies, the forward pill on a past day jumps to the next note or straight back to Today.
+- Search shows its first results sooner in large vaults; the result count follows a moment later.
+- Backlinks load about twice as fast in large vaults.
+- A long file name in the Outline top bar now shrinks to fit on one line, then wraps onto a second line at `-`, `_`, `/`, spaces or before the extension instead of being cut off.
+- Backlinks load faster when the Linked Notes folder is a small part of a large vault.
 
 ### Fixed
 
@@ -92,16 +99,6 @@ re-uploads the APKs to the existing release instead of failing.
 - Links shared from Instagram and similar apps no longer get saved with the title "Webpage not available".
 - File name pattern chips in Roam and Dailies templates insert at the cursor, and the `-` chip is gone.
 - Long-pressing the clock button now opens the date and time picker in capture, the whole-file editor and the Intro editor.
-
-### Changed
-
-- The capture picker shows Org capture, Roam nodes and Dailies headers when it offers more than one kind.
-- The capture picker opens fully expanded, so every template is visible without dragging the sheet up.
-- In Dailies, the forward pill on a past day jumps to the next note or straight back to Today.
-- Search shows its first results sooner in large vaults; the result count follows a moment later.
-- Backlinks load about twice as fast in large vaults.
-- A long file name in the Outline top bar now shrinks to fit on one line, then wraps onto a second line at `-`, `_`, `/`, spaces or before the extension instead of being cut off.
-- Backlinks load faster when the Linked Notes folder is a small part of a large vault.
 
 ## [1.19.0] - 2026-12-11
 
