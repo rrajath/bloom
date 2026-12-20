@@ -42,13 +42,22 @@ class IgnorePatternsGitParityTest {
     }
 
     @Test
-    fun `wrappers agree with isIgnored on every fixture row`() {
+    fun `the walk's leaf-only check agrees with git wherever a walk would reach the path`() {
+        // A listing reaches a path only when no parent folder is ignored; there the leaf
+        // check alone must give git's answer.
+        var reached = 0
         for (row in rows()) {
             val patterns = IgnorePatterns(row.rules)
-            val name = row.path.substringAfterLast('/')
-            val viaWrapper = if (row.isDir) patterns.isDirIgnored(name, row.path) else patterns.isFileIgnored(name, row.path)
-            assertTrue("${row.case} ${row.path}", viaWrapper == row.expected)
+            val parents = row.path.trim('/').split('/').dropLast(1)
+                .runningReduce { acc, seg -> "$acc/$seg" }
+            if (parents.any { patterns.isIgnored(it, isDir = true) }) continue
+            reached++
+            assertTrue(
+                "${row.case} ${row.path}",
+                patterns.isIgnoredUnderAdmittedParent(row.path.trim('/'), row.isDir) == row.expected,
+            )
         }
+        assertTrue("fixture should have reachable rows: $reached", reached >= 100)
     }
 
     private fun String.quoted() = "\"" + replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r") + "\""

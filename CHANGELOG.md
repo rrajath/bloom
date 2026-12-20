@@ -86,6 +86,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Backlinks load about twice as fast in large vaults.
 - A long file name in the Outline top bar now shrinks to fit on one line, then wraps onto a second line at `-`, `_`, `/`, spaces or before the extension instead of being cut off.
 - Backlinks load faster when the Linked Notes folder is a small part of a large vault.
+- Syncs with `.orgzlyignore` or Ignore list rules run faster in vaults with nested folders.
 
 ### Fixed
 

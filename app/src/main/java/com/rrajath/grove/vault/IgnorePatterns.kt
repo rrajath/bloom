@@ -1,5 +1,7 @@
 package com.rrajath.grove.vault
 
+import androidx.annotation.VisibleForTesting
+
 /**
  * Vault ignore rules with gitignore semantics, as Orgzly Revived applies `.orgzlyignore`
  * (JGit's `IgnoreNode`). Answers match `git check-ignore`; the golden cases live in
@@ -50,15 +52,22 @@ class IgnorePatterns(rulesText: String) {
         return decide(clean, isDir)
     }
 
-    /** [isIgnored] for a folder; [name] is unused and kept for the stores' call sites. */
-    fun isDirIgnored(@Suppress("UNUSED_PARAMETER") name: String, path: String): Boolean =
-        isIgnored(path, isDir = true)
+    /**
+     * [isIgnored] for a walk that has already admitted every parent folder of [path] (a
+     * listing only descends into folders this answered false for): checks [path] alone,
+     * one pass over the rules instead of one per parent. Gives the wrong answer for a path
+     * under an ignored folder, so name-addressed calls must use [isIgnored].
+     */
+    fun isIgnoredUnderAdmittedParent(path: String, isDir: Boolean): Boolean =
+        rules.isNotEmpty() && decide(path, isDir)
 
-    /** [isIgnored] for a file; [name] is unused and kept for the stores' call sites. */
-    fun isFileIgnored(@Suppress("UNUSED_PARAMETER") name: String, path: String): Boolean =
-        isIgnored(path, isDir = false)
+    /** Times [decide] ran; read by tests to pin the walk's cost to one pass per entry. */
+    @VisibleForTesting
+    internal var decideCalls = 0
+        private set
 
     private fun decide(path: String, isDir: Boolean): Boolean {
+        decideCalls++
         for (i in rules.indices.reversed()) {
             val rule = rules[i]
             if (rule.matches(path, isDir)) return !rule.negated

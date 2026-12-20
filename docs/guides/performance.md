@@ -62,6 +62,7 @@ The Roam benchmarks need a real org-roam-shaped vault. `scripts/gen-roam-perf-va
 ```bash
 scripts/gen-roam-perf-vault.py --scale 2k
 scripts/gen-roam-perf-vault.py --count 7500
+scripts/gen-roam-perf-vault.py --scale 10k --ignore-rules   # BloomPerf-10000-ignore: notes 3 folders deep + a 15-rule .orgzlyignore
 ```
 
 ### Trace sections

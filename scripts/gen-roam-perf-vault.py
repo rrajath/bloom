@@ -8,6 +8,7 @@ link suggestion strip) at different scales on a real device.
     scripts/gen-roam-perf-vault.py --scale 2k           # one preset
     scripts/gen-roam-perf-vault.py --count 7500         # any size
     scripts/gen-roam-perf-vault.py --scale 5k --push    # also copy to the device
+    scripts/gen-roam-perf-vault.py --scale 10k --ignore-rules   # nested folders + .orgzlyignore
 
 Each vault is a folder named BloomPerf-<N> under --out (default
 internal/perf-vaults/, gitignored), next to a BloomPerf-<N>.manifest.md that
@@ -25,6 +26,13 @@ Vault shape, matching what org-roam produces:
     which feeds Unlinked references.
   * Fixed probe notes ("Probe Hub Large", ...) get an exact number of linked
     and unlinked references, so the same note can be timed at every scale.
+
+--ignore-rules writes BloomPerf-<N>-ignore instead, for timing the ignore
+matcher in a sync pass: the regular notes move three folders deep
+(notes/<a>/<b>/), the vault root gets a .orgzlyignore with Orgzly-style rules
+(`**`, negations, anchored and folder-only lines) that match no generated note,
+and a few decoy files that the rules do hide are added. Links are by ID, so
+every probe count in the manifest stays exact.
 
 The same --seed and scale always give the same notes; only the daily note
 dates move with the current date.
@@ -55,6 +63,32 @@ from pathlib import Path
 SCALES = {"500": 500, "2k": 2_000, "5k": 5_000, "10k": 10_000}
 REMOTE_PARENT = "/sdcard/Download"
 VAULT_PREFIX = "BloomPerf-"
+
+# --ignore-rules: 15 rule lines in the shapes Orgzly users write. None matches a
+# generated note (timestamped names, daily/YYYY-MM-DD.org, notes/<a>/<b>/), so the
+# manifest counts hold; IGNORE_DECOYS are the files they do hide.
+IGNORE_RULES = """# Orgzly-style rules for timing the ignore matcher
+*.bak
+*.tmp
+*~
+.#*
+*.sync-conflict-*
+archive/
+templates/
+/scratch.org
+inbox-*.org
+**/attic/**
+**/old-*.org
+**/drafts/*.org
+!**/drafts/keep.org
+private/**/*.org
+!private/**/shared.org
+"""
+IGNORE_DECOYS = [
+    "scratch.org", "inbox-phone.org", "archive/2020.org", "templates/meeting.org",
+    "notes/0/0/drafts/idea.org", "notes/1/2/attic/old.org", "notes/3/4/old-plan.org",
+    "private/journal/2021.org", "daily/2026-01-01.org.bak",
+]
 
 # Probe notes: (title, linked references, unlinked references). Each reference
 # sits in a different source file, so the Backlinks sheet shows exactly these
@@ -335,18 +369,28 @@ def suggestion_probes(notes: list[Note]) -> list[tuple[str, int]]:
     return picks
 
 
-def write_vault(root: Path, n: int, seed: int, today: date, force: bool) -> Path:
-    vault = root / f"{VAULT_PREFIX}{n}"
+def write_vault(root: Path, n: int, seed: int, today: date, force: bool, ignore_rules: bool = False) -> Path:
+    vault = root / f"{VAULT_PREFIX}{n}{'-ignore' if ignore_rules else ''}"
     if vault.exists():
         if not force:
             sys.exit(f"error: {vault} exists; pass --force to regenerate it")
         shutil.rmtree(vault)
     notes, probe_rows, search_rows, stats = build_vault(n, seed, today)
     (vault / "daily").mkdir(parents=True)
+    if ignore_rules:
+        # Paths only feed the manifest and the files written below; links are by ID.
+        regular = [x for x in notes if x.kind == "note"]
+        for i, note in enumerate(regular):
+            note.path = f"notes/{i % 10}/{i // 10 % 10}/{note.path}"
+        (vault / ".orgzlyignore").write_text(IGNORE_RULES, encoding="utf-8")
+        for decoy in IGNORE_DECOYS:
+            (vault / decoy).parent.mkdir(parents=True, exist_ok=True)
+            (vault / decoy).write_text("* Decoy\nHidden by .orgzlyignore.\n", encoding="utf-8")
     size = 0
     for note in notes:
         text = render(note)
         size += len(text.encode())
+        (vault / note.path).parent.mkdir(parents=True, exist_ok=True)
         (vault / note.path).write_text(text, encoding="utf-8")
 
     m = [
@@ -368,6 +412,12 @@ def write_vault(root: Path, n: int, seed: int, today: date, force: bool) -> Path
         f"| {stats['files']} | {stats['regular']} | {stats['dailies']} | {stats['probes']} "
         f"| {stats['links']} | {stats['heading_ids']} | {size / 1024 / 1024:.1f} MB |",
         "",
+        *([
+            f"Ignore rules: regular notes sit in `notes/<a>/<b>/`; `.orgzlyignore` has "
+            f"{sum(1 for x in IGNORE_RULES.splitlines() if x and not x.startswith('#'))} rules and hides "
+            f"{len(IGNORE_DECOYS)} decoy files, which are not counted above.",
+            "",
+        ] if ignore_rules else []),
         "## Backlinks probes",
         "",
         "Open each probe note and check the Backlinks bar shows these counts. Each reference is in a",
@@ -410,7 +460,8 @@ def write_vault(root: Path, n: int, seed: int, today: date, force: bool) -> Path
         "",
         "## Device setup",
         "",
-        f"1. Copy the vault to the device: `scripts/gen-roam-perf-vault.py --count {n} --push`",
+        f"1. Copy the vault to the device: `scripts/gen-roam-perf-vault.py --count {n}"
+        f"{' --ignore-rules' if ignore_rules else ''} --push`",
         "   (or push it yourself).",
         f"2. In the Performance build (com.rrajath.grove.perf), pick `{REMOTE_PARENT}/{vault.name}` as the vault.",
         "3. Settings › Roam Features: turn on Roam Features, Backlinks and Suggestions.",
@@ -493,13 +544,17 @@ def main() -> None:
     )
     ap.add_argument("--serial", help="adb device serial (needed when several devices are connected)")
     ap.add_argument("--yes", action="store_true", help="don't ask before pushing")
+    ap.add_argument(
+        "--ignore-rules", action="store_true",
+        help="write BloomPerf-<N>-ignore: notes nested 3 deep plus an Orgzly-style .orgzlyignore",
+    )
     args = ap.parse_args()
 
     counts = [args.count] if args.count else (list(SCALES.values()) if args.scale == "all" else [SCALES[args.scale]])
     args.out.mkdir(parents=True, exist_ok=True)
     today = date.today()
     for n in counts:
-        vault = write_vault(args.out, n, args.seed, today, args.force)
+        vault = write_vault(args.out, n, args.seed, today, args.force, args.ignore_rules)
         if args.push:
             push(vault, args.serial, args.force, args.yes, args.push_to.rstrip("/"))
 

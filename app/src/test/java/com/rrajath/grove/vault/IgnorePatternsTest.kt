@@ -9,67 +9,67 @@ class IgnorePatternsTest {
     @Test
     fun `bare name matches a folder at the root`() {
         val patterns = IgnorePatterns("archive")
-        assertTrue(patterns.isDirIgnored("archive", "archive"))
+        assertTrue(patterns.isIgnored("archive", isDir = true))
     }
 
     @Test
     fun `bare name matches the same folder nested`() {
         val patterns = IgnorePatterns("archive")
-        assertTrue(patterns.isDirIgnored("archive", "projects/archive"))
+        assertTrue(patterns.isIgnored("projects/archive", isDir = true))
     }
 
     @Test
     fun `bare name does not match a different name`() {
         val patterns = IgnorePatterns("archive")
-        assertFalse(patterns.isDirIgnored("notes", "projects/notes"))
+        assertFalse(patterns.isIgnored("projects/notes", isDir = true))
     }
 
     @Test
     fun `path-containing pattern matches only that exact path`() {
         val patterns = IgnorePatterns("projects/archive")
-        assertTrue(patterns.isDirIgnored("archive", "projects/archive"))
-        assertFalse(patterns.isDirIgnored("archive", "other/archive"))
+        assertTrue(patterns.isIgnored("projects/archive", isDir = true))
+        assertFalse(patterns.isIgnored("other/archive", isDir = true))
     }
 
     @Test
     fun `glob wildcard bare file`() {
         val patterns = IgnorePatterns("*.bak")
-        assertTrue(patterns.isFileIgnored("notes.bak", "a/b/notes.bak"))
-        assertFalse(patterns.isFileIgnored("notes.org", "a/b/notes.org"))
+        assertTrue(patterns.isIgnored("a/b/notes.bak", isDir = false))
+        assertFalse(patterns.isIgnored("a/b/notes.org", isDir = false))
     }
 
     @Test
     fun `glob wildcard does not cross slash`() {
         val patterns = IgnorePatterns("drafts/*.org")
-        assertFalse(patterns.isFileIgnored("x.org", "drafts/sub/x.org"))
+        assertFalse(patterns.isIgnored("drafts/sub/x.org", isDir = false))
     }
 
     @Test
     fun `comments and blank lines are ignored`() {
         val withComments = IgnorePatterns("# comment\n\narchive")
         val plain = IgnorePatterns("archive")
-        assertTrue(withComments.isDirIgnored("archive", "archive"))
-        assertTrue(plain.isDirIgnored("archive", "archive"))
+        assertTrue(withComments.isIgnored("archive", isDir = true))
+        assertTrue(plain.isIgnored("archive", isDir = true))
     }
 
     @Test
     fun `negated line alone ignores nothing`() {
         val patterns = IgnorePatterns("!archive")
-        assertFalse(patterns.isDirIgnored("archive", "archive"))
-        assertFalse(patterns.isFileIgnored("notes.org", "notes.org"))
+        assertFalse(patterns.isIgnored("archive", isDir = true))
+        assertFalse(patterns.isIgnored("notes.org", isDir = false))
     }
 
     @Test
     fun `negation re-includes a file excluded by an earlier line`() {
         val patterns = IgnorePatterns("*.org\n!todos.org")
-        assertTrue(patterns.isFileIgnored("notes.org", "notes.org"))
-        assertFalse(patterns.isFileIgnored("todos.org", "todos.org"))
+        assertTrue(patterns.isIgnored("notes.org", isDir = false))
+        assertFalse(patterns.isIgnored("todos.org", isDir = false))
     }
 
     @Test
     fun `last matching line wins`() {
         val patterns = IgnorePatterns("*.org\n!todos.org\ntodos.org")
-        assertTrue(patterns.isFileIgnored("todos.org", "todos.org"))
+        assertTrue(patterns.isIgnored("todos.org", isDir = false))
     }
 
     @Test
@@ -83,66 +83,63 @@ class IgnorePatternsTest {
             !*sang*
             """.trimIndent(),
         )
-        assertFalse(patterns.isFileIgnored("events.org", "events.org"))
+        assertFalse(patterns.isIgnored("events.org", isDir = false))
         assertFalse(
-            patterns.isFileIgnored(
-                "20250118T164508--riffs-dharmonica__harmonica.org",
-                "20250118T164508--riffs-dharmonica__harmonica.org",
-            ),
+            patterns.isIgnored("20250118T164508--riffs-dharmonica__harmonica.org", isDir = false),
         )
-        assertFalse(patterns.isFileIgnored("plants-gentry-1988.org", "plants-gentry-1988.org"))
-        assertFalse(patterns.isFileIgnored("prise-de-sang.org", "prise-de-sang.org"))
-        assertTrue(patterns.isFileIgnored("other.org", "other.org"))
-        assertTrue(patterns.isFileIgnored("other.org", "sub/other.org"))
+        assertFalse(patterns.isIgnored("plants-gentry-1988.org", isDir = false))
+        assertFalse(patterns.isIgnored("prise-de-sang.org", isDir = false))
+        assertTrue(patterns.isIgnored("other.org", isDir = false))
+        assertTrue(patterns.isIgnored("sub/other.org", isDir = false))
     }
 
     @Test
     fun `a later negation cannot re-include files inside an excluded folder`() {
         val patterns = IgnorePatterns("archive\n!projects.org")
-        assertTrue(patterns.isDirIgnored("archive", "archive"))
-        assertTrue(patterns.isFileIgnored("projects.org", "archive/projects.org"))
-        assertTrue(patterns.isFileIgnored("resources.org", "archive/resources.org"))
+        assertTrue(patterns.isIgnored("archive", isDir = true))
+        assertTrue(patterns.isIgnored("archive/projects.org", isDir = false))
+        assertTrue(patterns.isIgnored("archive/resources.org", isDir = false))
     }
 
     @Test
     fun `excluding a folder's contents lets a negation keep one file`() {
         val patterns = IgnorePatterns("archive/*\n!projects.org")
-        assertFalse(patterns.isDirIgnored("archive", "archive"))
-        assertFalse(patterns.isFileIgnored("projects.org", "archive/projects.org"))
-        assertTrue(patterns.isFileIgnored("resources.org", "archive/resources.org"))
+        assertFalse(patterns.isIgnored("archive", isDir = true))
+        assertFalse(patterns.isIgnored("archive/projects.org", isDir = false))
+        assertTrue(patterns.isIgnored("archive/resources.org", isDir = false))
     }
 
     @Test
     fun `star whitelist reaches nested files only with a folder negation`() {
         val reaching = IgnorePatterns("*\n!*/\n!todos.org")
-        assertFalse(reaching.isDirIgnored("projects", "projects"))
-        assertFalse(reaching.isFileIgnored("todos.org", "todos.org"))
-        assertFalse(reaching.isFileIgnored("todos.org", "projects/todos.org"))
-        assertTrue(reaching.isFileIgnored("notes.org", "projects/notes.org"))
+        assertFalse(reaching.isIgnored("projects", isDir = true))
+        assertFalse(reaching.isIgnored("todos.org", isDir = false))
+        assertFalse(reaching.isIgnored("projects/todos.org", isDir = false))
+        assertTrue(reaching.isIgnored("projects/notes.org", isDir = false))
 
         val plain = IgnorePatterns("*\n!todos.org")
-        assertTrue(plain.isDirIgnored("projects", "projects"))
-        assertFalse(plain.isFileIgnored("todos.org", "todos.org"))
-        assertTrue(plain.isFileIgnored("todos.org", "projects/todos.org"))
+        assertTrue(plain.isIgnored("projects", isDir = true))
+        assertFalse(plain.isIgnored("todos.org", isDir = false))
+        assertTrue(plain.isIgnored("projects/todos.org", isDir = false))
     }
 
     @Test
     fun `excluded directory is skipped when no negation follows`() {
         val patterns = IgnorePatterns("!todos.org\narchive")
-        assertTrue(patterns.isDirIgnored("archive", "archive"))
+        assertTrue(patterns.isIgnored("archive", isDir = true))
     }
 
     @Test
     fun `bare exclamation mark is ignored`() {
         val patterns = IgnorePatterns("!\n*.bak")
-        assertTrue(patterns.isFileIgnored("a.bak", "a.bak"))
-        assertFalse(patterns.isFileIgnored("a.org", "a.org"))
+        assertTrue(patterns.isIgnored("a.bak", isDir = false))
+        assertFalse(patterns.isIgnored("a.org", isDir = false))
     }
 
     @Test
     fun `empty rules text matches nothing`() {
         val patterns = IgnorePatterns("")
-        assertFalse(patterns.isDirIgnored("archive", "archive"))
-        assertFalse(patterns.isFileIgnored("notes.org", "notes.org"))
+        assertFalse(patterns.isIgnored("archive", isDir = true))
+        assertFalse(patterns.isIgnored("notes.org", isDir = false))
     }
 }

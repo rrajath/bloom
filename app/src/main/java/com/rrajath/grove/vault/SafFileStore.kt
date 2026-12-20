@@ -129,11 +129,11 @@ class SafFileStore(
                     val mime = cursor.getString(4)
                     val path = if (dir.isEmpty()) name else "$dir/$name"
                     if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (isSkippedVaultDir(name, dir, skipRoots) || ignore.isDirIgnored(name, path)) continue
+                        if (isSkippedVaultDir(name, dir, skipRoots) || ignore.isIgnoredUnderAdmittedParent(path, isDir = true)) continue
                         dirs[path] = childDocId
                         queue.add(path to childDocId)
                     } else {
-                        if (ignore.isFileIgnored(name, path)) continue
+                        if (ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) continue
                         files[path] = childDocId
                         entries.add(FileEntry(path, cursor.getLong(2), cursor.getLong(3)))
                     }
@@ -177,17 +177,22 @@ class SafFileStore(
         val seenDirs = mutableSetOf<String>()
         val cursor = runCatching { resolver.query(childrenUri, projection, null, null, null) }.getOrNull()
             ?: return null
+        // Unlike [listTree], [listDir] can be handed any folder: check it (and its parents)
+        // once, so each child below needs only its own leaf check.
+        val dirIgnored = ignore.isIgnored(dir, isDir = true)
         cursor.use {
             while (it.moveToNext()) {
                 val childDocId = it.getString(0)
                 val name = it.getString(1) ?: continue
                 val path = if (dir.isEmpty()) name else "$dir/$name"
                 if (it.getString(4) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                    if (isSkippedVaultDir(name, dir, skipRoots) || ignore.isDirIgnored(name, path)) continue
+                    if (dirIgnored || isSkippedVaultDir(name, dir, skipRoots) ||
+                        ignore.isIgnoredUnderAdmittedParent(path, isDir = true)
+                    ) continue
                     dirDocIds[path] = childDocId
                     seenDirs += path
                 } else {
-                    if (ignore.isFileIgnored(name, path)) continue
+                    if (dirIgnored || ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) continue
                     docIds[path] = childDocId
                     seenFiles += path
                     entries.add(FileEntry(path, it.getLong(2), it.getLong(3)))

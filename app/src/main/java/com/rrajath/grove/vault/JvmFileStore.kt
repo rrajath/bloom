@@ -27,11 +27,13 @@ class JvmFileStore(
             .onEnter {
                 it == root || (
                     !isSkippedVaultDir(it.name, relativeParent(it), skipRoots) &&
-                        !ignore.isDirIgnored(it.name, it.relativeTo(root).invariantSeparatorsPath)
+                        // walkTopDown only enters a folder after onEnter admitted its parent.
+                        !ignore.isIgnoredUnderAdmittedParent(it.relativeTo(root).invariantSeparatorsPath, isDir = true)
                     )
             }
             .filter {
-                it.isFile && !ignore.isFileIgnored(it.name, it.relativeTo(root).invariantSeparatorsPath)
+                it.isFile &&
+                    !ignore.isIgnoredUnderAdmittedParent(it.relativeTo(root).invariantSeparatorsPath, isDir = false)
             }
             .map {
                 FileEntry(
