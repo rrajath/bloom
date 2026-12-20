@@ -45,6 +45,7 @@ Vault                 parse cache, notebook and folder operations, write lock
 - `create` makes missing intermediate folders and refuses to overwrite an existing file.
 - `pruneEmptyDirs(dir)` removes `dir` and any ancestors left empty (collapsing empty subfolders first, never touching the vault root). `Vault` calls it after a delete or a folder move empties a directory.
 - `canonicalName` returns a path's real spelling on a case-insensitive provider.
+- `isIgnored(path, isDir)` says whether the ignore rules hide a path from `list` (and so from the index). It is the one answer every caller uses: `list` omits a file exactly when `isIgnored` is true (`FileStoreIgnoredInvariantTest`).
 
 A second set of "raw" members (`openInput`, `createBinary`, `openOutput`, `statRaw`, `renameRaw`, `deleteRaw`, `dirExists`, `listDirRaw`, `listSubdirs`, `deleteDir`, `moveDir`, `contentUri`) address files by explicit path and ignore every skip rule. They exist for attachments (see the [Attachments](attachments.md#rendering-and-hand-off)), which live in folders the walk deliberately never enters.
 
@@ -54,7 +55,9 @@ Traversal skips, in every implementation (`isSkippedVaultDir`):
 
 - dot-directories (`.stversions`, `.stfolder`, `.git` and any other name starting with `.`), so Syncthing's version history never shows up as notebooks;
 - org-attach shard folders inside an attachment folder, so syncs, the index and the notebook tree never walk attachment content;
-- folders matching the user's ignore list (`IgnorePatterns`, one glob per line, set in Settings). The ignore list replaced the old `.orgzlyignore` file: its lines are imported into the setting once, and the file is never read again.
+- files and folders matching the ignore rules (`IgnorePatterns`): the vault's `.orgzlyignore` followed by the Settings ignore list. Matching follows gitignore exactly, as Orgzly Revived does: the last matching line wins, `!` re-includes, a leading or middle `/` anchors to the vault root, a trailing `/` matches folders only, and `**` crosses folders. Nothing inside an ignored folder can be re-included, so the walk never enters one. `scripts/gen-ignore-fixtures.sh` records `git check-ignore` answers into `ignore-fixtures.tsv`, and `IgnorePatternsGitParityTest` holds the matcher to every row.
+
+Ignore rules shape listing and indexing only. Name-addressed calls (`stat`, `read`, `write`, `create`, `exists`, `rename`, `delete`) reach an ignored file or folder like any other, so captures, shares, daily notes and auto-archive into ignored paths save normally. After an in-app save, `GroveApplication.reindexNow` and `SyncEngine.reindexOne` skip ignored files, so they stay out of the index between syncs. System folders (the first two bullets) stay unreachable by name, as before.
 
 ### SafFileStore
 
@@ -63,6 +66,7 @@ Traversal skips, in every implementation (`isSkippedVaultDir`):
 - **Walks** go breadth-first, one child-documents query per folder. Path-to-document-id caches for files and folders (`DocIdMap`, which also indexes case-folded paths on case-insensitive providers) keep repeat lookups cheap.
 - **Single lookups before the first walk** are one direct document query on the device's own storage provider, whose document ids are path-shaped (`<volume>:<path>`). Other providers fall back to a full walk, so on those `stat` and `exists` are not cheap until the vault has been listed.
 - **`listDir`** resolves a folder segment by segment from the nearest cached ancestor, runs one children query, and warms the file-id cache so the follow-up `stat` or `read` doesn't walk either.
+- **Ignored paths** are never in the listing caches, so a lookup of one goes through the raw lookups instead (one query when its id is known, else one listing of its parent), and its id goes in a separate `ignoredDocIds` map that listing never reads. Every lookup re-checks that id, so a file deleted elsewhere reads as missing. `create` reuses an existing ignored folder instead of letting the provider make `name (1)`. Matching is exact-case, like git.
 - **Writes** use mode `"wt"` (write and truncate). Plain `"w"` does not truncate on every provider, which would leave the tail of a longer old file behind.
 - **Renames** split a same-folder rename from a cross-folder move (`DocumentsContract.moveDocument`, with a copy-then-delete fallback for providers that refuse it).
 - Provider quirks (name mangling on create, providers that throw from rename or delete) are absorbed here, not in callers.
@@ -71,7 +75,7 @@ The JVM suite drives `SafFileStore` against `FakeDocumentsProvider`, a java.io-b
 
 ### JvmFileStore
 
-`JvmFileStore` is plain `java.io` (`walkTopDown`, `mkdirs` on create and rename) with the same skip rules. Unit tests use it, and so do the debug-only test vaults that Maestro flows and macrobenchmarks start from.
+`JvmFileStore` is plain `java.io` (`walkTopDown`, `mkdirs` on create and rename) with the same skip rules. Its `stat` looks at the file itself rather than the listing, so an ignored file stats as it does on `SafFileStore`. Unit tests use it, and so do the debug-only test vaults that Maestro flows and macrobenchmarks start from.
 
 ### Line endings
 

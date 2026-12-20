@@ -90,6 +90,15 @@ interface FileStore {
     suspend fun exists(name: String): Boolean
 
     /**
+     * Whether the vault's ignore rules (`.orgzlyignore` plus Settings' ignore list) hide
+     * [path] from [list] and therefore from the index. Ignore rules never block a
+     * read or write: name-addressed calls ([stat], [read], [write], [create], ...)
+     * still reach an ignored file. Skipped system folders (dot-folders, attachment
+     * shards) are not "ignored" in this sense.
+     */
+    fun isIgnored(path: String, isDir: Boolean = false): Boolean = false
+
+    /**
      * Remove [dir] (a vault-relative directory) and any now-empty ancestor
      * directories, stopping at the first one that still holds files or
      * subdirectories, and never touching the vault root. Called after a

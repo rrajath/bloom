@@ -589,6 +589,8 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         if (!fileName.endsWith(".org")) return
         val store = fileStore.value
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: fileStore null for $fileName") }
+        // Saves reach ignored files, but ignored files never enter the index (notebooks, agenda, widgets).
+        if (store.isIgnored(fileName)) return
         val stat = written ?: store.stat(fileName)
             ?: return run { android.util.Log.w("GroveWidget", "reindexNow: stat null for $fileName") }
         // stat's name is the real spelling on a case-insensitive store.

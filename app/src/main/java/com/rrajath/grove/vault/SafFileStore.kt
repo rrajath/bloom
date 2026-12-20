@@ -26,6 +26,12 @@ import java.util.concurrent.ConcurrentHashMap
  * truncate, writing shorter content than the existing file leaves trailing
  * garbage.
  *
+ * Ignore rules ([IgnorePatterns]) apply to listing only ([list], [listDir]).
+ * Name-addressed calls ([stat], [read], [write], [create], ...) reach an ignored
+ * file or folder through the raw lookups below, so saves into ignored paths land
+ * in the real file instead of failing or creating `name (1)` copies. Their ids
+ * live in [ignoredDocIds], which listing never reads or wipes.
+ *
  * Path -> document-id caches (files and directories) are warmed by [list] and
  * rebuilt on a cache miss. Recursive listing costs one query per directory;
  * fine for typical org vaults, a watch item for very large trees.
@@ -69,6 +75,14 @@ class SafFileStore(
     @Volatile
     private var dirDocIds = DocIdMap(caseInsensitive)
 
+    /**
+     * Ignored file path -> document id, filled by [resolveIgnored] and [create]. Kept
+     * apart from [docIds] so nothing that reads the listing sees ignored files; every
+     * [resolve] of an ignored path re-checks the id with one query, so a stale entry
+     * never outlives the file.
+     */
+    private val ignoredDocIds: MutableMap<String, String> = ConcurrentHashMap()
+
     /** Serializes tree walks so concurrent cache misses don't each rebuild the maps. */
     private val listMutex = Mutex()
 
@@ -91,6 +105,8 @@ class SafFileStore(
         DocumentsContract.Document.COLUMN_SIZE,
         DocumentsContract.Document.COLUMN_MIME_TYPE,
     )
+
+    override fun isIgnored(path: String, isDir: Boolean): Boolean = ignore.isIgnored(path, isDir)
 
     override suspend fun list(): List<FileEntry> = withContext(Dispatchers.IO) {
         listMutex.withLock { listTree() }
@@ -194,17 +210,15 @@ class SafFileStore(
     /**
      * An existing relative directory, found one segment at a time from the
      * nearest cached ancestor (one query per uncached segment), never via a
-     * full [list]. Null if any segment is missing, skipped, or ignored,
-     * matching what [list] would surface.
+     * full [list]. Null if any segment is missing or a skipped system folder.
+     * Ignored folders resolve: [queryDir] then filters what they list.
      */
     private fun lookupDir(dir: String): DirRef? {
         if (dir.isEmpty()) return DirRef("", rootDocId)
         var current = DirRef("", rootDocId)
         for (segment in dir.split('/')) {
             val nextPath = childPath(current.path, segment)
-            if (isSkippedVaultDir(segment, current.path, skipRoots) || ignore.isDirIgnored(segment, nextPath)) {
-                return null
-            }
+            if (isSkippedVaultDir(segment, current.path, skipRoots)) return null
             current = dirKey(nextPath)?.let { path -> dirDocIds[path]?.let { DirRef(path, it) } }
                 ?: findChildDir(current, segment)?.also { dirDocIds[it.path] = it.docId }
                 ?: return null
@@ -230,8 +244,9 @@ class SafFileStore(
      * Answers "is [name] a file in the vault" with one query, no listing, on the
      * local-storage provider (what a Syncthing folder is), whose document ids are
      * `<volume>:<path>`: the file's id is then the tree root's id plus [name].
-     * Applies the same skip/ignore rules as [list], and defers to a listing when
-     * the provider's name differs in case, so the answer always matches [list]'s.
+     * Applies the same system-folder skips as [list] (ignored paths never get here:
+     * [resolve] sends them to [resolveIgnored]), and defers to a listing when the
+     * provider's name differs in case, so the answer always matches [list]'s.
      */
     private fun directLookup(name: String): DirectLookup {
         if (treeUri.authority != EXTERNAL_STORAGE_AUTHORITY) return DirectLookup.Unsupported
@@ -242,11 +257,8 @@ class SafFileStore(
         for (dir in segments.dropLast(1)) {
             val parent = path
             path = if (path.isEmpty()) dir else "$path/$dir"
-            if (isSkippedVaultDir(dir, parent, skipRoots) || ignore.isDirIgnored(dir, path)) {
-                return DirectLookup.Missing
-            }
+            if (isSkippedVaultDir(dir, parent, skipRoots)) return DirectLookup.Missing
         }
-        if (ignore.isFileIgnored(segments.last(), name)) return DirectLookup.Missing
         val docId = if (root.endsWith(':')) "$root$name" else "$root/$name"
         val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
         // A missing file surfaces as a null cursor or a thrown FileNotFoundException,
@@ -298,7 +310,10 @@ class SafFileStore(
                 if (cursor.moveToFirst()) FileEntry(key, cursor.getLong(0), cursor.getLong(1)) else null
             }
         }.getOrNull()
-        if (entry == null) docIds.remove(key)
+        if (entry == null) {
+            docIds.remove(key)
+            ignoredDocIds.remove(key)
+        }
         entry
     }
 
@@ -341,7 +356,9 @@ class SafFileStore(
                 return@withContext false
             }
         }
-        docIds[childPath(parent.path, leaf)] = DocumentsContract.getDocumentId(created)
+        val path = childPath(parent.path, leaf)
+        val docId = DocumentsContract.getDocumentId(created)
+        if (ignore.isIgnored(path, isDir = false)) ignoredDocIds[path] = docId else docIds[path] = docId
         true
     }
 
@@ -371,6 +388,8 @@ class SafFileStore(
             if (result != null) {
                 docIds.remove(oldKey)
                 docIds.remove(newName)
+                ignoredDocIds.remove(oldKey)
+                ignoredDocIds.remove(newName)
                 true
             } else {
                 false
@@ -438,7 +457,10 @@ class SafFileStore(
         val uri = uriOf(key) ?: return@withContext false
         val ok = runCatching { listingChanged(DocumentsContract.deleteDocument(resolver, uri)) }
             .getOrDefault(false)
-        if (ok) docIds.remove(key)
+        if (ok) {
+            docIds.remove(key)
+            ignoredDocIds.remove(key)
+        }
         ok
     }
 
@@ -493,7 +515,7 @@ class SafFileStore(
 
     /** Null when a concurrent [list] dropped [key] since it was resolved. */
     private fun uriOf(key: String): Uri? =
-        docIds[key]?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) }
+        (docIds[key] ?: ignoredDocIds[key])?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) }
 
     /**
      * The [docIds] key for the file at [name] (its real spelling, on a
@@ -502,10 +524,12 @@ class SafFileStore(
      * authoritative (see [listed]). This is what keeps exists()/create()/
      * rename() on an absent name from triggering a full recursive walk.
      * Before the first walk, a path-id provider answers with one direct query
-     * instead (Dailies opening today's note on a cold store).
+     * instead (Dailies opening today's note on a cold store). An ignored path is
+     * never in the listing, so it always resolves through [resolveIgnored].
      */
     private suspend fun resolve(name: String): String? {
         cachedKey(name)?.let { return it }
+        if (ignore.isIgnored(name, isDir = false)) return resolveIgnored(name)
         if (listed) return null
         return when (val direct = directLookup(name)) {
             DirectLookup.Unsupported -> {
@@ -528,6 +552,23 @@ class SafFileStore(
     private fun cachedKey(name: String): String? = docIds.keyFor(name)
 
     /**
+     * An ignored file's key, found with the raw lookups (one query when its id is
+     * cached, else one listing of its parent), or null when there's no such file.
+     * Matches the exact spelling: ignore rules are case-sensitive, like git's.
+     */
+    private suspend fun resolveIgnored(name: String): String? = withContext(Dispatchers.IO) {
+        val path = name.trim('/')
+        val meta = rawLookup(path)?.takeIf { !it.isDir }
+        if (meta == null) {
+            ignoredDocIds.remove(path)
+            null
+        } else {
+            ignoredDocIds[path] = meta.docId
+            path
+        }
+    }
+
+    /**
      * A relative directory path (its real spelling, on a case-insensitive
      * provider), walking (and optionally creating) one segment at a time.
      * The tree root for "".
@@ -536,29 +577,43 @@ class SafFileStore(
         if (dir.isEmpty()) return DirRef("", rootDocId)
         fun cached() = dirKey(dir)?.let { path -> dirDocIds[path]?.let { DirRef(path, it) } }
         cached()?.let { return it }
-        list()
-        cached()?.let { return it }
-        if (!createMissing) return null
+        // An ignored folder is never in the listing: skip the walk, go segment by segment.
+        if (!ignore.isIgnored(dir, isDir = true)) {
+            list()
+            cached()?.let { return it }
+        }
+        if (!createMissing && !ignore.isIgnored(dir, isDir = true)) return null
 
         var current = DirRef("", rootDocId)
         for (segment in dir.split('/')) {
-            current = dirKey(childPath(current.path, segment))?.let { path -> dirDocIds[path]?.let { DirRef(path, it) } }
+            val segmentPath = childPath(current.path, segment)
+            current = dirKey(segmentPath)?.let { path -> dirDocIds[path]?.let { DirRef(path, it) } }
+                // An existing ignored folder: reuse it rather than create `name (1)`.
+                ?: ignoredDir(segmentPath)
                 ?: run {
+                    if (!createMissing) return null
                     val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, current.docId)
                     val newDir = listingChanged(DocumentsContract.createDocument(
                         resolver, parentUri, DocumentsContract.Document.MIME_TYPE_DIR, segment,
                     )) ?: return null
                     if (displayNameOf(newDir).let { it != null && it != segment }) {
-                        // Something unlisted (a skipped or ignored folder, in any
-                        // case) holds the name; the provider made `name (1)`.
+                        // Something unlisted (a skipped system folder, or a name in
+                        // another case) holds the name; the provider made `name (1)`.
                         runCatching { listingChanged(DocumentsContract.deleteDocument(resolver, newDir)) }
                         return null
                     }
-                    val path = childPath(current.path, segment)
-                    DirRef(path, DocumentsContract.getDocumentId(newDir)).also { dirDocIds[path] = it.docId }
+                    val docId = DocumentsContract.getDocumentId(newDir)
+                    if (ignore.isIgnored(segmentPath, isDir = true)) rawDirIds[segmentPath] = docId else dirDocIds[segmentPath] = docId
+                    DirRef(segmentPath, docId)
                 }
         }
         return current
+    }
+
+    /** [path] as an existing folder when the ignore rules hide it, else null (not ignored, or missing). */
+    private suspend fun ignoredDir(path: String): DirRef? {
+        if (!ignore.isIgnored(path, isDir = true)) return null
+        return withContext(Dispatchers.IO) { rawLookup(path) }?.takeIf { it.isDir }?.let { DirRef(path, it.docId) }
     }
 
     // --- Raw access for attachments ---------------------------------------

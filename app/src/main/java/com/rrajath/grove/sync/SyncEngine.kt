@@ -297,6 +297,8 @@ class SyncEngine(
      */
     suspend fun reindexOne(fileName: String, text: String, conflictFileName: String?) =
         PerfTrace.asyncSection(PerfTrace.SYNC_REINDEX_ONE) {
+            // A save into an ignored file must not index it; the next full sync wouldn't either.
+            if (store.isIgnored(fileName)) return@asyncSection
             val stat = store.stat(fileName) ?: return@asyncSection
             index.indexNotebook(
                 fileName = fileName,

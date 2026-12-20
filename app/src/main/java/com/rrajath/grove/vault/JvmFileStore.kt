@@ -43,6 +43,24 @@ class JvmFileStore(
             .sortedBy { it.name }
             .toList()
 
+    override fun isIgnored(path: String, isDir: Boolean): Boolean = ignore.isIgnored(path, isDir)
+
+    /**
+     * The file itself, not a listing lookup: ignore rules only shape [list], so an
+     * ignored file stats like any other (as on [SafFileStore]). Files under skipped
+     * system folders (dot-folders, attachment shards) stay invisible, as in [list].
+     */
+    override suspend fun stat(name: String): FileEntry? {
+        val path = name.trim('/')
+        val f = resolve(path).takeIf { it.isFile } ?: return null
+        var parent = ""
+        for (dir in path.split('/').dropLast(1)) {
+            if (isSkippedVaultDir(dir, parent, skipRoots)) return null
+            parent = if (parent.isEmpty()) dir else "$parent/$dir"
+        }
+        return FileEntry(path, f.lastModified(), f.length())
+    }
+
     override suspend fun read(name: String): String = resolve(name).readText()
 
     override fun absolutePath(name: String): String = resolve(name).absolutePath

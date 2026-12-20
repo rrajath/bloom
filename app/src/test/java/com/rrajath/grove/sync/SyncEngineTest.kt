@@ -364,6 +364,16 @@ class SyncEngineTest {
     }
 
     @Test
+    fun `reindexOne skips an ignored file that a save just wrote`() = runTest {
+        tmp.newFile("inbox.org").writeText("* TODO Call\nSCHEDULED: <2026-12-19 Sat>\n")
+        val e = SyncEngine(JvmFileStore(tmp.root, IgnorePatterns("inbox.org")), index) { now }
+
+        e.reindexOne("inbox.org", "* TODO Call\nSCHEDULED: <2026-12-19 Sat>\n", conflictFileName = null)
+
+        assertTrue(index.indexedOrder.isEmpty())
+    }
+
+    @Test
     fun `reindexOne on a vanished file is a no-op`() = runTest {
         val store = CountingStore(tmp.root)
         val e = SyncEngine(store, index) { now }

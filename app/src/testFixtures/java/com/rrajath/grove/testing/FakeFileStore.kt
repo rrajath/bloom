@@ -118,6 +118,9 @@ class FakeFileStore(
     /** Names match exactly here, like [com.rrajath.grove.vault.JvmFileStore]. */
     override suspend fun canonicalName(name: String): String = name
 
+    // The fake has no ignore rules: nothing is hidden from list().
+    override fun isIgnored(path: String, isDir: Boolean): Boolean = false
+
     /** Directories aren't real entities in this fake. */
     override suspend fun pruneEmptyDirs(dir: String) {}
 

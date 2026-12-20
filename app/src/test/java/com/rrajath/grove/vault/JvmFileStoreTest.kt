@@ -152,6 +152,19 @@ class JvmFileStoreTest {
     }
 
     @Test
+    fun `stat reaches an ignored file but not one under a dot-folder`() = runTest {
+        listOf("inbox.org", "archive/old.org", ".stversions/inbox.org")
+            .forEach { tmp.root.resolve(it).apply { parentFile!!.mkdirs() }.writeText("* x\n") }
+        val s = JvmFileStore(tmp.root, IgnorePatterns("inbox.org\narchive"))
+
+        assertEquals(emptyList<String>(), s.list().map { it.name })
+        assertEquals(4L, s.stat("inbox.org")?.size)
+        assertEquals("archive/old.org", s.stat("archive/old.org")?.name)
+        assertEquals(null, s.stat(".stversions/inbox.org"))
+        assertEquals(null, s.stat("missing.org"))
+    }
+
+    @Test
     fun `list still applies isSkippedVaultDir alongside ignore patterns`() = runTest {
         tmp.newFile("keep.org")
         tmp.newFolder(".git")
