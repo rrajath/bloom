@@ -162,6 +162,13 @@ class Vault(
     /** [fileName]'s device path, or the vault-relative [fileName] itself when the store can't tell. */
     fun absolutePath(fileName: String): String = store.absolutePath(fileName) ?: fileName
 
+    /**
+     * Whether the ignore rules hide [path] from listings and the index ([FileStore.isIgnored]).
+     * Saves still reach it; save surfaces use this to say the file won't show in the app.
+     */
+    fun isIgnored(path: String, isDir: Boolean = false): Boolean =
+        store.isIgnored(path.trim().trim('/'), isDir)
+
     suspend fun open(fileName: String): OrgDocument? {
         val entry = store.stat(fileName) ?: return null
         return document(entry)

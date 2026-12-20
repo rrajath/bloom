@@ -97,7 +97,7 @@ class ShareCaptureEditorTest {
 
     private val flush = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    private fun editor(templateId: String, onClose: () -> Unit = {}, onSaved: (String?) -> Unit = {}) {
+    private fun editor(templateId: String, onClose: () -> Unit = {}, onSaved: (CaptureSaved) -> Unit = {}) {
         composeRule.setGroveContent {
             CaptureEditorScreen(
                 templateId = templateId,

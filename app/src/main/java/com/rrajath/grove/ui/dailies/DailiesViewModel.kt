@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.rrajath.grove.ui.vault.IgnoredTarget
 import java.time.LocalDate
 
 data class DailiesNavState(
@@ -32,6 +33,11 @@ data class DailiesNavState(
     val nextIsToday: Boolean,
     val previousDate: LocalDate,
     val existingDates: Set<LocalDate>,
+    /**
+     * The ignore rules hide [fileName]: it still opens and saves here, but won't show in
+     * Notebooks, search or Agenda, so the screen says so. Re-read on every [DailiesViewModel.refresh].
+     */
+    val ignored: Boolean = false,
 )
 
 /**
@@ -205,7 +211,7 @@ class DailiesViewModel(
             nextIsToday = next == today,
             previousDate = existing.lastOrNull { it < date } ?: date.minusDays(1),
             existingDates = idx.existingSet,
-        )
+        ).withIgnored(idx.vault)
     }
 
     private fun selectProvisional(date: LocalDate): DailiesNavState? {
@@ -231,7 +237,7 @@ class DailiesViewModel(
             nextIsToday = r.date.plusDays(1) == today(),
             previousDate = r.date.minusDays(1),
             existingDates = if (r.exists) setOf(r.date) else emptySet(),
-        )
+        ).withIgnored(vaultFlow.value)
         _state.value = nav
         return nav
     }
@@ -252,12 +258,15 @@ class DailiesViewModel(
                     nextIsToday = date.plusDays(1) == today(),
                     previousDate = idx.repo.previousExistingDate(idx.directory, s.fileNamePattern, date),
                     existingDates = emptySet(),
-                )
+                ).withIgnored(idx.vault)
             }
             _state.value = nav
             prefetch(idx, nav)
         }
     }
+
+    private fun DailiesNavState.withIgnored(vault: Vault?): DailiesNavState =
+        copy(ignored = IgnoredTarget.isIgnored(vault, fileName))
 
     /** Parse the current day and both neighbours into [docCache], current day first. */
     private fun prefetch(idx: DayIndex, nav: DailiesNavState) {

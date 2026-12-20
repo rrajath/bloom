@@ -264,6 +264,22 @@ internal fun SettingsRow(
     }
 }
 
+/**
+ * A row's [description] with [hint] as a caption under it ([com.rrajath.grove.ui.vault.IgnoredTargetCaption]),
+ * for [SettingsRow]'s `descriptionContent`; null when there's no hint, so the row draws [description] as usual.
+ */
+internal fun descriptionWithHint(description: String?, hint: String?): (@Composable () -> Unit)? =
+    hint?.let { h ->
+        {
+            Column {
+                if (description != null) {
+                    Text(description, fontFamily = PlexSans, fontSize = 12.sp, color = MaterialTheme.grove.ink2)
+                }
+                com.rrajath.grove.ui.vault.IgnoredTargetCaption(h)
+            }
+        }
+    }
+
 @Composable
 internal fun ToggleRow(
     label: String,

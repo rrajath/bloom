@@ -14,8 +14,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -66,7 +68,51 @@ class DailiesIgnoredFolderTest {
         assertNotNull("no synchronous first state", first)
         assertEquals("daily/2026-12-19.org", first!!.fileName)
         assertTrue("first state is an empty day", first.exists)
+        assertTrue("first state lacks the ignored notice", first.ignored)
         assertEquals("* Standup\n", vm.cachedDocument("daily/2026-12-19.org")?.text)
         assertEquals(listOf("notes.org"), saf.list().map { it.name })
+    }
+
+    @Test
+    fun `a day in a listed dailies folder has no ignored notice`() = runTest(main.dispatcher) {
+        File(tmp.root, "daily").mkdirs()
+        File(tmp.root, "daily/2026-12-19.org").writeText("* Standup\n")
+        val store = com.rrajath.grove.vault.JvmFileStore(tmp.root, IgnorePatterns("archive/"))
+        val vault = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = main.dispatcher))
+        val config = flowOf(DailiesConfig.of("daily", emptyList()))
+        val lookup = DailyNoteLookup(vault, config, CoroutineScope(main.dispatcher), main.dispatcher)
+        assertNotNull(lookup.resolve(day))
+        val vm = DailiesViewModel(vault, config, main.appDispatchers, lookup)
+
+        val first = vm.select(day)
+
+        assertNotNull(first)
+        assertFalse(first!!.ignored)
+        // Once the index lands (every resume refreshes), the day is still not ignored.
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.state.value!!.ignored)
+    }
+
+    @Test
+    fun `the notice follows a rule change on the next refresh`() = runTest(main.dispatcher) {
+        File(tmp.root, "daily").mkdirs()
+        File(tmp.root, "daily/2026-12-19.org").writeText("* Standup\n")
+        fun vaultWith(rules: String) =
+            Vault(com.rrajath.grove.vault.JvmFileStore(tmp.root, IgnorePatterns(rules)), parseDispatcher = main.dispatcher)
+        val vault = MutableStateFlow<Vault?>(vaultWith(""))
+        val config = flowOf(DailiesConfig.of("daily", emptyList()))
+        val vm = DailiesViewModel(vault, config, main.appDispatchers)
+        vm.select(day)
+        vm.refresh()
+        advanceUntilIdle()
+        assertFalse(vm.state.value!!.ignored)
+
+        // A sync read a new .orgzlyignore: the store (and so the vault) is rebuilt.
+        vault.value = vaultWith("daily/")
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.state.value!!.ignored)
     }
 }

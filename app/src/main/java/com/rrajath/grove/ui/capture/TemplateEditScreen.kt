@@ -367,6 +367,7 @@ fun TemplateEditScreen(
                     },
                     notebooks = notebooks,
                     modifier = Modifier.fillMaxWidth(),
+                    hint = com.rrajath.grove.ui.vault.rememberIgnoredTargetHint(targetFile.trim()),
                 )
 
                 FieldLabel(stringResource(R.string.template_field_insert_at))

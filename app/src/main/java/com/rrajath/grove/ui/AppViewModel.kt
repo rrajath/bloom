@@ -73,7 +73,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A just-saved Roam capture file, offering a "Visit file" snackbar action (~4.2s, like [com.rrajath.grove.ui.vault.OutlineSnack]). */
-data class CaptureSavedSnack(val filePath: String, val id: Long)
+/** [ignored]: the ignore rules hide [filePath], so the message says it won't show in the app. */
+data class CaptureSavedSnack(val filePath: String, val id: Long, val ignored: Boolean = false)
+
+/**
+ * The capture "Saved" snackbar's text: `Saved "name.org"`, plus the ignored sentence
+ * ([com.rrajath.grove.ui.vault.IgnoredTarget]) when the file is ignored.
+ */
+fun captureSavedMessage(snack: CaptureSavedSnack): UiText {
+    val normal = UiText.res(R.string.nav_capture_saved_file, snack.filePath.substringAfterLast('/'))
+    return if (snack.ignored) com.rrajath.grove.ui.vault.IgnoredTarget.ignoredMessage(normal) else normal
+}
 
 class AppViewModel(
     private val settingsRepository: SettingsRepository,
@@ -279,8 +289,8 @@ class AppViewModel(
      */
     val captureSavedSnack: StateFlow<CaptureSavedSnack?> = _captureSavedSnack
 
-    fun showCaptureSavedSnack(filePath: String) {
-        val snack = CaptureSavedSnack(filePath, ++captureSavedSnackId)
+    fun showCaptureSavedSnack(filePath: String, ignored: Boolean = false) {
+        val snack = CaptureSavedSnack(filePath, ++captureSavedSnackId, ignored)
         _captureSavedSnack.value = snack
         viewModelScope.launch {
             delay(4200)

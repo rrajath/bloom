@@ -39,6 +39,7 @@ import com.rrajath.grove.ui.newbadge.NewAnchors
 import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.rememberIgnoredTargetHint
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -222,6 +223,11 @@ fun SettingsLinkedNotesScreen(
             val rootName = root.ifEmpty { stringResource(R.string.settings_linked_notes_change_folder_vault_root) }
             Spacer(Modifier.height(20.dp))
             SectionLabel(stringResource(R.string.settings_linked_notes_section_dailies))
+            // The Dailies folder as a vault path: the linked notes folder plus the picked subfolder.
+            val dailiesIgnoredHint = rememberIgnoredTargetHint(
+                listOf(root, settings.orgRoamDailiesDirectory.orEmpty().trim('/')).filter { it.isNotEmpty() }.joinToString("/"),
+                isDir = true,
+            )
             SettingsGroup {
                 SettingsRow(spec = SettingSpecs.LinkedNotesDailiesLocation) {}
                 Box(
@@ -244,7 +250,7 @@ fun SettingsLinkedNotesScreen(
                         supportingText = when {
                             dailiesCleared -> stringResource(R.string.settings_linked_notes_dailies_cleared, rootName)
                             settings.orgRoamDailiesDirectory == null -> stringResource(R.string.settings_linked_notes_dailies_prompt)
-                            else -> null
+                            else -> dailiesIgnoredHint
                         },
                         prefix = root.takeIf { it.isNotEmpty() }?.let { "$it/" },
                         focusRequester = dailiesFocus,

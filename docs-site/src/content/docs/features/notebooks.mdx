@@ -123,7 +123,43 @@ Use a slash to put the notebook inside folders that don't exist yet: `work/ideas
 - **Notebook display name**: whether the list labels each notebook by its **Filename** or by its `#+TITLE:` (**Title**), falling back to the filename when a note has no title. The monogram letter follows the filename either way.
 - **Notebooks sort order**: **Alphabetical** or **Last modified**, plus a separate **Ascending / Descending** toggle. The order applies everywhere — top-level notebooks, folders (a folder sorts by its most recently edited note), notes inside folders, the drill-down view, and flat mode. **Pinned notebooks and folders are excluded**; they always keep their pinned order. Default: Alphabetical, ascending.
 - **Dock → Left button / Right button**: what the buttons on either side of Capture open (see [Bottom dock](#bottom-dock)). Default: Search on the left, New notebook on the right. An option the other button already holds is greyed out, and so is one whose feature isn't set up yet, with a line saying why. Both choices are included in settings export and import.
-- **Ignore list**: files, folders, and patterns to exclude from indexing and sync entirely — an excluded folder is never even scanned, not just hidden after the fact. One entry per line: a bare name (`archive`) matches anywhere in the vault at any depth; a path (`projects/archive`) matches only that exact location; `*`/`?` wildcards match within one path segment (`*.bak`) but don't cross folders. A line starting with `!` re-includes what an earlier line excluded, and the last matching line wins, so a whitelist works: `*` on the first line, then `!todos.org`, `!*journal*` and so on. Empty by default. If you were using an `.orgzlyignore` file from an older version, its rules were imported into this list automatically the first time you opened the app after updating.
+- **Ignore list**: files and folders to leave out of Notebooks, search and Agenda, written as gitignore patterns. See [Ignore list](#ignore-list) below.
+
+### Ignore list
+
+The ignore list hides files and folders from Notebooks, search and Agenda. Its rules come from two places:
+
+- **`.orgzlyignore`**: a file at the top of your vault, the same one Orgzly Revived reads. Bloom reads it again at the start of every sync, so an edit made on your computer applies after the next sync. Settings shows its lines greyed out; to change them, edit the file. Bloom never writes to it.
+- **On this device**: the lines you type in Settings. They apply only on this phone and come after the file's lines.
+
+Each line is a pattern, written exactly as in a `.gitignore` file, and when several lines match a file, the last one wins. Tap the info button next to **Ignore list** for these examples:
+
+| Pattern | What it hides |
+|---|---|
+| `archive` | Any file or folder named archive, in any folder |
+| `/scratch.org` | Only scratch.org at the top of the vault |
+| `drafts/` | Folders named drafts, not files |
+| `*.bak` | Every file ending in .bak |
+| `projects/**/*.org` | .org files anywhere inside projects |
+
+A line starting with `!` brings back what an earlier line hid. To show only some files, hide everything and then re-include what you want:
+
+```text
+*
+!*/
+!todos.org
+```
+
+This hides everything except files named todos.org. The `!*/` line keeps folders open so the last line reaches inside them.
+
+Nothing inside an ignored folder can come back. With `archive` and then `!archive/keep.org`, keep.org stays hidden. Ignore the folder's contents instead, with `archive/*` and then `!archive/keep.org`, and keep.org shows.
+
+Dot-prefixed folders such as `.git`, `.stversions` and `.stfolder` are always skipped, so you don't need to list them. The full pattern format is in the [gitignore documentation](https://git-scm.com/docs/gitignore#_pattern_format).
+
+#### Saving to an ignored file
+
+Ignoring a file only hides it; it doesn't block saves. A capture, a share, a widget quick add, today's daily note or an archived heading still goes into an ignored file, and nothing creates a copy such as `inbox (1).org`. Bloom tells you when that happens: captures, shares and widget quick adds say so in their save message, a daily note in an ignored folder shows a notice at the top, and the target settings for capture templates, Dailies, the widget's quick add and Sharing show a note under an ignored target. The file appears in Bloom again once you remove its rule.
+
 
 ## Navigation drawer
 

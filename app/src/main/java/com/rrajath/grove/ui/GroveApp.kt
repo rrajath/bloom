@@ -52,6 +52,7 @@ import com.rrajath.grove.icon.AppIconManager
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.ui.agenda.AgendaScreen
 import com.rrajath.grove.ui.capture.CaptureEditorScreen
+import com.rrajath.grove.ui.util.asString
 import com.rrajath.grove.ui.editor.EditNoteScreen
 import com.rrajath.grove.ui.editor.EditIntroScreen
 import com.rrajath.grove.ui.editor.EditPrefaceScreen
@@ -1023,9 +1024,9 @@ private fun GroveNavigation(
                 CaptureEditorScreen(
                     templateId = entry.arguments?.getString("templateId").orEmpty(),
                     onClose = closeCapture,
-                    onSaved = { savedRoamFilePath ->
+                    onSaved = { saved ->
                         closeCapture()
-                        if (savedRoamFilePath != null) viewModel.showCaptureSavedSnack(savedRoamFilePath)
+                        saved.snackFilePath?.let { viewModel.showCaptureSavedSnack(it, saved.ignored) }
                     },
                     editModeFontSize = settings.editModeFontSize,
                     capitalizeHeadings = settings.capitalizeHeadings,
@@ -1423,10 +1424,7 @@ private fun GroveNavigation(
         val captureSavedSnack by viewModel.captureSavedSnack.collectAsStateWithLifecycle()
         GroveActionSnackbar(
             visible = captureSavedSnack != null,
-            message = stringResource(
-                R.string.nav_capture_saved_file,
-                captureSavedSnack?.filePath?.substringAfterLast('/').orEmpty(),
-            ),
+            message = captureSavedSnack?.let { captureSavedMessage(it).asString() }.orEmpty(),
             actionLabel = stringResource(R.string.nav_capture_visit_file),
             onAction = {
                 val path = captureSavedSnack?.filePath ?: return@GroveActionSnackbar

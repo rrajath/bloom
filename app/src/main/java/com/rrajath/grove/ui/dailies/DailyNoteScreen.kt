@@ -308,6 +308,7 @@ fun DailyNoteScreen(
         containerColor = c.bg,
         contentWindowInsets = WindowInsets(0),
         topBar = {
+          androidx.compose.foundation.layout.Column {
             GroveTopBar(
                 leading = {
                     IconGlyph("←", onClick = ::back)
@@ -392,6 +393,15 @@ fun DailyNoteScreen(
                     )
                 },
             )
+            // The day file is hidden by the ignore rules: it opens and saves here, but won't
+            // show in Notebooks, search or Agenda, and a daily note has no save message to say so.
+            if (nav?.ignored == true) {
+                com.rrajath.grove.ui.components.StorageNoticeBanner(
+                    message = com.rrajath.grove.ui.vault.IgnoredTarget.ignoredHint().asString(),
+                    modifier = Modifier.testTag("dailies_ignored_notice"),
+                )
+            }
+          }
         },
         bottomBar = {
             val imeVisible by rememberImeVisible()

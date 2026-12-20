@@ -227,6 +227,9 @@
     <string name="share_sheet_no_templates_body">Add %1$s to a template in Settings to route links directly.</string>
     <!-- Confirmation after a one-tap template save. %1$s = template name. -->
     <string name="share_sheet_saved_title">Saved to %1$s</string>
+    <!-- Line under the saved file on the one-tap confirmation when the ignore list (Settings ›
+         Notebooks) hides that file. %1$s = app name. -->
+    <string name="share_sheet_saved_ignored">It\'s in your ignore list, so it won\'t show in %1$s.</string>
     <string name="share_sheet_open_in_editor">Open in Editor</string>
     <string name="share_sheet_done">Done</string>
     <string name="share_sheet_saved_hint">Tap anywhere or swipe down to close</string>

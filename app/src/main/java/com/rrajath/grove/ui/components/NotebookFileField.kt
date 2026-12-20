@@ -28,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
@@ -55,6 +56,8 @@ fun NotebookFileField(
     notebooks: List<String>,
     modifier: Modifier = Modifier,
     placeholder: String = "notebook.org",
+    /** A neutral line under the field when there's no error (e.g. the "in your ignore list" hint). */
+    hint: String? = null,
 ) {
     val c = MaterialTheme.grove
     var menuOpen by remember { mutableStateOf(false) }
@@ -91,6 +94,11 @@ fun NotebookFileField(
             supportingText = {
                 if (error != null) {
                     Text(error.asString(), color = c.red, fontFamily = PlexSans, fontSize = 12.sp)
+                } else if (hint != null) {
+                    Text(
+                        hint, color = c.ink2, fontFamily = PlexSans, fontSize = 12.sp,
+                        modifier = Modifier.testTag(com.rrajath.grove.ui.vault.IGNORED_TARGET_HINT_TAG),
+                    )
                 }
             },
             textStyle = TextStyle(fontFamily = PlexMono),

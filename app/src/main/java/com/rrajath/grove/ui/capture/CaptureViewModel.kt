@@ -74,13 +74,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import com.rrajath.grove.ui.vault.IgnoredTarget
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 sealed class SaveState {
     data object Idle : SaveState()
     data object Saving : SaveState()
-    data class Saved(val filePath: String) : SaveState()
+    /** [ignored]: the ignore rules hide [filePath], so it won't show in the app's lists. */
+    data class Saved(val filePath: String, val ignored: Boolean = false) : SaveState()
     data class Failed(val message: UiText) : SaveState()
 }
 
@@ -353,7 +355,7 @@ class CaptureViewModel(
                     }
                 }
                 sync.requestReindex(fileName, newText, "capture saved")
-                _saveState.value = SaveState.Saved(fileName)
+                _saveState.value = SaveState.Saved(fileName, IgnoredTarget.isIgnored(vaultFlow.value, fileName))
             } catch (e: Exception) {
                 _saveState.value = SaveState.Failed(failureText(e))
             }
@@ -618,7 +620,7 @@ class CaptureViewModel(
                     }
                 }
                 sync.requestReindex(fileName, newText, "capture saved")
-                _saveState.value = SaveState.Saved(fileName)
+                _saveState.value = SaveState.Saved(fileName, IgnoredTarget.isIgnored(vaultFlow.value, fileName))
             } catch (e: Exception) {
                 _saveState.value = SaveState.Failed(failureText(e))
             }

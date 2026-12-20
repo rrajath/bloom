@@ -25,6 +25,7 @@ import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.rememberIgnoredTargetHint
 
 /** Settings § Sharing. */
 @Composable
@@ -47,6 +48,10 @@ fun SettingsSharingScreen(
         SettingsGroup {
             SettingsRow(
                 spec = SettingSpecs.SharingTarget,
+                descriptionContent = descriptionWithHint(
+                    SettingSpecs.SharingTarget.descriptionText(),
+                    rememberIgnoredTargetHint(shareTargetFileName(settings)),
+                ),
                 onClick = onOpenShareTargetPicker,
             ) {
                 Text(
@@ -89,6 +94,12 @@ fun SettingsSharingScreen(
 
 /** Segment order of the "Add shared items at" control. */
 private val PLACEMENT_OPTIONS = listOf(NotePlacement.TOP, NotePlacement.BOTTOM)
+
+/** The share target's file ("inbox.org"), as [com.rrajath.grove.capture.ShareIntake] resolves it. */
+internal fun shareTargetFileName(settings: GroveSettings): String {
+    val file = settings.shareTargetFile.trim().ifBlank { GroveSettings.DEFAULT_SHARE_TARGET }
+    return if (file.endsWith(".org")) file else "$file.org"
+}
 
 /** "inbox › Projects › Reading": the share target as [com.rrajath.grove.capture.ShareIntake] resolves it. */
 internal fun shareTargetBreadcrumb(settings: GroveSettings): String {

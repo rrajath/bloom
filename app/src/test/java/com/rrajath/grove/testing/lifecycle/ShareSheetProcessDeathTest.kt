@@ -102,6 +102,28 @@ class ShareSheetProcessDeathTest {
     }
 
     @Test
+    fun `a one-tap save into an ignored file restores still marked ignored`() = runTest {
+        val handle = newHandle()
+        val ignoredEntry = savedEntry.copy(ignored = true)
+        ShareSheetViewModel(
+            handle = handle,
+            launchPayload = payload,
+            writeScope = this,
+            saveToDefault = { defaultWrites += it },
+            saveToTemplate = { _, _ -> ignoredEntry },
+        ).onTemplateTapped(template("bookmark", "* [[%shared_url][%shared_text]]"))
+        advanceUntilIdle()
+
+        val restored = viewModel(processDeath(handle))
+
+        // Restored without the flag, the sheet would offer "Open in Editor" for a file the app doesn't list.
+        assertEquals(
+            ShareSheetUi(payload, ShareSheetState.SavedTemplate("bookmark", "Template bookmark", ignoredEntry)),
+            restored.ui.first(),
+        )
+    }
+
+    @Test
     fun `an unclaimed share restores as an open sheet and leaving writes it once`() = runTest {
         val handle = newHandle()
         viewModel(handle)

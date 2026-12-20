@@ -502,6 +502,19 @@ private fun SavedConfirmation(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
+        // The ignore rules hide the file: it was written, but won't show in the app.
+        val ignored = state.saved?.ignored == true
+        if (ignored) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.share_sheet_saved_ignored, stringResource(R.string.app_name)),
+                fontFamily = PlexSans,
+                fontSize = 12.sp,
+                color = c.ink3,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("share_saved_ignored"),
+            )
+        }
         Spacer(Modifier.height(16.dp))
         val entry = state.saved?.entryText.orEmpty()
         if (entry.isNotEmpty()) {
@@ -523,9 +536,10 @@ private fun SavedConfirmation(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val shape = RoundedCornerShape(12.dp)
-            // Enabled once the write has finished and its location is known.
+            // Enabled once the write has finished and its location is known. Not offered
+            // for an ignored file, which the app doesn't list.
             val canOpen = state.saved != null
-            Box(
+            if (!ignored) Box(
                 Modifier
                     .weight(1f)
                     .clip(shape)

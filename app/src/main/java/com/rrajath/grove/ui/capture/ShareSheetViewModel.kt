@@ -184,6 +184,7 @@ class ShareSheetViewModel(
         handle[KEY_SAVED_TITLE] = saved?.title
         handle[KEY_SAVED_ID] = saved?.id
         handle[KEY_SAVED_TEXT] = saved?.entryText
+        handle[KEY_SAVED_IGNORED] = saved?.ignored
     }
 
     private fun restoreSaved(): ShareIntake.SavedEntry? {
@@ -194,6 +195,7 @@ class ShareSheetViewModel(
             title = handle[KEY_SAVED_TITLE] ?: "",
             id = handle[KEY_SAVED_ID],
             entryText = handle[KEY_SAVED_TEXT] ?: "",
+            ignored = handle[KEY_SAVED_IGNORED] ?: false,
         )
     }
 
@@ -245,6 +247,7 @@ class ShareSheetViewModel(
         private const val KEY_SAVED_TITLE = "share_sheet_saved_title"
         private const val KEY_SAVED_ID = "share_sheet_saved_id"
         private const val KEY_SAVED_TEXT = "share_sheet_saved_text"
+        private const val KEY_SAVED_IGNORED = "share_sheet_saved_ignored"
 
         private const val STATE_OPEN = "open"
         private const val STATE_SAVED_TEMPLATE = "saved_template"

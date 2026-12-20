@@ -32,6 +32,7 @@ import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.rememberIgnoredTargetHint
 import com.rrajath.grove.widget.QuickAddTarget
 import kotlin.math.roundToInt
 
@@ -131,13 +132,18 @@ fun SettingsWidgetScreen(
                 onToggle = onSetAgendaWidgetShowPriority,
             )
             RowDivider()
+            val quickAddDescription = if (settings.quickAddTargetFile == null) {
+                stringResource(R.string.settings_widget_quick_add_target_default_hint)
+            } else {
+                stringResource(R.string.settings_widget_quick_add_target_hint)
+            }
             SettingsRow(
                 spec = SettingSpecs.WidgetQuickAddTarget,
-                description = if (settings.quickAddTargetFile == null) {
-                    stringResource(R.string.settings_widget_quick_add_target_default_hint)
-                } else {
-                    stringResource(R.string.settings_widget_quick_add_target_hint)
-                },
+                description = quickAddDescription,
+                descriptionContent = descriptionWithHint(
+                    quickAddDescription,
+                    rememberIgnoredTargetHint(QuickAddTarget.from(settings).fileName),
+                ),
                 labelBadge = { NewDot(NewAnchors.SETTINGS_WIDGET_QUICK_ADD_TARGET) },
                 onClick = onOpenQuickAddTargetPicker,
             ) {

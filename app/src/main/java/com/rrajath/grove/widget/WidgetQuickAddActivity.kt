@@ -74,6 +74,8 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.headlineAtLine
+import com.rrajath.grove.ui.vault.IgnoredTarget
+import com.rrajath.grove.ui.util.resolve
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
@@ -269,17 +271,11 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
                                 val headingFound = submitQuickAdd(app, savedTarget, savedKeyword, savedPriority, savedText, savedDate)
                                 // The toast waits for the write so a missing heading can be
                                 // reported; the app context outlives this finished activity.
-                                val message = if (headingFound) {
-                                    app.getString(R.string.widget_quick_add_added, savedTarget.label)
-                                } else {
-                                    app.getString(
-                                        R.string.widget_quick_add_heading_missing,
-                                        savedTarget.headingPath.last(),
-                                        savedTarget.fileName.removeSuffix(".org"),
-                                    )
-                                }
+                                val vault = app.vault.value
+                                val message = quickAddMessage(vault, savedTarget, headingFound).resolve(app)
+                                val long = !headingFound || IgnoredTarget.isIgnored(vault, savedTarget.fileName)
                                 withContext(Dispatchers.Main) {
-                                    Toast.makeText(app, message, if (headingFound) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                                    Toast.makeText(app, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
                                 }
                             }
                             onDismiss()

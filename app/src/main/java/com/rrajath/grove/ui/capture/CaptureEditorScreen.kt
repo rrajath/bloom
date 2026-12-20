@@ -219,7 +219,7 @@ fun CaptureEditorScreen(
      * existing notebook the user is presumably already looking at, so no
      * snackbar is warranted there.
      */
-    onSaved: (savedRoamFilePath: String?) -> Unit,
+    onSaved: (CaptureSaved) -> Unit,
     /** Settings § Notes: font-size lever for the editor field. App chrome is unaffected. */
     editModeFontSize: FontSizePreference = FontSizePreference.MEDIUM,
     /** Settings § Notes: uppercase the first letter typed into a heading. */
@@ -278,7 +278,9 @@ fun CaptureEditorScreen(
         val saved = saveState as? SaveState.Saved
         if (saved != null) {
             viewModel.resetSaveState()
-            savedEvent = CaptureSavedEvent(saved.filePath.takeIf { template?.isFilePerTarget == true })
+            savedEvent = CaptureSavedEvent(
+                CaptureSaved(saved.filePath, roam = template?.isFilePerTarget == true, ignored = saved.ignored),
+            )
         }
     }
 
@@ -567,7 +569,7 @@ fun CaptureEditorScreen(
         val changes = pendingAttachDirChanges()
         if (changes.isEmpty()) {
             savedEvent = null
-            onSaved(event.roamFilePath)
+            onSaved(event.saved)
         } else {
             attachDirNotice = changes to event
         }
@@ -585,7 +587,7 @@ fun CaptureEditorScreen(
                 attachDirNotice = null
                 attachDirMoving = false
                 savedEvent = null
-                onSaved(event.roamFilePath)
+                onSaved(event.saved)
             }
         }
     }
@@ -1809,7 +1811,22 @@ private fun CaptureSaveButton(
  * target file one.
  */
 /** A finished explicit save, waiting on the attach-dir check before the screen closes. */
-private class CaptureSavedEvent(val roamFilePath: String?)
+private class CaptureSavedEvent(val saved: CaptureSaved) {
+    val roamFilePath: String? get() = saved.filePath.takeIf { saved.roam }
+}
+
+/**
+ * A finished capture save: the file written, whether it's a Roam (file-per-target) node,
+ * and whether the ignore rules hide it.
+ */
+data class CaptureSaved(val filePath: String, val roam: Boolean, val ignored: Boolean) {
+    /**
+     * The file the app-level "Saved" snackbar names, or null for none: Roam captures always
+     * get one (with Visit); other captures close silently unless the file is ignored, so
+     * the user learns it won't show in the app.
+     */
+    val snackFilePath: String? get() = filePath.takeIf { roam || ignored }
+}
 
 /** The discard checkbox's detail: the files, plus the `:ID:` and/or attachment tag added to [addedTo] on disk. */
 internal fun captureAttachmentsDetail(

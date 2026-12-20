@@ -75,7 +75,7 @@ class CaptureScreenRobolectricTest {
     private fun editor(
         templateId: String,
         onClose: () -> Unit = {},
-        onSaved: (String?) -> Unit = {},
+        onSaved: (CaptureSaved) -> Unit = {},
     ) {
         composeRule.setGroveContent {
             CaptureEditorScreen(

@@ -1,6 +1,10 @@
 package com.rrajath.grove.widget
 
+import com.rrajath.grove.R
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.ui.util.UiText
+import com.rrajath.grove.ui.vault.IgnoredTarget
+import com.rrajath.grove.vault.Vault
 
 /**
  * Where the widget quick-add composer saves a task: a file plus an optional
@@ -33,4 +37,22 @@ data class QuickAddTarget(val fileName: String, val headingPath: List<String>) {
             return if (target.endsWith(".org")) target else "$target.org"
         }
     }
+}
+
+/**
+ * The toast after a quick add into [target]: "Added to tasks › Work", or the missing-heading
+ * text when [headingFound] is false, plus the ignored sentence when [vault]'s ignore rules
+ * hide the file.
+ */
+fun quickAddMessage(vault: Vault?, target: QuickAddTarget, headingFound: Boolean): UiText {
+    val normal = if (headingFound) {
+        UiText.res(R.string.widget_quick_add_added, target.label)
+    } else {
+        UiText.res(
+            R.string.widget_quick_add_heading_missing,
+            target.headingPath.last(),
+            target.fileName.removeSuffix(".org"),
+        )
+    }
+    return IgnoredTarget.savedMessage(vault, target.fileName, normal)
 }

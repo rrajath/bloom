@@ -70,6 +70,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Search has a Linked Notes scope that finds org-roam nodes by title.
 - The Notebooks dock's side buttons are configurable: Search, New notebook, Agenda, Dailies or Linked Notes Lookup.
 - Settings › Notebooks shows your `.orgzlyignore` lines read-only and has a help button with ignore pattern examples.
+- Saves into an ignored file, and target settings pointing at one, now say the file won't show in Bloom.
 - Linked Notes Lookup: a sheet that finds linked notes by title, with Recent, folder and Dailies sections.
 
 ### Changed
@@ -77,11 +78,13 @@ re-uploads the APKs to the existing release instead of failing.
 - Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
 - Swipe the Dailies date picker to slide between months, like the app's other calendars.
 - Bloom rereads `.orgzlyignore` on every sync and applies it before your own Ignore list lines.
+- Ignore list lines follow gitignore rules exactly, so nothing inside an ignored folder can be re-included.
 
 ### Fixed
 
 - Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
 - A whitelist `.orgzlyignore` (`*`, then `!todos.org`) no longer hides every notebook.
+- Saves into an ignored file now land in it, instead of failing or creating an `inbox (1).org` copy.
 - Dailies no longer leaves a gap above the Backlinks bar, so content runs right down to it.
 - Long-pressing the link button now opens the link picker in roam notes, the whole-file editor and the Intro editor.
 - Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.

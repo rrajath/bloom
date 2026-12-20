@@ -10,7 +10,9 @@ import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.sync.SyncTrigger
+import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
+import com.rrajath.grove.ui.vault.IgnoredTarget
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineDispatcher
@@ -162,6 +164,8 @@ object ShareIntake {
         val title: String,
         val id: String?,
         val entryText: String = "",
+        /** The ignore rules hide [fileName]: the sheet says so and offers no "Open in Editor". */
+        val ignored: Boolean = false,
     )
 
     /**
@@ -213,6 +217,7 @@ object ShareIntake {
             title = heading?.title.orEmpty(),
             id = heading?.id,
             entryText = expanded.text,
+            ignored = IgnoredTarget.isIgnored(vault, template.targetFile),
         )
     }
 
@@ -268,14 +273,13 @@ object ShareIntake {
         }
         deps.sync.requestReindex(fileName, placed.text, "shared note")
         val fileLabel = fileName.removeSuffix(".org")
-        deps.notify(
-            when {
-                headingPath.isEmpty() -> context.getString(R.string.share_saved_to, fileLabel)
-                placed.headingFound ->
-                    context.getString(R.string.share_saved_to, (listOf(fileLabel) + headingPath).joinToString(" › "))
-                else -> context.getString(R.string.share_heading_not_found, headingPath.last(), fileLabel)
-            },
-        )
+        val message = when {
+            headingPath.isEmpty() -> UiText.res(R.string.share_saved_to, fileLabel)
+            placed.headingFound ->
+                UiText.res(R.string.share_saved_to, (listOf(fileLabel) + headingPath).joinToString(" › "))
+            else -> UiText.res(R.string.share_heading_not_found, headingPath.last(), fileLabel)
+        }
+        deps.notify(IgnoredTarget.savedMessage(vault, fileName, message).resolve(context))
     }
 
     /** [text] is the new document; [headingFound] is false when the target heading was missing. */
