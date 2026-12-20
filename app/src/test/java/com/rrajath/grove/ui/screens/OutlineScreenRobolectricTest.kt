@@ -148,8 +148,11 @@ class OutlineScreenRobolectricTest {
     fun tappingTheFabCreatesANote() {
         var created: NoteRef? = null
         content(onCreateNote = { created = it })
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("outline_fab").fetchSemanticsNodes().isNotEmpty()
+        // The FAB shows while the document is still Loading, but a tap is dropped until
+        // it's Loaded (mutate() needs a Loaded state). Wait for real content, on the wall
+        // clock since loading runs on Dispatchers.IO, so a slow run can't tap too early.
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Backlog", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithTag("outline_fab")[0].performClick()
 
