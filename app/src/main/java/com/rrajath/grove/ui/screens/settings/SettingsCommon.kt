@@ -13,13 +13,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -39,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -167,6 +173,25 @@ internal fun SectionAddAction(label: String, description: String, modifier: Modi
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp, color = MaterialTheme.grove.accent,
         )
+    }
+}
+
+/**
+ * A settings title's info button: an 18dp outlined info glyph in `ink3`, inside a 5dp
+ * circular touch pad (28dp in all), so the title row grows by only 4dp each side. Opens
+ * a help dialog for the setting; [description] is the screen-reader label.
+ */
+@Composable
+internal fun SettingsInfoButton(description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.grove.ink3, modifier = Modifier.size(18.dp))
     }
 }
 

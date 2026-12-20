@@ -209,11 +209,48 @@
     <!-- Shown on a dock button row when its saved choice can't be shown right now; %1$s is the saved option, %2$s the reason. -->
     <string name="settings_notebooks_dock_unavailable_value">%1$s (unavailable: %2$s)</string>
     <string name="settings_notebooks_ignore_list">Ignore list</string>
-    <string name="settings_notebooks_ignore_list_hint">Files, folders, and patterns listed below are skipped during indexing. One per line.</string>
-    <!-- .orgzlyignore is a file name; keep it as is. -->
-    <string name="settings_notebooks_ignore_imported">Imported from .orgzlyignore.</string>
-    <string name="settings_notebooks_ignore_legacy_empty">Found a .orgzlyignore file and it\'s empty.</string>
-    <string name="settings_notebooks_ignore_no_file">No .orgzlyignore file found.</string>
+    <!-- .gitignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_list_hint">Matching files and folders are left out of Notebooks, search and Agenda. One pattern per line, as in .gitignore.</string>
+    <!-- Screen-reader label of the info button next to the Ignore list title; it opens the ignore rules help. -->
+    <string name="settings_notebooks_ignore_help_button">How ignore rules work</string>
+    <!-- Label above the read-only lines read from the vault's .orgzlyignore file. .orgzlyignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_file_label">From .orgzlyignore</string>
+    <!-- Caption under the read-only .orgzlyignore lines. .orgzlyignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_file_caption">As read at the last sync. To change these lines, edit .orgzlyignore in your vault.</string>
+    <!-- Status when the vault's .orgzlyignore exists but has no lines. .orgzlyignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_file_empty">Your vault\'s .orgzlyignore is empty.</string>
+    <!-- Status when the vault has no .orgzlyignore. .orgzlyignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_file_absent">No .orgzlyignore in your vault. Only the lines below apply.</string>
+    <!-- Status before the first sync has looked for .orgzlyignore. .orgzlyignore is a file name; keep it as is. -->
+    <string name="settings_notebooks_ignore_file_not_read">Looks for .orgzlyignore in your vault at the next sync.</string>
+    <!-- Label above the editable ignore lines, which apply on this device only. -->
+    <string name="settings_notebooks_ignore_device_label">On this device</string>
+    <!-- %1$s is the app name. -->
+    <string name="settings_notebooks_ignore_saves_note">Saves still go to ignored files. They show up in %1$s once you remove their rule.</string>
+    <!-- Ignore rules help dialog, opened from the info button next to Settings > Notebooks > Ignore list. -->
+    <string name="settings_ignore_help_title">Ignore rules</string>
+    <!-- .gitignore and .orgzlyignore are file names; keep them as is. -->
+    <string name="settings_ignore_help_intro">Each line is a pattern, written as in .gitignore. When several lines match a file, the last one wins. Lines from .orgzlyignore come first, then this device\'s lines.</string>
+    <!-- Explains the pattern "archive". -->
+    <string name="settings_ignore_help_any_name">Any file or folder named archive, in any folder</string>
+    <!-- Explains the pattern "/scratch.org". -->
+    <string name="settings_ignore_help_root_only">Only scratch.org at the top of the vault</string>
+    <!-- Explains the pattern "drafts/". -->
+    <string name="settings_ignore_help_folders_only">Folders named drafts, not files</string>
+    <!-- Explains the pattern "*.bak". -->
+    <string name="settings_ignore_help_wildcard">Every file ending in .bak</string>
+    <!-- Explains the pattern "projects/**/*.org". -->
+    <string name="settings_ignore_help_double_star">.org files anywhere inside projects</string>
+    <string name="settings_ignore_help_whitelist_heading">Show only some files</string>
+    <!-- Explains the three lines "*", "!*/", "!todos.org". -->
+    <string name="settings_ignore_help_whitelist">Hides everything except files named todos.org. The !*/ line keeps folders open so the last line reaches inside them.</string>
+    <string name="settings_ignore_help_excluded_heading">Files in an ignored folder stay hidden</string>
+    <!-- Explains the lines "archive", "!archive/keep.org". -->
+    <string name="settings_ignore_help_excluded_folder">keep.org stays hidden: nothing inside an ignored folder can come back.</string>
+    <!-- Explains the lines "archive/*", "!archive/keep.org". -->
+    <string name="settings_ignore_help_excluded_contents">Ignore the folder\'s contents instead, and keep.org shows.</string>
+    <!-- Link to the gitignore documentation's pattern format section, opened in a browser. -->
+    <string name="settings_ignore_help_link">Full pattern format</string>
     <!-- .git, .stversions and .stfolder are folder names; keep them as is. -->
     <string name="settings_notebooks_ignore_dot_folders">Dot-prefixed folders (e.g. .git, .stversions, .stfolder) are always skipped automatically, no need to add them here.</string>
 

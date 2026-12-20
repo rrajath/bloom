@@ -16,7 +16,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -63,7 +62,6 @@ class IgnoreListLiveMigrationTest {
 
         val s = after { it.ignoreListLiveMigrationDone }
         assertEquals("drafts", s.ignoreList)
-        assertTrue(s.ignoreListMigrationNotePending)
         assertEquals("the file is never written", "*\n!todos.org\n", File(tmp.root, ".orgzlyignore").readText())
     }
 
@@ -76,7 +74,6 @@ class IgnoreListLiveMigrationTest {
 
         val s = after { it.ignoreListLiveMigrationDone }
         assertEquals("drafts", s.ignoreList)
-        assertFalse(s.ignoreListMigrationNotePending)
     }
 
     @Test

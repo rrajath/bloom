@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Dailies "pick a location" prompts now link straight to the Dailies location setting.
 - Search has a Linked Notes scope that finds org-roam nodes by title.
 - The Notebooks dock's side buttons are configurable: Search, New notebook, Agenda, Dailies or Linked Notes Lookup.
+- Settings › Notebooks shows your `.orgzlyignore` lines read-only and has a help button with ignore pattern examples.
 - Linked Notes Lookup: a sheet that finds linked notes by title, with Recent, folder and Dailies sections.
 
 ### Changed

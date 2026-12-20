@@ -48,7 +48,6 @@ class OrgzlyIgnoreSettingsTest {
         assertNull(s.orgzlyIgnoreText)
         assertNull(s.orgzlyIgnoreReadAt)
         assertFalse(s.ignoreListLiveMigrationDone)
-        assertFalse(s.ignoreListMigrationNotePending)
     }
 
     @Test
@@ -69,15 +68,11 @@ class OrgzlyIgnoreSettingsTest {
     }
 
     @Test
-    fun `completing the migration stores the list, raises the note and marks it done in one edit`() = runBlocking {
+    fun `completing the migration stores the list and marks it done in one edit`() = runBlocking {
         repo.setIgnoreList("*\ndrafts")
-        repo.completeIgnoreListLiveMigration(ignoreList = "drafts", showNote = true)
+        repo.completeIgnoreListLiveMigration(ignoreList = "drafts")
         val s = after { it.ignoreListLiveMigrationDone }
         assertEquals("drafts", s.ignoreList)
-        assertTrue(s.ignoreListMigrationNotePending)
-
-        repo.clearIgnoreListMigrationNote()
-        assertFalse(after { !it.ignoreListMigrationNotePending }.ignoreListMigrationNotePending)
     }
 
     @Test
