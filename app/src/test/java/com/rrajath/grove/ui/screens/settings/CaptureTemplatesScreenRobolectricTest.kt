@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.screens.settings
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.attach.AttachConfig
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,10 +101,25 @@ class CaptureTemplatesScreenRobolectricTest {
             settings,
         )
 
+    /**
+     * The list the page last composed with. The repository is backed by DataStore, which
+     * emits on a real IO thread that [androidx.compose.ui.test.junit4.ComposeContentTestRule.waitForIdle]
+     * doesn't wait for, so on a slow runner the page can still be showing the
+     * `collectAsState` initial empty list (or the list before a move) when a test asserts.
+     */
+    private var shown: List<CaptureTemplate>? = null
+
+    /** Waits, in wall-clock time, until the page shows exactly what is stored. */
+    private fun awaitPageShowsStore() {
+        composeRule.waitUntilRealTime { shown == runBlocking { repo.templates.first() } }
+        composeRule.waitForIdle()
+    }
+
     private fun show() {
         composeRule.setContent {
             GroveTheme {
                 val templates by repo.templates.collectAsState(emptyList())
+                SideEffect { shown = templates }
                 val scope = rememberCoroutineScope()
                 Column {
                     CaptureTemplatesContent(
@@ -119,7 +135,7 @@ class CaptureTemplatesScreenRobolectricTest {
                 }
             }
         }
-        composeRule.waitForIdle()
+        awaitPageShowsStore()
     }
 
     private fun row(kind: TemplateKind, id: String) = "template_row_${kind.name}_$id"
@@ -246,7 +262,7 @@ class CaptureTemplatesScreenRobolectricTest {
         composeRule.waitUntilRealTime { runBlocking { repo.templates.first() }.map { it.id } != listOf("todo", "journal", "lit", "standup") }
         // Stored order: the two Dailies templates traded places, the rest stayed put.
         assertEquals(listOf("todo", "standup", "lit", "journal"), runBlocking { repo.templates.first() }.map { it.id })
-        composeRule.waitForIdle()
+        awaitPageShowsStore()
         assertEquals(
             listOf(row(TemplateKind.DAILY, "standup"), row(TemplateKind.DAILY, "journal")),
             rowTags().filter { it.startsWith("template_row_DAILY") },
@@ -286,6 +302,7 @@ class CaptureTemplatesScreenRobolectricTest {
                     TemplateEditScreen(templateId = "new", newKind = kind, onBack = { editing = null }, viewModel = vm)
                 } else {
                     val templates by repo.templates.collectAsState(emptyList())
+                    SideEffect { shown = templates }
                     Column {
                         CaptureTemplatesContent(
                             settings = settings, linkedNotes = linkedNotes, templates = templates, onEditTemplate = {},
@@ -310,7 +327,7 @@ class CaptureTemplatesScreenRobolectricTest {
         val saved = runBlocking { repo.templates.first() }.single { it.name == "Standup" }
         assertEquals(TemplateKind.DAILY, saved.kind)
         assertEquals("%<%Y-%m-%d>", saved.filenamePattern)
-        composeRule.waitForIdle()
+        awaitPageShowsStore()
         composeRule.onNodeWithTag(row(TemplateKind.DAILY, saved.id)).assertIsDisplayed()
     }
 }

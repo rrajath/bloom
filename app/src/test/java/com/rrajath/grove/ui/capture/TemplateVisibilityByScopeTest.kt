@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -91,7 +90,7 @@ class TemplateVisibilityByScopeTest {
         folderOnDisk.value = onDisk
     }
 
-    private fun TestScope.pickerIds(): List<String> {
+    private suspend fun TestScope.pickerIds(): List<String> {
         val vm = CaptureViewModel(
             templatesRepository = templatesRepository,
             database = db,
@@ -102,8 +101,10 @@ class TemplateVisibilityByScopeTest {
             linkedNotesScope = scope,
         )
         backgroundScope.launch { vm.pickerTemplates.collect {} }
-        advanceUntilIdle()
-        return vm.pickerTemplates.value.map { it.id }
+        // The templates come from DataStore, which emits on a real IO thread that
+        // advanceUntilIdle() doesn't wait for: until it does, the picker holds its empty
+        // initial value. Every case offers at least the org template, so wait for a list.
+        return vm.pickerTemplates.first { it.isNotEmpty() }.map { it.id }
     }
 
     private suspend fun features() = LinkedNotesFeatures.of(scope.first(), settings.current)
