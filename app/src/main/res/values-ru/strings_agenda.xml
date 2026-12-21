@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agenda_swipe_action_schedule">Запланировать задачу</string>
+    <string name="agenda_swipe_action_deadline">Установить срок</string>
+    <string name="agenda_swipe_action_done">Отметить как выполненное</string>
+    <string name="agenda_group_by_date">Дате</string>
+    <string name="agenda_group_by_priority">Приоритету</string>
+    <string name="agenda_group_by_tag">Тегу</string>
+    <string name="agenda_group_by_file">Файлу</string>
+    <string name="agenda_tab_today">Сегодня</string>
+    <string name="agenda_tab_upcoming">Предстоящие</string>
+    <string name="agenda_day_today">Сегодня</string>
+    <string name="agenda_day_tomorrow">Завтра</string>
+    <string name="agenda_day_yesterday">Вчера</string>
+    <string name="agenda_section_scheduled_today">Запланировано на сегодня</string>
+    <string name="agenda_swipe_note">Заметка</string>
+    <string name="agenda_swipe_scheduled">План</string>
+    <string name="agenda_swipe_deadline">Срок</string>
+    <string name="agenda_swipe_clock_in">Таймер</string>
+    <string name="agenda_section_overdue">Просрочено</string>
+    <string name="agenda_section_carried_over">Перенесено</string>
+    <string name="agenda_lever_show">Показать</string>
+    <string name="agenda_filter_open">Открытые</string>
+    <string name="agenda_filter_everything">Все</string>
+    <string name="agenda_toggle_tags">Теги в строках</string>
+    <string name="agenda_section_priority">Приоритет %1$s</string>
+    <string name="agenda_section_no_priority">Без приоритета</string>
+    <string name="agenda_lever_group_by">Группировать по</string>
+    <string name="agenda_toggle_source_file">Исходный файл в строках</string>
+    <string name="agenda_empty_title">Ничего не запланировано</string>
+    <string name="agenda_empty_today">На сегодня ничего нет.</string>
+    <string name="agenda_empty_upcoming">На ближайшее время ничего нет.</string>
+    <plurals name="agenda_overdue_count">
+        <item quantity="one">%d просрочена</item>
+        <item quantity="few">%d просрочены</item>
+        <item quantity="many">%d просрочено</item>
+        <item quantity="other">%d overdue</item>
+    </plurals>
+    <string name="agenda_swipe_action_clock">Таймер Вкл / Выкл</string>
+    <string name="agenda_day_with_date">%1$s, %2$s</string>
+    <string name="agenda_section_due_soon">Скоро срок</string>
+    <string name="agenda_section_untagged">:без-тега:</string>
+    <string name="agenda_toggle_timestamps">Метки времени в строках</string>
+    <string name="agenda_swipe_clock_out">Стоп</string>
+    <string name="agenda_snack_reopened">Снова открыто</string>
+    <string name="agenda_snack_note_added">Заметка добавлена</string>
+    <string name="agenda_meta_due">срок</string>
+    <string name="agenda_meta_late">%1$s · %2$s</string>
+    <plurals name="agenda_meta_days_late">
+        <item quantity="one">%d день просрочено</item>
+        <item quantity="few">%d дня просрочено</item>
+        <item quantity="many">%d дней просрочено</item>
+        <item quantity="other">%dd late</item>
+    </plurals>
+    <plurals name="agenda_meta_days_ago">
+        <item quantity="one">%dд назад</item>
+        <item quantity="few">%dд назад</item>
+        <item quantity="many">%dд назад</item>
+        <item quantity="other">%dd ago</item>
+    </plurals>
+    <string name="agenda_meta_due_soon">%1$s · %2$s</string>
+    <plurals name="agenda_meta_in_days">
+        <item quantity="one">через %dд</item>
+        <item quantity="few">через %dд</item>
+        <item quantity="many">через %dд</item>
+        <item quantity="other">in %dd</item>
+    </plurals>
+    <string name="agenda_clock_logged">Учтено %1$s</string>
+    <string name="agenda_tab_calendar">Календарь</string>
+    <string name="agenda_calendar_month">Месяц</string>
+    <string name="agenda_calendar_week">Неделя</string>
+    <string name="agenda_calendar_two_weeks">2 недели</string>
+    <string name="agenda_calendar_range">%1$s – %2$s</string>
+    <string name="agenda_calendar_today">Сегодня</string>
+    <string name="agenda_calendar_today_description">К сегодняшнему дню</string>
+    <string name="agenda_calendar_previous_month">Предыдущий месяц</string>
+    <string name="agenda_calendar_next_month">Следующий месяц</string>
+    <string name="agenda_calendar_previous_two_weeks">Предыдущие 2 недели</string>
+    <string name="agenda_calendar_next_two_weeks">Следующие 2 недели</string>
+    <string name="agenda_calendar_previous_week">Предыдущая неделя</string>
+    <string name="agenda_calendar_next_week">Следующая неделя</string>
+    <string name="agenda_header_calendar">Календарь</string>
+    <plurals name="agenda_header_calendar_items">
+        <item quantity="one">%d элемент</item>
+        <item quantity="few">%d элемента</item>
+        <item quantity="many">%d элементов</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <plurals name="agenda_header_scheduled">
+        <item quantity="one">%1$s · %2$d запланировано</item>
+        <item quantity="few">%1$s · %2$d запланированы</item>
+        <item quantity="many">%1$s · %2$d запланировано</item>
+        <item quantity="other">%1$s · %2$d scheduled</item>
+    </plurals>
+    <plurals name="agenda_calendar_more">
+        <item quantity="one">+%d еще</item>
+        <item quantity="few">+%d еще</item>
+        <item quantity="many">+%d еще</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
+    <string name="agenda_calendar_entry_scheduled">Запланировано: %1$s</string>
+    <string name="agenda_calendar_entry_deadline">Срок: %1$s</string>
+    <string name="agenda_calendar_entry_active">Событие: %1$s</string>
+    <string name="agenda_calendar_entry_with_time">%1$s, %2$s</string>
+    <string name="agenda_calendar_entry_done">%1$s, выполнено</string>
+    <string name="agenda_calendar_entry_repeat">%1$s, повторяется</string>
+    <string name="agenda_calendar_cell_today">%1$s, сегодня</string>
+    <plurals name="agenda_calendar_cell_items">
+        <item quantity="one">%1$s, %2$d элемент</item>
+        <item quantity="few">%1$s, %2$d элемента</item>
+        <item quantity="many">%1$s, %2$d элементов</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
+    <string name="agenda_calendar_all_day">Весь день</string>
+    <string name="agenda_calendar_week_number">Н%1$d</string>
+    <string name="agenda_calendar_week_number_description">Неделя %1$d</string>
+    <string name="agenda_calendar_overflow">+%1$d</string>
+    <string name="agenda_calendar_sheet_empty_title">Свободный день.</string>
+    <string name="agenda_calendar_sheet_empty_body">Нет запланированных, просроченных или активных задач.</string>
+    <plurals name="agenda_calendar_sheet_header">
+        <item quantity="one">%1$s, %2$d элемент</item>
+        <item quantity="few">%1$s, %2$d элемента</item>
+        <item quantity="many">%1$s, %2$d элементов</item>
+        <item quantity="other">%1$s, %2$d items</item>
+    </plurals>
+    <string name="settings_agenda_calendar_week_columns">Столбцов в недельном виде</string>
+    <string name="settings_agenda_calendar_week_columns_hint">Сколько дней помещается в недельном виде на экране. На широких экранах — всегда все 7.</string>
+    <string name="settings_agenda_week_columns_five">5 дней, остальные — прокруткой</string>
+    <string name="settings_agenda_week_columns_seven">7 дней, по ширине экрана</string>
+    <string name="settings_agenda_calendar_show_done">Показывать выполненные задачи на их запланированных датах</string>
+    <string name="settings_agenda_calendar_show_done_hint">Выполненные задачи отображаются в календаре на месте, где они были запланированы или на которое был назначен срок, зачёркнутыми.</string>
+</resources>

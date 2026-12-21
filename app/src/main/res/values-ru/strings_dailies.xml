@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dailies_previous_month">Предыдущий месяц</string>
+    <string name="dailies_next_month">Следующий месяц</string>
+    <string name="dailies_unsaved_tap_to_save">Несохранённые изменения, нажмите, чтобы сохранить</string>
+    <string name="dailies_saved">Сохранено</string>
+    <string name="dailies_today">Сегодня</string>
+    <string name="dailies_no_sync_folder">Папка синхронизации не настроена</string>
+    <string name="dailies_unsaved_title">Сохранить изменения?</string>
+    <string name="dailies_unsaved_body">В этой ежедневной заметке есть несохранённые изменения.</string>
+    <string name="dailies_empty_state">Здесь пока пусто. Нажмите, чтобы начать ввод и создать %1$s. Долгое нажатие на значок календаря создаст заметку на другую дату.</string>
+</resources>
