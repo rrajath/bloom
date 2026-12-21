@@ -59,4 +59,21 @@
         <item quantity="other">%1$s · 另有 %2$d 个计时器运行中</item>
     </plurals>
     <string name="clock_notification_clock_out">结束计时</string>
+    <string name="calendar_month_widget_label">月历网格</string>
+    <string name="calendar_month_widget_description">整月日历，显示每天的任务和事件。</string>
+    <string name="calendar_month_agenda_widget_label">月历与日程</string>
+    <string name="calendar_month_agenda_widget_description">整月概览，并列出所选日期的日程。</string>
+    <string name="calendar_week_agenda_widget_label">周历与日程</string>
+    <string name="calendar_week_agenda_widget_description">本周各日，并列出所选日期的日程。</string>
+    <string name="calendar_two_weeks_widget_label">两周网格</string>
+    <string name="calendar_two_weeks_widget_description">两周内的任务和事件，并显示具体时间。</string>
+    <string name="calendar_widget_open">在 %1$s 中打开日历</string>
+    <string name="calendar_widget_quick_add">快速添加</string>
+    <string name="calendar_widget_list_today">%1$s · 今天</string>
+    <string name="calendar_widget_clear_day">当日暂无安排 · 点按 + 添加</string>
+    <string name="calendar_widget_cell_selected">%1$s，已选中</string>
+    <string name="calendar_widget_mark_done">标记为完成：%1$s</string>
+    <string name="clock_live_updates_prompt_title">在状态栏中显示计时器？</string>
+    <string name="clock_live_updates_prompt_body">开启“实时更新”后，进行中的计时会在状态栏中作为计时器显示。点按即可操作“结束计时”或“取消”。在下一个界面中，请为 %1$s 开启“实时更新”。</string>
+    <string name="clock_live_updates_prompt_turn_on">开启</string>
 </resources>

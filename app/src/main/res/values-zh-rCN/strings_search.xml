@@ -69,4 +69,10 @@
     </plurals>
     <string name="search_notebook_name_match">笔记本名称匹配</string>
     <string name="search_notebook_level_match">笔记本层级匹配</string>
+    <string name="search_scope_label">搜索范围：</string>
+    <string name="search_scope_headings">标题</string>
+    <string name="search_scope_filenames">文件名</string>
+    <string name="search_scope_both">标题、文件名</string>
+    <string name="search_result_summary_with_scope">%1$s · %2$s</string>
+    <string name="search_filters_show_results_pending">显示结果</string>
 </resources>
