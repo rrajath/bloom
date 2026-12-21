@@ -74,8 +74,8 @@ re-uploads the APKs to the existing release instead of failing.
 - Linked Notes Lookup: a sheet that finds linked notes by title, with Recent, folder and Dailies sections.
 
 ### Changed
-- Clocking is no longer marked Preview in Settings.
 
+- Clocking is no longer marked Preview in Settings.
 - Starting a new daily note opens the keyboard, with the cursor below a blank line under the title.
 - Swipe the Dailies date picker to slide between months, like the app's other calendars.
 - Bloom rereads `.orgzlyignore` on every sync and applies it before your own Ignore list lines.
