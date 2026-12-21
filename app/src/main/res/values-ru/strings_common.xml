@@ -71,4 +71,5 @@
     <string name="tag_error_colons">Теги не могут содержать двоеточия.</string>
     <string name="tag_error_charset">Используйте буквы, цифры, _ @ # % или -.</string>
     <string name="row_changed_not_applied">Заметка изменилась в своём файле, поэтому ничего не применено. Попробуйте ещё раз</string>
+    <string name="directory_folder_root">(%1$s)</string>
 </resources>
