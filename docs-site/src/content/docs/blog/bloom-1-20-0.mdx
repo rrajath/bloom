@@ -1,0 +1,224 @@
+---
+title: 'Bloom 1.20.0: Linked Notes for everyone, Dailies templates and .orgzlyignore'
+# Noon UTC: a bare date is UTC midnight and renders as the previous day when built west of UTC.
+date: 2026-12-21T12:00:00Z
+authors: rrajath
+tags:
+  - release
+excerpt: "Version 1.20.0 brings Linked Notes to every build, scoped to a folder you pick, plus a Linked Notes Lookup sheet, Dailies templates and .orgzlyignore support."
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import captureTemplatesLight from '../assets/light/settings-capture-templates.png';
+import captureTemplatesDark from '../assets/dark/settings-capture-templates.png';
+import lookupLight from '../assets/light/linked-notes-lookup.png';
+import lookupDark from '../assets/dark/linked-notes-lookup.png';
+import roamCaptureLight from '../assets/light/roam-node-capture.png';
+import roamCaptureDark from '../assets/dark/roam-node-capture.png';
+import linkSuggestionsLight from '../assets/light/link-suggestions.png';
+import linkSuggestionsDark from '../assets/dark/link-suggestions.png';
+import nodeFromSelectionLight from '../assets/light/node-from-selection.png';
+import nodeFromSelectionDark from '../assets/dark/node-from-selection.png';
+import backlinksLight from '../assets/light/backlinks-sheet.png';
+import backlinksDark from '../assets/dark/backlinks-sheet.png';
+import dailiesLight from '../assets/light/dailies.png';
+import dailiesDark from '../assets/dark/dailies.png';
+
+1.20.0 is the release where Linked Notes grows up. The org-roam features that used to live only in debug builds (backlinks, link suggestions, nodes from selected text and Dailies) now ship in every build, and they follow a folder you choose, the way `org-roam-directory` works in Emacs. Around that, capture templates gain sections, blank-line control and a Dailies kind, the Notebooks dock becomes yours to arrange, and Bloom now reads the same `.orgzlyignore` file Orgzly Revived does.
+
+## Linked Notes
+
+### Linked Notes in every build
+
+Until now, Bloom's org-roam features were hidden behind a debug-build gate while they settled. In 1.20.0 that gate is gone: the release builds from F-Droid, Google Play and GitHub all carry them. The settings page that used to be called Roam Features is now **Settings › Linked Notes**.
+
+Nothing turns on by surprise. A fresh install has no linked notes folder, and until you pick one, none of the Linked Notes features appear anywhere in the app. Once you do, the Backlinks bar, typing suggestions, nodes from selected text and Dailies each have their own toggle or setting.
+
+If you install Bloom from F-Droid, Google Play or GitHub, this is the first time you'll see any of this, so the sections below walk through what Linked Notes can do, not only what changed in 1.20.0.
+
+### A folder, like org-roam-directory
+
+Linked Notes now only covers a folder you pick, which works like `org-roam-directory`. A file or heading counts as a node when its file is inside that folder and has an `:ID:`. Files outside it never take part, even if org-id or attachments gave them an `:ID:`, and anything marked `ROAM_EXCLUDE` is skipped. You can also pick **Whole vault** if your notes aren't kept in their own folder.
+
+The folder decides a lot downstream. Backlinks only scan files inside it, and links coming from files outside it are listed separately under **Outside *folder***. Link suggestions only offer nodes, and only while you're editing a file in the folder. Roam node templates and the Dailies location both resolve inside it, so new nodes and day files land where org-roam would put them.
+
+Picking a folder never creates it. If it doesn't exist yet, Bloom shows a hint that it will be created with your first note. Changing to a different folder later asks once for confirmation, resets template folders to the new root, and clears the Dailies location so you can pick it again.
+
+### Creating a node from a capture template
+
+<ThemeShot
+  light={roamCaptureLight}
+  dark={roamCaptureDark}
+  alt="Roam node capture draft with the target bar showing org-roam/20261221085415-atomic_notes.org marked new file, a #+title: Atomic notes line and one line of body text"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Roam node templates create a new note instead of adding to an existing file, the way `org-roam-capture-templates` do in Emacs. Once you pick a linked notes folder, Bloom adds a **Roam node** template to the Capture picker, named like org-roam's default: a timestamp followed by a slug of the title. Pick it, type the title on the `#+title:` line, and the bar above the draft shows the file it will create as you type. You never write the `:ID:` yourself: Bloom adds a properties drawer with a fresh one when it saves. Saving shows a snackbar with a **Visit file** button that opens the new node. If a template's file name resolves to a file that already exists, the capture is added to the end of that file instead.
+
+### Link suggestions as you type
+
+<ThemeShot
+  light={linkSuggestionsLight}
+  dark={linkSuggestionsDark}
+  alt="Daily note in Edit mode with a line ending in zett and a suggestion strip below the text offering the Zettelkasten node"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Turn on **Show suggestions while typing** in Settings › Linked Notes, and Bloom suggests nodes as you write in any file inside your linked notes folder. After three characters, matching nodes appear in a strip below the text. Tap one and the word you were typing becomes an `[[id:…][Title]]` link, so linking a note costs no more than typing its name. The strip only shows while the keyboard is up, and never in a file's `#+KEY:` header lines.
+
+### New nodes from selected text
+
+<ThemeShot
+  light={nodeFromSelectionLight}
+  dark={nodeFromSelectionDark}
+  alt="Daily note in Edit mode with the word Lisbon selected and a strip asking Create a roam node? with a Roam node: Lisbon chip"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+The same setting adds a second shortcut. Select some text in a file inside the folder, and a strip offers a chip for each Roam node template that asks for a title. Tap it and the selection becomes a link: to an existing node with that exact title if there is one, or to a brand new node created from the template. There's no dialog and no extra screen, so you can turn a word into a node without leaving the sentence you're writing. It works in the note editor, the whole-file editor, Dailies and roam capture drafts.
+
+### The Backlinks sheet
+
+<ThemeShot
+  light={backlinksLight}
+  dark={backlinksDark}
+  alt="References sheet for Zettelkasten with Backlinks 4 and Unlinked 1 pills, listing 2026-12-21.org, deep-work.org and evergreen-notes.org, each with a snippet of the linking text"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+With **Show backlinks** on, any file in your linked notes folder with a file-level `:ID:` shows a Backlinks bar along the bottom: in its outline, in the whole-file view and in Dailies. It counts the notes that link to the one you're reading, and a tap opens the full References sheet. The **Backlinks** tab groups `[[id:…]]` links by file, with the heading and a snippet of the text around each link. The **Unlinked** tab lists places that mention the note's title without linking to it, as org-roam does. Tap any reference to jump straight to it.
+
+### Linked Notes Lookup
+
+<ThemeShot
+  light={lookupLight}
+  dark={lookupDark}
+  alt="Linked Notes Lookup sheet with a Search linked notes field, a Recent section holding Emacs config and Deep work, and an org-roam section listing nodes alphabetically"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+A new **Linked Notes Lookup** sheet finds a node by title and opens it. The search field has the keyboard up as soon as the sheet opens, so you can start typing right away. Results are split into collapsible sections: **Recent** (the last 10 nodes you picked), your linked notes folder, and your Dailies folder. Bloom remembers which sections you collapsed, and the sections that match stay open while you type.
+
+The sheet opens from the Notebooks dock (see below), once you put it on one of the side buttons.
+
+### Search by node title
+
+Search gains a **Linked Notes** scope pill next to Headings and Filenames. It matches org-roam node titles only: headings with an `:ID:`, and files with a file-level `:ID:` matched on their `#+title:`. The pill shows once a linked notes folder is picked, and it combines with the other scopes like they combine with each other. The result count now names every scope that's on.
+
+### Tips & Tricks
+
+Tips & Tricks has a new Linked Notes section. It shows how to create a node from selected text and how to jump to any day in Dailies.
+
+## Notebooks
+
+### A dock you can arrange
+
+The Notebooks screen's bottom dock keeps Capture in the middle, but the buttons on either side are now yours to choose in **Settings › Notebooks › Dock**: Search, New notebook, Agenda, Dailies or Linked Notes Lookup. Out of the box nothing changes: Search on the left, New notebook on the right.
+
+Two options depend on other features. Dailies needs a Dailies location, and Linked Notes Lookup needs a linked notes folder. If a saved choice stops being available, say after importing settings from a phone without Linked Notes, the button falls back to its default but keeps your choice for when the feature comes back.
+
+### .orgzlyignore support
+
+If you use Orgzly Revived, you may already have a `.orgzlyignore` file at the top of your vault. Bloom now reads it at the start of every sync and applies it before the lines you typed in Bloom's own Ignore list. An edit made on your computer takes effect after the next sync. Bloom never writes the file, and Settings shows its lines greyed out, with a help button full of example patterns.
+
+### Gitignore rules, exactly
+
+The Ignore list now follows gitignore rules exactly, checked against `git check-ignore`. That includes `!` negation, so Orgzly-style whitelists work: `*` followed by `!todos.org` hides everything but that one file. As in git, nothing inside an ignored folder can be re-included. Thanks to [@ghislainv](https://github.com/ghislainv) for adding negation support ([#138](https://github.com/rrajath/bloom/pull/138))!
+
+### Ignored files you save into
+
+Ignore rules now only shape what Notebooks, search and Agenda list; they no longer get in the way of saving. A capture or share into an ignored file lands in that file, and Bloom tells you it won't show in the app. Settings that point a save target at an ignored file say so too.
+
+## Capture templates
+
+### Sections, in Settings and in the picker
+
+<ThemeShot
+  light={captureTemplatesLight}
+  dark={captureTemplatesDark}
+  alt="Settings Capture Templates screen with three sections: Org capture (Journal Entry, Quick Note, TODO), Roam nodes (Roam node) and Dailies (Journal), each with its own Add button"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Capture templates are now grouped the way Emacs splits them: **Org capture**, **Roam nodes** and **Dailies**, mirroring `org-capture-templates`, `org-roam-capture-templates` and `org-roam-dailies-capture-templates`. Each section has its own **＋ Add** button, and reordering stays within a section. The Roam nodes section appears once a linked notes folder is picked, and the Dailies section once the Dailies location is set too.
+
+The Capture picker and the share sheet follow the same order, and when the picker offers more than one kind of template it shows a header for each. The picker also opens fully expanded now, so every template is visible without dragging the sheet up.
+
+### Blank lines before and after
+
+Templates have a new **Blank lines** setting with **Before** and **After** steppers, like Emacs's `:empty-lines-before` and `:empty-lines-after`. As in Emacs, the blank lines already around the insertion point are replaced, so the gap is always exactly the number you set. Discarding a capture puts the original blank lines back. The grey Emacs target line under the options now includes the `:empty-lines` settings, so you can copy them into your config.
+
+### Dailies templates
+
+The new Dailies section holds templates that capture into the day's daily note. The first Dailies template also shapes the Dailies screen itself: its file name pattern decides how day files are named, and its header is what a new day starts with. Reorder the section to change which one leads.
+
+Dailies templates choose whether later captures that day go at the **Bottom of file** or the **Top of file** (above the day's first heading, below the header), and they use the same Blank lines steppers. The first capture of a day writes the whole template as is.
+
+## Dailies
+
+### A note for every day
+
+<ThemeShot
+  light={dailiesLight}
+  dark={dailiesDark}
+  alt="Dailies screen for Mon, Dec 21 in Read mode with Morning and Evening headings, links to Deep Work, Zettelkasten and Weekly review, 20 Sun and 22 Tue pills, and a Backlinks bar"
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Dailies is Bloom's take on `org-roam-dailies`: one note per calendar day, kept in a folder inside your linked notes folder. Set the Dailies location in Settings › Linked Notes, and a **Dailies** row appears in the navigation drawer. It always opens on today's note. Swipe left or right, or tap the date pills in the corners, to move between days that have a note. Tap the calendar icon to come back to today, or long-press it to jump to any date. A day without a note shows a prompt, and tapping it starts one from your first Dailies template.
+
+### Smoother day-to-day navigation
+
+A few changes make moving through Dailies feel more direct:
+
+- Starting a new daily note now brings up the keyboard, with the cursor below a blank line under the title, so you can start writing straight away.
+- On a past day, the forward pill jumps to the next note, or straight back to **Today** when there's no note in between.
+- The date picker sheet slides between months when you swipe it, like the app's other calendars.
+- When Dailies needs a location, its "pick a location" prompts now link straight to the setting.
+
+## Around the app
+
+### Long file names in the Outline
+
+A long file name in the Outline top bar used to be cut off. It now shrinks to fit on one line, and if that's not enough, wraps onto a second line at a natural break: `-`, `_`, `/`, a space, or before the extension.
+
+### Shared selections without a link
+
+Some browsers, like Firefox, share only the selected text when you share a selection, without the page's URL. That used to leave `%shared_url` silently empty. The share sheet now says when a shared selection arrived without a link, and suggests sharing the page instead if you want it included.
+
+### Clocking leaves Preview
+
+Clocking is no longer marked Preview in Settings.
+
+## Performance improvements
+
+- Search shows its first results sooner in large vaults; the result count follows a moment later.
+- Backlinks load about twice as fast in large vaults, with the linked and unlinked halves now computed side by side.
+- Backlinks load faster still when the linked notes folder is a small part of a large vault, since only files inside it are parsed.
+- Syncs with `.orgzlyignore` or Ignore list rules run faster in vaults with nested folders.
+- Linked Notes Lookup, the Dailies date picker and Outline titles open faster after an update, thanks to a refreshed baseline profile.
+
+## Fixes
+
+- The Outline's + button now appears only once the file has loaded, so an early tap is no longer ignored.
+- Backlinks now count links and mentions in heading titles, not just body text, like org-roam.
+- A whitelist `.orgzlyignore` (`*`, then `!todos.org`) no longer hides every notebook.
+- Saves into an ignored file now land in it, instead of failing or creating an `inbox (1).org` copy.
+- Dailies no longer leaves a gap above the Backlinks bar.
+- Dailies no longer shows the previous day's Backlinks bar on a day that has no note yet.
+- Long-pressing the link button opens the link picker in roam notes, the whole-file editor and the Intro editor.
+- Long-pressing the clock button opens the date and time picker in capture, the whole-file editor and the Intro editor.
+- Search finds notebooks by `#+title:`, and finds new empty roam nodes by file name or title.
+- Links shared from Instagram and similar apps no longer get saved with the title "Webpage not available".
+- File name pattern chips in Roam and Dailies templates insert at the cursor, and the `-` chip is gone.
+
+## Full changelog
+
+The complete list of changes is in the [1.20.0 release on GitHub](https://github.com/rrajath/bloom/releases/tag/v1.20.0).
