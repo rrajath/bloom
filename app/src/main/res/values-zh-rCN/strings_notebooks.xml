@@ -1,3 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="notebooks_expand_all">展开所有文件夹</string>
+    <string name="notebooks_collapse_all">折叠所有文件夹</string>
+    <string name="notebooks_empty_title">暂无 .org 文件</string>
+    <string name="notebooks_empty_body">使用下方操作栏速记或新建笔记本</string>
+    <string name="notebooks_folder_empty">此文件夹为空</string>
+    <string name="notebooks_no_vault_title">选择你的 org 文件夹</string>
+    <string name="notebooks_no_vault_body">选择 Syncthing 与电脑共享的文件夹</string>
+    <string name="notebooks_no_vault_button">选择文件夹</string>
+    <string name="notebooks_new_notebook">新建笔记本</string>
+    <string name="notebooks_new_in_folder">位于 %1$s</string>
+    <string name="notebooks_rename_title">重命名 %1$s</string>
+    <string name="notebooks_folder_name_placeholder">文件夹名称</string>
+    <string name="notebooks_dock_capture">速记</string>
+    <string name="notebooks_color_hint_file_name">图标字母取自文件名</string>
+    <string name="notebooks_color_hint_title">图标字母取自标题</string>
+    <string name="notebooks_color_hint_folder">图标颜色取自文件夹名称</string>
+    <string name="notebooks_menu_pin">置顶</string>
+    <string name="notebooks_menu_unpin">取消置顶</string>
+    <string name="notebooks_menu_move">移至文件夹</string>
+    <string name="notebooks_menu_icon_color">更改图标颜色</string>
+    <string name="notebooks_menu_force_reload">强制重新加载</string>
+    <string name="notebooks_menu_resolve_conflict">解决冲突</string>
+    <string name="notebooks_conflict_pill">冲突</string>
+    <string name="notebooks_folder_has_conflict">包含同步冲突</string>
+    <string name="notebooks_delete_title">删除 %1$s？</string>
+    <string name="notebooks_delete_emphasis">永久删除</string>
+    <plurals name="notebooks_delete_folder_body">
+        <item quantity="one">This will permanently delete %d notebook and cannot be undone. Are you sure?</item>
+        <item quantity="other">这将永久删除 %d 个笔记本，且无法撤销。确定要继续吗？</item>
+    </plurals>
+    <string name="notebooks_delete_folder_attachments">此文件夹中的附件也会一并删除。</string>
+    <plurals name="notebooks_delete_body">
+        <item quantity="one">This will permanently delete %d note and cannot be undone. Are you sure?</item>
+        <item quantity="other">这将永久删除 %d 条笔记，且无法撤销。确定要继续吗？</item>
+    </plurals>
+    <string name="notebooks_delete_body_unindexed">这将永久删除此笔记本，且无法撤销。确定要继续吗？</string>
+    <string name="notebooks_sync_issue">同步异常</string>
+    <string name="notebooks_sync_issue_detail">同步异常：%1$s</string>
+    <string name="notebooks_sync_checking">正在检查同步</string>
+    <string name="notebooks_sync_checking_detail">正在检查更改…</string>
+    <string name="notebooks_sync_pulling">正在同步</string>
+    <string name="notebooks_sync_pulling_detail">正在同步 %1$s…</string>
+    <string name="notebooks_sync_conflicts">同步冲突</string>
+    <string name="notebooks_synced">已同步</string>
+    <plurals name="notebooks_synced_minutes_ago">
+        <item quantity="one">Synced %d minute ago</item>
+        <item quantity="other">%d 分钟前已同步</item>
+    </plurals>
+    <string name="notebooks_not_synced_yet">尚未同步</string>
+    <plurals name="notebooks_conflict_files">
+        <item quantity="one">%d file has a conflict</item>
+        <item quantity="other">%d 个文件存在冲突</item>
+    </plurals>
+    <string name="notebooks_move_title">移动 %1$s</string>
+    <string name="notebooks_move_currently_in">当前位于 %1$s</string>
+    <string name="notebooks_move_no_subfolders">此处没有子文件夹</string>
+    <string name="notebooks_move_new_folder">在此新建文件夹</string>
+    <string name="notebooks_move_create_here">创建并移至此处</string>
+    <string name="notebooks_move_confirm">移至 %1$s</string>
+    <string name="notebooks_folder_exists">已存在同名文件夹</string>
+    <string name="notebooks_moved_attachments_stayed">已移动 %1$s。附件仍保留在 %2$s</string>
+    <string name="notebooks_deleted_with_attachments">已删除 %1$s 及其附件</string>
+    <string name="notebooks_deleted_attachments_kept">已删除 %1$s。附件已保留在 %2$s</string>
+    <plurals name="notebooks_deleted_attachments_failed">
+        <item quantity="one">Deleted %1$s; %2$d attachment folder couldn\'t be deleted</item>
+        <item quantity="other">已删除 %1$s；有 %2$d 个附件文件夹未能删除</item>
+    </plurals>
+    <plurals name="notebooks_folder_renamed_attachments_failed">
+        <item quantity="one">Renamed folder; %d attachment folder couldn\'t be moved</item>
+        <item quantity="other">已重命名文件夹；有 %d 个附件文件夹未能移动</item>
+    </plurals>
+    <string name="sync_conflict_channel">同步冲突</string>
+    <string name="sync_conflict_notification_title">同步冲突</string>
+    <plurals name="sync_conflict_notification_text">
+        <item quantity="one">%1$d sync conflict found</item>
+        <item quantity="other">发现 %1$d 个同步冲突</item>
+    </plurals>
+    <string name="sync_failed">同步失败</string>
+    <string name="conflict_none">此笔记本没有冲突</string>
+    <string name="conflict_explanation">此文件在两台设备上均被修改。Syncthing 保留了较新的版本，并将另一个版本保存为冲突副本。请选择要保留的内容。</string>
+    <string name="conflict_keep_both">保留两者（合并到 CONFLICT 下）</string>
+    <string name="conflict_keep_current">保留当前版本</string>
+    <string name="conflict_keep_copy">保留冲突副本</string>
+    <string name="conflict_copy_removed">无论选择哪一项，之后都会删除 .sync-conflict 副本。</string>
+    <string name="conflict_current_version">当前版本</string>
+    <string name="conflict_conflict_copy">冲突副本</string>
+    <string name="conflict_hunk_line">第 %1$d 行</string>
+    <string name="conflict_no_differences">两个副本之间没有文本差异。</string>
+    <string name="notebooks_clock_file_started">%1$s · 始于 %2$s</string>
+    <string name="notebooks_clock_out">结束计时</string>
+    <string name="notebooks_clock_cancel">取消</string>
+    <string name="notebooks_clock_open">打开</string>
+    <string name="notebooks_clock_pill">计时中</string>
+</resources>

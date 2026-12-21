@@ -1,3 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="reminders_lead_at_time">事件当时</string>
+    <string name="reminders_lead_min_5">事件前 5 分钟</string>
+    <string name="reminders_lead_min_10">事件前 10 分钟</string>
+    <string name="reminders_lead_min_15">事件前 15 分钟</string>
+    <string name="reminders_lead_min_30">事件前 30 分钟</string>
+    <string name="reminders_lead_hour_1">事件前 1 小时</string>
+    <string name="reminders_lead_day_1">事件前 1 天</string>
+    <string name="reminders_task_due_now">你的任务已到期</string>
+    <string name="reminders_task_due_min_5">你的任务将在 5 分钟后到期</string>
+    <string name="reminders_task_due_min_10">你的任务将在 10 分钟后到期</string>
+    <string name="reminders_task_due_min_15">你的任务将在 15 分钟后到期</string>
+    <string name="reminders_task_due_min_30">你的任务将在 30 分钟后到期</string>
+    <string name="reminders_task_due_hour_1">你的任务将在 1 小时后到期</string>
+    <string name="reminders_task_due_day_1">你的任务将在 1 天后到期</string>
+    <string name="reminders_event_starting_now">你的事件现在开始</string>
+    <string name="reminders_event_starts_min_5">此事件将在 5 分钟后开始</string>
+    <string name="reminders_event_starts_min_10">此事件将在 10 分钟后开始</string>
+    <string name="reminders_event_starts_min_15">此事件将在 15 分钟后开始</string>
+    <string name="reminders_event_starts_min_30">此事件将在 30 分钟后开始</string>
+    <string name="reminders_event_starts_hour_1">此事件将在 1 小时后开始</string>
+    <string name="reminders_event_starts_day_1">此事件将在 1 天后开始</string>
+    <string name="reminders_channel">提醒</string>
+    <string name="reminders_action_complete">完成</string>
+    <string name="reminders_action_reschedule">改期</string>
+    <string name="reminders_action_clock_in">开始计时</string>
+    <string name="reminders_toast_clock_in_not_found">在所属文件中找不到该任务</string>
+    <string name="reminders_toast_clock_in_switch">另一个计时正在进行中。再点按一次“开始计时”即可切换。</string>
+    <plurals name="reminders_digest_title">
+        <item quantity="one">You have %1$d task due today</item>
+        <item quantity="other">今天有 %1$d 项任务到期</item>
+    </plurals>
+    <string name="reminders_digest_text">点按查看你手头的任务。</string>
+    <string name="reminders_task_gone">任务已不存在</string>
+    <string name="reminders_rescheduled">任务已改期</string>
+    <string name="reminders_rescheduled_to">任务已改期至 %1$s</string>
+    <string name="reminders_rescheduled_date_time">%1$s %2$s</string>
+    <string name="reminders_exact_prompt_title">让提醒准时到达</string>
+    <string name="reminders_exact_prompt_allow">允许</string>
+    <string name="reminders_exact_prompt_not_now">暂不</string>
+    <plurals name="reminders_permission_banner">
+        <item quantity="one">%d reminder needs permission to notify you</item>
+        <item quantity="other">%d 个提醒需要通知权限</item>
+    </plurals>
+    <string name="reminders_permission_grant">授予</string>
+</resources>
