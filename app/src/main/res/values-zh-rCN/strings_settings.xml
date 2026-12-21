@@ -71,7 +71,6 @@
     <string name="settings_page_whats_new_summary">本版本与以往版本的更新内容</string>
     <string name="settings_page_developer_title">开发者工具</string>
     <string name="settings_page_developer_summary">重置“新功能”标记及其他调试操作</string>
-    <string name="settings_badge_experimental">实验性</string>
     <string name="settings_badge_preview">预览</string>
     <string name="settings_search_placeholder">搜索设置</string>
     <string name="settings_search_no_results">没有匹配“%1$s”的设置</string>
@@ -176,7 +175,6 @@
     <string name="settings_widget_preview_hint">实时预览。上方的设置一改就会更新。</string>
     <string name="settings_template_delete_title">删除“%1$s”？</string>
     <string name="settings_template_delete_body">这会移除该速记模板。已经用它速记的笔记不受影响。</string>
-    <string name="settings_attach_preview_note">早期预览。随着功能发展，可能会出现变化。</string>
     <string name="settings_attach_section_attachments">附件</string>
     <string name="settings_attach_section_org_attach">Org-attach 兼容</string>
     <string name="settings_attach_photo_size">照片大小</string>
@@ -212,7 +210,6 @@
         <item quantity="other">附件已移至 %2$s。有 %1$d 个文件留在了原来的文件夹中。</item>
     </plurals>
     <string name="settings_attach_move_failed">无法移动附件。它们仍在原来的文件夹中。</string>
-    <string name="settings_roam_experimental_note">这些是实验性功能，可能会发生变化。</string>
     <string name="settings_roam_enable_hint">添加反向链接（用一条“反向链接”栏显示引用了此笔记的笔记），并在输入时自动建议文件和标题。</string>
     <string name="settings_roam_backlinks">显示反向链接</string>
     <string name="settings_roam_backlinks_hint">在大纲以及整文件阅读、编辑视图中，为 roam 文件（带文件级 ID）显示“反向链接”栏。</string>
@@ -223,10 +220,6 @@
     <string name="settings_roam_section_dailies">日记</string>
     <string name="settings_roam_dailies_location">日记位置</string>
     <string name="settings_roam_dailies_location_hint">日记笔记的创建位置；留空 = 笔记库根目录。</string>
-    <string name="settings_roam_dailies_pattern">文件名模式</string>
-    <string name="settings_roam_dailies_pattern_hint">FilenamePattern 占位符，例如 %1$s</string>
-    <string name="settings_roam_dailies_header">文件头模板</string>
-    <string name="settings_roam_dailies_header_hint">展开到新一天的文件里。%1$s 标记光标位置。</string>
     <string name="settings_backup_intro">把你的偏好设置、速记模板、收藏和已保存的搜索导入或导出为 JSON 文件。同步文件夹不包含在内，始终只留在这台设备上。</string>
     <string name="settings_backup_import_title">导入备份</string>
     <string name="settings_backup_section_auto">自动备份</string>
@@ -318,7 +311,6 @@
     <string name="settings_agenda_week_start_hint">每个日历的第一列。系统默认会跟随设备所在地区。</string>
     <string name="settings_whats_new_empty">更新说明会显示在这里。</string>
     <string name="settings_whats_new_installed">已安装</string>
-    <string name="settings_templates_new">＋ 新建模板</string>
     <string name="settings_templates_notification">从通知栏速记</string>
     <string name="settings_widget_sample_passport">续办护照</string>
     <string name="settings_widget_sample_expenses">提交报销单</string>
