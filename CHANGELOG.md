@@ -57,6 +57,8 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+## [1.20.0] - 2026-12-21
+
 ### Added
 
 - Capture templates can keep empty lines before and after each entry, like Emacs `:empty-lines`.
