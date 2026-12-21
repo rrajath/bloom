@@ -1,3 +1,246 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="outline_favorite_removed">Убрано из избранного</string>
+    <string name="outline_favorite_added">★ Добавлено в избранное</string>
+    <string name="outline_widen">развернуть</string>
+    <string name="outline_narrowed_to">сужено до «%1$s»</string>
+    <string name="outline_expand_all">Развернуть все заголовки</string>
+    <string name="outline_collapse_all">Свернуть все заголовки</string>
+    <string name="outline_search_in_notebook">Поиск в этом блокноте</string>
+    <string name="outline_view_file">Открыть файл</string>
+    <string name="outline_show_tags">Показать теги</string>
+    <string name="outline_show_timestamps">Показать отметки времени</string>
+    <string name="outline_show_keywords">Показать ключевые слова</string>
+    <string name="outline_preface">Предисловие</string>
+    <string name="outline_empty_title">Этот блокнот пуст</string>
+    <string name="outline_empty_hint">Нажмите +, чтобы написать первую заметку</string>
+    <string name="outline_swipe_state">Статус</string>
+    <string name="outline_swipe_schedule">Запланировать</string>
+    <string name="outline_swipe_note">Заметка</string>
+    <string name="outline_swipe_fav">Избр.</string>
+    <string name="outline_swipe_unfav">Убрать</string>
+    <string name="outline_swipe_narrow">Сузить</string>
+    <string name="outline_swipe_above">Выше</string>
+    <string name="outline_swipe_below">Ниже</string>
+    <string name="outline_swipe_sub">Под</string>
+    <string name="outline_swipe_refile">Переложить</string>
+    <string name="outline_add_note_title">Добавить заметку</string>
+    <string name="outline_add_note_placeholder">Текст заметки</string>
+    <string name="outline_add_note_confirm">Добавить</string>
+    <plurals name="outline_selected_count">
+        <item quantity="one">%d выбрана</item>
+        <item quantity="few">%d выбрано</item>
+        <item quantity="many">%d выбрано</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="outline_promote">Повысить</string>
+    <string name="outline_demote">Понизить</string>
+    <string name="outline_metadata">Метаданные</string>
+    <string name="outline_delete_one_title">Удалить эту заметку?</string>
+    <string name="outline_delete_one_body">Заголовок и всё под ним будет удалено.</string>
+    <plurals name="outline_delete_many_title">
+        <item quantity="one">Удалить %d заметку?</item>
+        <item quantity="few">Удалить %d заметки?</item>
+        <item quantity="many">Удалить %d заметок?</item>
+        <item quantity="other">Delete %d notes?</item>
+    </plurals>
+    <string name="outline_delete_many_body">Заголовки и всё под ними будет удалено.</string>
+    <plurals name="outline_refile_title">
+        <item quantity="one">Переложить %d заметку</item>
+        <item quantity="few">Переложить %d заметки</item>
+        <item quantity="many">Переложить %d заметок</item>
+        <item quantity="other">Refile %d notes</item>
+    </plurals>
+    <string name="refile_confirm">Переложить сюда</string>
+    <string name="refile_crumb_top_level_or_pick">верхний уровень · или выберите заголовок</string>
+    <string name="refile_top_level">верхний уровень</string>
+    <string name="refile_choose_notebook">Выберите блокнот назначения</string>
+    <string name="refile_no_subheadings">Здесь нет подзаголовков</string>
+    <string name="refile_archive">Архив</string>
+    <string name="refile_last_used">Последнее место</string>
+    <string name="refile_new_file_row">Новый файл…</string>
+    <string name="refile_new_file_title">Новый файл</string>
+    <string name="refile_new_file_placeholder">идеи</string>
+    <string name="refile_new_file_helper">Используйте слэш для вложения в папки, напр. work/ideas</string>
+    <string name="metadata_toast_state">Статус → %1$s</string>
+    <string name="metadata_toast_priority">Приоритет → %1$s</string>
+    <string name="metadata_toast_none">нет</string>
+    <string name="metadata_toast_planning_updated">Планирование обновлено</string>
+    <string name="metadata_toast_note_added">Заметка добавлена</string>
+    <string name="metadata_toast_org_id_generated">org-id сгенерирован</string>
+    <string name="read_unsaved_save">Несохранённые изменения, нажмите, чтобы сохранить</string>
+    <string name="read_note_not_found">Заметка не найдена</string>
+    <string name="read_intro_metadata_target">Новый заголовок над вступлением</string>
+    <string name="read_copy_link">Копировать ссылку</string>
+    <string name="read_share_link">Поделиться ссылкой</string>
+    <string name="read_file_empty">Файл пуст. Дважды коснитесь, чтобы начать писать.</string>
+    <string name="document_no_vault">Папка синхронизации не настроена</string>
+    <string name="document_not_found">%1$s не найден</string>
+    <string name="document_open_failed">Не удалось открыть %1$s</string>
+    <string name="link_open_failed">Не удалось открыть %1$s</string>
+    <string name="link_not_found">Не удалось найти «%1$s»</string>
+    <string name="outline_selection_cleared">Выделение снято: файл синхронизирован или изменён в другом месте</string>
+    <string name="outline_edit_stale">Файл изменился, поэтому правка не применена. Попробуйте ещё раз</string>
+    <string name="outline_edit_file_gone">Этот блокнот удалён или перемещён в другое место, поэтому правка не применена</string>
+    <string name="outline_undone">Отменено</string>
+    <string name="outline_intro_heading_added">Для этого содержимого добавлен пустой заголовок</string>
+    <string name="outline_moved_up">Перемещено вверх</string>
+    <plurals name="outline_moved_up_n">
+        <item quantity="one">Перемещена вверх %d заметка</item>
+        <item quantity="few">Перемещено вверх %d заметки</item>
+        <item quantity="many">Перемещено вверх %d заметок</item>
+        <item quantity="other">Moved up %d notes</item>
+    </plurals>
+    <plurals name="outline_moved_up_partial">
+        <item quantity="one">Перемещена вверх %1$d из %2$d заметок</item>
+        <item quantity="few">Перемещены вверх %1$d из %2$d заметок</item>
+        <item quantity="many">Перемещены вверх %1$d из %2$d заметок</item>
+        <item quantity="other">Moved up %1$d of %2$d notes</item>
+    </plurals>
+    <string name="outline_moved_down">Перемещено вниз</string>
+    <plurals name="outline_moved_down_n">
+        <item quantity="one">Перемещена вниз %d заметка</item>
+        <item quantity="few">Перемещено вниз %d заметки</item>
+        <item quantity="many">Перемещено вниз %d заметок</item>
+        <item quantity="other">Moved down %d notes</item>
+    </plurals>
+    <plurals name="outline_moved_down_partial">
+        <item quantity="one">Перемещена вниз %1$d из %2$d заметок</item>
+        <item quantity="few">Перемещены вниз %1$d из %2$d заметок</item>
+        <item quantity="many">Перемещены вниз %1$d из %2$d заметок</item>
+        <item quantity="other">Moved down %1$d of %2$d notes</item>
+    </plurals>
+    <string name="outline_promoted">Повышено</string>
+    <plurals name="outline_promoted_n">
+        <item quantity="one">Повышена %d заметка</item>
+        <item quantity="few">Повышено %d заметки</item>
+        <item quantity="many">Повышено %d заметок</item>
+        <item quantity="other">Promoted %d notes</item>
+    </plurals>
+    <plurals name="outline_promoted_partial">
+        <item quantity="one">Повышена %1$d из %2$d заметок</item>
+        <item quantity="few">Повышены %1$d из %2$d заметок</item>
+        <item quantity="many">Повышены %1$d из %2$d заметок</item>
+        <item quantity="other">Promoted %1$d of %2$d notes</item>
+    </plurals>
+    <string name="outline_demoted">Понижено</string>
+    <plurals name="outline_demoted_n">
+        <item quantity="one">Понижена %d заметка</item>
+        <item quantity="few">Понижено %d заметки</item>
+        <item quantity="many">Понижено %d заметок</item>
+        <item quantity="other">Demoted %d notes</item>
+    </plurals>
+    <plurals name="outline_demoted_partial">
+        <item quantity="one">Понижена %1$d из %2$d заметок</item>
+        <item quantity="few">Понижены %1$d из %2$d заметок</item>
+        <item quantity="many">Понижены %1$d из %2$d заметок</item>
+        <item quantity="other">Demoted %1$d of %2$d notes</item>
+    </plurals>
+    <string name="outline_note_deleted">Заметка удалена</string>
+    <plurals name="outline_deleted_n">
+        <item quantity="one">Удалена %d заметка</item>
+        <item quantity="few">Удалено %d заметки</item>
+        <item quantity="many">Удалено %d заметок</item>
+        <item quantity="other">Deleted %d notes</item>
+    </plurals>
+    <plurals name="outline_deleted_partial">
+        <item quantity="one">Удалена %1$d из %2$d заметок</item>
+        <item quantity="few">Удалены %1$d из %2$d заметок</item>
+        <item quantity="many">Удалены %1$d из %2$d заметок</item>
+        <item quantity="other">Deleted %1$d of %2$d notes</item>
+    </plurals>
+    <string name="outline_move_blocked">Дальше переместить нельзя</string>
+    <string name="outline_promote_blocked">Уже верхний уровень</string>
+    <string name="outline_demote_blocked_one">Нельзя понизить: над ним нет заголовка, под который его вложить</string>
+    <string name="outline_demote_blocked_many">Нельзя понизить: над ними нет заголовка, под который их вложить</string>
+    <string name="planning_toast_scheduled">Запланировано · %1$s</string>
+    <string name="planning_toast_deadline">Срок · %1$s</string>
+    <string name="planning_toast_event">Событие · %1$s</string>
+    <string name="planning_toast_event_more">Событие · %1$s +%2$d</string>
+    <string name="planning_toast_scheduled_cleared">Запланированная дата убрана</string>
+    <string name="planning_toast_deadline_cleared">Срок убран</string>
+    <string name="planning_toast_cleared">Планирование убрано</string>
+    <plurals name="outline_bulk_state">
+        <item quantity="one">Статус → %1$s у %2$d заметки</item>
+        <item quantity="few">Статус → %1$s у %2$d заметок</item>
+        <item quantity="many">Статус → %1$s у %2$d заметок</item>
+        <item quantity="other">State → %1$s on %2$d notes</item>
+    </plurals>
+    <plurals name="outline_bulk_state_refiled_to">
+        <item quantity="one">%1$s. Переложена %2$d заметка в %3$s</item>
+        <item quantity="few">%1$s. Переложено %2$d заметки в %3$s</item>
+        <item quantity="many">%1$s. Переложено %2$d заметок в %3$s</item>
+        <item quantity="other">%1$s. Refiled %2$d to %3$s</item>
+    </plurals>
+    <plurals name="outline_bulk_state_refiled">
+        <item quantity="one">%1$s. Переложена %2$d заметка</item>
+        <item quantity="few">%1$s. Переложено %2$d заметки</item>
+        <item quantity="many">%1$s. Переложено %2$d заметок</item>
+        <item quantity="other">%1$s. Refiled %2$d</item>
+    </plurals>
+    <plurals name="outline_bulk_priority">
+        <item quantity="one">Приоритет → %1$s у %2$d заметки</item>
+        <item quantity="few">Приоритет → %1$s у %2$d заметок</item>
+        <item quantity="many">Приоритет → %1$s у %2$d заметок</item>
+        <item quantity="other">Priority → %1$s on %2$d notes</item>
+    </plurals>
+    <plurals name="outline_bulk_tags">
+        <item quantity="one">Теги обновлены у %d заметки</item>
+        <item quantity="few">Теги обновлены у %d заметок</item>
+        <item quantity="many">Теги обновлены у %d заметок</item>
+        <item quantity="other">Tags updated on %d notes</item>
+    </plurals>
+    <plurals name="outline_bulk_dates">
+        <item quantity="one">Даты установлены у %d заметки</item>
+        <item quantity="few">Даты установлены у %d заметок</item>
+        <item quantity="many">Даты установлены у %d заметок</item>
+        <item quantity="other">Dates set on %d notes</item>
+    </plurals>
+    <plurals name="outline_bulk_note_added">
+        <item quantity="one">Заметка добавлена к %d заметке</item>
+        <item quantity="few">Заметка добавлена к %d заметкам</item>
+        <item quantity="many">Заметка добавлена к %d заметкам</item>
+        <item quantity="other">Note added to %d notes</item>
+    </plurals>
+    <plurals name="outline_bulk_org_id">
+        <item quantity="one">org-id сгенерирован для %d заметки</item>
+        <item quantity="few">org-id сгенерирован для %d заметок</item>
+        <item quantity="many">org-id сгенерирован для %d заметок</item>
+        <item quantity="other">org-id generated for %d notes</item>
+    </plurals>
+    <string name="refile_dest_heading_missing">Не удалось найти заголовок назначения</string>
+    <string name="refile_into_own_subtree">Нельзя переложить в собственное поддерево</string>
+    <string name="refile_snack_refiled_to">Переложено в %1$s</string>
+    <string name="refile_snack_archived_to">Заархивировано в %1$s</string>
+    <plurals name="refile_snack_refiled_n_to">
+        <item quantity="one">Переложена %1$d заметка в %2$s</item>
+        <item quantity="few">Переложено %1$d заметки в %2$s</item>
+        <item quantity="many">Переложено %1$d заметок в %2$s</item>
+        <item quantity="other">Refiled %1$d notes to %2$s</item>
+    </plurals>
+    <plurals name="refile_snack_archived_n_to">
+        <item quantity="one">Заархивирована %1$d заметка в %2$s</item>
+        <item quantity="few">Заархивировано %1$d заметки в %2$s</item>
+        <item quantity="many">Заархивировано %1$d заметок в %2$s</item>
+        <item quantity="other">Archived %1$d notes to %2$s</item>
+    </plurals>
+    <string name="refile_snack_refiled_under">Переложено в %1$s › %2$s</string>
+    <plurals name="refile_snack_refiled_n_under">
+        <item quantity="one">Переложена %1$d заметка в %2$s › %3$s</item>
+        <item quantity="few">Переложено %1$d заметки в %2$s › %3$s</item>
+        <item quantity="many">Переложено %1$d заметок в %2$s › %3$s</item>
+        <item quantity="other">Refiled %1$d notes to %2$s › %3$s</item>
+    </plurals>
+    <plurals name="links_unlinked_count">
+        <item quantity="one">%d без ссылки</item>
+        <item quantity="few">%d без ссылок</item>
+        <item quantity="many">%d без ссылок</item>
+        <item quantity="other">%d unlinked</item>
+    </plurals>
+    <string name="links_references_to">Ссылки на</string>
+    <string name="links_tab_backlinks">Обратные ссылки %1$d</string>
+    <string name="links_tab_unlinked">Без ссылок %1$d</string>
+    <string name="links_no_backlinks">Обратных ссылок пока нет</string>
+    <string name="links_no_unlinked">Нет упоминаний без ссылок</string>
+    <string name="links_tap_to_jump">Коснитесь любой ссылки, чтобы перейти к ней</string>
+</resources>

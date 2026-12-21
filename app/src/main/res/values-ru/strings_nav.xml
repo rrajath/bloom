@@ -1,3 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="nav_search">Поиск</string>
+    <string name="nav_notebooks">Блокноты</string>
+    <string name="nav_agenda">Повестка</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="nav_dailies">Ежедневные заметки</string>
+    <string name="nav_section_searches">Поиски</string>
+    <string name="nav_section_favorites">Избранное</string>
+    <string name="nav_rename_search_title">Переименовать поиск</string>
+    <string name="nav_rename_favorite_title">Переименовать избранное</string>
+    <string name="nav_rename_name_hint">Название</string>
+    <string name="nav_vault_no_folder">папка не выбрана</string>
+    <string name="nav_vault_storage_root">(корень хранилища)</string>
+    <string name="nav_open_file_not_in_vault">«%1$s» отсутствует в вашей папке хранилища %2$s.</string>
+    <string name="nav_open_file_failed">Не удалось открыть этот файл в %1$s.</string>
+    <string name="nav_whole_file_unsaved">В этом файле есть несохранённые изменения.</string>
+    <string name="nav_capture_saved_file">Сохранено «%1$s»</string>
+    <string name="nav_capture_visit_file">Перейти к файлу</string>
+    <string name="onboarding_tagline">Ваши заметки org-mode — всегда под рукой в телефоне.</string>
+    <string name="onboarding_recommended">Рекомендуется</string>
+    <string name="onboarding_syncthing_title">Синхронизация с Syncthing</string>
+    <string name="onboarding_step_install">Установите Syncthing на этот телефон и на ноутбук</string>
+    <string name="onboarding_step_share">Откройте общий доступ к папке org на обоих устройствах</string>
+    <string name="onboarding_step_point">Укажите в %1$s эту папку ниже: синхронизация выполнится автоматически</string>
+    <string name="onboarding_choose_folder">Выбрать локальную папку</string>
+    <string name="onboarding_later">Настрою это позже</string>
+    <string name="nav_clocked_in">Таймер запущен</string>
+    <string name="nav_clock_out">Завершить отсчёт</string>
+    <string name="nav_clock_cancel">Отмена</string>
+    <string name="nav_clock_file_since">%1$s · с %2$s</string>
+</resources>
