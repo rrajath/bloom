@@ -10,6 +10,7 @@ import mockwebserver3.SocketEffect
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,7 +20,13 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLException
+import kotlin.concurrent.thread
 
 /** Who gets the password, where a request may go, and which answers count as a listing. */
 class WebDavTransportTest {
@@ -276,6 +283,19 @@ class WebDavTransportTest {
         }
     }
 
+    /** Seafile's own nginx drops the port from the host name, so on another port it answers every move so. */
+    @Test
+    fun `a move answered with 502 is refused, unless the server really is down`() = runBlocking {
+        val file = "<response><href>/notes/a.org</href><propstat><prop><resourcetype/><getetag>\"e\"</getetag>" +
+            "<getcontentlength>1</getcontentlength></prop><status>HTTP/1.1 200 OK</status></propstat></response>"
+        web.enqueue(answer(502))
+        web.enqueue(answer(207, """<?xml version="1.0"?><multistatus xmlns="DAV:">$file</multistatus>"""))
+        assertFalse(backend().move("a.org", "b.org", "\"e\""))
+
+        repeat(2) { web.enqueue(answer(502)) }
+        assertEquals(502, assertFails<ServerStatusException> { backend().move("a.org", "b.org", "\"e\"") }.status)
+    }
+
     @Test
     fun `a download that is cut short fails`() {
         web.enqueue(answer(200, "x".repeat(200_000)).newBuilder().onResponseBody(SocketEffect.ShutdownConnection).build())
@@ -296,6 +316,71 @@ class WebDavTransportTest {
     }
 
     @Test
+    fun `a large upload into a new folder arrives where the server refuses it without reading it`() = runBlocking {
+        HangingUpServer().use { server ->
+            backend("http://127.0.0.1:${server.port}/notes").put("data/3f/v.mp4", null, UploadBody(LARGE) { ByteArray(LARGE.toInt()).inputStream() })
+            assertEquals(LARGE, server.files["/notes/data/3f/v.mp4"])
+        }
+    }
+
+    @Test
+    fun `an upload that breaks off in a folder that is there is not sent twice`() {
+        HangingUpServer(folders = setOf("/notes/data"), hangsUpAlways = true).use { server ->
+            assertFails<ServerUnreachableException> {
+                backend("http://127.0.0.1:${server.port}/notes").put("data/v.mp4", null, UploadBody(LARGE) { ByteArray(LARGE.toInt()).inputStream() })
+            }
+            assertEquals(1, server.uploads.get())
+        }
+    }
+
+    /** Like rclone: refuses an upload into a missing folder at once and hangs up, so the client only sees a broken connection. */
+    private class HangingUpServer(folders: Set<String> = emptySet(), private val hangsUpAlways: Boolean = false) : AutoCloseable {
+        private val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        private val folders = (folders + "/notes").toMutableSet()
+        val port = socket.localPort
+        val files = ConcurrentHashMap<String, Long>()
+        val uploads = AtomicInteger()
+
+        init {
+            thread(isDaemon = true) { runCatching { while (true) serve(socket.accept()) } }
+        }
+
+        /** One request per connection. */
+        private fun serve(client: Socket) = client.use {
+            val input = it.getInputStream().buffered()
+            fun line() = buildString { while (true) { val c = input.read(); if (c < 0 || c == 10) break; if (c != 13) append(c.toChar()) } }
+            val (method, target) = line().split(' ')
+            val path = target.trimEnd('/')
+            var length = 0L
+            while (true) {
+                val header = line().ifEmpty { break }
+                if (header.startsWith("Content-Length:", ignoreCase = true)) length = header.substringAfter(':').trim().toLong()
+            }
+            val hasParent = path.substringBeforeLast('/') in folders
+            if (method == "PUT") {
+                uploads.incrementAndGet()
+                if (!hasParent || hangsUpAlways) {
+                    it.setSoLinger(true, 0) // Closing now resets the connection.
+                    return@use
+                }
+            }
+            var read = 0L
+            val buffer = ByteArray(65_536)
+            while (read < length) read += input.read(buffer, 0, minOf(buffer.size.toLong(), length - read).toInt()).also { n -> check(n > 0) }
+            var body = ""
+            val status = when (method) {
+                "PUT" -> 201.also { files[path] = read }
+                "MKCOL" -> if (path in folders) 405 else if (!hasParent) 409 else 201.also { folders += path }
+                "PROPFIND" -> if (path !in folders) 404 else 207.also { body = listing("$path/").body!!.let { b -> Buffer().also(b::writeTo).readUtf8() } }
+                else -> 400
+            }
+            it.getOutputStream().write("HTTP/1.1 $status X\r\nContent-Length: ${body.toByteArray().size}\r\nConnection: close\r\n\r\n$body".toByteArray())
+        }
+
+        override fun close() = socket.close()
+    }
+
+    @Test
     fun `a file that shrinks while uploading is a problem with that file`() {
         web.enqueue(answer(201))
         assertFails<LocalFileException> {
@@ -313,5 +398,10 @@ class WebDavTransportTest {
         assertNull(parsed("ftp://a.example"))
         assertNull(parsed("https://"))
         assertNull(parsed(""))
+    }
+
+    private companion object {
+        /** More than the socket buffers take, so the client is still sending when the server hangs up. */
+        const val LARGE = 20_000_000L
     }
 }

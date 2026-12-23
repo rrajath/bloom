@@ -25,7 +25,7 @@ class WebDavRecordedTest(private val server: Server) {
 
     enum class Server(val folder: String, val checksRevisions: Boolean = true) {
         nextcloud("/remote.php/dav/files/alex/bloom-recording/"),
-        seafdav("/notes/bloom-recording/"),
+        seafdav("/seafdav/notes/bloom-recording/"),
         rclone("/notes/bloom-recording/", checksRevisions = false),
     }
 

@@ -146,7 +146,9 @@ class WebDavBackend(
             .ifMatch(expected)
             .build()
         val moved = sendIntoFolder(to, request) { response ->
-            if (response.code in SERVER_WIDE) throw ServerStatusException(response.code)
+            // To a move, 502 means that the target counts as another server (RFC 4918, 9.9.4), as behind
+            // a proxy that changes the host name. If the server is down, asking for the file shows it.
+            if (response.code in SERVER_WIDE && response.code != 502) throw ServerStatusException(response.code)
             response.code == 201 || response.code == 204
         }
         // A refusal can mean that the source changed or is gone, not only that the target is taken.
@@ -171,14 +173,22 @@ class WebDavBackend(
     /**
      * [send] for a request that puts something at [path]. Tried once more after creating the parent
      * folders if the answer can mean that they are missing: Nextcloud says 404 and rclone 403 where
-     * the standard says 409.
+     * the standard says 409. A server can also give that answer and hang up while a large file is
+     * still being sent (rclone), which looks like a broken connection from here: then the server is
+     * asked for the folder.
      */
     private suspend fun <T : Any?> sendIntoFolder(path: String, request: Request, read: (Response) -> T): T {
         val parent = path.substringBeforeLast('/', "")
         var parentMissing = false
-        val first = send(request) { response ->
-            parentMissing = parent.isNotEmpty() && response.code in PARENT_MISSING
-            if (parentMissing) null else read(response)
+        val first = try {
+            send(request) { response ->
+                parentMissing = parent.isNotEmpty() && response.code in PARENT_MISSING
+                if (parentMissing) null else read(response)
+            }
+        } catch (e: ServerUnreachableException) {
+            parentMissing = parent.isNotEmpty() && propfind(url(parent, folder = true), "0") { _, _ -> true } == null
+            if (!parentMissing) throw e
+            null
         }
         if (!parentMissing) {
             @Suppress("UNCHECKED_CAST")

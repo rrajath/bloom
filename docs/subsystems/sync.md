@@ -233,7 +233,9 @@ What an answer must look like:
 - A listing counts only as a complete 207 multistatus for the folder asked for, with every entry readable. A captive portal's page, a cut-off body, or one entry the server couldn't read fails the listing, because a missing entry would look like a deleted file.
 - Revisions are ETags, always quoted (SeafDAV leaves the quotes off in listings but not in headers). Without an ETag, time and size stand in, and are never sent as `If-Match`.
 - `If-Match` and `If-None-Match` are a second line of defense. rclone ignores both, so the reconciler's own check before each write is what protects the server's files.
-- The status for a missing parent folder differs per server (403, 404 or 409), so all three create the parents and retry once.
+- A 502 to a `MOVE` means "the target is on another server", not that the server is down. Seafile's own nginx causes it on any port but the default one, because it drops the port from the host name. The move then counts as refused, and the file is uploaded under its new name instead.
+- The ETag in an upload's answer can be wrong: Seafile's names the empty file it created first. `RemoteWriter` notices that it differs from the next `stat` and reads the content back.
+- The status for a missing parent folder differs per server (403, 404 or 409), so all three create the parents and retry once. rclone sends its 409 without reading the upload and hangs up, so for a large file only a broken connection is seen: then `sendIntoFolder` asks for the folder, and creates it and sends the file again only if it is missing.
 
 The answers of real servers are recorded in `app/src/test/resources/webdav/` by `scripts/record-webdav-fixtures.py`; rerun it against a server to add one or refresh it.
 
