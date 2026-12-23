@@ -13,10 +13,16 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * What the device and the server last agreed on for one file: its content [hash], the server's
- * [revision] of that content, and the server's own spelling of the path.
+ * [revision] of that content, and the server's own spelling of the path. [deleteHeld] marks a file
+ * the server deleted in a mass delete that the user hasn't answered yet.
  */
 @Serializable
-internal data class Baseline(val hash: String, val revision: String, val serverPath: String)
+internal data class Baseline(
+    val hash: String,
+    val revision: String,
+    val serverPath: String,
+    val deleteHeld: Boolean = false,
+)
 
 /**
  * The baselines of one vault, by vault-relative path. This is all sync remembers: whatever

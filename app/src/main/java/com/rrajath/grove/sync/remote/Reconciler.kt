@@ -24,11 +24,29 @@ data class ReconcileResult(
     val conflicts: Set<String>,
     /** Files another client wrote at the same moment as this pass; one write may have hidden the other. */
     val changedDuringWrite: Set<String>,
+    /**
+     * Files deleted on the server that are kept here until the user answers, because there are so
+     * many of them. Pass the answer to [Reconciler.reconcile].
+     */
+    val heldDeletes: Set<String>,
     /** Files that couldn't be synced this time, with the reason. The rest of the pass went on. */
     val failed: Map<String, IOException>,
     /** Why the pass stopped early, or null when it ran to its end. */
     val error: IOException?,
 )
+
+/** The user's answer about [paths], the [ReconcileResult.heldDeletes] they were shown. */
+data class HeldDeletesAnswer(val paths: Set<String>, val choice: Choice) {
+    enum class Choice { DELETE_HERE, RESTORE_TO_SERVER }
+}
+
+/** Whether deleting [deletes] of the [synced] files on this device needs the user's word first. */
+internal fun isMassDelete(deletes: Int, synced: Int): Boolean =
+    deletes >= MASS_DELETE_MIN_FILES && deletes * 100L >= synced * MASS_DELETE_MIN_PERCENT
+
+// First guesses, to be tuned while the feature is in preview.
+private const val MASS_DELETE_MIN_FILES = 10
+private const val MASS_DELETE_MIN_PERCENT = 25L
 
 /** What a pass does about one file. */
 internal enum class SyncAction {
@@ -63,6 +81,10 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * under the vault's write lock, after checking the file still holds what was planned against. A
  * file that moved on in the meantime is left for the next pass, where it counts as a change here.
  *
+ * A file missing from the server's listing is deleted here only if the listing is believable, the
+ * server confirms that the file is gone, and it isn't part of a mass delete the user hasn't
+ * answered.
+ *
  * A baseline is recorded only after both sides are known to hold the same content. If a pass dies
  * in between, the next one finds equal files with an old baseline and just records them.
  */
@@ -93,8 +115,14 @@ class Reconciler(
         }
     }
 
-    suspend fun reconcile(): ReconcileResult = passMutex.withLock {
-        withContext(io) { Pass(knownBaselines(), state.hashes).run() }
+    /** The mass delete waiting for an answer, as the last pass left it. Never uses the network. */
+    suspend fun heldDeletes(): Set<String> = withContext(io) {
+        val baselines = knownBaselines()
+        baselines.paths.filterTo(sortedSetOf()) { baselines[it]?.deleteHeld == true }
+    }
+
+    suspend fun reconcile(answer: HeldDeletesAnswer? = null): ReconcileResult = passMutex.withLock {
+        withContext(io) { Pass(knownBaselines(), state.hashes, answer).run() }
     }
 
     /**
@@ -104,11 +132,16 @@ class Reconciler(
     private fun knownBaselines(): BaselineStore =
         state.baselines.also { if (!copy.exists()) it.clear() }
 
-    private inner class Pass(private val baselines: BaselineStore, private val hashes: LocalHashes) {
+    private inner class Pass(
+        private val baselines: BaselineStore,
+        private val hashes: LocalHashes,
+        private val answer: HeldDeletesAnswer?,
+    ) {
         private val changedHere = sortedSetOf<String>()
         private val changedOnServer = sortedSetOf<String>()
         private val conflicts = sortedSetOf<String>()
         private val changedDuringWrite = sortedSetOf<String>()
+        private val heldDeletes = sortedSetOf<String>()
         private val failed = sortedMapOf<String, IOException>()
 
         suspend fun run(): ReconcileResult {
@@ -140,18 +173,57 @@ class Reconciler(
                     if (error == null) error = e
                 }
             }
-            return ReconcileResult(changedHere, changedOnServer, conflicts, changedDuringWrite, failed, error)
+            return ReconcileResult(
+                changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, failed, error,
+            )
         }
 
         private suspend fun plan(): List<Step> {
             val remote = listServer()
-            return (copy.list() + remote.keys + baselines.paths).toSortedSet().mapNotNull { path ->
+            val here = copy.list()
+            if (remote.isEmpty() && baselines.paths.any { it in here }) {
+                throw SuspectListingException("The server folder is empty, but it had files before")
+            }
+            val steps = (here + remote.keys + baselines.paths).toSortedSet().mapNotNull { path ->
                 currentCoroutineContext().ensureActive()
                 val base = baselines[path]
                 val local = hashes.hashOf(path)
                 val entry = remote[path]
                 val action = decide(base, local, entry?.revision)
                 if (action == SyncAction.NOTHING) null else Step(path, action, base, local, entry)
+            }
+            return settleDeletes(steps, synced = here.count { baselines[it] != null })
+        }
+
+        /**
+         * Applies the user's answer to the deletes in [steps], then takes out those that still need
+         * one. Held files are remembered: otherwise a new note or two could bring the same deletes
+         * under the limit, and the next pass would carry them out unasked. While any are held,
+         * further deletes join them, so the user gets one question about all of them.
+         */
+        private fun settleDeletes(steps: List<Step>, synced: Int): List<Step> {
+            val deletes = steps.filter { it.action == SyncAction.DELETE_HERE }
+            val (answered, open) = deletes.partition { answer != null && it.path in answer.paths }
+            val restored = answered.takeIf { answer?.choice == HeldDeletesAnswer.Choice.RESTORE_TO_SERVER }.orEmpty()
+
+            if (isMassDelete(open.size, synced) || open.any { it.base?.deleteHeld == true }) {
+                open.mapTo(heldDeletes) { it.path }
+            }
+            for (path in baselines.paths) {
+                val base = baselines[path] ?: continue
+                baselines[path] = base.copy(deleteHeld = path in heldDeletes)
+            }
+            // With no baseline a file is new here, so it goes up even if this pass dies first.
+            for (step in restored) baselines.remove(step.path)
+            baselines.save()
+
+            val restoredPaths = restored.mapTo(HashSet()) { it.path }
+            return steps.mapNotNull { step ->
+                when (step.path) {
+                    in heldDeletes -> null
+                    in restoredPaths -> Step(step.path, SyncAction.UPLOAD, base = null, step.local, remote = null)
+                    else -> step
+                }
             }
         }
 
@@ -229,6 +301,10 @@ class Reconciler(
                 val temp = copy.newTemp()
                 try {
                     val hash = backend.get(entry.path) { stream -> temp.writeSynced { stream.sha256(it) } }
+                    // Not every connection shows that it was cut short.
+                    if (temp.length() != entry.size) {
+                        throw RemoteFileException("Got ${temp.length()} of ${entry.size} bytes: ${entry.path}")
+                    }
                     when {
                         hash == local -> agree(hash, entry.revision)
                         // Only the revision moved, so what happened here is the only change.
@@ -277,6 +353,14 @@ class Reconciler(
             }
 
             private suspend fun deleteHere() {
+                // The listing alone is no proof: ask for this very file.
+                val there = backend.stat(serverPath)
+                if (there != null && !there.isDir) {
+                    if (there.revision == base?.revision) {
+                        throw SuspectListingException("The server's listing left out $path")
+                    }
+                    return // Put there since the listing; the next pass sees it.
+                }
                 val deleted = vault().withWriteLock {
                     val unchanged = hashes.hashOf(path) == local
                     if (unchanged) copy.delete(path)

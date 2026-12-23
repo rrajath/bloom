@@ -31,7 +31,7 @@ data class RemoteEntry(
 interface RemoteBackend {
     /**
      * Files and folders directly inside [dir] ("" for the vault's folder). Must throw when the
-     * listing failed or can't be shown to be complete; never return a partial one.
+     * listing failed, can't be shown to be complete, or [dir] isn't there; never return a partial one.
      */
     suspend fun listFolder(dir: String): List<RemoteEntry>
 
@@ -60,6 +60,12 @@ interface RemoteBackend {
 
 /** The server refused a write because the file is no longer at the expected revision (HTTP 412). */
 class StaleRevisionException(path: String) : IOException("Changed on the server: $path")
+
+/**
+ * The server's listing can't be right: it is empty or leaves out files that are there. Ends the
+ * pass, because a file missing from a listing counts as deleted.
+ */
+class SuspectListingException(message: String) : IOException(message)
 
 /** The server refused or can't handle this one file. Other files are unaffected. */
 class RemoteFileException(message: String, cause: Throwable? = null) : IOException(message, cause)

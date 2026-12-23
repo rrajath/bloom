@@ -16,14 +16,15 @@ class DeleteVersusEditTest {
     private suspend fun eachServer(block: suspend (ReconcilerRig) -> Unit) {
         for (honors in listOf(true, false)) {
             val rig = ReconcilerRig(tmp.newFolder(), FakeRemoteBackend(honorsExpected = honors))
+            rig.agreeOn("other.org", "x") // An emptied server is an error, not a delete.
             rig.agreeOn("plans.org", "old")
             block(rig)
         }
     }
 
     private fun assertBothHold(rig: ReconcilerRig, text: String) {
-        assertEquals(mapOf("plans.org" to text), rig.contents())
-        assertEquals(mapOf("plans.org" to text), rig.server.contents())
+        assertEquals(mapOf("other.org" to "x", "plans.org" to text), rig.contents())
+        assertEquals(mapOf("other.org" to "x", "plans.org" to text), rig.server.contents())
     }
 
     @Test

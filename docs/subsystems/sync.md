@@ -111,13 +111,25 @@ With no baseline (a first sync, or lost state) a file on one side is copied and 
 
 A `RemoteFileException` or `LocalFileException` skips one file. Any other `IOException`, including a failed listing, ends the pass, and what was finished stays recorded.
 
+A change is found by the server's revision or the file's content, never by comparing times. Where a server has no ETags its revision contains a time, but revisions are only compared for equality.
+
+### When files disappear from the server
+
+A file missing from the server's listing is deleted here only after three checks:
+
+- **The listing is believable.** A listing that fails, or holds no files at all while the device has files that were synced before, ends the pass before anything is changed (`SuspectListingException` for the empty one). An emptied subfolder is an ordinary delete. A vault whose last file was deleted on the server therefore stays in error until the server has a file again.
+- **The server confirms it.** `deleteHere` stats the file first. Finding it at the baseline's revision means the listing was incomplete, which ends the pass. Finding it at another revision leaves it for the next pass.
+- **It isn't a mass delete.** Deletes of at least 10 files and at least 25% of the synced files here are held (`isMassDelete`): they are reported in `ReconcileResult.heldDeletes`, and everything else in the pass still applies.
+
+Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. No screen asks the question yet.
+
 ### Writing to the server
 
 `RemoteWriter` is the only code that changes the server. Every upload, delete and move stats the file, sends the expected revision, and stats again. If the revision found afterwards isn't provably ours, the content is read back. When it is someone else's, the old baseline stays and the file is reported in `changedDuringWrite`, so the next pass sees both sides changed. On a server that ignores the expected revision, an edit that lands between the first stat and our write is replaced without a trace; nothing in the protocol shows it.
 
 ### Writing to the working copy
 
-Downloads go to a temp file in the working copy's `.bloom-sync` folder and are renamed into place. `WorkingCopy.install` and `WorkingCopy.delete` run under `Vault.withWriteLock`, after checking that the file still has the hash the pass was planned with. If it doesn't, it is left for the next pass as a change made here.
+Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hashed on the way, and are renamed into place. One that ends early, or whose length isn't the size the server gave, changes nothing and is tried again by the next pass. Uploads stream too, so no file has to fit in memory. `WorkingCopy.install` and `WorkingCopy.delete` run under `Vault.withWriteLock`, after checking that the file still has the hash the pass was planned with. If it doesn't, it is left for the next pass as a change made here.
 
 ### Sync state
 

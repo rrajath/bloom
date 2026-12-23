@@ -16,6 +16,8 @@ class FakeRemoteBackend(
     var refusesMoves: Boolean = false,
     var namesRevisionOnPut: Boolean = true,
     var keepsRevisionOnMove: Boolean = false,
+    /** Set for a server with no ETags: revisions are then `mtime:size` by this clock. */
+    var clock: (() -> Long)? = null,
 ) : RemoteBackend {
 
     enum class Op { LIST, STAT, GET, PUT, DELETE, MOVE }
@@ -34,7 +36,8 @@ class FakeRemoteBackend(
 
     // The other client's side.
     fun put(path: String, text: String) {
-        files[path] = Stored(text.toByteArray(), "r${++counter}")
+        val bytes = text.toByteArray()
+        files[path] = Stored(bytes, clock?.let { "${it()}:${bytes.size}" } ?: "r${++counter}")
     }
 
     fun remove(path: String) {

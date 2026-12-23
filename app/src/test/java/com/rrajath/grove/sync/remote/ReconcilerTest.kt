@@ -47,6 +47,7 @@ class ReconcilerTest {
         for ((i, c) in cells.withIndex()) {
             for (honors in listOf(true, false)) {
                 val rig = ReconcilerRig(tmp.newFolder(), FakeRemoteBackend(honorsExpected = honors))
+                rig.agreeOn("other.org", "x") // An emptied server is an error, not a delete.
                 if (c.base != null) rig.agreeOn("n.org", c.base)
                 if (c.here != c.base) if (c.here == null) rig.delete("n.org") else rig.write("n.org", c.here)
                 if (c.there != c.base) if (c.there == null) rig.server.remove("n.org") else rig.server.put("n.org", c.there)
@@ -91,7 +92,7 @@ class ReconcilerTest {
     @Test
     fun `a file deleted on the server takes its emptied folder with it`() = runTest {
         rig.agreeOn("work/plans/q1.org", "x")
-        rig.write("work/keep.org", "y")
+        rig.agreeOn("work/keep.org", "y")
         server.remove("work/plans/q1.org")
         rig.sync()
         assertFalse(File(rig.tree, "work/plans").exists())

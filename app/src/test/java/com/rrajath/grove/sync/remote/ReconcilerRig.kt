@@ -4,6 +4,7 @@ import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.vaultSyncState
 import com.rrajath.grove.vault.vaultWorkingCopy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,7 +22,9 @@ class ReconcilerRig(
     var reconciler = newReconciler()
         private set
 
-    private fun newReconciler() = Reconciler(vaultId, filesDir, server, { vault }, Dispatchers.Unconfined)
+    /** A second reconciler over the same vault and saved state, for a [backend] that misbehaves. */
+    fun newReconciler(backend: RemoteBackend = server, io: CoroutineDispatcher = Dispatchers.Unconfined) =
+        Reconciler(vaultId, filesDir, backend, { vault }, io)
 
     /** The process died: everything held in memory is gone. */
     fun restart() {
