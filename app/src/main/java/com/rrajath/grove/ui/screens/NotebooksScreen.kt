@@ -156,6 +156,7 @@ import com.rrajath.grove.ui.vault.LookupTarget
 import com.rrajath.grove.ui.vault.NotebooksUiState
 import com.rrajath.grove.ui.vault.NotebooksViewModel
 import com.rrajath.grove.ui.vault.PinnedRow
+import com.rrajath.grove.ui.vault.ServerSyncViewModel
 import com.rrajath.grove.vault.vaultPath
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -186,6 +187,11 @@ fun NotebooksScreen(
     onOpenClock: (RunningClock) -> Unit = {},
     onClockOut: (RunningClock) -> Unit = {},
     onClockCancel: (RunningClock) -> Unit = {},
+    /** Status of a vault on a server; null in builds without remote vaults. */
+    serverSync: ServerSyncViewModel? = null,
+    onOpenSyncLog: () -> Unit = {},
+    /** Signing in to the server again; the argument says that its address is gone too. */
+    onServerSignIn: (loginMissing: Boolean) -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -216,6 +222,8 @@ fun NotebooksScreen(
     var folderRenameTarget by remember { mutableStateOf<String?>(null) }
     var folderColorTarget by remember { mutableStateOf<String?>(null) }
     var folderDeleteTarget by remember { mutableStateOf<String?>(null) }
+    var showServerSync by rememberSaveable { mutableStateOf(false) }
+    var showServerDeletes by rememberSaveable { mutableStateOf(false) }
     // Drill-down view (variant 1b): the folder currently being browsed as a full
     // screen, or null for the inline tree. A folder with more than
     // FOLDER_DRILL_THRESHOLD files opens here instead of expanding in place.
@@ -337,7 +345,12 @@ fun NotebooksScreen(
                                         },
                                     )
                                 }
-                                SyncStatusIcon(loadedState, context)
+                                if (serverSync != null && loadedState.onServer) {
+                                    val conflicts = rememberConflictCount(loadedState)
+                                    ServerSyncIconOf(serverSync, conflicts) { showServerSync = true }
+                                } else {
+                                    SyncStatusIcon(loadedState, context)
+                                }
                             }
                         }
                     },
@@ -364,6 +377,9 @@ fun NotebooksScreen(
 
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
+                    if (serverSync != null && s.onServer) {
+                        ServerSyncBannersOf(serverSync, onServerSignIn) { showServerDeletes = true }
+                    }
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
                     // A notebook deleted here that another device changed: no row to
                     // carry the Conflict pill, so it gets a banner of its own.
@@ -724,6 +740,18 @@ fun NotebooksScreen(
         }
     }
 
+    if (serverSync != null) {
+        ServerSyncSheets(
+            serverSync,
+            showDetails = showServerSync,
+            showDeletes = showServerDeletes,
+            onDetailsClosed = { showServerSync = false },
+            onDeletesClosed = { showServerDeletes = false },
+            onOpenLog = onOpenSyncLog,
+            onServerSignIn = onServerSignIn,
+        )
+    }
+
     if (showLinkedNotesLookup) {
         lookupSheet(
             { target ->
@@ -968,6 +996,12 @@ fun NotebooksScreen(
     }
 }
 
+@Composable
+private fun rememberConflictCount(state: NotebooksUiState.Loaded): Int =
+    remember(state.notebooks, state.orphanedConflicts) {
+        state.notebooks.count { it.hasConflict } + state.orphanedConflicts.size
+    }
+
 /**
  * Sync status indicator in the top app bar. Shows a green check when the last sync
  * completed successfully with no conflicts, a warning glyph when there is an active
@@ -980,9 +1014,7 @@ private fun SyncStatusIcon(state: NotebooksUiState.Loaded, context: android.cont
     val c = MaterialTheme.grove
     // Only re-scan for conflicts when the notebooks list itself changes, not on every
     // sync-state tick (this icon is in the always-visible top bar).
-    val conflictCount = remember(state.notebooks, state.orphanedConflicts) {
-        state.notebooks.count { it.hasConflict } + state.orphanedConflicts.size
-    }
+    val conflictCount = rememberConflictCount(state)
     val resources = LocalResources.current
     when (val sync = state.syncState) {
         is SyncState.Error, is SyncState.Problem -> {

@@ -163,7 +163,7 @@ internal fun ExperimentalPill() {
 }
 
 @Composable
-private fun SetupField(
+internal fun SetupField(
     label: String,
     value: String,
     onChange: (String) -> Unit,
@@ -294,7 +294,7 @@ private fun ConnectionFailure.texts(): Pair<Int, Int> = when (this) {
 }
 
 @Composable
-private fun SetupButton(label: String, enabled: Boolean, primary: Boolean, tag: String, onClick: () -> Unit) {
+internal fun SetupButton(label: String, enabled: Boolean, primary: Boolean, tag: String, onClick: () -> Unit) {
     val c = MaterialTheme.grove
     val shape = RoundedCornerShape(14.dp)
     val outlined = enabled && !primary

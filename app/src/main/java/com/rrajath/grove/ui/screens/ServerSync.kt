@@ -1,0 +1,596 @@
+package com.rrajath.grove.ui.screens
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rrajath.grove.R
+import com.rrajath.grove.org.LocalDates
+import com.rrajath.grove.sync.SyncProblem
+import com.rrajath.grove.sync.remote.HeldDeletesAnswer
+import com.rrajath.grove.sync.remote.PendingChange
+import com.rrajath.grove.ui.components.GroveModalBottomSheet
+import com.rrajath.grove.ui.components.Pill
+import com.rrajath.grove.ui.components.SyncedCheckIcon
+import com.rrajath.grove.ui.editor.BannerAction
+import com.rrajath.grove.ui.screens.settings.RowDivider
+import com.rrajath.grove.ui.screens.settings.SettingsGroup
+import com.rrajath.grove.ui.screens.settings.SetupButton
+import com.rrajath.grove.ui.screens.settings.SetupField
+import com.rrajath.grove.ui.theme.PlexMono
+import com.rrajath.grove.ui.theme.PlexSans
+import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.ServerSyncState
+import com.rrajath.grove.ui.vault.ServerSyncViewModel
+import com.rrajath.grove.ui.vault.SyncProgress
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+// How a vault on a server stands with it: the Notebooks sync icon and banners, the sheets behind
+// them, and the password dialog. Nothing here is drawn for a local folder.
+
+/** Files a sheet lists before it says "and N more". */
+private const val PENDING_SHOWN = 20
+private const val DELETES_SHOWN = 3
+
+/** The Notebooks sync icon of a remote vault, with the number of pending files on it. Opens the details. */
+@Composable
+internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: () -> Unit) {
+    val c = MaterialTheme.grove
+    val pending = state?.pending?.size ?: 0
+    val waiting = if (pending > 0) pluralStringResource(R.plurals.server_changes_waiting, pending, pending) else null
+    @Composable
+    fun describe(status: String) = listOfNotNull(status, waiting).joinToString(" · ")
+    Box {
+        IconButton(onClick = onClick, enabled = state != null, modifier = Modifier.testTag("server_sync_icon")) {
+            when {
+                state == null || (state.isBusy && state.problem == null) ->
+                    Icon(Icons.Default.Sync, describe(stringResource(R.string.notebooks_sync_checking)), tint = c.ink2)
+                state.problem != null || state.hasFailed || state.heldDeletes.isNotEmpty() ->
+                    Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_issue)), tint = c.amber)
+                conflicts > 0 ->
+                    Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_conflicts)), tint = c.amber)
+                waiting != null -> Icon(Icons.Default.Sync, waiting, tint = c.ink)
+                else -> SyncedCheckIcon(contentDescription = stringResource(R.string.notebooks_synced))
+            }
+        }
+        if (pending > 0) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 6.dp, end = 4.dp)
+                    .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(c.amber)
+                    .padding(horizontal = 4.dp)
+                    .clearAndSetSemantics {}, // The icon says it.
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (pending > 99) "99+" else "$pending", // i18n: a number
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 12.sp,
+                    color = c.bg,
+                )
+            }
+        }
+    }
+}
+
+// Each of these reads the status itself: it changes with every file of a pass, and the screen
+// around them must not recompose for that.
+
+@Composable
+internal fun ServerSyncIconOf(viewModel: ServerSyncViewModel, conflicts: Int, onClick: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ServerSyncIcon(state, conflicts, onClick)
+}
+
+@Composable
+internal fun ServerSyncBannersOf(
+    viewModel: ServerSyncViewModel,
+    onServerSignIn: (loginMissing: Boolean) -> Unit,
+    onReviewDeletes: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    state?.let {
+        ServerSyncBanners(it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes)
+    }
+}
+
+/** The detail sheet and the mass-delete question, over whichever screen shows [viewModel]'s status. */
+@Composable
+internal fun ServerSyncSheets(
+    viewModel: ServerSyncViewModel,
+    showDetails: Boolean,
+    onDetailsClosed: () -> Unit,
+    onOpenLog: () -> Unit,
+    onServerSignIn: (loginMissing: Boolean) -> Unit,
+    showDeletes: Boolean = false,
+    onDeletesClosed: () -> Unit = {},
+) {
+    if (!showDetails && !showDeletes) return
+    val state = viewModel.state.collectAsStateWithLifecycle().value ?: return
+    if (showDetails) {
+        ServerSyncSheet(
+            state,
+            onSyncNow = viewModel::syncNow,
+            onOpenLog = {
+                onDetailsClosed()
+                onOpenLog()
+            },
+            onReenterPassword = {
+                onDetailsClosed()
+                onServerSignIn(state.isLoginMissing)
+            },
+            onDismiss = onDetailsClosed,
+        )
+    }
+    if (showDeletes) {
+        if (state.heldDeletes.isEmpty()) {
+            LaunchedEffect(Unit) { onDeletesClosed() } // Answered elsewhere, or the files came back.
+        } else {
+            HeldDeletesSheet(
+                state.heldDeletes,
+                onAnswer = { paths, choice ->
+                    onDeletesClosed()
+                    viewModel.answerDeletes(paths, choice)
+                },
+                onDismiss = onDeletesClosed,
+            )
+        }
+    }
+}
+
+/** What needs saying above the notebook list: the first sync's progress, a problem, a mass delete. */
+@Composable
+internal fun ServerSyncBanners(
+    state: ServerSyncState,
+    onRetry: () -> Unit,
+    onReenterPassword: () -> Unit,
+    onReviewDeletes: () -> Unit,
+) {
+    val spacing = Modifier.padding(top = 4.dp, bottom = 8.dp)
+    if (state.progress != null && state.lastSyncedAt == null) {
+        ProgressCard(stringResource(R.string.server_first_sync), state.progress, spacing)
+    }
+    if (state.problem != null) ProblemBanner(state, state.problem, onRetry, onReenterPassword, spacing)
+    val held = state.heldDeletes.size
+    if (held > 0) {
+        ConflictWarningBanner(
+            title = pluralStringResource(R.plurals.server_deletes_title, held, held),
+            text = stringResource(R.string.server_deletes_banner),
+            modifier = spacing.testTag("server_deletes_banner"),
+        ) { BannerActionRow(stringResource(R.string.server_deletes_review), "server_deletes_review", onReviewDeletes) }
+    }
+}
+
+@Composable
+private fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
+    // Pulled out by its own padding, so the label lines up with the text above.
+    Row(Modifier.offset(x = (-8).dp)) { BannerAction(label, tag, onClick) }
+}
+
+@Composable
+internal fun ProblemBanner(
+    state: ServerSyncState,
+    problem: SyncProblem,
+    onRetry: () -> Unit,
+    onReenterPassword: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val app = stringResource(R.string.app_name)
+    val saved = state.pending.size.takeIf { it > 0 }
+        ?.let { pluralStringResource(R.plurals.server_changes_saved_here, it, it) }
+    val yourself = stringResource(R.string.server_sync_yourself)
+    fun sentences(vararg s: String?) = s.filterNotNull().joinToString(" ")
+
+    val title: String
+    val text: String
+    when (problem) {
+        SyncProblem.OFFLINE -> {
+            title = stringResource(R.string.server_offline_title)
+            text = when {
+                !state.isAutomatic -> sentences(saved, yourself)
+                state.pending.isEmpty() -> stringResource(R.string.server_offline_body)
+                else -> pluralStringResource(R.plurals.server_offline_pending, state.pending.size, state.pending.size)
+            }
+        }
+        SyncProblem.UNREACHABLE -> {
+            title = stringResource(R.string.server_unreachable_title)
+            text = sentences(saved, if (state.isAutomatic) stringResource(R.string.server_will_retry, app) else yourself)
+        }
+        SyncProblem.SIGN_IN_REJECTED -> if (state.isLoginMissing) {
+            title = stringResource(R.string.server_login_missing_title)
+            text = stringResource(R.string.server_login_missing_body)
+        } else {
+            title = stringResource(R.string.server_sign_in_title)
+            text = stringResource(R.string.server_sign_in_body)
+        }
+        SyncProblem.STORAGE_FULL -> {
+            title = stringResource(R.string.server_full_title)
+            text = stringResource(R.string.server_full_body)
+        }
+        SyncProblem.RATE_LIMITED -> {
+            title = stringResource(R.string.server_busy_title, app)
+            text = stringResource(if (state.isAutomatic) R.string.server_busy_body else R.string.server_busy_manual)
+        }
+    }
+    val action: (@Composable () -> Unit)? = when (problem) {
+        SyncProblem.UNREACHABLE, SyncProblem.STORAGE_FULL -> {
+            { BannerActionRow(stringResource(R.string.server_retry_now), "server_retry", onRetry) }
+        }
+        SyncProblem.SIGN_IN_REJECTED -> {
+            {
+                val label =
+                    if (state.isLoginMissing) R.string.server_login_missing_action else R.string.server_reenter_password
+                BannerActionRow(stringResource(label), "server_reenter_password", onReenterPassword)
+            }
+        }
+        SyncProblem.OFFLINE, SyncProblem.RATE_LIMITED -> null
+    }
+    ConflictWarningBanner(
+        title = title,
+        text = text,
+        modifier = modifier.testTag("server_problem_banner"),
+        tone = if (problem == SyncProblem.SIGN_IN_REJECTED) BannerTone.BAD else BannerTone.WARNING,
+        actions = action,
+    )
+}
+
+@Composable
+private fun ProgressCard(title: String, progress: SyncProgress, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.grove
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(15.dp))
+            .background(c.surface)
+            .border(1.dp, c.line, RoundedCornerShape(15.dp))
+            .testTag("server_sync_progress")
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+    ) {
+        Text(title, fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = c.ink)
+        Text(
+            pluralStringResource(R.plurals.server_progress, progress.total, progress.done, progress.total),
+            fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        LinearProgressIndicator(
+            progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
+            modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+            color = c.accent,
+            trackColor = c.surface3,
+            strokeCap = StrokeCap.Butt,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
+        )
+        Text(
+            isolated(progress.path),
+            fontFamily = PlexMono, fontSize = 12.sp, color = c.ink2, maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Keeps a path or host in one piece inside right-to-left text. */
+private fun isolated(text: String) = "\u2066$text\u2069"
+
+/** "Last synced today, 14:32", or with the date when it wasn't today. */
+@Composable
+internal fun lastSyncedText(at: Long?): String {
+    if (at == null) return stringResource(R.string.server_never_synced)
+    val stamp = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+    val time = stamp.toLocalTime().format(LocalDates.clock(DateFormat.is24HourFormat(LocalContext.current)))
+    if (stamp.toLocalDate() == LocalDate.now()) return stringResource(R.string.server_last_synced_today, time)
+    val day = LocalDates.format(stamp.toLocalDate(), "MMMd", "MMM d")
+    return stringResource(R.string.server_last_synced, "$day $time")
+}
+
+/** One line for Settings › Sync: "3 changes waiting · Last synced today, 14:32". */
+@Composable
+internal fun serverStatusSummary(state: ServerSyncState): String = if (state.isLoginMissing) {
+    stringResource(R.string.server_login_missing_title)
+} else listOfNotNull(
+    state.pending.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.server_changes_waiting, it, it) },
+    lastSyncedText(state.lastSyncedAt),
+).joinToString(" · ")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServerSheet(tag: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.grove
+    GroveModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 10.dp, bottom = 14.dp)
+                    .size(width = 38.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(c.line2),
+            )
+        },
+    ) {
+        Column(
+            Modifier
+                .testTag(tag)
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.navigationBars),
+            content = content,
+        )
+    }
+}
+
+/** What waits to sync, when the last sync was, and what is wrong. */
+@Composable
+internal fun ServerSyncSheet(
+    state: ServerSyncState,
+    onSyncNow: () -> Unit,
+    onOpenLog: () -> Unit,
+    onReenterPassword: () -> Unit,
+    onDismiss: () -> Unit,
+) = ServerSheet("server_sync_sheet", onDismiss) {
+    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword)
+}
+
+@Composable
+internal fun ServerSyncDetails(
+    state: ServerSyncState,
+    onSyncNow: () -> Unit,
+    onOpenLog: () -> Unit,
+    onReenterPassword: () -> Unit,
+) {
+    val c = MaterialTheme.grove
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Row(
+            Modifier.padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SheetTitle(stringResource(R.string.server_sync_title))
+            if (!state.isEncrypted) {
+                Pill(stringResource(R.string.server_not_encrypted), fg = c.amber, bg = c.amberSoft)
+            }
+        }
+        SheetText(
+            listOfNotNull(
+                state.host.takeIf { it.isNotEmpty() }?.let(::isolated),
+                lastSyncedText(state.lastSyncedAt),
+            ).joinToString(" · "),
+        )
+        if (state.problem != null) {
+            ProblemBanner(state, state.problem, onSyncNow, onReenterPassword, Modifier.padding(bottom = 12.dp))
+        } else if (state.hasFailed) {
+            ConflictWarningBanner(
+                title = stringResource(R.string.sync_failed),
+                text = stringResource(R.string.server_failed_body),
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+        }
+        if (state.progress != null) {
+            ProgressCard(
+                stringResource(if (state.lastSyncedAt == null) R.string.server_first_sync else R.string.server_syncing_files),
+                state.progress,
+                Modifier.padding(bottom = 12.dp),
+            )
+        } else if (state.pending.isNotEmpty()) {
+            FileList(state.pending.size, PENDING_SHOWN) { i ->
+                val file = state.pending[i]
+                FileRow(
+                    file.path,
+                    stringResource(
+                        when (file.change) {
+                            PendingChange.NEW -> R.string.server_pending_new
+                            PendingChange.EDITED -> R.string.server_pending_edited
+                            PendingChange.DELETED -> R.string.server_pending_deleted
+                        },
+                    ),
+                )
+            }
+        } else if (state.problem == null && !state.hasFailed && state.lastSyncedAt != null && state.heldDeletes.isEmpty()) {
+            ConflictWarningBanner(
+                title = stringResource(R.string.server_all_synced),
+                text = stringResource(R.string.server_no_changes_waiting),
+                modifier = Modifier.padding(bottom = 12.dp),
+                tone = BannerTone.GOOD,
+            )
+        }
+        if (!state.isLoginMissing) {
+            SetupButton(
+                label = stringResource(if (state.isBusy) R.string.server_syncing else R.string.server_sync_now),
+                enabled = !state.isBusy, primary = true, tag = "server_sync_now", onClick = onSyncNow,
+            )
+        }
+        SetupButton(
+            label = stringResource(R.string.settings_sync_view_log),
+            enabled = true, primary = false, tag = "server_view_log", onClick = onOpenLog,
+        )
+    }
+}
+
+/** Asks about files the server deleted. [onAnswer] gets exactly the files this was drawn with. */
+@Composable
+internal fun HeldDeletesSheet(
+    paths: List<String>,
+    onAnswer: (List<String>, HeldDeletesAnswer.Choice) -> Unit,
+    onDismiss: () -> Unit,
+) = ServerSheet("server_deletes_sheet", onDismiss) { HeldDeletesQuestion(paths, onAnswer, onDismiss) }
+
+@Composable
+internal fun HeldDeletesQuestion(
+    paths: List<String>,
+    onAnswer: (List<String>, HeldDeletesAnswer.Choice) -> Unit,
+    onLater: () -> Unit,
+) {
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        SheetTitle(
+            pluralStringResource(R.plurals.server_deletes_title, paths.size, paths.size),
+            Modifier.padding(horizontal = 4.dp),
+        )
+        SheetText(stringResource(R.string.server_deletes_body))
+        FileList(paths.size, DELETES_SHOWN) { FileRow(paths[it]) }
+        SetupButton(
+            label = stringResource(R.string.server_deletes_restore),
+            enabled = true, primary = true, tag = "server_deletes_restore",
+            onClick = { onAnswer(paths, HeldDeletesAnswer.Choice.RESTORE_TO_SERVER) },
+        )
+        SetupButton(
+            label = stringResource(R.string.server_deletes_here),
+            enabled = true, primary = false, tag = "server_deletes_here",
+            onClick = { onAnswer(paths, HeldDeletesAnswer.Choice.DELETE_HERE) },
+        )
+        SetupButton(
+            label = stringResource(R.string.server_deletes_later),
+            enabled = true, primary = false, tag = "server_deletes_later", onClick = onLater,
+        )
+    }
+}
+
+@Composable
+private fun SheetTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = MaterialTheme.grove.ink,
+    modifier = modifier.semantics { heading() },
+)
+
+@Composable
+private fun SheetText(text: String) = Text(
+    text,
+    fontFamily = PlexSans, fontSize = 12.sp, lineHeight = 1.5.em, color = MaterialTheme.grove.ink2,
+    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 12.dp),
+)
+
+/** The first [limit] of [count] rows in a card, and how many there are beyond them. */
+@Composable
+private fun FileList(count: Int, limit: Int, row: @Composable (Int) -> Unit) {
+    Box(Modifier.padding(bottom = 12.dp)) {
+        SettingsGroup {
+            val shown = minOf(count, limit)
+            repeat(shown) { i ->
+                if (i > 0) RowDivider()
+                row(i)
+            }
+            if (count > shown) {
+                RowDivider()
+                FileRowText(pluralStringResource(R.plurals.server_more_files, count - shown, count - shown), null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FileRow(path: String, detail: String? = null) = FileRowText(isolated(path), detail)
+
+@Composable
+private fun FileRowText(label: String, detail: String?) {
+    val c = MaterialTheme.grove
+    Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 14.dp)) {
+        Text(label, fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = c.ink)
+        if (detail != null) {
+            Text(
+                detail,
+                fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** Asks for the server's password again. The content of a dialog window, which the caller provides. */
+@Composable
+internal fun ServerSignInDialog(notSaved: Boolean, onSignIn: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.grove
+    // Not saveable: a password doesn't belong in the saved instance state.
+    var password by remember { mutableStateOf("") }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.surface)
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+    ) {
+        SheetTitle(stringResource(R.string.server_reenter_password), Modifier.padding(bottom = 14.dp))
+        SetupField(
+            label = stringResource(R.string.remote_password),
+            value = password,
+            onChange = { password = it },
+            placeholder = stringResource(R.string.remote_password),
+            tag = "server_password",
+            keyboardType = KeyboardType.Password,
+            error = if (notSaved) stringResource(R.string.server_sign_in_not_saved) else null,
+            isLast = true,
+        )
+        Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    stringResource(R.string.action_cancel),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.accent,
+                )
+            }
+            TextButton(
+                onClick = { onSignIn(password) },
+                enabled = password.isNotEmpty(),
+                modifier = Modifier.testTag("server_sign_in"),
+            ) {
+                Text(
+                    stringResource(R.string.server_sign_in),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    color = if (password.isEmpty()) c.ink3 else c.accent,
+                )
+            }
+        }
+    }
+}

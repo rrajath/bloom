@@ -141,7 +141,7 @@ class ReconcilerTest {
         assertEquals("first", server.text("n.org"))
 
         server.after = { _, _ -> }
-        assertEquals(setOf("n.org"), rig.reconciler.pendingChanges())
+        assertEquals(setOf("n.org"), rig.reconciler.pendingChanges().keys)
         rig.sync()
         assertEquals("second", server.text("n.org"))
         assertEquals("second", rig.text("n.org"))
@@ -160,7 +160,7 @@ class ReconcilerTest {
         assertEquals("connection lost", result.error?.message)
         assertEquals(setOf("a.org"), result.changedOnServer)
         rig.restart()
-        assertEquals(setOf("b.org"), rig.reconciler.pendingChanges())
+        assertEquals(setOf("b.org"), rig.reconciler.pendingChanges().keys)
     }
 
     @Test

@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,13 +41,30 @@ data class HeldDeletesAnswer(val paths: Set<String>, val choice: Choice) {
     enum class Choice { DELETE_HERE, RESTORE_TO_SERVER }
 }
 
-/** Whether deleting [deletes] of the [synced] files on this device needs the user's word first. */
-internal fun isMassDelete(deletes: Int, synced: Int): Boolean =
-    deletes >= MASS_DELETE_MIN_FILES && deletes * 100L >= synced * MASS_DELETE_MIN_PERCENT
+/** How a file here differs from what both sides last agreed on. */
+enum class PendingChange { NEW, EDITED, DELETED }
 
-// First guesses, to be tuned while the feature is in preview.
-private const val MASS_DELETE_MIN_FILES = 10
-private const val MASS_DELETE_MIN_PERCENT = 25L
+/** A pass at work on [path], with [done] of the [total] files it has to handle behind it. */
+data class ReconcileProgress(
+    val path: String,
+    val done: Int,
+    val total: Int,
+    /** Files written or deleted in the working copy so far. */
+    val changedHere: Int,
+)
+
+/** From how many deletes on, and from what share of the synced files, the user is asked first. */
+data class MassDeleteLimits(val minFiles: Int = 10, val minPercent: Int = 25)
+
+/**
+ * The limits in force. First guesses, so debug builds can change them from Settings › Developer
+ * to find better ones. Not saved.
+ */
+val massDeleteLimits = MutableStateFlow(MassDeleteLimits())
+
+/** Whether deleting [deletes] of the [synced] files on this device needs the user's word first. */
+internal fun isMassDelete(deletes: Int, synced: Int, limits: MassDeleteLimits = massDeleteLimits.value): Boolean =
+    deletes >= limits.minFiles && deletes * 100L >= synced * limits.minPercent.toLong()
 
 /** What a pass does about one file. */
 internal enum class SyncAction {
@@ -95,30 +113,42 @@ class Reconciler(
     /** The vault over this working copy. Asked for each time: the app rebuilds it, lock included. */
     private val vault: suspend () -> Vault,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = System::currentTimeMillis,
     /**
      * Called for each file written or deleted in the working copy, right after it happened and with
      * no lock held, so an open editor can follow while a long pass goes on.
      */
     private val onChangedHere: suspend (path: String) -> Unit = {},
 ) {
-    private class State(val baselines: BaselineStore, val hashes: LocalHashes)
+    private class State(val baselines: BaselineStore, val hashes: LocalHashes, val lastSync: LastSync)
 
     private val copy = WorkingCopy(vaultWorkingCopy(filesDir, vaultId))
     private val state by lazy {
         val dir = vaultSyncState(filesDir, vaultId)
-        State(BaselineStore(dir), LocalHashes(dir, copy, now))
+        State(BaselineStore(dir), LocalHashes(dir, copy, now), LastSync(dir))
     }
     private val writer = RemoteWriter(backend)
     private val passMutex = Mutex()
 
     /** Files with a change here that hasn't reached the server. Never uses the network. */
-    suspend fun pendingChanges(): Set<String> = withContext(io) {
+    suspend fun pendingChanges(): Map<String, PendingChange> = withContext(io) {
         val baselines = knownBaselines()
-        (copy.list() + baselines.paths).filterTo(sortedSetOf()) {
-            state.hashes.hashOf(it) != baselines[it]?.hash
+        val pending = sortedMapOf<String, PendingChange>()
+        for (path in copy.list() + baselines.paths) {
+            val base = baselines[path]?.hash
+            val here = state.hashes.hashOf(path)
+            when {
+                here == base -> Unit
+                here == null -> pending[path] = PendingChange.DELETED
+                base == null -> pending[path] = PendingChange.NEW
+                else -> pending[path] = PendingChange.EDITED
+            }
         }
+        pending
     }
+
+    /** When the last pass that got through to its end did so, or null if none has yet. */
+    suspend fun lastSyncedAt(): Long? = withContext(io) { state.lastSync.at }
 
     /** The mass delete waiting for an answer, as the last pass left it. Never uses the network. */
     suspend fun heldDeletes(): Set<String> = withContext(io) {
@@ -126,8 +156,12 @@ class Reconciler(
         baselines.paths.filterTo(sortedSetOf()) { baselines[it]?.deleteHeld == true }
     }
 
-    suspend fun reconcile(answer: HeldDeletesAnswer? = null): ReconcileResult = passMutex.withLock {
-        withContext(io) { Pass(knownBaselines(), state.hashes, answer).run() }
+    /** Runs one pass. [onProgress] is called before each file, on the pass's own thread. */
+    suspend fun reconcile(
+        answer: HeldDeletesAnswer? = null,
+        onProgress: (ReconcileProgress) -> Unit = {},
+    ): ReconcileResult = passMutex.withLock {
+        withContext(io) { Pass(knownBaselines(), state.hashes, answer, onProgress).run() }
     }
 
     /**
@@ -141,6 +175,7 @@ class Reconciler(
         private val baselines: BaselineStore,
         private val hashes: LocalHashes,
         private val answer: HeldDeletesAnswer?,
+        private val onProgress: (ReconcileProgress) -> Unit,
     ) {
         private val changedHere = sortedSetOf<String>()
         private val changedOnServer = sortedSetOf<String>()
@@ -151,11 +186,14 @@ class Reconciler(
 
         suspend fun run(): ReconcileResult {
             var error: IOException? = null
+            var gotThrough = false
             copy.clearTemps()
             try {
                 var sinceSave = 0
-                for (step in plan()) {
+                val steps = plan()
+                for ((done, step) in steps.withIndex()) {
                     currentCoroutineContext().ensureActive()
+                    onProgress(ReconcileProgress(step.path, done, steps.size, changedHere.size))
                     try {
                         step.run()
                     } catch (e: RemoteFileException) {
@@ -168,12 +206,14 @@ class Reconciler(
                         sinceSave = 0
                     }
                 }
+                gotThrough = true
             } catch (e: IOException) {
                 error = e
             } finally {
                 try {
                     baselines.save()
                     hashes.save(copy.list())
+                    if (gotThrough) state.lastSync.save(now())
                 } catch (e: IOException) {
                     if (error == null) error = e
                 }

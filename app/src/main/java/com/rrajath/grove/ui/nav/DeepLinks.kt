@@ -40,6 +40,9 @@ object DeepLinks {
     /** [templateId] is a template id or a name slug (`templateSlug`). */
     fun captureTemplate(templateId: String): String = "$SCHEME://${Routes.capture(templateId)}"
 
+    /** The dialog that asks for a remote vault's password again (the sync problem notification). */
+    fun serverSignIn(): String = "$SCHEME://${Routes.SERVER_SIGN_IN}"
+
     fun agenda(): String = "$SCHEME://${Routes.AGENDA}"
 
     /** The Agenda destination's links: plain [agenda] and the calendar widgets' [calendar]. */

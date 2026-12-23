@@ -173,4 +173,17 @@ class MassDeleteTest {
         assertEquals(before, rig.contents())
         assertEquals(before, rig.server.contents())
     }
+
+    @Test
+    fun `the limits set in the developer menu apply to the next pass`() = runTest {
+        val rig = rigWith(12)
+        val before = massDeleteLimits.value
+        massDeleteLimits.value = MassDeleteLimits(minFiles = 3, minPercent = 25)
+        try {
+            val gone = rig.removeOnServer(0 until 3)
+            assertEquals(gone, rig.sync().heldDeletes)
+        } finally {
+            massDeleteLimits.value = before
+        }
+    }
 }

@@ -112,6 +112,27 @@ internal class LocalHashes(
     }
 }
 
+/** When the last pass that got through ended, by this device's clock. Only ever shown, never compared. */
+internal class LastSync(stateDir: File) {
+    private val file = File(stateDir, "last-sync")
+
+    @Volatile
+    var at: Long? = try {
+        file.readText().toLongOrNull()
+    } catch (_: IOException) {
+        null
+    }
+        private set
+
+    fun save(now: Long) {
+        file.parentFile?.mkdirs()
+        val temp = File(file.path + ".tmp")
+        temp.writeText(now.toString())
+        if (!temp.renameTo(file)) throw IOException("Couldn't replace ${file.name}")
+        at = now
+    }
+}
+
 /** A map stored as one JSON file, replaced as a whole. A missing or unreadable file is an empty map. */
 private class JsonMapFile<V>(private val file: File, values: KSerializer<V>) {
     private val serializer = MapSerializer(String.serializer(), values)

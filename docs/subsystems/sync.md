@@ -20,6 +20,8 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Writing to the server](#writing-to-the-server)
   - [Writing to the working copy](#writing-to-the-working-copy)
   - [Sync state](#sync-state)
+  - [Status and problems](#status-and-problems)
+  - [Trying again](#trying-again)
   - [The WebDAV client](#the-webdav-client)
 - [Conflicts](#conflicts)
   - [Schemes](#schemes)
@@ -44,9 +46,9 @@ A [remote vault](#remote-vaults) adds a second kind of pass, which syncs its wor
 Idle → Checking → Pulling(file, index, total)* → Done(SyncResult) | Error(message) | Problem(SyncProblem)
 ```
 
-`Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited). Nothing emits it yet (a failed server pass is an `Error`), and a local-folder vault never will. The Notebooks status icon shows it as a sync issue.
+`Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited; see [Status and problems](#status-and-problems)). A local-folder vault never emits it.
 
-There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` shows the engine's state as its own `state` flow for the UI, merged with a remote vault's (indexing first, then a server pass that runs or failed), and keeps the last `SyncResult` in `lastResult`.
+There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` shows the engine's state as its own `state` flow for the UI, merged with a remote vault's (transfers first, then indexing, then a server pass that looks for changes or failed), and keeps the last `SyncResult` in `lastResult`.
 
 ## One sync pass
 
@@ -84,9 +86,10 @@ For a remote vault, these also start a pass with the server:
 | Server connected | `RemoteSyncs.connect`, from the setup screen | all |
 | App foreground and background, pull to refresh | `requestServerSync` | as above |
 | Periodic job | `syncNow`, which runs the server pass, then the index pass | periodic |
+| Retry job | `RemoteRetryWorker`, see [Trying again](#trying-again) | all except manual |
 | In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds | all except manual |
 
-The continuous poll doesn't ask the server. There is no network callback either: whether the server is reachable is known only from the last request.
+The continuous poll doesn't ask the server. There is no network callback either: whether the server is reachable is known only from the last request, and the retry job is what notices a network coming back.
 
 There is no `FileObserver` and no foreground sync service. Outside changes are found only by listing the vault in a pass, so in manual mode an external edit stays invisible until the user syncs or an in-app write reindexes that file.
 
@@ -112,7 +115,7 @@ Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch
 
 `RemoteSyncs` keeps one `RemoteSync` for the configured vault while it is a remote one with a stored login, and none for a local folder. A `RemoteSync` runs the passes of one vault, one at a time, and owns what belongs to that vault: its `SyncState`, the name of its retry job and the tag of its problem notification.
 
-- **The network never runs under `SyncManager`'s mutex.** A pass runs in `RemoteSync`'s own scope, so a slow server delays no save and no reindex. When it ends, `SyncManager.onServerPassDone` logs it and, if it changed files here, indexes them under the mutex.
+- **The network never runs under `SyncManager`'s mutex.** A pass runs in `RemoteSync`'s own scope, so a slow server delays no save and no reindex. When it ends, `SyncManager.onServerPassDone` logs it and, if it changed files here, indexes them under the mutex. A long pass also asks for an index pass every few seconds (`onPartlyDone`), so notes already downloaded can be opened before a first sync ends.
 - **Changing the server goes through `RemoteSyncs.connect`.** It waits for a running pass to stop before the old sync state is cleared. A pass that outlived the change would write its baselines back, and against the new server every missing file would count as deleted.
 - **An open editor follows.** `Reconciler` reports each file it writes or deletes here through `onChangedHere`, after releasing the write lock. The app publishes them as `GroveApplication.changedBySync` (see [Editor](editor.md#a-note-that-changed-on-the-server)).
 - **What sync writes doesn't trigger an upload.** The reconciler writes below `RemoteVaultStore`, the store the rest of the app uses.
@@ -141,9 +144,9 @@ A file missing from the server's listing is deleted here only after three checks
 
 - **The listing is believable.** A listing that fails, or holds no files at all while the device has files that were synced before, ends the pass before anything is changed (`SuspectListingException` for the empty one). An emptied subfolder is an ordinary delete. A vault whose last file was deleted on the server therefore stays in error until the server has a file again.
 - **The server confirms it.** `deleteHere` stats the file first. Finding it at the baseline's revision means the listing was incomplete, which ends the pass. Finding it at another revision leaves it for the next pass.
-- **It isn't a mass delete.** Deletes of at least 10 files and at least 25% of the synced files here are held (`isMassDelete`): they are reported in `ReconcileResult.heldDeletes`, and everything else in the pass still applies.
+- **It isn't a mass delete.** Deletes of at least 10 files and at least 25% of the synced files here are held (`isMassDelete`; debug builds can change `massDeleteLimits` in Settings › Developer): they are reported in `ReconcileResult.heldDeletes`, and everything else in the pass still applies.
 
-Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. No screen asks the question yet.
+Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. Notebooks shows a banner while files are held, and its sheet (`HeldDeletesSheet`) answers through `RemoteSync.answer` with exactly the paths it was drawn with. The answer runs in a pass of its own and isn't stored: if that pass can't reach the server, the question comes back.
 
 ### Writing to the server
 
@@ -155,7 +158,38 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 ### Sync state
 
-`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
+`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. `last-sync` holds when a pass last got through, for display only. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
+
+### Status and problems
+
+`RemoteSync.status` is what the UI shows between passes: the pending files, the last successful sync, held deletes, and why the last pass failed. All but the failure is read from disk, so it is the same after a restart. It is null until that read is done, and no screen may show "synced" before then. It is read at start, after a local change (also in manual mode) and after each pass. A failure stays in it while the next pass runs, so banners don't flicker.
+
+`ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync.
+
+A backend names what went wrong by throwing a `RemoteProblemException`. For WebDAV:
+
+| What happened | `SyncProblem` |
+|---|---|
+| 401 after sending the password | `SIGN_IN_REJECTED` |
+| 507 | `STORAGE_FULL` |
+| 429 | `RATE_LIMITED` |
+| No connection, 408, 502 to 504, a captive portal's page or any other answer that isn't WebDAV | `UNREACHABLE` |
+| `UNREACHABLE` while the device has no network | `OFFLINE` |
+
+Anything else that ends a pass, such as a suspect listing, stays a plain `Error`.
+
+A rejected sign-in offers "Re-enter password" (`RemoteSyncs.signIn`), which keeps the sync state. When the stored login can't be read at all (`RemoteSyncs.loginMissing`, after a device transfer), the address is gone too and the setup screen opens instead.
+
+`SyncProblemNotifier` posts a notification for the two problems only the user can end, a rejected sign-in and a full server. Like the conflict notification it is edge-triggered, with its flag in the same preferences file.
+
+### Trying again
+
+After each pass `RemoteFollowUp` decides about one unique `WorkManager` job per vault (`RemoteSync.retryWorkName`): it needs a network, waits 30 seconds, and backs off exponentially. The job is enqueued when the pass ended in a named problem or left changes pending, and cancelled otherwise.
+
+- A rejected sign-in is never retried, because repeating a wrong password can lock the account. Conflicts don't count as pending here; they wait for the user.
+- Enqueueing uses `KEEP`, so another trigger that fails too doesn't reset how far the job has backed off.
+- A job can start the process, before the vault and its server are attached. `SyncManager.awaitRemote` waits for both.
+- In manual mode nothing is enqueued, and a job left from before runs no pass.
 
 ### The WebDAV client
 

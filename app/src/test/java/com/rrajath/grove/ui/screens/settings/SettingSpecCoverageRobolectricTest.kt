@@ -1,5 +1,9 @@
 package com.rrajath.grove.ui.screens.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import com.rrajath.grove.vault.VaultConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -61,9 +65,16 @@ class SettingSpecCoverageRobolectricTest {
         SettingsCaptureTemplatesScreen(settings, com.rrajath.grove.linkednotes.LinkedNotesFeatures(nodes = true, dailies = true, backlinks = false, suggestions = false, openWholeFile = false), com.rrajath.grove.linkednotes.LinkedNotesScope.Off, {}, {}, {}, {})
     }
 
+    /** A folder has no status row and a server no folder row, so the page is drawn for both. */
     @Test
     fun sync() = assertPageTagsItsSpecs(SettingsPageId.SYNC) {
-        SettingsSyncScreen(settings, {}, {}, {}, {}, {}, remoteVaults = true)
+        val onServer = settings.copy(vaults = listOf(VaultConfig.webDav()))
+        Column {
+            Box(Modifier.weight(1f)) { SettingsSyncScreen(settings, {}, {}, {}, {}, {}, remoteVaults = true) }
+            Box(Modifier.weight(1f)) {
+                SettingsSyncScreen(onServer, {}, {}, {}, {}, {}, serverStatus = "status", remoteVaults = true)
+            }
+        }
     }
 
     @Test

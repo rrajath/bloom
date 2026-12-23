@@ -26,17 +26,21 @@ import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
 /** Conflict resolution choices (PRD §6.4). */
@@ -90,8 +94,9 @@ class SyncManager(
     private var store: FileStore? = null
 
     /** Syncs the vault with its server; null for a local folder. */
-    @Volatile
-    private var remote: RemoteSync? = null
+    private val remoteSync = MutableStateFlow<RemoteSync?>(null)
+    private val remote: RemoteSync? get() = remoteSync.value
+    private val isAttached = MutableStateFlow(false)
     private val conflictAlertState = SyncConflictAlertState(context)
 
     // All full-sync triggers funnel through here so overlapping ones coalesce
@@ -116,6 +121,7 @@ class SyncManager(
         engine = store?.let {
             SyncEngine(it, RoomNoteIndex(database, keywords, onNotebookIndexed)) { System.currentTimeMillis() }
         }
+        isAttached.value = store != null
         followState()
         if (store != null) requestSync("folder configured")
     }
@@ -128,9 +134,27 @@ class SyncManager(
      * what they changed ([onServerPassDone]).
      */
     fun attachRemote(remote: RemoteSync?) {
-        this.remote = remote
+        remoteSync.value = remote
         followState()
         if (remote != null) requestAutomaticServerPass(remote, "server configured") // i18n: sync log, stays English
+    }
+
+    /**
+     * The sync of the remote vault [vaultId] once it can run, for a job that may have just started
+     * the process. Null when it isn't there within [ATTACH_TIMEOUT_MS]: the vault was changed, or
+     * its login is missing.
+     */
+    suspend fun awaitRemote(vaultId: String): RemoteSync? = withTimeoutOrNull(ATTACH_TIMEOUT_MS) {
+        combine(remoteSync, isAttached) { remote, attached ->
+            remote?.takeIf { attached && it.vaultId == vaultId }
+        }.filterNotNull().first()
+    }
+
+    /** The retry job's pass. True when it should be tried again. */
+    suspend fun retryServerPass(vaultId: String): Boolean {
+        if (syncMode() == SyncMode.MANUAL) return false
+        val remote = awaitRemote(vaultId) ?: return false
+        return remote.syncNow("retry", byRetryJob = true) // i18n: sync log, stays English
     }
 
     private fun requestAutomaticServerPass(remote: RemoteSync, reason: String) {
@@ -158,11 +182,12 @@ class SyncManager(
     }
 
     /**
-     * The app changed a file of a remote vault. Uploads it shortly, unless the user syncs by hand.
-     * Never waits, so a writer can call this under the vault's write lock.
+     * The app changed a file of a remote vault. Counts it as pending, and uploads it shortly unless
+     * the user syncs by hand. Never waits, so a writer can call this under the vault's write lock.
      */
     fun onLocalChange() {
         val remote = remote ?: return
+        remote.recountPending()
         scope.launch { if (syncMode() != SyncMode.MANUAL) remote.requestUpload("changed here") } // i18n: sync log, stays English
     }
 
@@ -499,14 +524,17 @@ class SyncManager(
         private const val CHANNEL_ID = "sync-conflicts"
         private const val NOTIFICATION_ID = 100
         private const val POLL_INTERVAL_MS = 10_000L
+        private const val ATTACH_TIMEOUT_MS = 30_000L
     }
 }
 
 /**
- * What the UI shows for a vault with a server: indexing progress first, then the server pass while
- * it runs or once it failed, else how the last indexing pass ended.
+ * What the UI shows for a vault with a server: how far the transfers are, then indexing progress,
+ * then the server pass while it looks for changes or once it failed, else how the last indexing
+ * pass ended.
  */
 private fun shownState(index: SyncState, server: SyncState): SyncState = when {
+    server is SyncState.Pulling -> server
     index is SyncState.Checking || index is SyncState.Pulling -> index
     server is SyncState.Idle -> index
     else -> server
@@ -546,6 +574,10 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? com.rrajath.grove.GroveApplication ?: return Result.failure()
+        // This job may have just started the process, before the vault's server is attached.
+        app.settingsRepository.current().vault
+            ?.takeIf { it.backend is VaultBackend.Remote && !it.isSyncPaused }
+            ?.let { app.syncManager.awaitRemote(it.id) }
         app.syncManager.syncNow("periodic work")
         return Result.success()
     }

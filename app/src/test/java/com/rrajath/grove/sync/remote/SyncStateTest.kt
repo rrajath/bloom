@@ -22,15 +22,15 @@ class SyncStateTest {
         rig.write("created.org", "new")
         rig.delete("deleted.org")
         val expected = setOf("created.org", "deleted.org", "edited.org")
-        assertEquals(expected, rig.reconciler.pendingChanges())
+        assertEquals(expected, rig.reconciler.pendingChanges().keys)
 
         rig.restart()
-        assertEquals(expected, rig.reconciler.pendingChanges())
+        assertEquals(expected, rig.reconciler.pendingChanges().keys)
 
         rig.sync()
         assertEquals(mapOf("created.org" to "new", "edited.org" to "new", "same.org" to "old"), rig.server.contents())
         rig.restart()
-        assertEquals(emptySet<String>(), rig.reconciler.pendingChanges())
+        assertEquals(emptySet<String>(), rig.reconciler.pendingChanges().keys)
     }
 
     @Test
@@ -38,7 +38,7 @@ class SyncStateTest {
         val a = ReconcilerRig(tmp.root, vaultId = "vault-a")
         val b = ReconcilerRig(tmp.root, vaultId = "vault-b")
         a.agreeOn("inbox.org", "from a")
-        assertEquals(emptySet<String>(), b.reconciler.pendingChanges())
+        assertEquals(emptySet<String>(), b.reconciler.pendingChanges().keys)
         b.sync()
         assertEquals(emptyMap<String, String>(), b.contents())
         assertEquals(emptyMap<String, String>(), b.server.contents())

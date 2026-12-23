@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sync status of a vault on a server (ui/screens/ServerSync.kt): the Notebooks sync icon, banners and sheets,
+         Settings > Sync, and the sync problem notification (sync/SyncProblemNotifier.kt). "Changes" are files. -->
+    <string name="server_sync_title">Sync</string>
+    <!-- Badge on a vault whose server uses http://. -->
+    <string name="server_not_encrypted">Not encrypted</string>
+    <!-- %1$s = a time of day, such as 14:32. -->
+    <string name="server_last_synced_today">Last synced today, %1$s</string>
+    <!-- %1$s = a date and time, such as Dec 22 14:32. -->
+    <string name="server_last_synced">Last synced %1$s</string>
+    <string name="server_never_synced">Not synced yet</string>
+    <string name="server_all_synced">Everything is synced</string>
+    <!-- Under "Sync failed". -->
+    <string name="server_failed_body">Your changes are kept on this device. The sync log has the details.</string>
+    <string name="server_no_changes_waiting">No changes are waiting.</string>
+    <!-- Second line under a file name in the list of files not yet on the server. -->
+    <string name="server_pending_new">New, waiting to upload</string>
+    <string name="server_pending_edited">Edited, waiting to upload</string>
+    <string name="server_pending_deleted">Deleted, waiting to sync</string>
+    <!-- Last row of a shortened list of files. -->
+    <plurals name="server_more_files">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="server_sync_now">Sync now</string>
+    <string name="server_syncing">Syncing…</string>
+    <string name="server_retry_now">Retry now</string>
+    <plurals name="server_changes_waiting">
+        <item quantity="one">%1$d change waiting</item>
+        <item quantity="other">%1$d changes waiting</item>
+    </plurals>
+    <!-- Row in Settings > Sync; opens the list of files waiting to sync. -->
+    <string name="server_status_section">Status</string>
+    <string name="server_status_row">Sync status</string>
+
+    <!-- First sync: progress card above the notebook list. -->
+    <string name="server_first_sync">Copying your notes</string>
+    <string name="server_syncing_files">Syncing files</string>
+    <!-- %1$d = files done, %2$d = files in all. -->
+    <plurals name="server_progress">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
+
+    <!-- Problems, each a title and a sentence or two. -->
+    <string name="server_offline_title">Offline</string>
+    <plurals name="server_offline_pending">
+        <item quantity="one">%1$d change will upload when you are back online.</item>
+        <item quantity="other">%1$d changes will upload when you are back online.</item>
+    </plurals>
+    <string name="server_offline_body">Sync continues when you are back online.</string>
+    <string name="server_unreachable_title">Server unreachable</string>
+    <plurals name="server_changes_saved_here">
+        <item quantity="one">%1$d change is saved on this device.</item>
+        <item quantity="other">%1$d changes are saved on this device.</item>
+    </plurals>
+    <!-- %1$s = the app\'s name. -->
+    <string name="server_will_retry">%1$s will try again.</string>
+    <!-- Shown when the user has turned automatic sync off. -->
+    <string name="server_sync_yourself">Automatic sync is off, so sync again when you are ready.</string>
+    <string name="server_sign_in_title">Sign-in rejected</string>
+    <string name="server_sign_in_body">The server no longer accepts your password.</string>
+    <string name="server_full_title">Server storage full</string>
+    <string name="server_full_body">Free up space on the server, then sync again.</string>
+    <!-- %1$s = the app\'s name. -->
+    <string name="server_busy_title">Server asked %1$s to slow down</string>
+    <string name="server_busy_body">Sync will resume in a few minutes.</string>
+    <string name="server_busy_manual">Wait a few minutes, then sync again.</string>
+    <!-- The saved address and password can\'t be read, for example after moving to a new phone. -->
+    <string name="server_login_missing_title">Sign-in needed</string>
+    <string name="server_login_missing_body">The server address and password are no longer on this device.</string>
+    <string name="server_login_missing_action">Connect again</string>
+
+    <string name="server_reenter_password">Re-enter password</string>
+    <string name="server_sign_in">Sign in</string>
+    <string name="server_sign_in_not_saved">This device couldn\'t store the password. Try again.</string>
+
+    <!-- Many files deleted on the server at once. -->
+    <plurals name="server_deletes_title">
+        <item quantity="one">%1$d file was deleted on the server</item>
+        <item quantity="other">%1$d files were deleted on the server</item>
+    </plurals>
+    <string name="server_deletes_banner">They are still on this device until you choose. Other changes keep syncing.</string>
+    <string name="server_deletes_review">Review</string>
+    <string name="server_deletes_body">Choose what happens to the copies on this device.</string>
+    <string name="server_deletes_restore">Restore them to the server</string>
+    <string name="server_deletes_here">Delete here too</string>
+    <string name="server_deletes_later">Decide later</string>
+
+    <!-- Notification channel name, shown in Android\'s notification settings. -->
+    <string name="server_problem_channel">Sync problems</string>
+    <string name="server_problem_notification_title">Sync needs attention</string>
+</resources>

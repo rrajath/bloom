@@ -30,6 +30,14 @@ class RemoteSyncs(
     /** Null for a local vault, a vault whose sync is paused, or one whose login is missing. */
     val current: StateFlow<RemoteSync?> = _current
 
+    private val _loginMissing = MutableStateFlow(false)
+
+    /**
+     * The vault is a remote one this build can sync, but its login can't be read, as on a restored
+     * device. The address is gone with it, so the user has to go through setup again.
+     */
+    val loginMissing: StateFlow<Boolean> = _loginMissing
+
     /** Follows the vault setting. */
     suspend fun open(vault: VaultConfig?) = mutex.withLock {
         if (vault == this.vault) return@withLock
@@ -55,15 +63,28 @@ class RemoteSyncs(
         }
     }
 
+    /** Replaces only the password of the current vault's login, then syncs. False if there is no login. */
+    suspend fun signIn(password: String): Boolean {
+        val vaultId = _current.value?.vaultId ?: return false
+        val account = withContext(io) { accounts.load(vaultId) } ?: return false
+        connect(vaultId, account.copy(password = password))
+        return true
+    }
+
     private suspend fun stop() {
         val old = _current.value
         _current.value = null
+        _loginMissing.value = false
         old?.close()
     }
 
     private suspend fun start() {
         val vault = vault?.takeIf { it.backend is VaultBackend.Remote && !it.isSyncPaused } ?: return
-        val account = withContext(io) { accounts.load(vault.id) } ?: return
+        val account = withContext(io) { accounts.load(vault.id) }
+        if (account == null) {
+            _loginMissing.value = true
+            return
+        }
         val sync = create(vault, account)
         _current.value = sync
         if (connected) sync.request("connected") // i18n: sync log, stays English

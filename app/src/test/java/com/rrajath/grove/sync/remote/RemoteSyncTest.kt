@@ -73,6 +73,7 @@ class RemoteSyncTest {
 
     private fun remote(backend: RemoteBackend = server, id: String = config.id) = RemoteSync(
         id, scope, Reconciler(id, tmp.root, backend, { vault }, main.dispatcher), manager::onServerPassDone,
+        onPartlyDone = { manager.requestSync("partly done") },
     )
 
     /** Attached and through its first passes, with [lists] counting server passes from here on. */
@@ -131,6 +132,49 @@ class RemoteSyncTest {
         advanceTimeBy(1_000)
         runCurrent()
         assertEquals(setOf("dir/b.org"), indexed())
+    }
+
+    @Test
+    fun `notes already downloaded are indexed before a long first sync ends`() = runTest {
+        repeat(3) { server.put("n$it.org", "* N$it\n") }
+        val gate = CompletableDeferred<Unit>()
+        server.before = { op, path -> if (op == Op.GET && path == "n2.org") gate.await() }
+        manager.attach(store)
+        manager.attachRemote(remote())
+        advanceTimeBy(8_000)
+        runCurrent()
+
+        assertFalse(gate.isCompleted)
+        assertEquals(setOf("n0.org", "n1.org"), indexed())
+        assertEquals(SyncState.Pulling("n2.org", 2, 3), manager.state.value)
+        gate.complete(Unit)
+        advanceTimeBy(2_000)
+        runCurrent()
+        assertEquals(setOf("n0.org", "n1.org", "n2.org"), indexed())
+    }
+
+    @Test
+    fun `a retry job that started the process waits for the vault and its server`() = runTest {
+        server.put("a.org", "* A\n")
+        var again: Boolean? = null
+        launch(main.dispatcher) { again = manager.retryServerPass(config.id) }
+        runCurrent()
+        assertNull(again)
+        manager.attachRemote(remote())
+        manager.attach(store)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(false, again)
+        assertEquals("* A\n", File(tree, "a.org").readText())
+    }
+
+    @Test
+    fun `a retry job runs no pass in manual mode or for a vault that is gone`() = runTest {
+        start()
+        assertFalse(manager.retryServerPass("another vault"))
+        mode = SyncMode.MANUAL
+        assertFalse(manager.retryServerPass(config.id))
+        assertEquals(0, lists)
     }
 
     @Test

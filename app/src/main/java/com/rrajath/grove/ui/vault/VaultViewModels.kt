@@ -75,6 +75,7 @@ import com.rrajath.grove.vault.undoFilesNow
 import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.Notebook
+import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.matchDenoteNotebook
@@ -190,6 +191,8 @@ sealed class NotebooksUiState {
         val vaultDisplayName: String = "",
         val syncState: SyncState = SyncState.Idle,
         val lastSyncAt: Long? = null,
+        /** The vault is a remote one: its sync icon and banners come from [ServerSyncViewModel]. */
+        val onServer: Boolean = false,
         /** Reminders waiting on POST_NOTIFICATIONS/exact-alarm access (permission banner). */
         val remindersPendingPermission: Int = 0,
         /** Settings § Notebooks toggle: draw the per-file icon tile on each row. */
@@ -275,6 +278,7 @@ class NotebooksViewModel(
         val pinnedItems: List<PinnedItem>,
         /** Settings § Notebooks sort order; never reorders pinned notebooks/folders. */
         val sort: NotebookSort,
+        val onServer: Boolean,
     ) : TreeSource
 
     // Built separately from the sync banner inputs: syncManager.state ticks once
@@ -314,6 +318,7 @@ class NotebooksViewModel(
             settings.pinnedFolders,
             settings.pinnedItems,
             NotebookSort(settings.notebookSortKey, settings.notebookSortAscending),
+            onServer = vault.fileStore() is RemoteVaultStore,
         )
         inputs
     }.distinctUntilChanged()
@@ -328,7 +333,7 @@ class NotebooksViewModel(
             when (inputs) {
                 TreeSource.NoVault -> NotebooksUiState.NoVault
                 TreeSource.Opening -> NotebooksUiState.Loading
-                is TreeInputs -> buildLoaded(inputs)
+                is TreeInputs -> buildLoaded(inputs).copy(onServer = inputs.onServer)
             }
         }
         .flowOn(dispatchers.default)

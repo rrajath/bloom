@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +51,9 @@ fun SettingsSyncScreen(
     onOpenWebDav: () -> Unit = {},
     /** Host and username of a remote vault's server; null until known. */
     server: String? = null,
+    /** Pending changes and last sync of a remote vault, in one line; null hides the row. */
+    serverStatus: String? = null,
+    onOpenServerStatus: () -> Unit = {},
     remoteVaults: Boolean = BuildConfig.REMOTE_VAULTS,
 ) {
     val c = MaterialTheme.grove
@@ -95,6 +100,19 @@ fun SettingsSyncScreen(
                 fontFamily = PlexSans, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
                 modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 12.dp),
             )
+        }
+        if (onServer && serverStatus != null) {
+            SectionLabel(stringResource(R.string.server_status_section))
+            SettingsGroup {
+                SettingsRow(
+                    spec = SettingSpecs.SyncStatus, description = serverStatus, onClick = onOpenServerStatus,
+                ) {
+                    Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
+                }
+                RowDivider()
+                SyncLogRow(onOpenSyncLog)
+            }
+            Spacer(Modifier.height(12.dp))
         }
         SettingsGroup {
             val vaultUri = settings.vaultTreeUri
@@ -171,11 +189,18 @@ fun SettingsSyncScreen(
                     )
                 }
             }
-            RowDivider()
-            SettingsRow(spec = SettingSpecs.SyncLog, onClick = onOpenSyncLog) {
-                Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
+            if (!onServer || serverStatus == null) {
+                RowDivider()
+                SyncLogRow(onOpenSyncLog)
             }
         }
+    }
+}
+
+@Composable
+private fun SyncLogRow(onOpenSyncLog: () -> Unit) {
+    SettingsRow(spec = SettingSpecs.SyncLog, onClick = onOpenSyncLog) {
+        Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = MaterialTheme.grove.ink2)
     }
 }
 

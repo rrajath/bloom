@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.sync.SyncProblem
 import java.io.IOException
 import java.io.InputStream
 
@@ -26,7 +27,8 @@ data class RemoteEntry(
  *
  * Failures: [StaleRevisionException] when the server refused a write because the file moved on,
  * [RemoteFileException] when it refused this one file, and any other [IOException] when the
- * server can't be used at all right now (which ends the pass).
+ * server can't be used at all right now (which ends the pass). That one is a
+ * [RemoteProblemException] whenever the user can be told why.
  */
 interface RemoteBackend {
     /**
@@ -66,6 +68,16 @@ class StaleRevisionException(path: String) : IOException("Changed on the server:
  * pass, because a file missing from a listing counts as deleted.
  */
 class SuspectListingException(message: String) : IOException(message)
+
+/**
+ * The server can't be used right now, for a reason the UI has a name for. A client doesn't know
+ * whether the device is offline: it reports [SyncProblem.UNREACHABLE], and [RemoteSync] looks.
+ */
+abstract class RemoteProblemException(
+    val problem: SyncProblem,
+    message: String,
+    cause: Throwable? = null,
+) : IOException(message, cause)
 
 /** The server refused or can't handle this one file. Other files are unaffected. */
 class RemoteFileException(message: String, cause: Throwable? = null) : IOException(message, cause)

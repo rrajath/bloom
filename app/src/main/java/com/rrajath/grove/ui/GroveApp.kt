@@ -45,6 +45,7 @@ import androidx.compose.animation.AnimatedContentScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.dialog
 import com.rrajath.grove.ui.nav.screen
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -116,9 +117,14 @@ import com.rrajath.grove.ui.screens.settings.SettingsWidgetScreen
 import com.rrajath.grove.ui.screens.settings.LocalSettingsHighlight
 import com.rrajath.grove.ui.screens.settings.SettingKind
 import com.rrajath.grove.ui.screens.settings.inlineControls
+import com.rrajath.grove.ui.screens.ServerSignInDialog
+import com.rrajath.grove.ui.screens.ServerSyncSheets
 import com.rrajath.grove.ui.screens.SyncLogScreen
+import com.rrajath.grove.ui.screens.serverStatusSummary
 import com.rrajath.grove.ui.vault.NoteRef
 import com.rrajath.grove.ui.vault.PendingEdit
+import com.rrajath.grove.ui.vault.ServerSyncViewModel
+import com.rrajath.grove.ui.vault.SignInResult
 import com.rrajath.grove.ui.vault.wholeFileLineLimitOverride
 import com.rrajath.grove.ui.theme.ContentFontScale
 import com.rrajath.grove.ui.theme.GroveTheme
@@ -506,6 +512,9 @@ private fun GroveNavigation(
                     onOpenLinkedNode = { target -> lookupTargetRoute(target)?.let { navController.navigate(it) } },
                     liveClock = liveClock,
                     showClockBanner = settings.clockCardPlacement.onNotebooks,
+                    serverSync = serverSyncViewModel(),
+                    onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
+                    onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
                     onOpenClock = { clock ->
                         navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
                     },
@@ -1177,6 +1186,8 @@ private fun GroveNavigation(
                         withContext(app.dispatchers.io) { app.remoteAccounts.load(it.id)?.label() }
                     }
                 }
+                val serverSync = serverSyncViewModel()
+                var showServerSync by rememberSaveable { mutableStateOf(false) }
                 SettingsSyncScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
@@ -1186,11 +1197,34 @@ private fun GroveNavigation(
                     onSetVaultUri = viewModel::setVaultTreeUri,
                     onOpenWebDav = { navController.navigate(Routes.SETTINGS_WEBDAV) },
                     server = server,
+                    serverStatus = serverSync?.let { vm ->
+                        vm.state.collectAsStateWithLifecycle().value?.let { serverStatusSummary(it) }
+                    },
+                    onOpenServerStatus = { showServerSync = true },
                 )
+                if (serverSync != null) {
+                    ServerSyncSheets(
+                        serverSync,
+                        showDetails = showServerSync,
+                        onDetailsClosed = { showServerSync = false },
+                        onOpenLog = { navController.navigate(Routes.SYNC_LOG) },
+                        onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
+                    )
+                }
             }
             if (BuildConfig.REMOTE_VAULTS) {
                 screen(Routes.SETTINGS_WEBDAV) {
                     SettingsWebDavScreen(onBack = { navController.popBackStack() })
+                }
+                dialog(Routes.SERVER_SIGN_IN, deepLinks = DeepLinks.navDeepLinks(Routes.SERVER_SIGN_IN)) {
+                    val vm: ServerSyncViewModel = viewModel(factory = ServerSyncViewModel.Factory)
+                    val result by vm.signInResult.collectAsStateWithLifecycle()
+                    LaunchedEffect(result) { if (result == SignInResult.DONE) navController.popBackStack() }
+                    ServerSignInDialog(
+                        notSaved = result == SignInResult.NOT_SAVED,
+                        onSignIn = vm::signIn,
+                        onDismiss = { navController.popBackStack() },
+                    )
                 }
             }
             settingsScreen(Routes.SETTINGS_NOTES) {
@@ -1550,6 +1584,15 @@ private fun GroveNavigation(
         )
     }
 }
+
+/** The server status of the vault, one per screen; null in builds without remote vaults. */
+@Composable
+private fun serverSyncViewModel(): ServerSyncViewModel? =
+    if (BuildConfig.REMOTE_VAULTS) viewModel(factory = ServerSyncViewModel.Factory) else null
+
+/** Without the stored address a password isn't enough, so the whole setup form opens. */
+private fun serverSignInRoute(loginMissing: Boolean): String =
+    if (loginMissing) Routes.SETTINGS_WEBDAV else Routes.SERVER_SIGN_IN
 
 /**
  * A settings page that Settings search can open on one setting: registers

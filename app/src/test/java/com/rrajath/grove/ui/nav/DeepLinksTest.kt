@@ -26,7 +26,7 @@ class DeepLinksTest {
 
     /** The deep-linked NavHost destinations, registered exactly as GroveApp.kt does. */
     private val destinations: Map<String, NavDestination> =
-        listOf(Routes.NOTE, Routes.REMINDER, Routes.CAPTURE, Routes.CAPTURE_TEMPLATE, Routes.AGENDA)
+        listOf(Routes.NOTE, Routes.REMINDER, Routes.CAPTURE, Routes.CAPTURE_TEMPLATE, Routes.AGENDA, Routes.SERVER_SIGN_IN)
             .associateWith { route ->
                 val links = if (route == Routes.AGENDA) DeepLinks.agendaNavDeepLinks() else DeepLinks.navDeepLinks(route)
                 NavDestination("test").apply { links.forEach(::addDeepLink) }
@@ -36,6 +36,7 @@ class DeepLinksTest {
         DeepLinks.capture() to Routes.CAPTURE,
         DeepLinks.captureTemplate("builtin-journal") to Routes.CAPTURE_TEMPLATE,
         DeepLinks.agenda() to Routes.AGENDA,
+        DeepLinks.serverSignIn() to Routes.SERVER_SIGN_IN,
         DeepLinks.calendar(AgendaCalendarView.TWO_WEEKS, LocalDate.of(2026, 12, 10), sheet = true) to Routes.AGENDA,
         DeepLinks.calendar(AgendaCalendarView.MONTH, LocalDate.of(2027, 2, 1), sheet = false) to Routes.AGENDA,
         DeepLinks.note(Routes.encode("work/inbox.org#12"), mode = "read", isNew = false) to Routes.NOTE,

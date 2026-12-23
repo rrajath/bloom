@@ -48,7 +48,7 @@ internal fun ChangedOnServerBanner(onCompare: () -> Unit, onReload: () -> Unit) 
 }
 
 @Composable
-private fun BannerAction(label: String, tag: String, onClick: () -> Unit) {
+internal fun BannerAction(label: String, tag: String, onClick: () -> Unit) {
     Text(
         label,
         fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,

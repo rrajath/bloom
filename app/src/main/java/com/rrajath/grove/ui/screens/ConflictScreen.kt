@@ -220,29 +220,38 @@ internal fun ConflictChoices(
     Spacer(Modifier.height(24.dp))
 }
 
-/** Amber "!" banner explaining a conflict, with an optional bold [title] line and [actions] below. */
+/** [WARNING] is amber, [BAD] red, both with a "!"; [GOOD] is green with a "✓". */
+internal enum class BannerTone { WARNING, BAD, GOOD }
+
+/** Banner explaining a conflict or a sync problem, with an optional bold [title] line and [actions] below. */
 @Composable
 internal fun ConflictWarningBanner(
     text: String,
     modifier: Modifier = Modifier,
     title: String? = null,
+    tone: BannerTone = BannerTone.WARNING,
     actions: (@Composable () -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
+    val (line, fill) = when (tone) {
+        BannerTone.WARNING -> c.amber to c.amberSoft
+        BannerTone.BAD -> c.red to c.redSoft
+        BannerTone.GOOD -> c.green to c.greenSoft
+    }
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(13.dp))
-            .background(c.amberSoft)
-            .border(1.dp, c.amber, RoundedCornerShape(13.dp))
+            .background(fill)
+            .border(1.dp, line, RoundedCornerShape(13.dp))
             .padding(13.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
-            Modifier.size(20.dp).clip(CircleShape).background(c.amber),
+            Modifier.size(20.dp).clip(CircleShape).background(line),
             contentAlignment = Alignment.Center,
         ) {
-            Text("!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
+            Text(if (tone == BannerTone.GOOD) "✓" else "!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
         }
         Spacer(Modifier.width(10.dp))
         Column {

@@ -104,7 +104,7 @@ class SuspectListingTest {
         notes.keys.forEach { server.remove(it); rig.delete(it) }
         rig.sync()
         assertEquals(emptyMap<String, String>(), rig.contents())
-        assertEquals(emptySet<String>(), rig.reconciler.pendingChanges())
+        assertEquals(emptySet<String>(), rig.reconciler.pendingChanges().keys)
     }
 
     @Test

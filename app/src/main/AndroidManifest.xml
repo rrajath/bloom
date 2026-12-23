@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- Fetch the page title for shared URLs so notes read better than a bare link. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Tells "no network" from "the server doesn't answer" in a remote vault's sync status. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- SCHEDULED/DEADLINE reminder notifications (see the `reminders` package). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

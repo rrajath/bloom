@@ -1,0 +1,122 @@
+package com.rrajath.grove.ui.screens
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.rrajath.grove.settings.SyncMode
+import com.rrajath.grove.sync.SyncProblem
+import com.rrajath.grove.sync.SyncState
+import com.rrajath.grove.sync.remote.ReconcilerRig
+import com.rrajath.grove.sync.remote.RemoteAccount
+import com.rrajath.grove.sync.remote.RemoteAccounts
+import com.rrajath.grove.sync.remote.RemoteSync
+import com.rrajath.grove.sync.remote.RemoteSyncs
+import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.theme.GroveTheme
+import com.rrajath.grove.ui.vault.ServerSyncState
+import com.rrajath.grove.ui.vault.ServerSyncViewModel
+import com.rrajath.grove.vault.VaultConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import javax.crypto.spec.SecretKeySpec
+
+/** The taps on a server vault's banners, sheets and password dialog. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestGroveApplication::class, qualifiers = "w411dp-h891dp")
+class ServerSyncRobolectricTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+
+    @After
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun `the banner's question restores the deleted files`() {
+        val config = VaultConfig.webDav()
+        val rig = ReconcilerRig(tmp.root, vaultId = config.id)
+        val names = List(12) { "n%02d.org".format(it) }
+        val vm = runBlocking {
+            val accounts = RemoteAccounts(tmp.root) { SecretKeySpec(ByteArray(16), "AES") }
+            accounts.connect(config.id, RemoteAccount("https://one", "u", "p"))
+            rig.restart()
+            names.forEach { rig.write(it, it) }
+            rig.sync()
+            names.forEach(rig.server::remove)
+            rig.server.put("other.org", "x")
+            assertEquals(12, rig.sync().heldDeletes.size)
+            val syncs = RemoteSyncs(accounts, Dispatchers.Unconfined) { vault, _ ->
+                RemoteSync(vault.id, scope, rig.newReconciler(), onPassDone = { _, _ -> })
+            }
+            syncs.open(config)
+            ServerSyncViewModel(syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS)) {}
+        }
+        compose.setContent {
+            GroveTheme {
+                var review by remember { mutableStateOf(false) }
+                Column { ServerSyncBannersOf(vm, onServerSignIn = {}) { review = true } }
+                ServerSyncSheets(
+                    vm, showDetails = false, onDetailsClosed = {}, onOpenLog = {}, onServerSignIn = {},
+                    showDeletes = review, onDeletesClosed = { review = false },
+                )
+            }
+        }
+        compose.onNodeWithTag("server_deletes_review").performClick()
+        compose.onNodeWithTag("server_deletes_restore").performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(names, names.filter { rig.server.text(it) == it && rig.text(it) == it })
+        compose.onNodeWithTag("server_deletes_banner").assertDoesNotExist()
+        compose.onNodeWithTag("server_deletes_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a rejected sign-in offers the password, an offline device offers nothing`() {
+        var asked = 0
+        var state by mutableStateOf(ServerSyncState(problem = SyncProblem.SIGN_IN_REJECTED))
+        compose.setContent {
+            GroveTheme { Column { ServerSyncBanners(state, {}, { asked++ }, {}) } }
+        }
+        compose.onNodeWithTag("server_reenter_password").performClick()
+        assertEquals(1, asked)
+        state = ServerSyncState(problem = SyncProblem.OFFLINE)
+        compose.onNodeWithTag("server_problem_banner").assertExists()
+        compose.onNodeWithTag("server_reenter_password").assertDoesNotExist()
+        compose.onNodeWithTag("server_retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the password dialog hands over what was typed`() {
+        var password: String? = null
+        compose.setContent { GroveTheme { ServerSignInDialog(notSaved = false, { password = it }, {}) } }
+        compose.onNodeWithTag("server_sign_in").assertIsNotEnabled()
+        compose.onNodeWithTag("server_password").performTextInput("new")
+        compose.onNodeWithTag("server_sign_in").performClick()
+        assertEquals("new", password)
+    }
+}

@@ -23,7 +23,12 @@ data class RemoteAccount(val address: String, val username: String, val password
     override fun toString(): String = "RemoteAccount(hidden)"
 
     /** Host and username, to show the user which server this is. */
-    fun label(): String = "${address.substringAfter("://").substringBefore('/')} · $username"
+    fun label(): String = "${server().host} · $username"
+
+    fun server(): ServerInfo = ServerInfo(
+        host = address.substringAfter("://").substringBefore('/'),
+        isEncrypted = !address.startsWith("http://", ignoreCase = true),
+    )
 }
 
 /**

@@ -21,6 +21,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rrajath.grove.BuildConfig
+import com.rrajath.grove.sync.remote.MassDeleteLimits
+import com.rrajath.grove.sync.remote.massDeleteLimits
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -28,6 +31,7 @@ import com.rrajath.grove.ui.vault.FOLDER_DRILL_THRESHOLD
 import com.rrajath.grove.ui.vault.WHOLE_FILE_LINE_LIMIT
 import com.rrajath.grove.ui.vault.folderDrillThresholdOverride
 import com.rrajath.grove.ui.vault.wholeFileLineLimitOverride
+import kotlinx.coroutines.flow.update
 
 /**
  * Debug-only tools, reached from Settings › Developer (that entry is gated on
@@ -108,6 +112,40 @@ fun SettingsDeveloperScreen(
             fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
             modifier = Modifier.padding(start = 4.dp),
         )
+
+        if (BuildConfig.REMOTE_VAULTS) {
+            Spacer(Modifier.height(22.dp))
+            SectionLabel("DELETES ON THE SERVER")
+            SettingsGroup {
+                val limits by massDeleteLimits.collectAsState()
+                SettingsRow(
+                    label = "Ask from this many files",
+                    description = "Fewer deletes than this are carried out without asking",
+                ) {
+                    DrillThresholdField(
+                        value = limits.minFiles,
+                        onSet = { files -> massDeleteLimits.update { it.copy(minFiles = files) } },
+                    )
+                }
+                RowDivider()
+                SettingsRow(
+                    label = "And from this percentage",
+                    description = "Of the synced files on this device. Both limits have to be reached",
+                ) {
+                    DrillThresholdField(
+                        value = limits.minPercent,
+                        onSet = { percent -> massDeleteLimits.update { it.copy(minPercent = percent) } },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            val defaults = MassDeleteLimits()
+            Text(
+                "Not saved. Resets to ${defaults.minFiles} files and ${defaults.minPercent}% when the app restarts.",
+                fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
     }
 }
 

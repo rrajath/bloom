@@ -304,6 +304,12 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                     onChangedHere = changedBySyncEvents::emit,
                 ),
                 onPassDone = syncManager::onServerPassDone,
+                server = account.server(),
+                isOnline = { com.rrajath.grove.sync.remote.isDeviceOnline(this) },
+                onPartlyDone = { syncManager.requestSync("changed on the server") }, // i18n: sync log, stays English
+                followUp = com.rrajath.grove.sync.remote.RemoteFollowUp(
+                    this, syncMode = { settingsRepository.current().syncMode },
+                ),
             )
         }
     }
