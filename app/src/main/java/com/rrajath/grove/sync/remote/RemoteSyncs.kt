@@ -1,0 +1,65 @@
+package com.rrajath.grove.sync.remote
+
+import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.VaultConfig
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Keeps a [RemoteSync] running for the configured vault while it is a remote one this build can
+ * sync. At most one exists at a time: two would work from separate copies of the same sync state.
+ */
+class RemoteSyncs(
+    private val accounts: RemoteAccounts,
+    private val io: CoroutineDispatcher,
+    private val create: (VaultConfig, RemoteAccount) -> RemoteSync,
+) {
+    private val mutex = Mutex()
+    private var vault: VaultConfig? = null
+
+    private val _current = MutableStateFlow<RemoteSync?>(null)
+
+    /** Null for a local vault, a vault whose sync is paused, or one whose login is missing. */
+    val current: StateFlow<RemoteSync?> = _current
+
+    /** Follows the vault setting. */
+    suspend fun open(vault: VaultConfig?) = mutex.withLock {
+        if (vault == this.vault) return@withLock
+        stop()
+        this.vault = vault
+        start()
+    }
+
+    /**
+     * Stores [account] for [vaultId] ([RemoteAccounts.connect]) with no pass running. A pass that
+     * outlived the change would write what it remembers of the old server back, and against the new
+     * one every file missing there would then count as deleted.
+     */
+    suspend fun connect(vaultId: String, account: RemoteAccount) = withContext(NonCancellable) {
+        mutex.withLock {
+            stop()
+            try {
+                withContext(io) { accounts.connect(vaultId, account) }
+            } finally {
+                start()
+            }
+        }
+    }
+
+    private suspend fun stop() {
+        val old = _current.value
+        _current.value = null
+        old?.close()
+    }
+
+    private suspend fun start() {
+        val vault = vault?.takeIf { it.backend is VaultBackend.Remote && !it.isSyncPaused } ?: return
+        val account = withContext(io) { accounts.load(vault.id) } ?: return
+        _current.value = create(vault, account)
+    }
+}

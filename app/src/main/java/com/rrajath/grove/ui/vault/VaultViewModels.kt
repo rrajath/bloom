@@ -489,7 +489,7 @@ class NotebooksViewModel(
         }
     }
 
-    fun requestSync() = sync.requestSync("manual")
+    fun requestSync() = sync.requestServerSync("manual")
 
     /** Folder row tap: flip that folder's expansion state (persisted write-behind, see D1). */
     fun toggleFolder(dir: String) {

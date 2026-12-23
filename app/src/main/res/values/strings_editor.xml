@@ -25,6 +25,13 @@
     <string name="editor_stale_overwrite">Overwrite</string>
     <!-- Banner button: drop the editor\'s text and load the changed file. -->
     <string name="editor_stale_reload">Reload</string>
+    <!-- Banner in the editor of a vault kept on a server, when sync downloaded a newer version of the file under unsaved edits. Its actions are Compare and Reload. -->
+    <string name="editor_changed_on_server">This file changed on the server</string>
+    <string name="editor_changed_on_server_text">Saving now would replace those changes.</string>
+    <!-- Banner action: opens the screen showing the unsaved text next to the server\'s. -->
+    <string name="editor_stale_compare">Compare</string>
+    <!-- Snackbar: sync replaced the open note\'s text with the server\'s newer one. -->
+    <string name="editor_updated_from_server">Updated from server</string>
 
     <!-- Leaving a new note whose heading is still empty. -->
     <string name="editor_discard_blank_title">Discard note?</string>

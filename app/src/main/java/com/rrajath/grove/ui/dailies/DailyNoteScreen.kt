@@ -56,6 +56,7 @@ import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
+import com.rrajath.grove.ui.editor.StaleCompareScreen
 import com.rrajath.grove.ui.attach.ProvideAttachmentRendering
 import com.rrajath.grove.ui.components.GroveToast
 import com.rrajath.grove.ui.components.GroveTopBar
@@ -623,6 +624,7 @@ fun DailyNoteScreen(
                         textState, n.fileName, fieldLoaded, onOwnerAttached = editorViewModel::noteAttachedOwner,
                     )
 
+                    val editorSnack by editorViewModel.snack.collectAsStateWithLifecycle()
                     WholeFileEditorBody(
                         state = editState,
                         textState = textState,
@@ -639,6 +641,9 @@ fun DailyNoteScreen(
                             editorViewModel.dismissStale()
                             editorViewModel.loadRegion(n.fileName, null, EditRegion.WHOLE_FILE)
                         },
+                        onCompareStale = editorViewModel::compareStale,
+                        onReloadFromServer = editorViewModel::reloadFromServer,
+                        snack = editorSnack,
                         editModeFontSize = editModeFontSize,
                         capitalizeHeadings = capitalizeHeadings,
                         highlightCurrentLine = highlightCurrentLine,
@@ -738,6 +743,8 @@ fun DailyNoteScreen(
 
     val attachDirNotice by editorViewModel.attachDirNotice.collectAsStateWithLifecycle()
     attachDirNotice?.let { AttachDirNoticeDialog(it.changes, busy = it.busy, onOk = editorViewModel::acknowledgeAttachDirNotice) }
+
+    StaleCompareScreen(editState.fileName, editState.compare, onResolve = editorViewModel::resolveStale, onClose = editorViewModel::closeCompare)
 
     if (linkedRefsOpen) {
         val title = loadedDaily?.document?.fileTitle ?: nav?.fileName?.removeSuffix(".org") ?: ""

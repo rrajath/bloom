@@ -82,18 +82,7 @@ fun ConflictScreen(
     Scaffold(
         containerColor = c.bg,
         topBar = {
-            GroveTopBar(
-                leading = { IconGlyph(backArrowGlyph(), onClick = onBack) },
-                title = {
-                    Column(Modifier.padding(start = 4.dp)) {
-                        Text(
-                            stringResource(R.string.notebooks_menu_resolve_conflict),
-                            style = MaterialTheme.typography.titleMedium, color = c.ink,
-                        )
-                        Text(notebookId, fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink2)
-                    }
-                },
-            )
+            ConflictTopBar(notebookId, onBack)
         },
     ) { padding ->
         when (val s = state) {
@@ -112,38 +101,17 @@ fun ConflictScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
-                ConflictWarningBanner(stringResource(R.string.conflict_explanation))
-                Spacer(Modifier.height(16.dp))
-
-                UnifiedDiffCard(
+                ConflictChoices(
+                    warningTitle = null,
+                    warning = stringResource(R.string.conflict_explanation),
+                    currentLabel = stringResource(R.string.conflict_current_version),
+                    copyLabel = stringResource(R.string.conflict_conflict_copy),
                     dateLabel = s.copyLabel,
                     current = s.currentText,
                     copy = s.copyText,
+                    footnote = stringResource(R.string.conflict_copy_removed),
+                    onResolve = { viewModel.resolve(s.fileName, it) },
                 )
-                Spacer(Modifier.height(18.dp))
-
-                // Actions
-                PrimaryButton(stringResource(R.string.conflict_keep_both)) {
-                    viewModel.resolve(s.fileName, ConflictResolution.KEEP_BOTH)
-                }
-                Spacer(Modifier.height(10.dp))
-                Row {
-                    SecondaryButton(stringResource(R.string.conflict_keep_current), Modifier.weight(1f)) {
-                        viewModel.resolve(s.fileName, ConflictResolution.KEEP_CURRENT)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    SecondaryButton(stringResource(R.string.conflict_keep_copy), Modifier.weight(1f)) {
-                        viewModel.resolve(s.fileName, ConflictResolution.KEEP_CONFLICT_COPY)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    stringResource(R.string.conflict_copy_removed),
-                    fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(24.dp))
             }
 
             is ConflictUiState.Orphaned -> Column(
@@ -153,7 +121,7 @@ fun ConflictScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
-                ConflictWarningBanner(stringResource(R.string.conflict_orphaned_explanation))
+                ConflictWarningBanner(text = stringResource(R.string.conflict_orphaned_explanation))
                 Spacer(Modifier.height(16.dp))
 
                 CopyTextCard(dateLabel = s.copyLabel, text = s.copyText)
@@ -192,12 +160,77 @@ fun ConflictScreen(
     }
 }
 
-/** Amber "!" banner explaining the conflict, at the top of either resolve layout. */
 @Composable
-private fun ConflictWarningBanner(text: String) {
+internal fun ConflictTopBar(fileName: String, onBack: () -> Unit) {
+    val c = MaterialTheme.grove
+    GroveTopBar(
+        leading = { IconGlyph(backArrowGlyph(), onClick = onBack) },
+        title = {
+            Column(Modifier.padding(start = 4.dp)) {
+                Text(
+                    stringResource(R.string.notebooks_menu_resolve_conflict),
+                    style = MaterialTheme.typography.titleMedium, color = c.ink,
+                )
+                Text(fileName, fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink2)
+            }
+        },
+    )
+}
+
+/** What happened, both texts as a diff, and the three ways to settle it. For a scrolling column. */
+@Composable
+internal fun ConflictChoices(
+    warningTitle: String?,
+    warning: String,
+    currentLabel: String,
+    copyLabel: String,
+    /** When the copy was made; null leaves it out. */
+    dateLabel: String?,
+    current: String,
+    copy: String,
+    footnote: String?,
+    onResolve: (ConflictResolution) -> Unit,
+) {
+    ConflictWarningBanner(title = warningTitle, text = warning)
+    Spacer(Modifier.height(16.dp))
+
+    UnifiedDiffCard(currentLabel, copyLabel, dateLabel, current, copy)
+    Spacer(Modifier.height(18.dp))
+
+    PrimaryButton(stringResource(R.string.conflict_keep_both)) { onResolve(ConflictResolution.KEEP_BOTH) }
+    Spacer(Modifier.height(10.dp))
+    Row {
+        SecondaryButton(stringResource(R.string.conflict_keep_current), Modifier.weight(1f)) {
+            onResolve(ConflictResolution.KEEP_CURRENT)
+        }
+        Spacer(Modifier.width(10.dp))
+        SecondaryButton(stringResource(R.string.conflict_keep_copy), Modifier.weight(1f)) {
+            onResolve(ConflictResolution.KEEP_CONFLICT_COPY)
+        }
+    }
+    if (footnote != null) {
+        Spacer(Modifier.height(14.dp))
+        Text(
+            footnote,
+            fontFamily = PlexMono, fontSize = 11.5.sp, color = MaterialTheme.grove.ink3,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    Spacer(Modifier.height(24.dp))
+}
+
+/** Amber "!" banner explaining a conflict, with an optional bold [title] line and [actions] below. */
+@Composable
+internal fun ConflictWarningBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    actions: (@Composable () -> Unit)? = null,
+) {
     val c = MaterialTheme.grove
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(13.dp))
             .background(c.amberSoft)
@@ -212,10 +245,20 @@ private fun ConflictWarningBanner(text: String) {
             Text("!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
         }
         Spacer(Modifier.width(10.dp))
-        Text(
-            text,
-            fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
-        )
+        Column {
+            if (title != null) {
+                Text(
+                    title,
+                    fontFamily = PlexSans, fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
+                )
+            }
+            Text(
+                text,
+                fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
+            )
+            actions?.invoke()
+        }
     }
 }
 
@@ -336,19 +379,23 @@ private fun computeUnifiedDiff(current: String, copy: String): List<DiffRow> {
 }
 
 @Composable
-private fun UnifiedDiffCard(dateLabel: String, current: String, copy: String) {
+private fun UnifiedDiffCard(
+    currentLabel: String,
+    copyLabel: String,
+    dateLabel: String?,
+    current: String,
+    copy: String,
+) {
     val c = MaterialTheme.grove
     val rows = remember(current, copy) { computeUnifiedDiff(current, copy) }
-    val currentLabel = stringResource(R.string.conflict_current_version).uppercaseForUi()
-    val copyLabel = stringResource(R.string.conflict_conflict_copy).uppercaseForUi()
     val arrow = forwardArrowGlyph()
     Column {
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = c.red)) { append(currentLabel) }
+                withStyle(SpanStyle(color = c.red)) { append(currentLabel.uppercaseForUi()) }
                 append(" $arrow ")
-                withStyle(SpanStyle(color = c.green)) { append(copyLabel) }
-                append(" · $dateLabel")
+                withStyle(SpanStyle(color = c.green)) { append(copyLabel.uppercaseForUi()) }
+                if (dateLabel != null) append(" · $dateLabel")
             },
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp, letterSpacing = 0.8.sp, color = c.ink3,

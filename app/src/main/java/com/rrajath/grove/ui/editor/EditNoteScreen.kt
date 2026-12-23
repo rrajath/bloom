@@ -498,7 +498,9 @@ fun EditNoteScreen(
                 }
                 return@Column
             }
-            if (state.staleFile) {
+            if (state.staleFile && state.comparesStale) {
+                ChangedOnServerBanner(viewModel::compareStale, viewModel::reloadFromServer)
+            } else if (state.staleFile) {
                 StaleFileBanner(
                     onOverwrite = { viewModel.save(force = true) },
                     onReload = { viewModel.dismissStale(); viewModel.load(noteRef) },
@@ -924,6 +926,8 @@ fun EditNoteScreen(
 
     val attachDirNotice by viewModel.attachDirNotice.collectAsStateWithLifecycle()
     attachDirNotice?.let { AttachDirNoticeDialog(it.changes, busy = it.busy, onOk = viewModel::acknowledgeAttachDirNotice) }
+
+    StaleCompareScreen(state.fileName, state.compare, onResolve = viewModel::resolveStale, onClose = viewModel::closeCompare)
 
     if (confirmDiscardBlankHeading) {
         DiscardBlankHeadingDialog(

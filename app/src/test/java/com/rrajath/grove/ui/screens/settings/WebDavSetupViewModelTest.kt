@@ -41,6 +41,7 @@ class WebDavSetupViewModelTest {
     ) = WebDavSetupViewModel(
         handle = handle,
         accounts = accounts,
+        connectAccount = accounts::connect,
         currentVault = { vault },
         saveVault = { vault = it },
         io = dispatcher,

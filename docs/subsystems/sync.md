@@ -15,7 +15,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Trigger coalescing](#trigger-coalescing)
   - [Continuous-poll change detection](#continuous-poll-change-detection)
   - [Single-file reindex and full rebuild](#single-file-reindex-and-full-rebuild)
-- [Remote reconciler (not wired in yet)](#remote-reconciler-not-wired-in-yet)
+- [Remote vaults](#remote-vaults)
   - [How a file is decided](#how-a-file-is-decided)
   - [Writing to the server](#writing-to-the-server)
   - [Writing to the working copy](#writing-to-the-working-copy)
@@ -32,7 +32,9 @@ How Bloom notices that the vault changed and keeps its index current, and how it
 
 ## What sync means here
 
-Only the Local Directory backend exists: a folder picked through the Storage Access Framework, usually kept in step with other devices by Syncthing. The `.org` files are already the truth and Syncthing moves the bytes, so for Bloom "sync" means **re-indexing**: noticing which files changed on disk and bringing the Room index up to date (see [Indexing](indexing.md)). Nothing is uploaded. `sync/remote/` holds the [reconciler](#remote-reconciler-not-wired-in-yet) that will sync a server, but it has no client for a real server and nothing in the app calls it.
+For a local folder, picked through the Storage Access Framework and usually kept in step with other devices by Syncthing, "sync" means **re-indexing**: the `.org` files are already the truth and Syncthing moves the bytes, so Bloom only notices which files changed on disk and brings the Room index up to date (see [Indexing](indexing.md)). Nothing is uploaded.
+
+A [remote vault](#remote-vaults) adds a second kind of pass, which syncs its working copy with a server. The working copy is then indexed like any local folder. Remote vaults exist only in builds with `BuildConfig.REMOTE_VAULTS`.
 
 ## The state machine
 
@@ -42,9 +44,9 @@ Only the Local Directory backend exists: a folder picked through the Storage Acc
 Idle → Checking → Pulling(file, index, total)* → Done(SyncResult) | Error(message) | Problem(SyncProblem)
 ```
 
-`Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited). Nothing emits it yet, and a local-folder vault never will. The Notebooks status icon shows it as a sync issue.
+`Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited). Nothing emits it yet (a failed server pass is an `Error`), and a local-folder vault never will. The Notebooks status icon shows it as a sync issue.
 
-There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` mirrors the engine's state as its own `state` flow for the UI, and keeps the last `SyncResult` in `lastResult`.
+There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` shows the engine's state as its own `state` flow for the UI, merged with a remote vault's (indexing first, then a server pass that runs or failed), and keeps the last `SyncResult` in `lastResult`.
 
 ## One sync pass
 
@@ -74,6 +76,17 @@ Any exception ends the pass in `Error` with the failure's message; the next trig
 | Manual | the sync button | all |
 | Follow-up | after a conflict resolution or a force reload | all |
 
+For a remote vault, these also start a pass with the server:
+
+| Trigger | When | Modes |
+|---|---|---|
+| Server attached | `SyncManager.attachRemote`, at app start and after a server is connected | all except manual |
+| App foreground and background, sync button | `requestServerSync` | as above |
+| Periodic job | `syncNow`, which runs the server pass, then the index pass | periodic |
+| In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds | all except manual |
+
+The continuous poll doesn't ask the server. There is no network callback either: whether the server is reachable is known only from the last request.
+
 There is no `FileObserver` and no foreground sync service. Outside changes are found only by listing the vault in a pass, so in manual mode an external edit stays invisible until the user syncs or an in-app write reindexes that file.
 
 `SyncWorker.doWork` calls `SyncManager.syncNow`, which runs the pass to completion before returning. Enqueueing a debounced pass instead would let `WorkManager` consider the job done and the process be killed before the pass started.
@@ -94,7 +107,14 @@ The 10 s poll lists the vault and hashes the listing (`directoryFingerprint`, FN
 
 Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch-up work (overdue reminders, widget refresh). The argument is the pass's `SyncResult`, or null after a single-file reindex or a failed pass.
 
-## Remote reconciler (not wired in yet)
+## Remote vaults
+
+`RemoteSyncs` keeps one `RemoteSync` for the configured vault while it is a remote one with a stored login, and none for a local folder. A `RemoteSync` runs the passes of one vault, one at a time, and owns what belongs to that vault: its `SyncState`, the name of its retry job and the tag of its problem notification.
+
+- **The network never runs under `SyncManager`'s mutex.** A pass runs in `RemoteSync`'s own scope, so a slow server delays no save and no reindex. When it ends, `SyncManager.onServerPassDone` logs it and, if it changed files here, indexes them under the mutex.
+- **Changing the server goes through `RemoteSyncs.connect`.** It waits for a running pass to stop before the old sync state is cleared. A pass that outlived the change would write its baselines back, and against the new server every missing file would count as deleted.
+- **An open editor follows.** `Reconciler` reports each file it writes or deletes here through `onChangedHere`, after releasing the write lock. The app publishes them as `GroveApplication.changedBySync` (see [Editor](editor.md#a-note-that-changed-on-the-server)).
+- **What sync writes doesn't trigger an upload.** The reconciler writes below `RemoteVaultStore`, the store the rest of the app uses.
 
 `Reconciler` (`sync/remote/Reconciler.kt`) brings one remote vault's working copy and its server folder in step. There is one instance per vault ID. A provider supplies only a `RemoteBackend`: list a folder, stat, get, put, delete, move. It reports revisions and moves bytes; every rule lives in the reconciler, so there are no capability flags. `WebDavBackend` implements it, and so does a fake in the tests.
 
@@ -138,7 +158,7 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 ### The WebDAV client
 
-`WebDavBackend` (`sync/remote/webdav/`) is the first real `RemoteBackend`. Nothing calls it from a sync pass yet; the setup screen uses it for "Test connection" (`testConnection`).
+`WebDavBackend` (`sync/remote/webdav/`) is the first real `RemoteBackend`. The setup screen also uses it for "Test connection" (`testConnection`).
 
 Who may receive what:
 
@@ -192,7 +212,7 @@ After each full pass `SyncManager` posts one notification for the set of conflic
 ## Invariants
 
 - **The index is never the source of truth.** A pass only reads the vault and rewrites the index from it. Losing the index, or a pass, costs a rebuild and nothing else.
-- **One sync path at a time.** Full passes, single-file reindexes and rebuilds all hold `SyncManager`'s mutex. The one exception, `GroveApplication.reindexNow`, writes one file's rows in a single transaction.
+- **One index path at a time.** Full passes, single-file reindexes and rebuilds all hold `SyncManager`'s mutex. The one exception, `GroveApplication.reindexNow`, writes one file's rows in a single transaction.
 - **Conflict resolution writes the vault, so it takes the vault write lock** and re-reads under it, like every other vault writer (see [Write lock](../concepts/write-lock.md)).
 - **Change detection is by revision, not by watching.** A revision is `"mtime:size"` from the listing: cheap to compute and enough to notice an external edit.
 
@@ -200,6 +220,7 @@ After each full pass `SyncManager` posts one notification for the set of conflic
 
 - **Don't add a `FileObserver`.** SAF trees can't be observed reliably across providers, and the design already assumes changes are found by listing. Make the listing cheaper instead (the poll fingerprint, the `SafFileStore` caches).
 - **Don't run a full `requestSync` after an in-app save.** It pays for a whole vault listing to rediscover the one file the caller already has. Use `requestReindex`, or `reindexNow` off the main app path.
+- **Don't call a server while holding `SyncManager`'s mutex or the vault write lock.** Saves wait for both.
 - **A `WorkManager` job must finish its work before `doWork` returns.** Use `syncNow`, not `requestSync`, from a worker.
 - **Escape `}` and `]` in a scheme's pattern.** Android's ICU regex engine rejects them unescaped and the JVM doesn't, so only a device run catches it.
 - **Conflict copies are vault-relative paths.** A copy in a `projects` folder belongs to that folder's `acme.org`, not to a root-level one; keep the directory prefix when matching.

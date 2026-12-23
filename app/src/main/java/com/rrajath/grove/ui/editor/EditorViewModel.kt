@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.editor
 
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import com.rrajath.grove.clock.ClockFix
@@ -54,6 +55,8 @@ import com.rrajath.grove.org.findLines
 import com.rrajath.grove.org.newOrgId
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.settings.SettingsSource
+import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.ConflictResolver
 import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.markedDoneMessage
@@ -70,6 +73,7 @@ import com.rrajath.grove.vault.UndoFile
 import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultBackend
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.collections.immutable.ImmutableList
@@ -144,6 +148,13 @@ data class EditorUiState(
     /** File changed on disk since load; offer overwrite (Force Save). */
     val staleFile: Boolean = false,
     /**
+     * With [staleFile]: the vault is on a server, so the banner offers Compare instead of
+     * Overwrite, which would replace the server's text unseen.
+     */
+    val comparesStale: Boolean = false,
+    /** The texts to choose between, while the user compares them. */
+    val compare: StaleCompare? = null,
+    /**
      * Incremented on every [EditorViewModel.load] / [EditorViewModel.loadRegion]
      * completion so the editor re-seeds its text field on Reload even when a fast
      * disk read finishes within one frame and `StateFlow` conflates the
@@ -217,6 +228,8 @@ class EditorViewModel(
     private val appLifecycle: Lifecycle? = null,
     /** Which files take part in linked notes ([com.rrajath.grove.linkednotes.LinkedNotesScopeSource] in the app). */
     private val linkedNotesScope: Flow<LinkedNotesScope> = flowOf(LinkedNotesScope.Off),
+    /** Each file a sync with the server just changed ([com.rrajath.grove.GroveApplication.changedBySync]). */
+    private val changedBySync: Flow<String> = emptyFlow(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditorUiState())
@@ -321,6 +334,13 @@ class EditorViewModel(
         }
     }
 
+    // Launched per event: the sync pass waits for whoever collects this.
+    init {
+        viewModelScope.launch {
+            changedBySync.collect { name -> if (name == _state.value.fileName) launch { followServer(name) } }
+        }
+    }
+
     private fun showSnack(message: UiText, undoable: Boolean = true) {
         val s = OutlineSnack(message, ++eventId, undoable)
         _snack.value = s
@@ -369,6 +389,8 @@ class EditorViewModel(
                 _state.value = EditorUiState(loading = false, error = UiText.res(R.string.editor_error_no_vault))
                 return@launch
             }
+            // Before the text: a write in between then reads as a change to it, not as part of it.
+            val revision = vault.revision(ref.fileName)
             val doc = vault.open(ref.fileName) ?: run {
                 _state.value = EditorUiState(loading = false, error = UiText.res(R.string.editor_error_file_not_found, ref.fileName))
                 return@launch
@@ -397,11 +419,12 @@ class EditorViewModel(
                 buffer = OrgMutations.subtreeText(doc, headline),
                 ownedSpan = headline.lineIndex until doc.subtreeEndLine(headline),
                 ownedLines = linesIn(doc.lines, headline.lineIndex until doc.subtreeEndLine(headline)),
-                loadedRevision = vault.revision(ref.fileName),
+                loadedRevision = revision,
                 loadRevision = _state.value.loadRevision + 1,
                 keywords = keywords.value,
                 allTags = tags,
             )
+            followServer(ref.fileName) // A sync may have written it while this was loading.
         }
     }
 
@@ -421,6 +444,7 @@ class EditorViewModel(
                 _state.value = EditorUiState(loading = false, error = UiText.res(R.string.editor_error_no_vault))
                 return@launch
             }
+            val revision = vault.revision(fileName) // Before the text, as in [load].
             val doc = vault.open(fileName) ?: run {
                 _state.value = EditorUiState(loading = false, error = UiText.res(R.string.editor_error_file_not_found, fileName))
                 return@launch
@@ -478,6 +502,8 @@ class EditorViewModel(
             }
             setAttachBaseline(fileName, doc)
             startExplicitBaseline(buffer)
+            regionHeading = doc.headlineAtLine(lineIndex)
+            regionLines = buffer.split("\n")
             _state.value = EditorUiState(
                 loading = false,
                 fileName = fileName,
@@ -485,10 +511,11 @@ class EditorViewModel(
                 region = region,
                 regionRange = range,
                 buffer = buffer,
-                loadedRevision = vault.revision(fileName),
+                loadedRevision = revision,
                 loadRevision = _state.value.loadRevision + 1,
                 keywords = keywords.value,
             )
+            followServer(fileName)
         }
     }
 
@@ -622,13 +649,19 @@ class EditorViewModel(
                 mutateBuffer { d, h -> OrgMutations.changeKeyword(d, h, keyword, d.keywords, LocalDateTime.now()) }
                 return@launch
             }
-            saveMutex.withLock { writeBuffer(force = true, explicit = false) }
+            val remote = isRemoteVault()
+            if (remote) followServer(_state.value.fileName)
+            val written = saveMutex.withLock { writeBuffer(force = !remote, explicit = false) }
+            // Changed on the server too: the banner is up, and the choice there comes first.
+            if (remote && !written) return@launch
             val s = _state.value
             val currentSettings = settings.settings.first()
             val outcome = vault.withWriteLock {
                 val doc = vault.open(s.fileName)
                 val headline = doc?.headlines?.firstOrNull { it.lineIndex == s.lineIndex }
                 if (doc == null || headline == null) return@withWriteLock null
+                // Sync replaced the file since the save above: the line may be another note's now.
+                if (remote && vault.revision(s.fileName) != s.loadedRevision) return@withWriteLock null
                 when (
                     val result = AutoArchive.apply(vault, currentSettings, doc, s.fileName, headline, keyword, LocalDateTime.now())
                 ) {
@@ -917,7 +950,7 @@ class EditorViewModel(
                     writeBuffer(force = false, explicit = true)
                 }
                 // Never let the idle auto-save write the discarded text afterwards.
-                _state.update { it.copy(dirty = false, staleFile = false) }
+                _state.update { it.copy(dirty = false, staleFile = false, compare = null) }
             }
             then()
         }
@@ -1034,6 +1067,7 @@ class EditorViewModel(
         // is still owed.
         if (!s.dirty) return true
         val vault = vaultFlow.value ?: return false
+        val remote = isRemoteVault()
         // The exact text this save is responsible for. Anything typed after
         // this line belongs to the next save, not this one.
         val savedBuffer = s.buffer
@@ -1042,7 +1076,7 @@ class EditorViewModel(
         val saved: Pair<String, String?>? = vault.withWriteLock {
             val currentRevision = vault.revision(s.fileName)
             if (!force && currentRevision != s.loadedRevision) {
-                _state.update { it.copy(staleFile = true) }
+                _state.update { it.copy(staleFile = true, comparesStale = remote) }
                 return@withWriteLock null
             }
             // Parsing and the subtree splice are pure CPU on a whole file; keep them
@@ -1107,6 +1141,7 @@ class EditorViewModel(
             newText to vault.revision(s.fileName)
         }
         val (newText, newRevision) = saved ?: return false
+        regionLines = savedBuffer.split("\n")
         // Only this one file changed and we hold its new text: reindex it
         // directly instead of a full-vault list+diff (PERFORMANCE_AUDIT #1).
         sync.requestReindex(s.fileName, newText, "note saved")
@@ -1195,6 +1230,166 @@ class EditorViewModel(
         val owned = s.ownedLines ?: return null
         val start = findLines(doc.lines, owned, s.ownedSpan?.first ?: s.lineIndex) ?: return null
         return start until start + owned.size
+    }
+
+    // --- a note that sync changed while it is open ---
+
+    /** Region editors: the heading owning the drawer, as loaded, to find it again after a change. */
+    private var regionHeading: OrgHeadline? = null
+
+    /** Region editors: the region's lines as last read or written. */
+    private var regionLines: List<String> = emptyList()
+
+    private suspend fun isRemoteVault(): Boolean = settings.settings.first().vault?.backend is VaultBackend.Remote
+
+    private fun anchorOf(s: EditorUiState): NoteAnchor {
+        if (s.region != null) return NoteAnchor(s.region, regionHeading, regionLines, s.regionRange?.first ?: 0)
+        val lines = s.ownedLines ?: s.buffer.split("\n")
+        val first = s.ownedSpan?.first ?: s.lineIndex
+        val heading = OrgParser.parse(lines.joinToString("\n"), s.keywords).headlines.firstOrNull()
+        return NoteAnchor(null, heading?.copy(lineIndex = first), lines, first)
+    }
+
+    /**
+     * Brings the editor up to date with a file that sync may have changed under it: without unsaved
+     * edits it takes the new text, with some it keeps them and raises the banner. Does nothing when
+     * the file is as this editor last saw it, or in a local vault, where a save finds out instead.
+     */
+    private suspend fun followServer(fileName: String) {
+        if (!isRemoteVault()) return
+        saveMutex.withLock {
+            val s = _state.value
+            if (s.fileName != fileName || s.loading || s.error != null) return@withLock
+            if (vaultFlow.value?.revision(fileName) == s.loadedRevision) return@withLock
+            if (s.dirty) {
+                _state.update { it.copy(staleFile = true, comparesStale = true) }
+            } else if (reread(s, discard = false)) {
+                showSnack(UiText.res(R.string.editor_updated_from_server), undoable = false)
+            }
+        }
+    }
+
+    /**
+     * Puts the note's text as it is on disk now into the editor. Typing that began since [s] wins,
+     * unless the user chose to [discard] it. Returns whether the editor's text changed.
+     */
+    private suspend fun reread(
+        s: EditorUiState,
+        discard: Boolean,
+        find: (OrgDocument) -> NotePlace? = anchorOf(s)::find,
+    ): Boolean {
+        val vault = vaultFlow.value ?: return false
+        val revision = vault.revision(s.fileName)
+        val doc = vault.open(s.fileName)
+        val at = doc?.let {
+            withContext(dispatchers.default) { find(it)?.withAddedChildren(it) }
+        }
+        if (doc == null || at == null) {
+            val error = if (doc == null) UiText.res(R.string.editor_error_file_not_found, s.fileName)
+            else UiText.res(R.string.editor_error_note_gone)
+            _state.update {
+                if (it.dirty && !discard) it.copy(staleFile = true, comparesStale = true)
+                else EditorUiState(loading = false, error = error)
+            }
+            return false
+        }
+        val buffer = doc.bufferAt(s.region, at)
+        var taken = false
+        _state.update {
+            taken = it.fileName == s.fileName && (discard || (!it.dirty && it.buffer == s.buffer))
+            if (!taken) {
+                it.copy(staleFile = true, comparesStale = true)
+            } else {
+                it.copy(
+                    lineIndex = at.lineIndex,
+                    regionRange = if (s.region != null) at.lines else null,
+                    ownedSpan = if (s.region == null) at.lines else null,
+                    ownedLines = if (s.region == null) linesIn(doc.lines, at.lines) else null,
+                    fileOrgId = if (s.region == null) doc.fileId else null,
+                    buffer = buffer,
+                    bufferRevision = it.bufferRevision + if (buffer != it.buffer) 1 else 0,
+                    loadedRevision = revision,
+                    dirty = false,
+                    staleFile = false,
+                    compare = null,
+                )
+            }
+        }
+        if (!taken) return false
+        regionHeading = doc.headlineAtLine(at.lineIndex)
+        regionLines = buffer.split("\n")
+        setAttachBaseline(s.fileName, doc)
+        if (buffer != s.buffer) {
+            // Discard goes back to what the server sent, never to a text older than it.
+            lastExplicitBuffer = buffer
+            autoSavedSinceExplicit = false
+        }
+        return buffer != s.buffer
+    }
+
+    /** The banner's Reload in a remote vault: drops the unsaved edits for the note as it is now. */
+    fun reloadFromServer() {
+        viewModelScope.launch { saveMutex.withLock { reread(_state.value, discard = true) } }
+    }
+
+    /** The banner's Compare: shows both texts ([EditorUiState.compare]). */
+    fun compareStale() {
+        viewModelScope.launch { saveMutex.withLock { showCompare() } }
+    }
+
+    private suspend fun showCompare() {
+        val s = _state.value
+        val vault = vaultFlow.value ?: return
+        val revision = vault.revision(s.fileName)
+        val doc = vault.open(s.fileName)
+        val compare = if (doc == null) {
+            StaleCompare(mine = s.buffer, theirs = "", revision = null)
+        } else {
+            val place = withContext(dispatchers.default) { anchorOf(s).find(doc) }
+            StaleCompare(mine = doc.withBuffer(s.buffer, s.region, place), theirs = doc.text, revision = revision, place = place)
+        }
+        _state.update { it.copy(compare = compare) }
+    }
+
+    /** Leaves the comparison undecided: the edits stay unsaved and the banner stays up. */
+    fun closeCompare() = _state.update { it.copy(compare = null) }
+
+    /**
+     * Saves the user's choice between this editor's text ([ConflictResolution.KEEP_CURRENT]) and
+     * the server's ([ConflictResolution.KEEP_CONFLICT_COPY]), or both. If the file changed again
+     * since it was shown, nothing is written and the new text is shown instead.
+     */
+    fun resolveStale(resolution: ConflictResolution) {
+        viewModelScope.launch {
+            saveMutex.withLock {
+                val s = _state.value
+                val compare = s.compare ?: return@withLock
+                val vault = vaultFlow.value ?: return@withLock
+                val text = when (resolution) {
+                    ConflictResolution.KEEP_CURRENT -> compare.mine
+                    ConflictResolution.KEEP_CONFLICT_COPY -> null
+                    ConflictResolution.KEEP_BOTH -> withContext(dispatchers.default) {
+                        ConflictResolver.keepBoth(mainText = compare.mine, conflictText = compare.theirs)
+                    }
+                }
+                val current = vault.withWriteLock {
+                    val unchanged = vault.revision(s.fileName) == compare.revision
+                    if (unchanged && text != null) vault.save(s.fileName, text)
+                    unchanged
+                }
+                if (!current) return@withLock showCompare()
+                if (text == null) {
+                    reread(s, discard = true)
+                    return@withLock
+                }
+                sync.requestReindex(s.fileName, text, "note compared and saved")
+                explicitlySaved = true
+                reread(s, discard = true) { doc ->
+                    if (doc.text == text) compare.placeIn(text) else anchorOf(s).find(doc)
+                }
+                _state.update { it.copy(lastSavedAt = LocalDateTime.now()) }
+            }
+        }
     }
 
     fun dismissStale() {
@@ -1469,6 +1664,7 @@ class EditorViewModel(
                 clockService = it.clockService,
                 appLifecycle = ProcessLifecycleOwner.get().lifecycle,
                 linkedNotesScope = it.linkedNotesScopeSource.scope,
+                changedBySync = it.changedBySync,
             )
         }
     }

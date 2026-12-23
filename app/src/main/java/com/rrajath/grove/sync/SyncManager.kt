@@ -19,7 +19,10 @@ import com.rrajath.grove.R
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.RoomNoteIndex
 import com.rrajath.grove.data.SyncLogEntity
+import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SyncMode
+import com.rrajath.grove.sync.remote.ReconcileResult
+import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.Vault
@@ -28,6 +31,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -77,10 +82,16 @@ class SyncManager(
      * rebuilds the store, whose [attach] then syncs under the new rules.
      */
     private val beforeSyncPass: suspend (store: FileStore, log: (String) -> Unit) -> Boolean = { _, _ -> false },
+    /** The user's sync mode, for the server passes nobody asked for by hand. */
+    private val syncMode: suspend () -> SyncMode = { GroveSettings().syncMode },
 ) : SyncTrigger {
     private val mutex = Mutex()
     private var engine: SyncEngine? = null
     private var store: FileStore? = null
+
+    /** Syncs the vault with its server; null for a local folder. */
+    @Volatile
+    private var remote: RemoteSync? = null
     private val conflictAlertState = SyncConflictAlertState(context)
 
     // All full-sync triggers funnel through here so overlapping ones coalesce
@@ -102,19 +113,67 @@ class SyncManager(
 
     fun attach(store: FileStore?) {
         this.store = store
-        stateJob?.cancel()
         engine = store?.let {
             SyncEngine(it, RoomNoteIndex(database, keywords, onNotebookIndexed)) { System.currentTimeMillis() }
         }
-        engine?.let { e ->
-            stateJob = scope.launch { e.state.collect { _state.value = it } }
-        }
+        followState()
         if (store != null) requestSync("folder configured")
+    }
+
+    /**
+     * Sets what syncs the vault with its server: null for a local folder. The working copy itself
+     * is [attach]ed like any other store.
+     *
+     * Server passes run outside [mutex], in [remote]'s own time. They come back here only to index
+     * what they changed ([onServerPassDone]).
+     */
+    fun attachRemote(remote: RemoteSync?) {
+        this.remote = remote
+        followState()
+        if (remote != null) requestAutomaticServerPass(remote, "server configured") // i18n: sync log, stays English
+    }
+
+    private fun requestAutomaticServerPass(remote: RemoteSync, reason: String) {
+        scope.launch { if (syncMode() != SyncMode.MANUAL) remote.request(reason) }
+    }
+
+    @Synchronized
+    private fun followState() {
+        stateJob?.cancel()
+        val engine = engine ?: return
+        val remote = remote
+        stateJob = scope.launch {
+            combine(engine.state, remote?.state ?: flowOf(SyncState.Idle), ::shownState).collect { _state.value = it }
+        }
+    }
+
+    /**
+     * After a server pass: logs it, and indexes what it changed. A full pass over the working copy
+     * rather than one file at a time, since it also finds deletes, conflict copies and new ignore
+     * rules, and writes the index in batches.
+     */
+    suspend fun onServerPassDone(reason: String, result: ReconcileResult) {
+        logBatch(serverPassLog(reason, result))
+        if (result.changedHere.isNotEmpty()) mutex.withLock { runSyncPass("changed on the server") } // i18n: sync log, stays English
+    }
+
+    /**
+     * The app changed a file of a remote vault. Uploads it shortly, unless the user syncs by hand.
+     * Never waits, so a writer can call this under the vault's write lock.
+     */
+    fun onLocalChange() {
+        val remote = remote ?: return
+        scope.launch { if (syncMode() != SyncMode.MANUAL) remote.requestUpload("changed here") } // i18n: sync log, stays English
     }
 
     override fun requestSync(reason: String) {
         if (engine == null) return
         coalescer.request(reason)
+    }
+
+    override fun requestServerSync(reason: String) {
+        requestSync(reason)
+        remote?.request(reason)
     }
 
     /**
@@ -127,6 +186,7 @@ class SyncManager(
      */
     suspend fun syncNow(reason: String) {
         if (engine == null) return
+        remote?.syncNow(reason)
         mutex.withLock { runSyncPass(reason) }
     }
 
@@ -315,13 +375,13 @@ class SyncManager(
     // --- triggers ---
 
     fun onAppForeground(mode: SyncMode) {
-        if (mode != SyncMode.MANUAL) requestSync("app foregrounded")
+        if (mode != SyncMode.MANUAL) requestServerSync("app foregrounded") // i18n: sync log, stays English
         if (mode == SyncMode.CONTINUOUS) startPolling()
     }
 
     fun onAppBackground(mode: SyncMode) {
         stopPolling()
-        if (mode != SyncMode.MANUAL) requestSync("app backgrounded")
+        if (mode != SyncMode.MANUAL) requestServerSync("app backgrounded") // i18n: sync log, stays English
     }
 
     private fun startPolling() {
@@ -440,6 +500,26 @@ class SyncManager(
         private const val NOTIFICATION_ID = 100
         private const val POLL_INTERVAL_MS = 10_000L
     }
+}
+
+/**
+ * What the UI shows for a vault with a server: indexing progress first, then the server pass while
+ * it runs or once it failed, else how the last indexing pass ended.
+ */
+private fun shownState(index: SyncState, server: SyncState): SyncState = when {
+    index is SyncState.Checking || index is SyncState.Pulling -> index
+    server is SyncState.Idle -> index
+    else -> server
+}
+
+/** Sync log lines of one server pass. Error messages never name the server or the login. */
+private fun serverPassLog(reason: String, result: ReconcileResult): List<String> = buildList {
+    add("server sync ($reason): ${result.changedHere.size} changed here, ${result.changedOnServer.size} on the server") // i18n: sync log, stays English
+    result.conflicts.forEach { add("changed here and on the server: $it") } // i18n: sync log, stays English
+    result.changedDuringWrite.forEach { add("changed on the server while uploading: $it") } // i18n: sync log, stays English
+    if (result.heldDeletes.isNotEmpty()) add("${result.heldDeletes.size} deletes on the server wait for an answer") // i18n: sync log, stays English
+    result.failed.forEach { (path, e) -> add("not synced: $path: ${e.message}") } // i18n: sync log, stays English
+    result.error?.let { add("server sync failed: ${it.message}") } // i18n: sync log, stays English
 }
 
 /**

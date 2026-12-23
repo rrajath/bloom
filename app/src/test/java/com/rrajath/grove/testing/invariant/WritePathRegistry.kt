@@ -73,7 +73,8 @@ object WritePathRegistry {
         ),
         WriteSite(
             "sync/remote/Reconciler.kt", calls = 2,
-            tests = listOf("ReconcilerTest", "DeleteVersusEditTest"),
+            harness = listOf("sync: pull a file from the server"),
+            tests = listOf("ReconcilerTest", "DeleteVersusEditTest", "PullVersusEditorTest"),
         ),
         WriteSite(
             "ui/AppViewModel.kt", calls = 2,
@@ -96,13 +97,16 @@ object WritePathRegistry {
             tests = listOf("CaptureViewModelIntegrationTest", "ConcurrentWritersTest", "ExternalWriterTest", "CaptureProcessDeathTest"),
         ),
         WriteSite(
-            "ui/editor/EditorViewModel.kt", calls = 7,
+            "ui/editor/EditorViewModel.kt", calls = 8,
             harness = listOf(
                 "editor: save an unchanged subtree", "editor: save an edited subtree",
                 "editor: save unchanged heading drawers", "editor: save unchanged file regions",
                 "editor: save the whole file unchanged",
             ),
-            tests = listOf("EditorViewModelIntegrationTest", "ConcurrentWritersTest", "ExternalWriterTest", "EditorProcessDeathTest"),
+            tests = listOf(
+                "EditorViewModelIntegrationTest", "EditorChangedOnServerTest", "ConcurrentWritersTest", "PullVersusEditorTest",
+                "ExternalWriterTest", "EditorProcessDeathTest",
+            ),
         ),
         WriteSite(
             "ui/reminders/RescheduleActivity.kt", calls = 1,

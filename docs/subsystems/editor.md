@@ -20,6 +20,7 @@ How a note is shown and edited: the Edit mode text field with org syntax highlig
   - [Suggestion strips](#suggestion-strips)
 - [Saving](#saving)
   - [Auto-save](#auto-save)
+  - [A note that changed on the server](#a-note-that-changed-on-the-server)
 - [Read mode](#read-mode)
   - [Drawers, blocks and keyword runs](#drawers-blocks-and-keyword-runs)
   - [The intro](#the-intro)
@@ -36,7 +37,7 @@ Edit mode is a `BasicTextField` styled by `OrgSyntaxHighlight`, an `OutputTransf
 
 ### What an editor edits
 
-`EditNoteScreen` edits one note's subtree, not the whole file. Saving splices the subtree back with `OrgMutations.replaceSubtree`, guarded by a revision check: when the file changed on disk since load, a stale-file banner offers Overwrite or Reload. A note created from the FAB opens with a blank body line and the caret placed per Settings › Notes › New note cursor (`GroveSettings.newNoteCursor`): on the body line, or just past the heading's stars (`LineEditing.newNoteCaret`, which inserts the space if the stars lack one).
+`EditNoteScreen` edits one note's subtree, not the whole file. Saving splices the subtree back with `OrgMutations.replaceSubtree`, guarded by a revision check: when the file changed on disk since load, a stale-file banner offers Overwrite or Reload (in a remote vault, [Compare or Reload](#a-note-that-changed-on-the-server)). A note created from the FAB opens with a blank body line and the caret placed per Settings › Notes › New note cursor (`GroveSettings.newNoteCursor`): on the body line, or just past the heading's stars (`LineEditing.newNoteCaret`, which inserts the space if the stars lack one).
 
 ### Region editors
 
@@ -72,6 +73,15 @@ Every editor saves a few seconds after typing stops. Settings › Notes › Auto
 Whatever the toggle, `EditorViewModel` also saves a dirty buffer when the app goes to the background. It observes the process lifecycle, not one screen, because the note and file routes and Dailies hoist it so Read mode can render an unsaved buffer. A process killed in the background would otherwise lose the buffer, and Discard still reverts what that write put on disk.
 
 The capture editor's own idle write is different: it persists a recoverable draft, not a note (see [Capture](capture.md#writing-and-drafts)). Capture also writes its draft when the activity stops (not its back-stack entry, which closing capture stops too), and neither write runs once the draft is discarded. Switching Read and Edit never writes; see [the pending buffer](#the-pending-buffer).
+
+### A note that changed on the server
+
+Only for a remote vault; a local vault finds out at the next save, as above. `EditorViewModel` collects `GroveApplication.changedBySync`, and also checks once after loading, because a pull can land while the note opens. The revision is read before the text for the same reason: a write in between then counts as a change instead of being overwritten by the next save.
+
+- **Nothing unsaved:** the editor takes the new text and shows "Updated from server". `NoteAnchor.find` locates the note by its old lines, then its ID, then its title near the old line. If it can't tell, the editor closes with an error rather than show a neighbour.
+- **Unsaved edits:** they stay, and `ChangedOnServerBanner` offers Compare and Reload. No save goes through until the user chose; there is no Overwrite.
+
+Compare (`StaleCompareScreen`) shows two versions of the whole file: the server's, and the server's with this note replaced by the edits. Keeping either one or both is written under the write lock, and only if the file is still the one shown. Otherwise the comparison is refreshed and nothing is written.
 
 ## Read mode
 

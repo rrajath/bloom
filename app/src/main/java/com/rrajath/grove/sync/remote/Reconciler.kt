@@ -93,9 +93,14 @@ class Reconciler(
     filesDir: File,
     private val backend: RemoteBackend,
     /** The vault over this working copy. Asked for each time: the app rebuilds it, lock included. */
-    private val vault: () -> Vault,
+    private val vault: suspend () -> Vault,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     now: () -> Long = System::currentTimeMillis,
+    /**
+     * Called for each file written or deleted in the working copy, right after it happened and with
+     * no lock held, so an open editor can follow while a long pass goes on.
+     */
+    private val onChangedHere: suspend (path: String) -> Unit = {},
 ) {
     private class State(val baselines: BaselineStore, val hashes: LocalHashes)
 
@@ -330,6 +335,7 @@ class Reconciler(
                 if (!installed) return // Saved here meanwhile; the next pass compares the two.
                 agree(hash, revision)
                 changedHere += path
+                onChangedHere(path)
             }
 
             private suspend fun deleteOnServer(expected: String, isRetry: Boolean = false) {
@@ -369,6 +375,7 @@ class Reconciler(
                 if (!deleted) return // Edited here meanwhile; the next pass uploads it.
                 baselines.remove(path)
                 changedHere += path
+                onChangedHere(path)
             }
 
             /** Records that both sides hold the content [hash], at the server's [revision]. */

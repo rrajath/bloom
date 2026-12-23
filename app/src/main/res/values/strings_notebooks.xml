@@ -155,6 +155,11 @@
     <string name="conflict_discard_confirm_title">Discard the other device\'s version?</string>
     <!-- %1$s is the notebook's vault path ("projects/acme.org"). -->
     <string name="conflict_discard_confirm_text">%1$s stays deleted and the changes made on the other device are lost.</string>
+    <!-- Conflict screen of a vault kept on a server: banner title and text, then the captions of the two texts. -->
+    <string name="conflict_both_changed">Changed here and on the server</string>
+    <string name="conflict_both_changed_text">Your version is current. The server version is shown below it. Pick what to keep.</string>
+    <string name="conflict_this_device">This device</string>
+    <string name="conflict_server_version">Server version</string>
     <!-- Follows conflict_discard_confirm_text after a space, shown in the warning (red) colour. -->
     <string name="conflict_discard_confirm_warning">This can\'t be undone.</string>
     <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›

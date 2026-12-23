@@ -18,6 +18,12 @@ interface SyncTrigger {
     /** Coalesced request for a full directory-diff sync pass. */
     fun requestSync(reason: String)
 
+    /**
+     * [requestSync], and for a remote vault also a pass with its server, which [requestSync] alone
+     * leaves out. For when the user asks for a sync.
+     */
+    fun requestServerSync(reason: String) = requestSync(reason)
+
     /** Reindex a single file the caller just wrote, skipping the full directory diff. */
     fun requestReindex(fileName: String, text: String, reason: String)
 

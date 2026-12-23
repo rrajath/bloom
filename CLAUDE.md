@@ -99,7 +99,7 @@ The app was renamed from Grove to Bloom in 1.11.0. Code identifiers (`com.rrajat
 ### Layers
 Invariants only; `docs/architecture.md` has the details.
 - **Data**: `.org` files in the vault are the sole source of truth (for a remote vault: the server's files; the vault folder is a working copy). Room (`data/GroveDatabase.kt`) is a rebuildable index only; never treat it as authoritative.
-- **Sync** (`sync/`, `vault/`): there is no `FileObserver`; outside changes are found only by listing the vault in a sync pass. All I/O runs on `Dispatchers.IO`. Local folders (SAF, pairs with Syncthing) are the only vaults that sync in a release. WebDAV is being built behind `BuildConfig.REMOTE_VAULTS` (on in debug, off in release, override with `-Pgrove.remoteVaults=true`); it can be set up but doesn't sync yet. Dropbox is an unbuilt idea.
+- **Sync** (`sync/`, `vault/`): there is no `FileObserver`; outside changes are found only by listing the vault in a sync pass. All I/O runs on `Dispatchers.IO`. Local folders (SAF, pairs with Syncthing) are the only vaults that sync in a release. WebDAV is being built behind `BuildConfig.REMOTE_VAULTS` (on in debug, off in release, override with `-Pgrove.remoteVaults=true`); it syncs, but named problems, retries and conflict handling are still missing. Dropbox is an unbuilt idea.
 - **UI**: Jetpack Compose only, no XML layouts; ViewModels expose `StateFlow`. `NavHost` lives in `ui/GroveApp.kt`, and `ui/nav/Routes.kt` is the source of truth for routes.
 
 ### Where things live (`app/src/main/java/com/rrajath/grove/`)
@@ -107,7 +107,7 @@ Invariants only; `docs/architecture.md` has the details.
 | Path | What's there |
 |---|---|
 | `org/` | Hand-written org-mode parser: tokenizer, blocks, tables, timestamps, mutations (`OrgParser.kt`, `OrgTable.kt`) |
-| `sync/` | Sync engine/state machine, scheduling and Syncthing conflict-copy detection (`SyncEngine.kt`, `SyncManager.kt`, `ConflictScheme.kt`); `sync/remote/` is the remote-vault reconciler, not wired in yet; `sync/remote/webdav/` is the WebDAV client |
+| `sync/` | Sync engine/state machine, scheduling and Syncthing conflict-copy detection (`SyncEngine.kt`, `SyncManager.kt`, `ConflictScheme.kt`); `sync/remote/` syncs a remote vault with its server (`RemoteSync.kt` runs the passes, `Reconciler.kt` decides per file); `sync/remote/webdav/` is the WebDAV client |
 | `vault/` | Filesystem abstraction over the vault: `FileStore` interface, `JvmFileStore`, `SafFileStore` (SAF); `Vault` (write lock, undo) |
 | `capture/` | Share-sheet intake, capture templates (`ShareReceiverActivity.kt`, `TemplatesRepository.kt`) |
 | `reminders/` | Alarms, notifications, digest scheduling, boot rescheduling |

@@ -24,7 +24,10 @@ import com.rrajath.grove.vault.AutoArchive
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.StateChangeResult
+import com.rrajath.grove.sync.remote.FakeRemoteBackend
+import com.rrajath.grove.sync.remote.Reconciler
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.vaultWorkingCopy
 import com.rrajath.grove.widget.composeQuickAdd
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -497,6 +500,16 @@ object WritePaths {
         WritePath("notebook: move into a folder", perHeading = false) {
             val moved = vault.moveNotebook(PathRun.FILE, "folder") ?: return@WritePath skip()
             movedTo += moved
+        },
+
+        // ---- Sync with a server
+        WritePath("sync: pull a file from the server", perHeading = false) {
+            // The working copy sits inside this disk, so the pulled bytes are judged like any other move.
+            val copy = vaultWorkingCopy(disk.root, "v").apply { mkdirs() }
+            val server = FakeRemoteBackend().apply { put("pulled.org", disk.raw(PathRun.FILE)!!) }
+            val result = Reconciler("v", disk.root, server, { Vault(JvmFileStore(copy)) }, Dispatchers.Unconfined).reconcile()
+            check(result.changedHere == setOf("pulled.org")) { "$result" }
+            movedTo += File(copy, "pulled.org").relativeTo(disk.root).invariantSeparatorsPath
         },
     )
 }

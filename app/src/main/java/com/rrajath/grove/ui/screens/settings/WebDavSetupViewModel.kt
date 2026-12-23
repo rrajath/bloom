@@ -62,6 +62,8 @@ class WebDavSetupViewModel(
      */
     private val handle: SavedStateHandle,
     private val accounts: RemoteAccounts,
+    /** Stores a login; [com.rrajath.grove.sync.remote.RemoteSyncs.connect] in the app. */
+    private val connectAccount: suspend (vaultId: String, account: RemoteAccount) -> Unit,
     private val currentVault: suspend () -> VaultConfig?,
     private val saveVault: suspend (VaultConfig) -> Unit,
     private val io: CoroutineDispatcher,
@@ -159,9 +161,7 @@ class WebDavSetupViewModel(
         viewModelScope.launch {
             val saved = try {
                 val vault = VaultConfig.webDav(previous = currentVault())
-                withContext(io) {
-                    accounts.connect(vault.id, RemoteAccount(url.toString(), form.username, form.password))
-                }
+                connectAccount(vault.id, RemoteAccount(url.toString(), form.username, form.password))
                 saveVault(vault)
                 true
             } catch (_: IOException) {
@@ -186,6 +186,7 @@ class WebDavSetupViewModel(
                 return WebDavSetupViewModel(
                     handle = extras.createSavedStateHandle(),
                     accounts = app.remoteAccounts,
+                    connectAccount = app.remoteSyncs::connect,
                     currentVault = { app.settingsRepository.current().vault },
                     saveVault = app.settingsRepository::setRemoteVault,
                     io = app.dispatchers.io,

@@ -46,7 +46,7 @@ Vault                 parse cache, notebook and folder operations, write lock
 - a `name`: the folder's own name;
 - a `VaultBackend`: `Local` with a SAF tree URI, or `Remote` with a provider kind.
 
-`openVaultStore` turns it into a `FileStore`: `SafFileStore` for `Local`, and `JvmFileStore` over the working copy at `filesDir/vaults/<id>/tree/` for `Remote`. The WebDAV setup screen (`SettingsWebDavScreen`, builds with `BuildConfig.REMOTE_VAULTS`) creates it with `SettingsRepository.setRemoteVault`. A kind this build doesn't know, or any remote vault in a build with remote vaults off, is kept as stored and reads as `VaultConfig.isSyncPaused`: its working copy opens and can be edited, and nothing may talk to its server.
+`openVaultStore` turns it into a `FileStore`: `SafFileStore` for `Local`, and `JvmFileStore` over the working copy at `filesDir/vaults/<id>/tree/` for `Remote`. The WebDAV setup screen (`SettingsWebDavScreen`, builds with `BuildConfig.REMOTE_VAULTS`) creates it with `SettingsRepository.setRemoteVault`. The app wraps a working copy in `RemoteVaultStore`, which reports every change so that it gets uploaded (see [Sync](sync.md#remote-vaults)); a new writing method on `FileStore` needs an override there. A kind this build doesn't know, or any remote vault in a build with remote vaults off, is kept as stored and reads as `VaultConfig.isSyncPaused`: its working copy opens and can be edited, and nothing may talk to its server.
 
 Ask `VaultProvider.isVaultConfigured` whether there is a vault to write to. `GroveSettings.vaultTreeUri` is null for a remote vault, so use it only for things that are about a SAF folder (the provider warning, permission grants, picker start folders).
 

@@ -77,6 +77,8 @@ import com.rrajath.grove.org.LineEditing
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
+import com.rrajath.grove.ui.components.GroveUndoSnackbar
+import com.rrajath.grove.ui.vault.OutlineSnack
 import com.rrajath.grove.ui.components.ReadEditToggle
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.KeyboardHiddenLinkedReferencesBar
@@ -270,6 +272,7 @@ fun EditRegionScreen(
     val resources = LocalResources.current
     val clipboard = LocalClipboard.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snack by viewModel.snack.collectAsStateWithLifecycle()
     val strings = regionStrings(region)
     val label = if (region == EditRegion.BLOCK) {
         when (val t = blockTitleFromBuffer(state.buffer)) {
@@ -407,8 +410,16 @@ fun EditRegionScreen(
             }
         }
     }
-    // Report the user's own edits back to the view model. The programmatic write
-    // above is filtered out, so only real typing marks the region dirty.
+    // A sync replaced the text: show it, cursor kept (see EditNoteScreen's identical effect).
+    LaunchedEffect(state.bufferRevision) {
+        if (!fieldLoaded || state.bufferRevision == 0L) return@LaunchedEffect
+        val buffer = state.buffer
+        if (buffer != textState.text.toString()) {
+            setText(buffer, TextRange(textState.selection.start.coerceAtMost(buffer.length)))
+        }
+    }
+    // Report the user's own edits back to the view model. The programmatic writes
+    // above are filtered out, so only real typing marks the region dirty.
     LaunchedEffect(Unit) {
         snapshotFlow { textState.text.toString() }.collect { text ->
             if (!fieldLoaded) return@collect
@@ -529,6 +540,9 @@ fun EditRegionScreen(
                 onClearAutoLinkTrigger = { autoLinkTrigger = null },
                 onOverwriteStale = { viewModel.save(force = true) },
                 onReloadStale = { viewModel.dismissStale(); viewModel.loadRegion(fileName, noteId, region, blockLine) },
+                onCompareStale = viewModel::compareStale,
+                onReloadFromServer = viewModel::reloadFromServer,
+                snack = snack,
                 editModeFontSize = editModeFontSize,
                 capitalizeHeadings = capitalizeHeadings,
                 highlightCurrentLine = highlightCurrentLine,
@@ -601,6 +615,8 @@ fun EditRegionScreen(
     val attachDirNotice by viewModel.attachDirNotice.collectAsStateWithLifecycle()
     attachDirNotice?.let { AttachDirNoticeDialog(it.changes, busy = it.busy, onOk = viewModel::acknowledgeAttachDirNotice) }
 
+    StaleCompareScreen(state.fileName, state.compare, onResolve = viewModel::resolveStale, onClose = viewModel::closeCompare)
+
     if (linkedRefsOpen) {
         LinkedReferencesSheet(
             title = wholeFileMeta?.second ?: fileName.removeSuffix(".org"),
@@ -635,6 +651,11 @@ internal fun WholeFileEditorBody(
     onClearAutoLinkTrigger: () -> Unit,
     onOverwriteStale: () -> Unit,
     onReloadStale: () -> Unit,
+    /** The banner's actions in a remote vault, which replace the two above ([EditorUiState.comparesStale]). */
+    onCompareStale: () -> Unit,
+    onReloadFromServer: () -> Unit,
+    /** The editor's notices ([EditorViewModel.snack]); none here has an Undo. */
+    snack: OutlineSnack?,
     editModeFontSize: FontSizePreference,
     capitalizeHeadings: Boolean,
     highlightCurrentLine: Boolean,
@@ -730,7 +751,9 @@ internal fun WholeFileEditorBody(
         onDispose { onSuggestionSlotShownChange(false) }
     }
     Column(modifier) {
-        if (state.staleFile) {
+        if (state.staleFile && state.comparesStale) {
+            ChangedOnServerBanner(onCompareStale, onReloadFromServer)
+        } else if (state.staleFile) {
             StaleFileBanner(onOverwrite = onOverwriteStale, onReload = onReloadStale)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -790,6 +813,13 @@ internal fun WholeFileEditorBody(
             // vanish, the field would re-show the keyboard, and the sheet would loop.
             // The slot sits below this Box, so nothing covers its bottom edge.
             attach?.let { AttachOverlays(it, bottomInset = if (imeVisible) 0.dp else attachBottomInset) }
+            GroveUndoSnackbar(
+                snack = snack,
+                onUndo = {},
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 16.dp + if (imeVisible) 0.dp else attachBottomInset),
+            )
         }
         // Suggestions only while typing: with the keyboard down they'd just cover the text.
         // Docked in their own slot between the text and the toolbar (not overlaid on the

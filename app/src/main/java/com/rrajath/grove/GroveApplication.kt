@@ -48,8 +48,10 @@ import com.rrajath.grove.settings.IgnoreListLiveMigration
 import com.rrajath.grove.widget.CaptureNotification
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.openVaultStore
 import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.widget.Widgets
@@ -260,6 +262,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             },
             withVaultWriteLock = { block -> vault.value?.withWriteLock { block() } ?: block() },
             beforeSyncPass = ::reloadIgnoreRules,
+            syncMode = { settingsRepository.current().syncMode },
         )
     }
 
@@ -281,6 +284,35 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     val remoteAccounts: com.rrajath.grove.sync.remote.RemoteAccounts by lazy {
         com.rrajath.grove.sync.remote.RemoteAccounts(filesDir)
     }
+
+    /** Syncs the configured vault with its server while it is a remote one; started in [onCreate]. */
+    val remoteSyncs: com.rrajath.grove.sync.remote.RemoteSyncs by lazy {
+        com.rrajath.grove.sync.remote.RemoteSyncs(remoteAccounts, dispatchers.io) { config, account ->
+            com.rrajath.grove.sync.remote.RemoteSync(
+                vaultId = config.id,
+                parent = appScope,
+                reconciler = com.rrajath.grove.sync.remote.Reconciler(
+                    vaultId = config.id,
+                    filesDir = filesDir,
+                    backend = com.rrajath.grove.sync.remote.webdav.WebDavBackend(account),
+                    vault = {
+                        // Settings reach this and [vault] separately: right after a switch, [vault]
+                        // can still be the previous one, whose lock guards other files.
+                        vault.filterNotNull().first { (it.fileStore() as? RemoteVaultStore)?.vaultId == config.id }
+                    },
+                    io = dispatchers.io,
+                    onChangedHere = changedBySyncEvents::emit,
+                ),
+                onPassDone = syncManager::onServerPassDone,
+            )
+        }
+    }
+
+    // Suspends the pass instead of dropping an event: an editor that misses one keeps old text.
+    private val changedBySyncEvents = MutableSharedFlow<String>(extraBufferCapacity = 64)
+
+    /** The name of every file a sync with the server just wrote or deleted. Collectors must not wait. */
+    val changedBySync: SharedFlow<String> get() = changedBySyncEvents
 
     /**
      * The active vault file store, swapping whenever the configured vault changes: a local
@@ -308,7 +340,13 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 testRoot != null -> JvmFileStore(testRoot, ignore, attachRoots = attachRoots)
                 vaultConfig != null -> openVaultStore(this, vaultConfig, ignore, attachRoots)
                 else -> null
-            }?.let(::LineEndingFileStore)
+            }?.let(::LineEndingFileStore)?.let { store ->
+                if (testRoot == null && vaultConfig?.backend is VaultBackend.Remote) {
+                    RemoteVaultStore(vaultConfig.id, store, onChange = { syncManager.onLocalChange() })
+                } else {
+                    store
+                }
+            }
         }.stateIn(appScope, SharingStarted.Eagerly, null)
     }
 
@@ -726,6 +764,14 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             }
             fileStore.collect { syncManager.attach(it) }
         }
+        appScope.launch {
+            combine(
+                settingsRepository.settings.map { it.vault }.distinctUntilChanged(),
+                TestVaultHook.root,
+            ) { config, testRoot -> config.takeIf { testRoot == null } }
+                .collect { remoteSyncs.open(it) }
+        }
+        appScope.launch { remoteSyncs.current.collect { syncManager.attachRemote(it) } }
         appScope.launch {
             // Keyword config changes how files parse; rebuild the index.
             // Read off the settings flow directly (not [keywords]): that flow
