@@ -71,6 +71,8 @@ class SettingSpec(
     val revealFallback: String? = null,
     /** The lowest API level whose page shows this row; search hides it below that. */
     val minSdk: Int = 0,
+    /** False when this build doesn't have the row; search hides it then. */
+    val visible: Boolean = true,
 ) {
     val testTag: String get() = "setting:$id"
 }
@@ -125,7 +127,8 @@ object SettingSpecs {
         args: List<Any> = emptyList(),
         fallback: String? = null,
         minSdk: Int = 0,
-    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback, minSdk)
+        visible: Boolean = true,
+    ) = SettingSpec(id, page, label, description, kind, inline, args, fallback, minSdk, visible)
 
     private val TOGGLE = SettingKind.TOGGLE
     private val CHOICE = SettingKind.CHOICE
@@ -178,7 +181,12 @@ object SettingSpecs {
     )
 
     // Sync
-    val SyncFolder = s("sync.folder", SettingsPageId.SYNC, R.string.settings_sync_folder)
+    val SyncWebDav = s(
+        "sync.webdav", SettingsPageId.SYNC, R.string.remote_storage_webdav, R.string.remote_storage_webdav_hint,
+        visible = BuildConfig.REMOTE_VAULTS,
+    )
+    /** Not on the page while the vault is on a server; the storage choice is, right above. */
+    val SyncFolder = s("sync.folder", SettingsPageId.SYNC, R.string.settings_sync_folder, fallback = "sync.webdav")
     val SyncAuto = s("sync.auto", SettingsPageId.SYNC, R.string.settings_sync_auto, kind = CHOICE)
     val SyncInterval = s("sync.interval", SettingsPageId.SYNC, R.string.settings_sync_interval, kind = CHOICE, fallback = "sync.auto")
     val SyncLog = s("sync.log", SettingsPageId.SYNC, R.string.settings_sync_view_log)
@@ -414,7 +422,7 @@ object SettingSpecs {
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
         NotebooksDockLeft, NotebooksDockRight,
         TemplatesNotification,
-        SyncFolder, SyncAuto, SyncInterval, SyncLog,
+        SyncWebDav, SyncFolder, SyncAuto, SyncInterval, SyncLog,
         NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,
@@ -432,7 +440,7 @@ object SettingSpecs {
     )
 
     /** What search offers in this build (debug-only pages stay hidden, as on the hub, and rows this Android version doesn't show). */
-    val searchable: List<SettingSpec> get() = all.filter { it.page.visible && Build.VERSION.SDK_INT >= it.minSdk }
+    val searchable: List<SettingSpec> get() = all.filter { it.page.visible && it.visible && Build.VERSION.SDK_INT >= it.minSdk }
 
     fun byId(id: String): SettingSpec? = all.firstOrNull { it.id == id }
 }

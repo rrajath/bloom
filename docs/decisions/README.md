@@ -12,7 +12,7 @@ Architecture decision records (ADRs): why Bloom is built the way it is. Each rec
 | 1 | [Files first, database never](0001-files-first-database-never.md) | Accepted |
 | 2 | [A custom lossless org parser](0002-custom-lossless-parser.md) | Accepted |
 | 3 | [SAF tree URI behind a FileStore interface](0003-saf-tree-uri-filestore.md) | Accepted; flat vault dropped |
-| 4 | [Sync is a re-index; Syncthing moves the bytes](0004-sync-is-reindex.md) | Accepted |
+| 4 | [Sync is a re-index; Syncthing moves the bytes](0004-sync-is-reindex.md) | Accepted; remote vaults added by 14 |
 | 5 | [Conflict picker, no automatic merge](0005-conflict-picker-no-auto-merge.md) | Accepted; "keep both" changed |
 | 6 | [Permanent delete, no trash rename](0006-permanent-delete.md) | Accepted |
 | 7 | [Search matching in Kotlin, not in SQL](0007-search-matching-in-kotlin.md) | Accepted; FTS5 narrowing added |
@@ -22,6 +22,7 @@ Architecture decision records (ADRs): why Bloom is built the way it is. Each rec
 | 11 | [Manual dependency injection in GroveApplication](0011-manual-dependency-injection.md) | Accepted |
 | 12 | [Pure-Kotlin core, Android at the edges](0012-pure-kotlin-core.md) | Accepted |
 | 13 | [Design tokens as a parallel palette](0013-design-tokens-parallel-palette.md) | Accepted |
+| 14 | [Remote vaults sync into a working copy](0014-remote-vault-working-copy.md) | Accepted; being built |
 
 When a later change alters part of a decision without reversing it, the record's Status says so and its Consequences describe the change, with a link to the subsystem doc that holds the current behavior.
 

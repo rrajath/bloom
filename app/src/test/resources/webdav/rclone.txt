@@ -1,0 +1,116 @@
+### no-password
+401
+Content-Type: text/plain
+Www-Authenticate: Basic realm=""
+
+401 Unauthorized
+
+### list
+207
+Content-Type: text/xml; charset=utf-8
+
+<?xml version="1.0" encoding="UTF-8"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/bloom-recording/</D:href><D:propstat><D:prop><D:resourcetype><D:collection xmlns:D="DAV:"/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag></D:getetag><D:getcontentlength></D:getcontentlength></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/.git/</D:href><D:propstat><D:prop><D:resourcetype><D:collection xmlns:D="DAV:"/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag></D:getetag><D:getcontentlength></D:getcontentlength></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/50%25%20of%20%231%20caf%C3%A9.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>"18f3d58f73fc7b70b"</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>11</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/inbox.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>"18f3d58f73e774a08"</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>8</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/projects/</D:href><D:propstat><D:prop><D:resourcetype><D:collection xmlns:D="DAV:"/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag></D:getetag><D:getcontentlength></D:getcontentlength></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response></D:multistatus>
+
+### stat
+207
+Content-Type: text/xml; charset=utf-8
+
+<?xml version="1.0" encoding="UTF-8"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/bloom-recording/inbox.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>"18f3d58f73e774a08"</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>8</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>
+
+### stat-missing
+404
+Content-Type: text/plain; charset=utf-8
+
+Not Found
+
+### get
+200
+Content-Type: application/vnd.lotus-organizer
+Etag: "18f3d58f73e774a08"
+
+* Inbox
+
+### put-new
+201
+Etag: "18f3d58f743314006"
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### put-taken
+201
+Etag: "18f3d58f743aebd08"
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### put-stale
+201
+Etag: "18f3d58f7441e8e08"
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### put-no-parent
+409
+Content-Type: text/plain; charset=utf-8
+
+Conflict
+
+### mkcol-no-parent
+409
+Content-Type: text/plain; charset=utf-8
+
+Conflict
+
+### mkcol
+201
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### mkcol-exists
+201
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### move-stale
+201
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### move-taken
+412
+Content-Type: text/plain; charset=utf-8
+
+Precondition Failed
+
+### move-no-parent
+403
+Content-Type: text/plain; charset=utf-8
+
+Forbidden
+
+### move
+201
+Content-Type: text/plain; charset=utf-8
+
+Created
+
+### delete-stale
+204
+
+
+
+### delete
+204
+
+
+
+### delete-missing
+404
+Content-Type: text/plain; charset=utf-8
+
+Not Found

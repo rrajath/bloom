@@ -11,7 +11,10 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.ui.nav.DRAWER_SHEET_CORNER
 import com.rrajath.grove.ui.nav.drawerBackdropColor
 import com.rrajath.grove.ui.nav.drawerOpenFraction
@@ -106,6 +109,7 @@ import com.rrajath.grove.ui.screens.settings.SettingsAttachmentsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsLinkedNotesScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSharingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
+import com.rrajath.grove.ui.screens.settings.SettingsWebDavScreen
 import com.rrajath.grove.ui.screens.settings.SettingsTipsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsWhatsNewScreen
 import com.rrajath.grove.ui.screens.settings.SettingsWidgetScreen
@@ -131,6 +135,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.rrajath.grove.ui.nav.popToNotebooksHome
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GroveApp(
@@ -1164,6 +1169,14 @@ private fun GroveNavigation(
                 )
             }
             settingsScreen(Routes.SETTINGS_SYNC) {
+                val app = LocalContext.current.applicationContext as GroveApplication
+                val remoteVault = settings.vault?.takeIf { it.backend is VaultBackend.Remote }
+                // Read again each time the page opens: the setup screen may have changed it.
+                val server by produceState<String?>(null, remoteVault) {
+                    value = remoteVault?.let {
+                        withContext(app.dispatchers.io) { app.remoteAccounts.load(it.id)?.label() }
+                    }
+                }
                 SettingsSyncScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
@@ -1171,7 +1184,14 @@ private fun GroveNavigation(
                     onSetPeriodicMinutes = viewModel::setPeriodicSyncMinutes,
                     onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
                     onSetVaultUri = viewModel::setVaultTreeUri,
+                    onOpenWebDav = { navController.navigate(Routes.SETTINGS_WEBDAV) },
+                    server = server,
                 )
+            }
+            if (BuildConfig.REMOTE_VAULTS) {
+                screen(Routes.SETTINGS_WEBDAV) {
+                    SettingsWebDavScreen(onBack = { navController.popBackStack() })
+                }
             }
             settingsScreen(Routes.SETTINGS_NOTES) {
                 SettingsNotesScreen(

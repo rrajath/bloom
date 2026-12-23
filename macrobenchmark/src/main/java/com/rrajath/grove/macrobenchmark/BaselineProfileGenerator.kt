@@ -138,6 +138,31 @@ class BaselineProfileGenerator {
         shareJourney()
     }
 
+    /** Settings > Sync and the WebDAV setup form (benchmark builds have remote vaults on). */
+    @Test
+    fun remoteVaultSetup() = rule.collect(
+        packageName = BenchmarkVault.TARGET_PACKAGE,
+        includeInStartupProfile = false,
+    ) {
+        pressHome()
+        startActivityAndWait { it.withSeededVault() }
+        device.awaitNotebooks()
+
+        device.awaitSelector(By.text("☰"), "Drawer button").click()
+        awaitSettled(By.text("Settings"), "Settings drawer item").click()
+        awaitSettled(By.text("Sync"), "Sync settings row").click()
+        awaitSettled(By.text("WebDAV"), "WebDAV storage choice").click()
+        device.awaitObject(WEBDAV_ADDRESS, "WebDAV address field")
+        // Not an address the client can use, so nothing leaves the device.
+        device.findObject(By.res(WEBDAV_ADDRESS)).text = "ftp://benchmark"
+        device.findObject(By.res(WEBDAV_USERNAME)).text = "benchmark"
+        device.findObject(By.res(WEBDAV_PASSWORD)).text = "benchmark"
+        device.waitForIdle()
+        device.findObject(By.res(WEBDAV_TEST))?.click()
+        device.waitForIdle()
+        backToNotebooks()
+    }
+
     /**
      * Linked Notes surfaces (PERFORMANCE_AUDIT_2026-12-20 #2): the Lookup sheet from the
      * Notebooks dock (sections, a typed filter, opening a node with its Backlinks bar), and
@@ -399,6 +424,10 @@ class BaselineProfileGenerator {
         const val CALENDAR_VIEW_WEEK = "calendar_view_week"
         const val CALENDAR_WEEK_GRID = "calendar_week_scroll"
 
+        const val WEBDAV_ADDRESS = "webdav_address"
+        const val WEBDAV_USERNAME = "webdav_username"
+        const val WEBDAV_PASSWORD = "webdav_password"
+        const val WEBDAV_TEST = "webdav_test"
         const val MAX_BACKS = 4
         const val BACK_WAIT_MS = 2_000L
         /** The dock's slots under `grove_test_roam`: Lookup at the start, Dailies at the end. */

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings > Sync, storage choice, and the WebDAV setup screen (ui/screens/settings/SettingsWebDavScreen.kt).
+         Nextcloud, Seafile, rclone, Syncthing and WebDAV are product and protocol names; keep them as-is. -->
+    <!-- Section header over the choice of where the notes live. -->
+    <string name="remote_storage_section">Storage</string>
+    <string name="remote_storage_local">Local folder</string>
+    <string name="remote_storage_local_hint">Sync it yourself, for example with Syncthing</string>
+    <string name="remote_storage_webdav" translatable="false">WebDAV</string>
+    <string name="remote_storage_webdav_hint">Nextcloud, Seafile, rclone and other WebDAV servers</string>
+    <!-- Badge on a feature that is still being tested. -->
+    <string name="remote_badge_experimental">Experimental</string>
+    <string name="remote_backup_note">Keep your own backup of your notes while remote sync is experimental.</string>
+    <!-- Row in Settings > Sync that opens the server's setup screen; its second line is the host and username. -->
+    <string name="remote_server_row">Server</string>
+
+    <string name="remote_address">Server address</string>
+    <!-- Example in the empty address field. "server" and "path" stand for the user's own. -->
+    <string name="remote_address_placeholder">https://server/path</string>
+    <string name="remote_username">Username</string>
+    <string name="remote_password">Password</string>
+    <string name="remote_test">Test connection</string>
+    <string name="remote_testing">Testing…</string>
+    <string name="remote_connect">Connect</string>
+    <string name="remote_password_note">The password is stored encrypted on this device and is not included in backups.</string>
+
+    <string name="remote_error_address">Enter the full address of your WebDAV folder, without a username or password in it.</string>
+    <string name="remote_error_public_http">Use https://. Unencrypted http:// is only allowed on a private network.</string>
+
+    <!-- Results of Test connection: a title and one or two sentences. -->
+    <string name="remote_ok_title">Connection works</string>
+    <plurals name="remote_ok_body">
+        <item quantity="one">Found %1$d file in this folder.</item>
+        <item quantity="other">Found %1$d files in this folder.</item>
+    </plurals>
+    <string name="remote_fail_sign_in_title">Wrong username or password</string>
+    <string name="remote_fail_sign_in_body">The server rejected the sign-in. Some services need an app password.</string>
+    <string name="remote_fail_not_webdav_title">Not a WebDAV address</string>
+    <string name="remote_fail_not_webdav_body">The server answered, but not as a WebDAV folder. Check the path.</string>
+    <string name="remote_fail_folder_title">Folder not found</string>
+    <string name="remote_fail_folder_body">The server has no folder at this address. Check the path.</string>
+    <string name="remote_fail_unreachable_title">Server unreachable</string>
+    <string name="remote_fail_unreachable_body">No answer from the server. Check the address and your connection.</string>
+    <string name="remote_fail_certificate_title">Certificate not trusted</string>
+    <string name="remote_fail_certificate_body">Install the certificate authority on this device, then test again.</string>
+    <!-- After Connect: the device itself failed, not the server. -->
+    <string name="remote_fail_save_title">Couldn\'t save the connection</string>
+    <string name="remote_fail_save_body">This device couldn\'t store the password. Try again.</string>
+
+    <!-- Asked before anything is sent to an http:// server on the private network. -->
+    <string name="remote_http_title">Unencrypted connection</string>
+    <string name="remote_http_body">Your password and notes are sent without encryption. Anyone on the same network, such as a café Wi-Fi, could read them or pose as your server.</string>
+    <string name="remote_http_confirm">Connect anyway</string>
+</resources>

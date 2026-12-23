@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trusts certificate authorities the user installed, for self-hosted servers.
+  Permits plain HTTP because this file can't name hosts the user types at runtime. WebDavBackend
+  enforces the real rule: http:// only to addresses on a private network (ADR 0014).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

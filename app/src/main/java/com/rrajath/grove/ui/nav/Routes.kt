@@ -56,6 +56,8 @@ object Routes {
     const val SETTINGS_NOTEBOOKS = "settings/notebooks"
     const val SETTINGS_CAPTURE_TEMPLATES = "settings/templates"
     const val SETTINGS_SYNC = "settings/sync"
+    /** The WebDAV server's setup form. Registered only in builds with remote vaults. */
+    const val SETTINGS_WEBDAV = "settings/webdav"
     const val SETTINGS_NOTES = "settings/notes"
     const val SETTINGS_AGENDA = "settings/agenda"
     const val SETTINGS_CLOCKING = "settings/clocking"

@@ -1,0 +1,175 @@
+### no-password
+401
+WWW-Authenticate: Basic realm="Nextcloud", charset="UTF-8"
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\NotAuthenticated</s:exception>
+  <s:message>No public access to this resource., AppAPIAuth has not passed, No 'Authorization: Basic' header found. Either the client didn't send one, or the server is misconfigured, No 'Authorization: Bearer' header found. Either the client didn't send one, or the server is mis-configured, No 'Authorization: Basic' header found. Either the client didn't send one, or the server is misconfigured</s:message>
+</d:error>
+
+### list
+207
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:getetag>&quot;6b2b8a0127630&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:49 GMT</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/.git/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:getetag>&quot;6b2b8a0127300&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:49 GMT</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/50%25%20of%20%231%20caf%c3%a9.org</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;ea1e77787b8a71ef70e83f599b47cd36&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</d:getlastmodified><d:getcontentlength>11</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/inbox.org</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;a3c020052e5d7668c47712e39c213f89&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</d:getlastmodified><d:getcontentlength>8</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/projects/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:getetag>&quot;6b2b8a010a324&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:49 GMT</d:getlastmodified></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><d:getcontentlength/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response></d:multistatus>
+
+### stat
+207
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>/remote.php/dav/files/alex/bloom-recording/inbox.org</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;a3c020052e5d7668c47712e39c213f89&quot;</d:getetag><d:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</d:getlastmodified><d:getcontentlength>8</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>
+
+### stat-missing
+404
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\NotFound</s:exception>
+  <s:message>File with name /bloom-recording/gone.org could not be located</s:message>
+</d:error>
+
+### get
+200
+Content-type: text/plain;charset=UTF-8
+ETag: "a3c020052e5d7668c47712e39c213f89"
+
+* Inbox
+
+### put-new
+201
+ETag: "02849bcd6fc462d9182b2daf04f9dc5d"
+Content-type: text/html; charset=UTF-8
+
+
+
+### put-taken
+412
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\PreconditionFailed</s:exception>
+  <s:message>An If-None-Match header was specified, but the ETag matched (or * was specified).</s:message>
+  <s:header>If-None-Match</s:header>
+</d:error>
+
+### put-stale
+412
+ETag: "a3c020052e5d7668c47712e39c213f89"
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\PreconditionFailed</s:exception>
+  <s:message>An If-Match header was specified, but none of the specified ETags matched.</s:message>
+  <s:header>If-Match</s:header>
+</d:error>
+
+### put-no-parent
+404
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\NotFound</s:exception>
+  <s:message>File with name /bloom-recording/a could not be located</s:message>
+</d:error>
+
+### mkcol-no-parent
+409
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\Conflict</s:exception>
+  <s:message>Parent node does not exist</s:message>
+</d:error>
+
+### mkcol
+201
+Content-type: text/html; charset=UTF-8
+
+
+
+### mkcol-exists
+405
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\MethodNotAllowed</s:exception>
+  <s:message>The resource you tried to create already exists</s:message>
+</d:error>
+
+### move-stale
+412
+ETag: "02849bcd6fc462d9182b2daf04f9dc5d"
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\PreconditionFailed</s:exception>
+  <s:message>An If-Match header was specified, but none of the specified ETags matched.</s:message>
+  <s:header>If-Match</s:header>
+</d:error>
+
+### move-taken
+412
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\PreconditionFailed</s:exception>
+  <s:message>The destination node already exists, and the overwrite header is set to false</s:message>
+  <s:header>Overwrite</s:header>
+</d:error>
+
+### move-no-parent
+409
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\Conflict</s:exception>
+  <s:message>The destination node is not found</s:message>
+</d:error>
+
+### move
+201
+ETag: "33fa968ee9dc9c7a91e0397a52da4080"
+Content-type: text/html; charset=UTF-8
+
+
+
+### delete-stale
+412
+ETag: "33fa968ee9dc9c7a91e0397a52da4080"
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\PreconditionFailed</s:exception>
+  <s:message>An If-Match header was specified, but none of the specified ETags matched.</s:message>
+  <s:header>If-Match</s:header>
+</d:error>
+
+### delete
+204
+Content-type: text/html; charset=UTF-8
+
+
+
+### delete-missing
+404
+Content-Type: application/xml; charset=utf-8
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:exception>Sabre\DAV\Exception\NotFound</s:exception>
+  <s:message>File with name /bloom-recording/moved.org could not be located</s:message>
+</d:error>

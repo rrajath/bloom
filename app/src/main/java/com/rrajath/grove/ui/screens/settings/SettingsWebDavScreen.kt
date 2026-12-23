@@ -1,0 +1,358 @@
+package com.rrajath.grove.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rrajath.grove.R
+import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
+import com.rrajath.grove.ui.components.Pill
+import com.rrajath.grove.ui.theme.PlexMono
+import com.rrajath.grove.ui.theme.PlexSans
+import com.rrajath.grove.ui.theme.grove
+
+internal const val WEBDAV_ADDRESS_TAG = "webdav_address"
+internal const val WEBDAV_USERNAME_TAG = "webdav_username"
+internal const val WEBDAV_PASSWORD_TAG = "webdav_password"
+internal const val WEBDAV_TEST_TAG = "webdav_test"
+internal const val WEBDAV_CONNECT_TAG = "webdav_connect"
+
+/** Settings › Sync › WebDAV. Closes itself once the vault is connected. */
+@Composable
+fun SettingsWebDavScreen(
+    onBack: () -> Unit,
+    viewModel: WebDavSetupViewModel = viewModel(factory = WebDavSetupViewModel.Factory),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(state.connected) { if (state.connected) onBack() }
+    WebDavSetupContent(
+        state = state,
+        onBack = onBack,
+        onAddress = viewModel::setAddress,
+        onUsername = viewModel::setUsername,
+        onPassword = viewModel::setPassword,
+        onTest = viewModel::testConnection,
+        onConnect = viewModel::connect,
+        onConfirmHttp = viewModel::confirmUnencrypted,
+        onCancelHttp = viewModel::cancelUnencrypted,
+    )
+}
+
+@Composable
+internal fun WebDavSetupContent(
+    state: WebDavSetupState,
+    onBack: () -> Unit,
+    onAddress: (String) -> Unit,
+    onUsername: (String) -> Unit,
+    onPassword: (String) -> Unit,
+    onTest: () -> Unit,
+    onConnect: () -> Unit,
+    onConfirmHttp: () -> Unit,
+    onCancelHttp: () -> Unit,
+) {
+    val c = MaterialTheme.grove
+    SettingsPageScaffold(
+        title = stringResource(R.string.remote_storage_webdav),
+        onBack = onBack,
+        titleBadge = { ExperimentalPill() },
+    ) {
+        SetupField(
+            label = stringResource(R.string.remote_address),
+            value = state.address,
+            onChange = onAddress,
+            placeholder = stringResource(R.string.remote_address_placeholder),
+            tag = WEBDAV_ADDRESS_TAG,
+            keyboardType = KeyboardType.Uri,
+            error = when (state.addressError) {
+                AddressError.INVALID -> stringResource(R.string.remote_error_address)
+                AddressError.PUBLIC_HTTP -> stringResource(R.string.remote_error_public_http)
+                null -> null
+            },
+        )
+        SetupField(
+            label = stringResource(R.string.remote_username),
+            value = state.username,
+            onChange = onUsername,
+            placeholder = stringResource(R.string.remote_username),
+            tag = WEBDAV_USERNAME_TAG,
+        )
+        SetupField(
+            label = stringResource(R.string.remote_password),
+            value = state.password,
+            onChange = onPassword,
+            placeholder = stringResource(R.string.remote_password),
+            tag = WEBDAV_PASSWORD_TAG,
+            keyboardType = KeyboardType.Password,
+            isLast = true,
+        )
+        state.notice?.let { SetupNoticeCard(it) }
+        SetupButton(
+            label = stringResource(if (state.testing) R.string.remote_testing else R.string.remote_test),
+            enabled = state.canTest,
+            primary = false,
+            tag = WEBDAV_TEST_TAG,
+            onClick = onTest,
+        )
+        SetupButton(
+            label = stringResource(R.string.remote_connect),
+            enabled = state.canConnect,
+            primary = true,
+            tag = WEBDAV_CONNECT_TAG,
+            onClick = onConnect,
+        )
+        Text(
+            stringResource(R.string.remote_backup_note) + " " + stringResource(R.string.remote_password_note),
+            fontFamily = PlexSans, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+    if (state.confirmHttp) UnencryptedDialog(onConfirm = onConfirmHttp, onCancel = onCancelHttp)
+}
+
+@Composable
+internal fun ExperimentalPill() {
+    val c = MaterialTheme.grove
+    Pill(text = stringResource(R.string.remote_badge_experimental), fg = c.amber, bg = c.amberSoft)
+}
+
+@Composable
+private fun SetupField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    tag: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    error: String? = null,
+    isLast: Boolean = false,
+) {
+    val c = MaterialTheme.grove
+    val shape = RoundedCornerShape(13.dp)
+    val isPassword = keyboardType == KeyboardType.Password
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Column(Modifier.padding(bottom = 12.dp)) {
+        Text(
+            label,
+            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = c.ink2,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
+        )
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            // Addresses and logins read left to right in every language, from the field's start edge.
+            textStyle = TextStyle(
+                fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
+                textDirection = TextDirection.Ltr,
+                textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
+            ),
+            cursorBrush = SolidColor(c.accent),
+            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                keyboardType = keyboardType,
+                imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
+            ),
+            decorationBox = { field ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(shape)
+                        .background(c.surface)
+                        .border(1.dp, if (error != null) c.red else c.line2, shape)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3)
+                    }
+                    field()
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag(tag)
+                .semantics {
+                    contentDescription = label
+                    if (error != null) error(error)
+                },
+        )
+        if (error != null) {
+            Text(
+                error,
+                fontFamily = PlexSans, fontSize = 12.sp, color = c.red,
+                modifier = Modifier
+                    .padding(start = 4.dp, end = 4.dp, top = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupNoticeCard(notice: SetupNotice) {
+    val c = MaterialTheme.grove
+    val works = notice is SetupNotice.Works
+    val shape = RoundedCornerShape(13.dp)
+    val (title, body) = when (notice) {
+        is SetupNotice.Works -> stringResource(R.string.remote_ok_title) to
+            pluralStringResource(R.plurals.remote_ok_body, notice.files, notice.files)
+        is SetupNotice.Failed -> notice.failure.texts().let { (t, b) -> stringResource(t) to stringResource(b) }
+        SetupNotice.NotSaved ->
+            stringResource(R.string.remote_fail_save_title) to stringResource(R.string.remote_fail_save_body)
+    }
+    Row(
+        Modifier
+            .padding(bottom = 12.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (works) c.greenSoft else c.redSoft)
+            .border(1.dp, if (works) c.green else c.red, shape)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(20.dp).clip(CircleShape).background(if (works) c.green else c.red),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (works) "✓" else "!",
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 12.sp,
+                color = c.bg,
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 1.5.em,
+                color = c.ink,
+            )
+            Text(body, fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink)
+        }
+    }
+}
+
+/** Title and body. [ConnectionFailure.PUBLIC_HTTP] is shown under the address field instead. */
+private fun ConnectionFailure.texts(): Pair<Int, Int> = when (this) {
+    ConnectionFailure.SIGN_IN_REJECTED -> R.string.remote_fail_sign_in_title to R.string.remote_fail_sign_in_body
+    ConnectionFailure.FOLDER_MISSING -> R.string.remote_fail_folder_title to R.string.remote_fail_folder_body
+    ConnectionFailure.UNREACHABLE, ConnectionFailure.PUBLIC_HTTP ->
+        R.string.remote_fail_unreachable_title to R.string.remote_fail_unreachable_body
+    ConnectionFailure.CERTIFICATE_NOT_TRUSTED ->
+        R.string.remote_fail_certificate_title to R.string.remote_fail_certificate_body
+    ConnectionFailure.NOT_WEBDAV -> R.string.remote_fail_not_webdav_title to R.string.remote_fail_not_webdav_body
+}
+
+@Composable
+private fun SetupButton(label: String, enabled: Boolean, primary: Boolean, tag: String, onClick: () -> Unit) {
+    val c = MaterialTheme.grove
+    val shape = RoundedCornerShape(14.dp)
+    val outlined = enabled && !primary
+    Box(
+        Modifier
+            .padding(bottom = 8.dp)
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (!enabled) c.surface3 else if (primary) c.accent else c.surface)
+            .then(if (outlined) Modifier.border(1.dp, c.line, shape) else Modifier)
+            .testTag(tag)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+            color = if (!enabled) c.ink3 else if (primary) c.accentInk else c.ink,
+        )
+    }
+}
+
+@Composable
+private fun UnencryptedDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val c = MaterialTheme.grove
+    AlertDialog(
+        onDismissRequest = onCancel,
+        containerColor = c.surface,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                stringResource(R.string.remote_http_title),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = c.ink,
+            )
+        },
+        text = {
+            Text(
+                stringResource(R.string.remote_http_body),
+                fontFamily = PlexSans, fontSize = 13.5.sp, lineHeight = 1.5.em, color = c.ink2,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    stringResource(R.string.remote_http_confirm),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.red,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel) {
+                Text(
+                    stringResource(R.string.action_cancel),
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.accent,
+                )
+            }
+        },
+    )
+}

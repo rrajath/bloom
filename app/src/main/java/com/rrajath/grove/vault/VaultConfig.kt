@@ -3,6 +3,7 @@ package com.rrajath.grove.vault
 import android.content.Context
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.attach.AttachSkipRoots
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -19,7 +20,7 @@ import java.util.UUID
  */
 data class VaultConfig(
     val id: String,
-    /** The vault folder's own name; "" when it can't be read. */
+    /** The vault folder's own name ("" when it can't be read), or the kind of server. */
     val name: String,
     val backend: VaultBackend,
 ) {
@@ -28,15 +29,23 @@ data class VaultConfig(
      * version, or remote vaults turned off). Such a vault stays readable and editable from its
      * working copy, but nothing may be sent to or fetched from its server.
      */
-    val isSyncPaused: Boolean
-        get() = when (backend) {
-            is VaultBackend.Local -> false
-            is VaultBackend.Remote -> backend.kind !in SUPPORTED_REMOTE_KINDS
-        }
+    val isSyncPaused: Boolean get() = isSyncPaused(BuildConfig.REMOTE_VAULTS)
+
+    internal fun isSyncPaused(remoteVaults: Boolean): Boolean = when (backend) {
+        is VaultBackend.Local -> false
+        is VaultBackend.Remote -> !remoteVaults || backend.kind != VaultBackend.Remote.WEBDAV
+    }
 
     companion object {
-        /** Remote kinds this build can sync. Empty until the first remote client lands. */
-        private val SUPPORTED_REMOTE_KINDS: Set<String> = emptySet()
+        /**
+         * The vault on a WebDAV server. Keeps [previous]'s ID, as [local] does. Its name says only
+         * what kind of server it is: settings are backed up, and must not hold the address.
+         */
+        fun webDav(previous: VaultConfig? = null): VaultConfig = VaultConfig(
+            id = previous?.id ?: UUID.randomUUID().toString(),
+            name = "WebDAV", // i18n: a protocol name
+            backend = VaultBackend.Remote(VaultBackend.Remote.WEBDAV),
+        )
 
         /**
          * The vault for the folder at [treeUri]. Keeps [previous]'s ID, so picking another
@@ -59,7 +68,11 @@ sealed interface VaultBackend {
      * A server, synced through a working copy on the device. [kind] stays a plain string so a
      * kind this build doesn't know survives being read and written back.
      */
-    data class Remote(val kind: String) : VaultBackend
+    data class Remote(val kind: String) : VaultBackend {
+        companion object {
+            const val WEBDAV = "webdav"
+        }
+    }
 }
 
 /** The app-private directory holding everything stored for the vault [vaultId]. */

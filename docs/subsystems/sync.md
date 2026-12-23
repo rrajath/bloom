@@ -20,6 +20,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Writing to the server](#writing-to-the-server)
   - [Writing to the working copy](#writing-to-the-working-copy)
   - [Sync state](#sync-state)
+  - [The WebDAV client](#the-webdav-client)
 - [Conflicts](#conflicts)
   - [Schemes](#schemes)
   - [Detection](#detection)
@@ -95,7 +96,7 @@ Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch
 
 ## Remote reconciler (not wired in yet)
 
-`Reconciler` (`sync/remote/Reconciler.kt`) brings one remote vault's working copy and its server folder in step. There is one instance per vault ID. A provider supplies only a `RemoteBackend`: list a folder, stat, get, put, delete, move. It reports revisions and moves bytes; every rule lives in the reconciler, so there are no capability flags. Today only a fake backend in the tests implements it.
+`Reconciler` (`sync/remote/Reconciler.kt`) brings one remote vault's working copy and its server folder in step. There is one instance per vault ID. A provider supplies only a `RemoteBackend`: list a folder, stat, get, put, delete, move. It reports revisions and moves bytes; every rule lives in the reconciler, so there are no capability flags. `WebDavBackend` implements it, and so does a fake in the tests.
 
 ### How a file is decided
 
@@ -134,6 +135,26 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 ### Sync state
 
 `filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
+
+### The WebDAV client
+
+`WebDavBackend` (`sync/remote/webdav/`) is the first real `RemoteBackend`. Nothing calls it from a sync pass yet; the setup screen uses it for "Test connection" (`testConnection`).
+
+Who may receive what:
+
+- **Plain HTTP goes to private addresses only.** `PrivateOnlyDns` checks every address a name resolves to, on every new connection, and `requirePrivateIfLiteral` checks typed IP addresses, which OkHttp never passes to a `Dns`. The platform allows cleartext app-wide (`network_security_config.xml`), so this client is the only guard.
+- **The password answers a challenge.** It is sent only after a 401, then with later requests on that same connection. The first request of each pass never carries it.
+- **Redirects stay on the same scheme, host and port.** Anything else ends as "not a WebDAV folder", so no other server can be handed the login or the notes.
+- **Errors never name the server or the user**, because messages reach the sync log and bug reports.
+
+What an answer must look like:
+
+- A listing counts only as a complete 207 multistatus for the folder asked for, with every entry readable. A captive portal's page, a cut-off body, or one entry the server couldn't read fails the listing, because a missing entry would look like a deleted file.
+- Revisions are ETags, always quoted (SeafDAV leaves the quotes off in listings but not in headers). Without an ETag, time and size stand in, and are never sent as `If-Match`.
+- `If-Match` and `If-None-Match` are a second line of defense. rclone ignores both, so the reconciler's own check before each write is what protects the server's files.
+- The status for a missing parent folder differs per server (403, 404 or 409), so all three create the parents and retry once.
+
+The answers of real servers are recorded in `app/src/test/resources/webdav/` by `scripts/record-webdav-fixtures.py`; rerun it against a server to add one or refresh it.
 
 ## Conflicts
 

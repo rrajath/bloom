@@ -2,7 +2,7 @@
 
 Bloom is a single-module Android app (`:app`) organized into layered packages, plus a test-only `:macrobenchmark` module that ships nothing. The layers are held together by three invariants; almost every design choice in the codebase traces back to one of them:
 
-1. **Files are the source of truth.** The `.org` files in the user's chosen folder are the only durable state. Anything Bloom stores elsewhere (the Room index, parse caches) must be derivable from the files by re-reading them.
+1. **Files are the source of truth.** The `.org` files in the user's chosen folder are the only durable state. Anything Bloom stores elsewhere (the Room index, parse caches) must be derivable from the files by re-reading them. For a remote vault (being built, off in release builds) that truth is the server's files, and the folder Bloom opens is a working copy of them ([ADR 0014](decisions/0014-remote-vault-working-copy.md)).
 2. **Parsing is lossless.** An `OrgDocument` is a *view over* the raw text, not a replacement for it. Serializing a parsed document returns the original text unchanged. Edits are text splices, never re-renders of a model.
 3. **External tools may touch the files at any time.** Syncthing, Emacs over SSH, a file manager: Bloom detects changes by revision and never assumes it is the only writer.
 

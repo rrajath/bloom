@@ -1128,6 +1128,15 @@ class SettingsRepository(
         }
     }
 
+    /**
+     * Put the vault on the server [vault] stands for. The last folder stays under the old key,
+     * where only a build from before the vault list would find it.
+     */
+    suspend fun setRemoteVault(vault: VaultConfig) {
+        require(vault.backend is VaultBackend.Remote)
+        editSettings { prefs -> prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(vault)) }
+    }
+
     suspend fun setAutoBackupEnabled(enabled: Boolean) {
         editSettings { it[Keys.autoBackupEnabled] = enabled }
     }

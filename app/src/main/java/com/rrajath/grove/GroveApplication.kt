@@ -277,6 +277,11 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         )
     }
 
+    /** Server logins of remote vaults (`sync/remote/`). */
+    val remoteAccounts: com.rrajath.grove.sync.remote.RemoteAccounts by lazy {
+        com.rrajath.grove.sync.remote.RemoteAccounts(filesDir)
+    }
+
     /**
      * The active vault file store, swapping whenever the configured vault changes: a local
      * vault's SAF folder, or a remote vault's working copy on the device.

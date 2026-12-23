@@ -63,7 +63,7 @@ class SettingSpecCoverageRobolectricTest {
 
     @Test
     fun sync() = assertPageTagsItsSpecs(SettingsPageId.SYNC) {
-        SettingsSyncScreen(settings, {}, {}, {}, {}, {})
+        SettingsSyncScreen(settings, {}, {}, {}, {}, {}, remoteVaults = true)
     }
 
     @Test

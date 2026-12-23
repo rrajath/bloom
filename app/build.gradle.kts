@@ -175,6 +175,10 @@ android {
         buildConfigField("boolean", "TEST_HOOKS", "false")
     }
 
+    // Vaults on a server (WebDAV), unfinished: on in debug, off in release. Overridable, so that a
+    // minified release build can be tested with it: -Pgrove.remoteVaults=true.
+    val remoteVaults = providers.gradleProperty("grove.remoteVaults").orNull?.toBooleanStrict()
+
     signingConfigs {
         create("release") {
             // Wired only when the CI secrets resolve to a valid keystore + alias;
@@ -198,11 +202,13 @@ android {
             // Developer options: finds hardcoded strings and truncation.
             isPseudoLocalesEnabled = true
             buildConfigField("boolean", "TEST_HOOKS", "true")
+            buildConfigField("boolean", "REMOTE_VAULTS", "${remoteVaults ?: true}")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             buildConfigField("boolean", "TEST_HOOKS", "false")
+            buildConfigField("boolean", "REMOTE_VAULTS", "${remoteVaults ?: false}")
             if (releaseSigning != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -378,6 +384,13 @@ androidComponents {
                 "TEST_HOOKS",
                 com.android.build.api.variant.BuildConfigField("boolean", "true", "test launch hooks"),
             )
+            // The baseline profile records the setup screen, which the gate hides in release.
+            if (!providers.gradleProperty("grove.remoteVaults").isPresent) {
+                variant.buildConfigFields?.put(
+                    "REMOTE_VAULTS",
+                    com.android.build.api.variant.BuildConfigField("boolean", "true", "vaults on a server"),
+                )
+            }
             val fixturesTask = tasks.register<CopyTestFixturesTask>("copy${variantName}TestFixtures") {
                 inputDir.set(layout.projectDirectory.dir("src/testFixtures/resources/fixtures"))
                 outputDir.set(layout.buildDirectory.dir("generated/assets/testfixtures/${variant.name}"))
@@ -427,6 +440,8 @@ dependencies {
     implementation(libs.coil.gif)
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.androidx.exifinterface)
+    // WebDAV client (sync/remote/webdav).
+    implementation(libs.okhttp)
 
     // Producer of the baseline profile packaged above (see the androidx.baselineprofile
     // plugin). `./gradlew :app:generateBaselineProfile` runs the generator on a
@@ -451,6 +466,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.asm)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.room.testing)

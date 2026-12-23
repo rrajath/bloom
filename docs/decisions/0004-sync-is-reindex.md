@@ -7,7 +7,7 @@
 
 ## Status
 
-Accepted.
+Accepted. Still how a local-folder vault works; [ADR 0014](0014-remote-vault-working-copy.md) adds remote vaults, for which Bloom does move the files.
 
 ## Context
 
@@ -21,5 +21,5 @@ Bloom does not implement file transport. The only implemented backend is the loc
 
 - The revision check is free with the listing. Its failure mode, an external edit that keeps both the modification time and the size, is very rare for text files.
 - There is no `FileObserver`: outside changes are found only by listing the vault in a sync pass (see [Sync](../subsystems/sync.md)).
-- WebDAV and Dropbox backends remain unbuilt ideas.
+- Later change: a transport backend is being added after all, for WebDAV ([ADR 0014](0014-remote-vault-working-copy.md)). As predicted it is additive: it syncs a server folder into a local working copy, and the re-index described here runs on that copy unchanged. Dropbox remains an unbuilt idea.
 - Later change: the engine's state machine was simplified. The Merging and Pushing states that were reserved for remote backends no longer exist.

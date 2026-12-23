@@ -4,28 +4,38 @@ import com.rrajath.grove.R
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.ui.components.SegmentedControl
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.vault.VaultBackend
 
 /** Settings § Sync. */
 @Composable
@@ -36,6 +46,10 @@ fun SettingsSyncScreen(
     onSetPeriodicMinutes: (Int) -> Unit,
     onOpenSyncLog: () -> Unit,
     onSetVaultUri: (String) -> Unit,
+    onOpenWebDav: () -> Unit = {},
+    /** Host and username of a remote vault's server; null until known. */
+    server: String? = null,
+    remoteVaults: Boolean = BuildConfig.REMOTE_VAULTS,
 ) {
     val c = MaterialTheme.grove
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -56,13 +70,50 @@ fun SettingsSyncScreen(
     }
 
     SettingsPageScaffold(title = stringResource(R.string.settings_page_sync_title), onBack = onBack) {
+        val onServer = remoteVaults && settings.vault?.backend is VaultBackend.Remote
+        if (remoteVaults) {
+            SectionLabel(stringResource(R.string.remote_storage_section))
+            SettingsGroup {
+                StorageChoiceRow(
+                    label = stringResource(R.string.remote_storage_local),
+                    hint = stringResource(R.string.remote_storage_local_hint),
+                    selected = settings.vault?.backend is VaultBackend.Local,
+                    onClick = { if (settings.vaultTreeUri == null) folderPicker.launch(null) },
+                )
+                RowDivider()
+                StorageChoiceRow(
+                    label = SettingSpecs.SyncWebDav.labelText(),
+                    hint = SettingSpecs.SyncWebDav.descriptionText().orEmpty(),
+                    selected = onServer,
+                    modifier = Modifier.settingAnchor(SettingSpecs.SyncWebDav),
+                    badge = { ExperimentalPill() },
+                    onClick = onOpenWebDav,
+                )
+            }
+            Text(
+                stringResource(R.string.remote_backup_note),
+                fontFamily = PlexSans, fontSize = 12.sp, lineHeight = 1.5.em, color = c.ink2,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 12.dp),
+            )
+        }
         SettingsGroup {
             val vaultUri = settings.vaultTreeUri
-            SettingsRow(spec = SettingSpecs.SyncFolder, onClick = { folderPicker.launch(null) }) {
-                Text(
-                    settings.vaultTreeUri?.let { uriDisplayName(it) } ?: stringResource(R.string.settings_sync_folder_none),
-                    fontFamily = PlexMono, fontSize = 12.sp, color = c.accent,
-                )
+            if (onServer) {
+                SettingsRow(
+                    label = stringResource(R.string.remote_server_row),
+                    // Isolated, so a right-to-left layout doesn't reorder "host · user".
+                    description = server?.let { "\u2066$it\u2069" },
+                    onClick = onOpenWebDav,
+                ) {
+                    Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
+                }
+            } else {
+                SettingsRow(spec = SettingSpecs.SyncFolder, onClick = { folderPicker.launch(null) }) {
+                    Text(
+                        vaultUri?.let { uriDisplayName(it) } ?: stringResource(R.string.settings_sync_folder_none),
+                        fontFamily = PlexMono, fontSize = 12.sp, color = c.accent,
+                    )
+                }
             }
             // Full-width under the row, not in its label column (which the folder id
             // squeezes). Pulled 8dp up into the row's 14dp bottom padding, so it sits
@@ -124,6 +175,47 @@ fun SettingsSyncScreen(
             SettingsRow(spec = SettingSpecs.SyncLog, onClick = onOpenSyncLog) {
                 Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
             }
+        }
+    }
+}
+
+/** One place the notes can live. The 18dp ring fills to a 5dp `accent` ring when [selected]. */
+@Composable
+private fun StorageChoiceRow(
+    label: String,
+    hint: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    badge: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val c = MaterialTheme.grove
+    Row(
+        modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(18.dp)
+                .border(if (selected) 5.dp else 2.dp, if (selected) c.accent else c.line2, CircleShape),
+        )
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    label,
+                    fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = c.ink,
+                )
+                badge?.invoke()
+            }
+            Text(
+                hint,
+                fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }

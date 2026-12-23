@@ -141,7 +141,8 @@ class VaultConfigSettingsTest {
 
     @Test
     fun `a paused remote vault's working copy can be read and edited`() = runBlocking {
-        val vault = VaultConfig("r1", "cloud", VaultBackend.Remote("carrier-pigeon"))
+        val vault = VaultConfig("r1", "cloud", VaultBackend.Remote("webdav"))
+        assertTrue(vault.isSyncPaused(remoteVaults = false))
         val note = File(vaultWorkingCopy(context.filesDir, "r1"), "inbox.org")
         note.parentFile!!.mkdirs()
         note.writeText("* Never uploaded\n")
@@ -152,6 +153,28 @@ class VaultConfigSettingsTest {
         assertEquals("* Never uploaded\n", store.read("inbox.org"))
         store.write("inbox.org", "* Edited\n")
         assertEquals("* Edited\n", note.readText())
+    }
+
+    @Test
+    fun `connecting to a server keeps the vault's id, and picking the folder again brings it back`() {
+        oldBuildPicks(documents)
+        val local = storedVault()!!
+
+        session { repo, _ -> repo.setRemoteVault(VaultConfig.webDav(previous = repo.current().vault)) }
+
+        val remote = storedVault()!!
+        assertEquals(VaultConfig(local.id, "WebDAV", VaultBackend.Remote("webdav")), remote)
+
+        session { repo, _ -> repo.setVaultTreeUri(documents) }
+        assertEquals(local, storedVault())
+    }
+
+    @Test
+    fun `a WebDAV vault syncs only in builds with remote vaults, a local one always`() {
+        val remote = VaultConfig.webDav()
+        assertTrue(remote.isSyncPaused(remoteVaults = false))
+        assertFalse(remote.isSyncPaused(remoteVaults = true))
+        assertFalse(VaultConfig.local(documents).isSyncPaused(remoteVaults = false))
     }
 
     @Test

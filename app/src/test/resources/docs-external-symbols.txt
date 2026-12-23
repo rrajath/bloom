@@ -17,6 +17,7 @@ CoroutineScope
 DateFormat
 DisableSelection
 Dispatchers
+Dns
 DocumentsContract
 ExifInterface
 FileObserver

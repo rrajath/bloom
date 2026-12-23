@@ -1,0 +1,248 @@
+### no-password
+401
+WWW-Authenticate: Basic realm="/"
+Content-Type: text/html; charset=utf-8
+
+<html>
+    <head><title>401 Access not authorized</title></head>
+    <body>
+        <h1>401 Access not authorized</h1>
+    </body>
+</html>
+
+### list
+207
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8'?>
+<D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/bloom-recording/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag/><D:getcontentlength/></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/projects/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag/><D:getcontentlength/></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/inbox.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>150173206-1798015488-8</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>8</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/50%25%20of%20%231%20caf%C3%A9.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>150173208-1798015488-11</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>11</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/notes/bloom-recording/.git/</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat><D:propstat><D:prop><D:getetag/><D:getcontentlength/></D:prop><D:status>HTTP/1.1 404 Not Found</D:status></D:propstat></D:response></D:multistatus>
+
+### stat
+207
+Content-Type: application/xml; charset=utf-8
+
+<?xml version='1.0' encoding='UTF-8'?>
+<D:multistatus xmlns:D="DAV:"><D:response><D:href>/notes/bloom-recording/inbox.org</D:href><D:propstat><D:prop><D:resourcetype></D:resourcetype><D:getetag>150173206-1798015488-8</D:getetag><D:getlastmodified>Wed, 23 Dec 2026 08:44:48 GMT</D:getlastmodified><D:getcontentlength>8</D:getcontentlength></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>
+
+### stat-missing
+404
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>404 Not Found</title>
+</head><body>
+  <h1>404 Not Found</h1>
+  <p>404 Not Found: /notes/bloom-recording/gone.org</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.356268
+</body></html>
+
+### get
+200
+Content-Type: application/vnd.lotus-organizer
+ETag: "150173206-1798015488-8"
+
+* Inbox
+
+### put-new
+201
+Content-Type: text/html; charset=utf-8
+ETag: "150173219-1798015488-6"
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>201 Created</title>
+</head><body>
+  <h1>201 Created</h1>
+  <p>201 Created</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.358336
+</body></html>
+
+### put-taken
+412
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>412 Precondition Failed</title>
+</head><body>
+  <h1>412 Precondition Failed</h1>
+  <p>412 Precondition Failed: If-None-Match header condition failed</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.358842
+</body></html>
+
+### put-stale
+412
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>412 Precondition Failed</title>
+</head><body>
+  <h1>412 Precondition Failed</h1>
+  <p>412 Precondition Failed: If-Match header condition failed</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.359303
+</body></html>
+
+### put-no-parent
+409
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>409 Conflict</title>
+</head><body>
+  <h1>409 Conflict</h1>
+  <p>409 Conflict: PUT parent must be a collection</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.359796
+</body></html>
+
+### mkcol-no-parent
+409
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>409 Conflict</title>
+</head><body>
+  <h1>409 Conflict</h1>
+  <p>409 Conflict: Parent must be an existing collection.</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.360207
+</body></html>
+
+### mkcol
+201
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>201 Created</title>
+</head><body>
+  <h1>201 Created</h1>
+  <p>201 Created</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.360667
+</body></html>
+
+### mkcol-exists
+405
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>405 Method Not Allowed</title>
+</head><body>
+  <h1>405 Method Not Allowed</h1>
+  <p>405 Method Not Allowed: MKCOL can only be executed on an unmapped URL.</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.361096
+</body></html>
+
+### move-stale
+412
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>412 Precondition Failed</title>
+</head><body>
+  <h1>412 Precondition Failed</h1>
+  <p>412 Precondition Failed: If-Match header condition failed</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.361697
+</body></html>
+
+### move-taken
+412
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>412 Precondition Failed</title>
+</head><body>
+  <h1>412 Precondition Failed</h1>
+  <p>412 Precondition Failed: Destination already exists and Overwrite is set to false</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.362955
+</body></html>
+
+### move-no-parent
+409
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>409 Conflict</title>
+</head><body>
+  <h1>409 Conflict</h1>
+  <p>409 Conflict: Destination parent must be a collection.</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.363545
+</body></html>
+
+### move
+201
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>201 Created</title>
+</head><body>
+  <h1>201 Created</h1>
+  <p>201 Created</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.364244
+</body></html>
+
+### delete-stale
+412
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>412 Precondition Failed</title>
+</head><body>
+  <h1>412 Precondition Failed</h1>
+  <p>412 Precondition Failed: If-Match header condition failed</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.364734
+</body></html>
+
+### delete
+204
+
+
+
+### delete-missing
+404
+Content-Type: text/html; charset=utf-8
+
+<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.01//EN' 'http://www.w3.org/TR/html4/strict.dtd'>
+<html><head>
+  <meta http-equiv='Content-Type' content='text/html; charset=utf-8'>
+  <title>404 Not Found</title>
+</head><body>
+  <h1>404 Not Found</h1>
+  <p>404 Not Found: /notes/bloom-recording/moved.org</p>
+<hr/>
+<a href='https://github.com/mar10/wsgidav/'>WsgiDAV/4.4.1</a> - 2026-12-23 00:44:48.366392
+</body></html>
