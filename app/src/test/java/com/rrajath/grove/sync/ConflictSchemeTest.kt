@@ -26,6 +26,11 @@ class ConflictSchemeTest {
     }
 
     @Test
+    fun `an extension never reaches into a folder below the copy's name`() {
+        assertNull(SyncthingScheme.parse("a.sync-conflict-20250611-143207-ABCDEF7.old/notes"))
+    }
+
+    @Test
     fun `a local vault treats every other tool's copies as ordinary notebooks`() {
         listOf(
             "inbox (conflicted copy 2026-12-20 101500).org",

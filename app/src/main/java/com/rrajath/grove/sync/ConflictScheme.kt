@@ -43,7 +43,7 @@ object SyncthingScheme : ConflictScheme {
     override val source = ConflictSource.SYNCTHING
 
     private val PATTERN =
-        Regex("""^(.+)\.sync-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([A-Za-z0-9]+)(\.[^.]+)?$""")
+        Regex("""^(.+)\.sync-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([A-Za-z0-9]+)(\.[^./]+)?$""")
 
     override fun parse(name: String): ConflictCopy? {
         val g = PATTERN.matchEntire(name)?.groupValues ?: return null
