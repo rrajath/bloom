@@ -68,13 +68,13 @@ object WritePathRegistry {
             tests = listOf("ConcurrentWritersTest", "ExternalWriterTest"),
         ),
         WriteSite(
-            "sync/SyncManager.kt", calls = 6,
-            tests = listOf("SyncManagerRoundTripTest", "SyncConflictsTest"),
+            "sync/SyncManager.kt", calls = 5,
+            tests = listOf("SyncManagerRoundTripTest", "SyncConflictsTest", "RemoteConflictFlowTest"),
         ),
         WriteSite(
-            "sync/remote/Reconciler.kt", calls = 2,
-            harness = listOf("sync: pull a file from the server"),
-            tests = listOf("ReconcilerTest", "DeleteVersusEditTest", "PullVersusEditorTest"),
+            "sync/remote/Reconciler.kt", calls = 3,
+            harness = listOf("sync: pull a file from the server", "sync: keep the server's text beside a changed note"),
+            tests = listOf("ReconcilerTest", "RaisedConflictTest", "DeleteVersusEditTest", "PullVersusEditorTest"),
         ),
         WriteSite(
             "ui/AppViewModel.kt", calls = 2,

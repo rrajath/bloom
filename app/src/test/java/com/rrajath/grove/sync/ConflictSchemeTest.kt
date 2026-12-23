@@ -3,6 +3,7 @@ package com.rrajath.grove.sync
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDateTime
 
 class ConflictSchemeTest {
 
@@ -59,5 +60,56 @@ class ConflictSchemeTest {
             "a.sync-conflict-20260101-000000-AAA.org",
         )
         assertEquals(listOf("a.org", "b.org"), SyncConflicts.detect(names).keys.toList())
+    }
+
+    // --- Remote vaults ---
+
+    @Test
+    fun `nextcloud copies, with and without a user, and the older form`() {
+        fun nextcloud(base: String) = ConflictCopy(ConflictSource.NEXTCLOUD, base, "2026-12-20 10:15:00")
+        assertEquals(nextcloud("inbox.org"), RemoteConflicts.parse("inbox (conflicted copy 2026-12-20 101500).org"))
+        assertEquals(
+            nextcloud("work/my plan v1.2.org"),
+            RemoteConflicts.parse("work/my plan v1.2 (conflicted copy Alex Smith 2026-12-20 101500).org"),
+        )
+        assertEquals(nextcloud("README"), RemoteConflicts.parse("README (conflicted copy 2026-12-20 101500)"))
+        assertEquals(nextcloud("work/inbox.org"), RemoteConflicts.parse("work/inbox_conflict-20261220-101500.org"))
+    }
+
+    @Test
+    fun `seafile copies, with and without a user`() {
+        fun seafile(base: String) = ConflictCopy(ConflictSource.SEAFILE, base, "2026-12-20 10:15:00")
+        assertEquals(
+            seafile("projects/acme.org"),
+            RemoteConflicts.parse("projects/acme (SFConflict alex@example.com 2026-12-20-10-15-00).org"),
+        )
+        assertEquals(seafile("acme.org"), RemoteConflicts.parse("acme (SFConflict 2026-12-20-10-15-00).org"))
+        assertEquals(seafile("README"), RemoteConflicts.parse("README (SFConflict a@b 2026-12-20-10-15-00)"))
+    }
+
+    @Test
+    fun `a copy this app names is read back as the same file and time`() {
+        val time = LocalDateTime.of(2026, 1, 2, 3, 4, 5)
+        for (base in listOf("inbox.org", "work/v1.2 plan.org", "v1.2/README", ".orgzlyignore", "a/b (draft).org")) {
+            assertEquals(
+                ConflictCopy(ConflictSource.SERVER_SYNC, base, "2026-01-02 03:04:05"),
+                RemoteConflicts.parse(ServerSyncScheme.copyName(base, time)),
+            )
+        }
+        assertEquals("work/a.bloom-conflict-20260102-030405.org", ServerSyncScheme.copyName("work/a.org", time))
+    }
+
+    @Test
+    fun `a remote vault knows every scheme, and takes no ordinary name for a copy`() {
+        assertEquals(
+            ConflictSource.SYNCTHING,
+            RemoteConflicts.source("a.sync-conflict-20261220-101500-ABCDEFG.org"),
+        )
+        listOf(
+            "inbox.org", "notes (draft).org", "SFConflict.org", "inbox (SFConflict alex).org",
+            "inbox (conflicted copy).org", "my_conflict-notes.org", "bloom-conflict-notes.org",
+            "a (conflicted copy 2026-12-20 101500).d/notes.org",
+            "a (SFConflict x@y 2026-12-20-10-15-00)/notes.org",
+        ).forEach { assertNull(it, RemoteConflicts.parse(it)) }
     }
 }

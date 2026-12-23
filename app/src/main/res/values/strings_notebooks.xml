@@ -120,24 +120,32 @@
     <string name="sync_conflict_channel">Sync conflicts</string>
     <string name="sync_conflict_notification_title">Sync conflict</string>
     <plurals name="sync_conflict_notification_text">
-        <item quantity="one">%1$d sync conflict found</item>
-        <item quantity="other">%1$d sync conflicts found</item>
+        <item quantity="one">%1$d notebook needs attention</item>
+        <item quantity="other">%1$d notebooks need attention</item>
+    </plurals>
+    <!-- The same notification expanded. %1$d = number of notebooks, %2$s = the app\'s name. -->
+    <plurals name="sync_conflict_notification_details">
+        <item quantity="one">%1$d notebook needs attention. Open %2$s to choose which version to keep.</item>
+        <item quantity="other">%1$d notebooks need attention. Open %2$s to choose which versions to keep.</item>
     </plurals>
     <!-- Sync error with no details from the system; shown by the Notebooks sync warning icon. -->
     <string name="sync_failed">Sync failed</string>
     <!-- Resolve conflict screen (ui/screens/ConflictScreen.kt). The top bar title reuses
          notebooks_menu_resolve_conflict. -->
     <string name="conflict_none">No conflict on this notebook</string>
-    <string name="conflict_explanation">This file changed on two devices. Syncthing kept the newer version and saved the other as a conflict copy. Pick what to keep.</string>
+    <!-- Banner title and diff caption (there in capitals). %1$s is the sync app that made the copy:
+         Syncthing, Nextcloud or Seafile. -->
+    <string name="conflict_client_copy">%1$s copy</string>
+    <string name="conflict_syncthing_text">Syncthing kept the newer version and saved the other as a copy. Pick what to keep.</string>
+    <!-- %1$s is the sync app that made the copy: Nextcloud or Seafile. -->
+    <string name="conflict_client_text">%1$s saved a second version of this file. Pick what to keep.</string>
     <!-- CONFLICT is the org heading the merged copy goes under; keep it in English and capitals. -->
     <string name="conflict_keep_both">Keep both (merge under CONFLICT)</string>
     <string name="conflict_keep_current">Keep current</string>
     <string name="conflict_keep_copy">Keep copy</string>
-    <!-- .sync-conflict is part of the copy's file name; keep it as-is. -->
-    <string name="conflict_copy_removed">Either way the .sync-conflict copy is removed afterwards.</string>
-    <!-- Diff header labels, shown in capitals: "CURRENT VERSION → CONFLICT COPY · <date>". -->
+    <string name="conflict_copy_removed">The conflict copy is removed afterwards.</string>
+    <!-- Diff header label, shown in capitals: "CURRENT VERSION → SYNCTHING COPY · <date>". -->
     <string name="conflict_current_version">Current version</string>
-    <string name="conflict_conflict_copy">Conflict copy</string>
     <!-- Separator above a block of changed lines. %1$d is the line number in the current file. -->
     <string name="conflict_hunk_line">Line %1$d</string>
     <string name="conflict_no_differences">No textual differences between the two copies.</string>
@@ -146,8 +154,11 @@
     <string name="notebooks_orphaned_conflict_banner">%1$s was deleted here but changed on another device.</string>
     <!-- Action at the end of that banner; opens the resolve screen. -->
     <string name="notebooks_orphaned_conflict_review">Review</string>
-    <!-- Resolve screen for that case (ui/screens/ConflictScreen.kt). -->
-    <string name="conflict_orphaned_explanation">This notebook was deleted on this device, but another device changed it. Syncthing saved that version as a conflict copy. Restore it, or discard it to keep the notebook deleted.</string>
+    <!-- Resolve screen for that case (ui/screens/ConflictScreen.kt). %1$s is the sync app that made
+         the copy: Syncthing, Nextcloud or Seafile. -->
+    <string name="conflict_orphaned_explanation">This notebook was deleted on this device, but another device changed it. %1$s saved that version as a conflict copy. Restore it, or discard it to keep the notebook deleted.</string>
+    <!-- The same for a vault kept on a server, where the copy is the server\'s version. -->
+    <string name="conflict_orphaned_server">This notebook was deleted on this device, but it also changed on the server. Restore the server version, or discard it to delete the notebook on the server too.</string>
     <!-- Header above the conflict copy's text, shown in capitals: "OTHER DEVICE'S VERSION · <date>". -->
     <string name="conflict_other_device_version">Other device\'s version</string>
     <string name="conflict_restore">Restore notebook</string>
@@ -155,12 +166,21 @@
     <string name="conflict_discard_confirm_title">Discard the other device\'s version?</string>
     <!-- %1$s is the notebook's vault path ("projects/acme.org"). -->
     <string name="conflict_discard_confirm_text">%1$s stays deleted and the changes made on the other device are lost.</string>
+    <string name="conflict_discard_server_title">Discard the server version?</string>
+    <!-- %1$s is the notebook's vault path ("projects/acme.org"). -->
+    <string name="conflict_discard_server_text">%1$s stays deleted here and is deleted on the server too.</string>
     <!-- Conflict screen of a vault kept on a server: banner title and text, then the captions of the two texts. -->
     <string name="conflict_both_changed">Changed here and on the server</string>
     <string name="conflict_both_changed_text">Your version is current. The server version is shown below it. Pick what to keep.</string>
     <string name="conflict_this_device">This device</string>
     <string name="conflict_server_version">Server version</string>
-    <!-- Follows conflict_discard_confirm_text after a space, shown in the warning (red) colour. -->
+    <!-- Banner above the outline of a notebook with a conflict, in a vault kept on a server. -->
+    <string name="outline_conflict_title">This notebook has a conflict</string>
+    <string name="outline_conflict_server">Changed here and on the server.</string>
+    <!-- %1$s is the sync app that made the copy: Syncthing, Nextcloud or Seafile. -->
+    <string name="outline_conflict_client">%1$s saved a second version of this file.</string>
+    <string name="outline_conflict_resolve">Resolve</string>
+    <!-- Follows conflict_discard_confirm_text or conflict_discard_server_text after a space, shown in the warning (red) colour. -->
     <string name="conflict_discard_confirm_warning">This can\'t be undone.</string>
     <!-- Org clocking: banner at the top of Notebooks while a clock runs (Settings › Clocking ›
          Show running clock). %1$s is the file name ("tasks.org"), %2$s the time of day the

@@ -8,15 +8,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.SyncProblem
 import com.rrajath.grove.sync.SyncState
+import com.rrajath.grove.sync.remote.FakeRemoteBackend
 import com.rrajath.grove.sync.remote.ReconcilerRig
 import com.rrajath.grove.sync.remote.RemoteAccount
 import com.rrajath.grove.sync.remote.RemoteAccounts
+import com.rrajath.grove.sync.remote.RemoteFileException
 import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.sync.remote.RemoteSyncs
 import com.rrajath.grove.testing.TestGroveApplication
@@ -93,6 +96,38 @@ class ServerSyncRobolectricTest {
         assertEquals(names, names.filter { rig.server.text(it) == it && rig.text(it) == it })
         compose.onNodeWithTag("server_deletes_banner").assertDoesNotExist()
         compose.onNodeWithTag("server_deletes_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a copy the server won't delete is named once`() {
+        val config = VaultConfig.webDav()
+        val rig = ReconcilerRig(tmp.root, vaultId = config.id)
+        val copy = "inbox (conflicted copy 2026-12-20 101500).org"
+        lateinit var sync: RemoteSync
+        val vm = runBlocking {
+            val accounts = RemoteAccounts(tmp.root) { SecretKeySpec(ByteArray(16), "AES") }
+            accounts.connect(config.id, RemoteAccount("https://one", "u", "p"))
+            rig.restart()
+            rig.agreeOn("inbox.org", "mine")
+            rig.agreeOn(copy, "theirs")
+            rig.server.before = { op, _ -> if (op == FakeRemoteBackend.Op.DELETE) throw RemoteFileException("403") }
+            rig.delete(copy)
+            val syncs = RemoteSyncs(accounts, Dispatchers.Unconfined) { vault, _ ->
+                RemoteSync(vault.id, scope, rig.newReconciler(), onPassDone = { _, _ -> }).also { sync = it }
+            }
+            syncs.open(config)
+            sync.syncNow("test")
+            ServerSyncViewModel(syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS)) {}
+        }
+        compose.setContent { GroveTheme { RefusedDeleteDialogOf(vm) } }
+        compose.onNodeWithText(copy, substring = true).assertExists()
+        compose.onNodeWithTag("server_refused_delete_ok").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("server_refused_delete").assertDoesNotExist()
+
+        runBlocking { sync.syncNow("again") }
+        compose.waitForIdle()
+        compose.onNodeWithTag("server_refused_delete").assertDoesNotExist()
     }
 
     @Test

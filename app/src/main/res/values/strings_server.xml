@@ -88,6 +88,11 @@
     <string name="server_deletes_here">Delete here too</string>
     <string name="server_deletes_later">Decide later</string>
 
+    <!-- After a conflict was resolved: the server kept the leftover copy of the file. %1$s = the app\'s
+         name, %2$s = the copy\'s path ("projects/acme (conflicted copy 2026-12-20 101500).org"). -->
+    <string name="server_refused_delete_title">Conflict resolved</string>
+    <string name="server_refused_delete_body">The server did not allow %1$s to delete %2$s. Delete it on the server.</string>
+
     <!-- Notification channel name, shown in Android\'s notification settings. -->
     <string name="server_problem_channel">Sync problems</string>
     <string name="server_problem_notification_title">Sync needs attention</string>

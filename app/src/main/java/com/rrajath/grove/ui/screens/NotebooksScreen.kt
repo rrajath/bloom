@@ -741,6 +741,7 @@ fun NotebooksScreen(
     }
 
     if (serverSync != null) {
+        RefusedDeleteDialogOf(serverSync)
         ServerSyncSheets(
             serverSync,
             showDetails = showServerSync,

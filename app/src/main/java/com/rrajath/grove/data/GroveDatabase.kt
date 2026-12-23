@@ -460,6 +460,9 @@ abstract class IndexDao {
     @Query("SELECT conflictFileName FROM notebooks WHERE fileName = :fileName")
     abstract suspend fun conflictFileNameFor(fileName: String): String?
 
+    @Query("SELECT conflictFileName FROM notebooks WHERE fileName = :fileName")
+    abstract fun conflictFileNameFlow(fileName: String): Flow<String?>
+
     @Query("SELECT DISTINCT tags FROM notes WHERE tags != ''")
     abstract suspend fun allTagStrings(): List<String>
 

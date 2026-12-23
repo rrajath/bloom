@@ -100,6 +100,8 @@ class Vault(
     private val store: FileStore,
     private val keywords: OrgKeywords = OrgKeywords.DEFAULT,
     private val parseDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Which names are conflict copies, not notebooks. The naming schemes depend on the kind of vault. */
+    private val isConflictCopy: (String) -> Boolean = { ".sync-conflict-" in it },
 ) {
     private data class CacheKey(val name: String, val mtime: Long, val size: Long)
 
@@ -150,7 +152,7 @@ class Vault(
      */
     private suspend fun listOrgFiles(): List<FileEntry> =
         store.list().filter {
-            it.name.endsWith(".org") && !it.name.contains(".sync-conflict-")
+            it.name.endsWith(".org") && !isConflictCopy(it.name)
         }
 
     /** Current revision marker ("mtime:size") of a file, or null if missing. */

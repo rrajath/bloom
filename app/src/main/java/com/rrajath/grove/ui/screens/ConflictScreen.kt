@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,8 +39,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -55,8 +60,10 @@ import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.ui.components.GroveTopBar
+import com.rrajath.grove.ui.editor.BannerAction
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -66,7 +73,7 @@ import com.rrajath.grove.ui.util.uppercaseForUi
 import com.rrajath.grove.ui.vault.ConflictUiState
 import com.rrajath.grove.ui.vault.ConflictViewModel
 
-/** Conflict picker (design spec §10) over a Syncthing .sync-conflict copy. */
+/** Conflict picker (design spec §10) over a conflict copy, whichever tool made it. */
 @Composable
 fun ConflictScreen(
     notebookId: String,
@@ -101,17 +108,7 @@ fun ConflictScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
-                ConflictChoices(
-                    warningTitle = null,
-                    warning = stringResource(R.string.conflict_explanation),
-                    currentLabel = stringResource(R.string.conflict_current_version),
-                    copyLabel = stringResource(R.string.conflict_conflict_copy),
-                    dateLabel = s.copyLabel,
-                    current = s.currentText,
-                    copy = s.copyText,
-                    footnote = stringResource(R.string.conflict_copy_removed),
-                    onResolve = { viewModel.resolve(s.fileName, it) },
-                )
+                SourcedConflictChoices(s) { viewModel.resolve(s.fileName, it) }
             }
 
             is ConflictUiState.Orphaned -> Column(
@@ -121,10 +118,23 @@ fun ConflictScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             ) {
-                ConflictWarningBanner(text = stringResource(R.string.conflict_orphaned_explanation))
+                val maker = s.source.label
+                ConflictWarningBanner(
+                    text = if (maker == null) {
+                        stringResource(R.string.conflict_orphaned_server)
+                    } else {
+                        stringResource(R.string.conflict_orphaned_explanation, maker)
+                    },
+                )
                 Spacer(Modifier.height(16.dp))
 
-                CopyTextCard(dateLabel = s.copyLabel, text = s.copyText)
+                CopyTextCard(
+                    label = stringResource(
+                        if (maker == null) R.string.conflict_server_version else R.string.conflict_other_device_version,
+                    ),
+                    dateLabel = s.copyLabel.takeIf { maker != null },
+                    text = s.copyText,
+                )
                 Spacer(Modifier.height(18.dp))
 
                 PrimaryButton(stringResource(R.string.conflict_restore)) {
@@ -148,6 +158,7 @@ fun ConflictScreen(
                 if (confirmDiscard) {
                     DiscardConfirmDialog(
                         fileName = s.fileName,
+                        isServerVersion = maker == null,
                         onConfirm = {
                             confirmDiscard = false
                             viewModel.resolveOrphan(s.fileName, OrphanResolution.DISCARD)
@@ -177,6 +188,51 @@ internal fun ConflictTopBar(fileName: String, onBack: () -> Unit) {
     )
 }
 
+/** [ConflictChoices] in the words for what raised [conflict]. */
+@Composable
+internal fun SourcedConflictChoices(conflict: ConflictUiState.Loaded, onResolve: (ConflictResolution) -> Unit) {
+    val maker = conflict.source.label
+    val copyLabel = if (maker == null) {
+        stringResource(R.string.conflict_server_version)
+    } else {
+        stringResource(R.string.conflict_client_copy, maker)
+    }
+    ConflictChoices(
+        warningTitle = if (maker == null) stringResource(R.string.conflict_both_changed) else copyLabel,
+        warning = when {
+            maker == null -> stringResource(R.string.conflict_both_changed_text)
+            conflict.source == ConflictSource.SYNCTHING -> stringResource(R.string.conflict_syncthing_text)
+            else -> stringResource(R.string.conflict_client_text, maker)
+        },
+        currentLabel = stringResource(
+            if (maker == null) R.string.conflict_this_device else R.string.conflict_current_version,
+        ),
+        copyLabel = copyLabel,
+        // For a conflict found while syncing, the copy's time is only when sync noticed.
+        dateLabel = conflict.copyLabel.takeIf { maker != null },
+        current = conflict.currentText,
+        copy = conflict.copyText,
+        footnote = stringResource(R.string.conflict_copy_removed),
+        onResolve = onResolve,
+    )
+}
+
+/** Above an outline whose notebook has a conflict from [source]. */
+@Composable
+internal fun ConflictMarkerBanner(source: ConflictSource, onResolve: () -> Unit, modifier: Modifier = Modifier) {
+    ConflictWarningBanner(
+        title = stringResource(R.string.outline_conflict_title),
+        text = source.label?.let { stringResource(R.string.outline_conflict_client, it) }
+            ?: stringResource(R.string.outline_conflict_server),
+        modifier = modifier.testTag("outline_conflict_banner"),
+    ) {
+        // Pulled out by its own padding, so the label lines up with the text above.
+        Row(Modifier.offset(x = (-8).dp)) {
+            BannerAction(stringResource(R.string.outline_conflict_resolve), "outline_conflict_resolve", onResolve)
+        }
+    }
+}
+
 /** What happened, both texts as a diff, and the three ways to settle it. For a scrolling column. */
 @Composable
 internal fun ConflictChoices(
@@ -194,7 +250,7 @@ internal fun ConflictChoices(
     ConflictWarningBanner(title = warningTitle, text = warning)
     Spacer(Modifier.height(16.dp))
 
-    UnifiedDiffCard(currentLabel, copyLabel, dateLabel, current, copy)
+    DiffCards(currentLabel, copyLabel, dateLabel, current, copy)
     Spacer(Modifier.height(18.dp))
 
     PrimaryButton(stringResource(R.string.conflict_keep_both)) { onResolve(ConflictResolution.KEEP_BOTH) }
@@ -251,10 +307,16 @@ internal fun ConflictWarningBanner(
             Modifier.size(20.dp).clip(CircleShape).background(line),
             contentAlignment = Alignment.Center,
         ) {
-            Text(if (tone == BannerTone.GOOD) "✓" else "!", fontFamily = PlexSans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.surface)
+            Text(
+                if (tone == BannerTone.GOOD) "✓" else "!",
+                fontFamily = PlexSans, fontWeight = FontWeight.Bold,
+                // The badge doesn't grow with the text size, so its glyph can't either.
+                fontSize = with(LocalDensity.current) { 13.dp.toSp() },
+                color = c.surface,
+            )
         }
         Spacer(Modifier.width(10.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             if (title != null) {
                 Text(
                     title,
@@ -265,6 +327,8 @@ internal fun ConflictWarningBanner(
             Text(
                 text,
                 fontFamily = PlexSans, fontSize = 13.sp, lineHeight = 1.5.em, color = c.ink,
+                // At its own width, a right-to-left layout moves the closing period to a second line.
+                modifier = Modifier.fillMaxWidth(),
             )
             actions?.invoke()
         }
@@ -276,21 +340,21 @@ internal fun ConflictWarningBanner(
  * line style (no +/- marks: there is no current version to compare against).
  */
 @Composable
-private fun CopyTextCard(dateLabel: String, text: String) {
+private fun CopyTextCard(label: String, dateLabel: String?, text: String) {
     val c = MaterialTheme.grove
     val lines = remember(text) { text.lines() }
-    val header = stringResource(R.string.conflict_other_device_version).uppercaseForUi()
+    val header = label.uppercaseForUi()
     Column {
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = c.green)) { append(header) }
-                append(" · $dateLabel")
+                if (dateLabel != null) append(" · $dateLabel")
             },
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp, letterSpacing = 0.8.sp, color = c.ink3,
             modifier = Modifier.padding(bottom = 6.dp),
         )
-        // Org source text: laid out left to right like the diff card (see UnifiedDiffCard).
+        // Org source text: laid out left to right like the diff card (see DiffCard).
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(
                 Modifier
@@ -316,21 +380,26 @@ private fun CopyTextCard(dateLabel: String, text: String) {
     }
 }
 
-/** Confirms discarding the other device's version: SAF has no trash, so it is gone for good. */
+/** Confirms discarding the other version: there is no trash, so it is gone for good. */
 @Composable
-private fun DiscardConfirmDialog(fileName: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DiscardConfirmDialog(fileName: String, isServerVersion: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val c = MaterialTheme.grove
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.surface,
         title = {
             Text(
-                stringResource(R.string.conflict_discard_confirm_title),
+                stringResource(
+                    if (isServerVersion) R.string.conflict_discard_server_title else R.string.conflict_discard_confirm_title,
+                ),
                 fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, color = c.ink,
             )
         },
         text = {
-            val body = stringResource(R.string.conflict_discard_confirm_text, fileName)
+            val body = stringResource(
+                if (isServerVersion) R.string.conflict_discard_server_text else R.string.conflict_discard_confirm_text,
+                fileName,
+            )
             val warning = stringResource(R.string.conflict_discard_confirm_warning)
             Text(
                 buildAnnotatedString {
@@ -387,8 +456,13 @@ private fun computeUnifiedDiff(current: String, copy: String): List<DiffRow> {
     return rows
 }
 
+/** From this font scale on, or below this width, the two versions are shown one above the other. */
+private const val STACKED_FONT_SCALE = 1.3f
+private val STACKED_BELOW_WIDTH = 320.dp
+
+/** [current] against [copy]: one unified diff, or stacked cards where a line has little room. */
 @Composable
-private fun UnifiedDiffCard(
+private fun DiffCards(
     currentLabel: String,
     copyLabel: String,
     dateLabel: String?,
@@ -397,24 +471,54 @@ private fun UnifiedDiffCard(
 ) {
     val c = MaterialTheme.grove
     val rows = remember(current, copy) { computeUnifiedDiff(current, copy) }
-    val arrow = forwardArrowGlyph()
-    Column {
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = c.red)) { append(currentLabel.uppercaseForUi()) }
-                append(" $arrow ")
-                withStyle(SpanStyle(color = c.green)) { append(copyLabel.uppercaseForUi()) }
-                if (dateLabel != null) append(" · $dateLabel")
-            },
-            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp, letterSpacing = 0.8.sp, color = c.ink3,
-            modifier = Modifier.padding(bottom = 6.dp),
-        )
-        // The diff is the org file's own text, so it lays out left to right like the
-        // editor's source view even under an RTL UI: the +/- gutter stays on the left,
-        // and each line picks its paragraph direction from its own content (so an
-        // English line keeps its punctuation in place and an Arabic line reads RTL).
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    val currentCaption = currentLabel.uppercaseForUi()
+    val copyCaption = copyLabel.uppercaseForUi()
+    val largeText = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
+    BoxWithConstraints {
+        if (rows.isNotEmpty() && (largeText || maxWidth < STACKED_BELOW_WIDTH)) {
+            Column {
+                DiffCaption { withStyle(SpanStyle(color = c.red)) { append(currentCaption) } }
+                DiffCard(rows.without('+'), gutter = false)
+                Spacer(Modifier.height(12.dp))
+                DiffCaption {
+                    withStyle(SpanStyle(color = c.green)) { append(copyCaption) }
+                    if (dateLabel != null) append(" · $dateLabel")
+                }
+                DiffCard(rows.without('-'), gutter = false)
+            }
+        } else {
+            val arrow = forwardArrowGlyph()
+            Column {
+                DiffCaption {
+                    withStyle(SpanStyle(color = c.red)) { append(currentCaption) }
+                    append(" $arrow ")
+                    withStyle(SpanStyle(color = c.green)) { append(copyCaption) }
+                    if (dateLabel != null) append(" · $dateLabel")
+                }
+                DiffCard(rows, gutter = true)
+            }
+        }
+    }
+}
+
+private fun List<DiffRow>.without(prefix: Char) = filterNot { it is DiffRow.Line && it.prefix == prefix }
+
+@Composable
+private fun DiffCaption(text: AnnotatedString.Builder.() -> Unit) = Text(
+    buildAnnotatedString(text),
+    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold,
+    fontSize = 12.sp, letterSpacing = 0.8.sp, color = MaterialTheme.grove.ink3,
+    modifier = Modifier.padding(bottom = 6.dp),
+)
+
+@Composable
+private fun DiffCard(rows: List<DiffRow>, gutter: Boolean) {
+    val c = MaterialTheme.grove
+    // The diff is the org file's own text, so it lays out left to right like the
+    // editor's source view even under an RTL UI: the +/- gutter stays on the left,
+    // and each line picks its paragraph direction from its own content (so an
+    // English line keeps its punctuation in place and an Arabic line reads RTL).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -436,10 +540,9 @@ private fun UnifiedDiffCard(
             rows.forEach { row ->
                 when (row) {
                     is DiffRow.Hunk -> DiffHunkSeparator(stringResource(R.string.conflict_hunk_line, row.line))
-                    is DiffRow.Line -> DiffLineRow(row)
+                    is DiffRow.Line -> DiffLineRow(row, gutter)
                 }
             }
-        }
         }
     }
 }
@@ -462,9 +565,9 @@ private fun DiffHunkSeparator(label: String) {
 }
 
 @Composable
-private fun DiffLineRow(row: DiffRow.Line) {
+private fun DiffLineRow(row: DiffRow.Line, gutter: Boolean) {
     val c = MaterialTheme.grove
-    val (bg, fg, gutter) = when (row.prefix) {
+    val (bg, fg, mark) = when (row.prefix) {
         '+' -> Triple(c.greenSoft, c.green, "+")
         '-' -> Triple(c.redSoft, c.red, "-")
         else -> Triple(Color.Transparent, c.ink, " ")
@@ -475,12 +578,14 @@ private fun DiffLineRow(row: DiffRow.Line) {
             .background(bg)
             .padding(horizontal = 12.dp, vertical = 1.dp),
     ) {
-        Text(
-            gutter,
-            fontFamily = PlexMono, fontWeight = FontWeight.Bold,
-            fontSize = 12.5.sp, color = fg,
-            modifier = Modifier.width(14.dp),
-        )
+        if (gutter) {
+            Text(
+                mark,
+                fontFamily = PlexMono, fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp, color = fg,
+                modifier = Modifier.width(14.dp),
+            )
+        }
         Text(
             row.text.ifEmpty { " " },
             fontFamily = PlexMono, fontSize = 12.5.sp, lineHeight = 1.5.em,

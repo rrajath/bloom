@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * What the device and the server last agreed on for one file: its content [hash], the server's
  * [revision] of that content, and the server's own spelling of the path. [deleteHeld] marks a file
- * the server deleted in a mass delete that the user hasn't answered yet.
+ * the server deleted in a mass delete that the user hasn't answered yet. [refusal] marks another
+ * client's conflict copy that is settled and deleted here, but that the server won't delete.
  */
 @Serializable
 internal data class Baseline(
@@ -22,7 +23,12 @@ internal data class Baseline(
     val revision: String,
     val serverPath: String,
     val deleteHeld: Boolean = false,
+    val refusal: DeleteRefusal? = null,
 )
+
+/** Whether the user has been told to delete the file on the server. */
+@Serializable
+internal enum class DeleteRefusal { UNTOLD, TOLD }
 
 /**
  * The baselines of one vault, by vault-relative path. This is all sync remembers: whatever
@@ -57,8 +63,13 @@ internal class BaselineStore(stateDir: File) {
 
     fun save() {
         if (!dirty) return
-        file.write(byPath)
-        dirty = false
+        dirty = false // First: a change made during the write needs another one.
+        try {
+            file.write(byPath)
+        } catch (e: IOException) {
+            dirty = true
+            throw e
+        }
     }
 }
 

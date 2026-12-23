@@ -25,6 +25,7 @@ import com.rrajath.grove.sync.remote.ReconcileResult
 import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
 import kotlinx.coroutines.CoroutineScope
@@ -314,7 +315,7 @@ class SyncManager(
      * Applies [resolution] to [baseName]'s pending conflict copy. Returns false
      * (and touches nothing) if there is no store attached or the conflict copy
      * has already disappeared from the index by the time this runs (e.g. a
-     * background sync or Syncthing itself cleared it while the picker was open).
+     * background sync or another client cleared it while the picker was open).
      * Callers MUST check this rather than assume the resolution was applied,
      * otherwise a no-op reads to the user as "Keep both" silently doing nothing
      * (indistinguishable from "kept current").
@@ -322,11 +323,13 @@ class SyncManager(
     override suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean {
         val store = store ?: return false
         val copyName = database.indexDao().conflictFileNameFor(baseName) ?: return false
+        var applied = false
         withVaultWriteLock {
+            // A server pass can delete the copy after the index was read.
+            if (!store.exists(copyName)) return@withVaultWriteLock
             when (resolution) {
                 ConflictResolution.KEEP_CURRENT -> Unit
-                ConflictResolution.KEEP_CONFLICT_COPY ->
-                    store.write(baseName, store.read(copyName))
+                ConflictResolution.KEEP_CONFLICT_COPY -> takeOver(store, copyName, baseName)
 
                 ConflictResolution.KEEP_BOTH ->
                     store.write(
@@ -338,7 +341,9 @@ class SyncManager(
                     )
             }
             store.delete(copyName)
+            applied = true
         }
+        if (!applied) return false
         log("conflict on $baseName resolved: ${resolution.name.lowercase()}")
         requestSync("conflict resolved")
         return true
@@ -352,7 +357,7 @@ class SyncManager(
     private suspend fun orphanCopyFor(store: FileStore, baseName: String): String? {
         val names = store.list().map { it.name }
         if (baseName in names || store.exists(baseName)) return null
-        return SyncConflicts.detect(names)[baseName]
+        return conflictSchemesOf(store).detect(names)[baseName]
     }
 
     override suspend fun orphanedConflict(baseName: String): OrphanedConflictCopy? {
@@ -374,11 +379,10 @@ class SyncManager(
             val copyName = orphanCopyFor(store, baseName) ?: return@withVaultWriteLock
             when (resolution) {
                 OrphanResolution.RESTORE -> {
-                    val text = store.read(copyName)
                     // create() refuses an existing file, so a notebook that came
                     // back between the check above and here is never overwritten.
                     if (!store.create(baseName)) return@withVaultWriteLock
-                    store.write(baseName, text)
+                    takeOver(store, copyName, baseName)
                 }
                 OrphanResolution.DISCARD -> Unit
             }
@@ -389,6 +393,19 @@ class SyncManager(
         log("orphaned conflict on $baseName resolved: ${resolution.name.lowercase()}")  // i18n: sync log, stays English
         requestSync("conflict resolved")
         return true
+    }
+
+    /**
+     * Gives the existing file [baseName] the content of [copyName]. In a remote vault byte for byte:
+     * reading and writing as text can change line endings, and then the server's own version would
+     * count as an edit made here and go up again.
+     */
+    private suspend fun takeOver(store: FileStore, copyName: String, baseName: String) {
+        if (store is RemoteVaultStore) {
+            store.openInput(copyName).use { from -> store.openOutput(baseName).use { from.copyTo(it) } }
+        } else {
+            store.write(baseName, store.read(copyName))
+        }
     }
 
     /** Force Load: drop the cached index for this notebook and re-pull from disk. */
@@ -507,10 +524,14 @@ class SyncManager(
         )
         val n = names.size
         val text = context.resources.getQuantityString(R.plurals.sync_conflict_notification_text, n, n)
+        val details = context.resources.getQuantityString(
+            R.plurals.sync_conflict_notification_details, n, n, context.getString(R.string.app_name),
+        )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
             .setContentTitle(context.getString(R.string.sync_conflict_notification_title))
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setContentIntent(pending)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)

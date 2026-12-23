@@ -163,6 +163,8 @@ class SyncEngine(
     private val _state = MutableStateFlow<SyncState>(SyncState.Idle)
     val state: StateFlow<SyncState> = _state
 
+    private val schemes = conflictSchemesOf(store)
+
     val revision: (FileEntry) -> String = { "${it.lastModified}:${it.size}" }
 
     companion object {
@@ -178,13 +180,13 @@ class SyncEngine(
             val entries = PerfTrace.asyncSection(PerfTrace.SYNC_LIST) { store.list() }
 
             // Notebook file name -> conflict copy; non-.org conflict copies (an
-            // image, a stray file Syncthing touched) are dropped here so they
+            // image, a stray file a sync tool touched) are dropped here so they
             // never reach the notification/UI layer, which only understands
             // notebooks.
-            val allConflicts = SyncConflicts.detect(entries.map { it.name })
+            val allConflicts = schemes.detect(entries.map { it.name })
                 .filterKeys { it.endsWith(".org") }
             val notebooks = entries.filter {
-                it.name.endsWith(".org") && !SyncConflicts.isConflictFile(it.name)
+                it.name.endsWith(".org") && !schemes.isConflictFile(it.name)
             }
             // A copy whose notebook is gone (deleted on this device while another
             // device changed it) has no row to hang a conflict marker on, so it is
@@ -275,7 +277,7 @@ class SyncEngine(
                 batch.forEach { log("removed $it from index") }
             }
             // Conflict markers can change without the file content changing
-            // (Syncthing dropping a .sync-conflict copy next to it).
+            // (a sync tool dropping a conflict copy next to it).
             val changedNames = changed.mapTo(HashSet()) { it.name }
             notebooks.forEach { nb ->
                 if (nb.name !in changedNames && known[nb.name]?.conflictFileName != conflicts[nb.name]) {

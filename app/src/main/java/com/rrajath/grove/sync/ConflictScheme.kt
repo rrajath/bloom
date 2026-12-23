@@ -1,5 +1,9 @@
 package com.rrajath.grove.sync
 
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /**
  * One sync tool's way of naming a conflict copy: the file it writes next to the original when
  * both sides changed it. Names are vault-relative paths, and a copy sits in its base's folder.
@@ -15,9 +19,15 @@ interface ConflictScheme {
     fun parse(name: String): ConflictCopy?
 }
 
-/** What raised a conflict. [label] is the tool's product name, the same in every language. */
-enum class ConflictSource(val label: String) {
+/**
+ * What raised a conflict. [label] is the tool's product name, the same in every language, or null
+ * for one this app found itself while syncing with a server.
+ */
+enum class ConflictSource(val label: String?) {
     SYNCTHING("Syncthing"), // i18n: product name
+    NEXTCLOUD("Nextcloud"), // i18n: product name
+    SEAFILE("Seafile"), // i18n: product name
+    SERVER_SYNC(null),
 }
 
 /**
@@ -52,6 +62,66 @@ object SyncthingScheme : ConflictScheme {
             baseName = g[1] + g[9],
             stamp = "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}",
         )
+    }
+}
+
+/**
+ * Nextcloud's desktop client: `name (conflicted copy [<user> ]YYYY-MM-DD HHMMSS).org`, where the
+ * user name may contain spaces, and its older `name_conflict-YYYYMMDD-HHMMSS.org`.
+ */
+object NextcloudScheme : ConflictScheme {
+    override val source = ConflictSource.NEXTCLOUD
+
+    private val CURRENT = Regex(
+        """^(.+) \(conflicted copy (?:[^/]+? )?(\d{4})-(\d{2})-(\d{2}) (\d{2})(\d{2})(\d{2})\)(\.[^./]+)?$""", // i18n: Nextcloud's file name
+    )
+    private val LEGACY = Regex("""^(.+)_conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(\.[^./]+)?$""")
+
+    override fun parse(name: String): ConflictCopy? {
+        val g = (CURRENT.matchEntire(name) ?: LEGACY.matchEntire(name))?.groupValues ?: return null
+        return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
+    }
+}
+
+/**
+ * Seafile's desktop client: `name (SFConflict <user> YYYY-MM-DD-HH-MM-SS).org`, without the user
+ * when the server didn't say who made the change.
+ */
+object SeafileScheme : ConflictScheme {
+    override val source = ConflictSource.SEAFILE
+
+    private val PATTERN = Regex(
+        """^(.+) \(SFConflict (?:[^\s/]+ )?(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})\)(\.[^./]+)?$""", // i18n: Seafile's file name
+    )
+
+    override fun parse(name: String): ConflictCopy? {
+        val g = PATTERN.matchEntire(name)?.groupValues ?: return null
+        return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
+    }
+}
+
+/**
+ * This app's own copies: `name.bloom-conflict-YYYYMMDD-HHMMSS.org`, the server's text beside a note
+ * that changed on both sides. They exist only in a remote vault's working copy: sync never sends
+ * one to the server or fetches one from it.
+ */
+object ServerSyncScheme : ConflictScheme {
+    override val source = ConflictSource.SERVER_SYNC
+
+    private val PATTERN =
+        Regex("""^(.+)\.bloom-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(\.[^./]+)?$""")
+    private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
+
+    override fun parse(name: String): ConflictCopy? {
+        val g = PATTERN.matchEntire(name)?.groupValues ?: return null
+        return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
+    }
+
+    /** The name of a copy of [baseName] made at [time]. */
+    fun copyName(baseName: String, time: LocalDateTime): String {
+        val leaf = baseName.substringAfterLast('/')
+        val extension = leaf.lastIndexOf('.').takeIf { it > 0 }?.let(leaf::substring).orEmpty()
+        return "${baseName.removeSuffix(extension)}.bloom-conflict-${STAMP.format(time)}$extension"
     }
 }
 

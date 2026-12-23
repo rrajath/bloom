@@ -246,6 +246,8 @@ fun OutlineScreen(
     /** Which files are nodes; only a node file opens whole ([autoOpenWholeFile]). */
     linkedNotesScope: LinkedNotesScope = LinkedNotesScope.Off,
     onAutoOpenWholeFile: (fileName: String) -> Unit = {},
+    /** Opens the conflict screen for this notebook, from the banner of a vault on a server. */
+    onResolveConflict: () -> Unit = {},
     viewModel: DocumentViewModel = viewModel(factory = DocumentViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -254,6 +256,7 @@ fun OutlineScreen(
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
     val toast by viewModel.toast.collectAsStateWithLifecycle()
     val snack by viewModel.snack.collectAsStateWithLifecycle()
+    val conflict by viewModel.conflict.collectAsStateWithLifecycle()
     val refileState by viewModel.refile.collectAsStateWithLifecycle()
     LaunchedEffect(notebookId) { viewModel.load(notebookId) }
 
@@ -706,6 +709,9 @@ fun OutlineScreen(
                 // Otherwise the in-list items render them instead.
                 val pinnedHeader = doc.headlines.isEmpty() && !showIntroRow
                 Column(Modifier.fillMaxSize().padding(padding)) {
+                    conflict?.let {
+                        ConflictMarkerBanner(it, onResolveConflict, Modifier.padding(start = 10.dp, top = 8.dp, end = 10.dp))
+                    }
                     if (pinnedHeader && showPropertyDrawers && doc.filePropertyDrawer.isNotEmpty()) {
                         CollapsibleKvSection(
                             label = ":PROPERTIES:",

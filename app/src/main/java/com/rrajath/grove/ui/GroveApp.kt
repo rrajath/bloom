@@ -542,6 +542,7 @@ private fun GroveNavigation(
                     wholeFileLineLimit = wholeFileLineLimit,
                     autoOpenWholeFile = autoOpen && linkedNotes.openWholeFile,
                     linkedNotesScope = linkedNotesScope,
+                    onResolveConflict = { navController.navigate(Routes.conflict(notebookId)) },
                     // Replace this outline entry, so Back from the file view returns
                     // to wherever the notebook was opened from, not to an outline
                     // the user never saw.

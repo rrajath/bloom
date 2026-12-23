@@ -21,6 +21,8 @@ import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.vault.NoteRef
+import com.rrajath.grove.vault.RemoteVaultStore
+import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -61,6 +63,7 @@ class OutlineScreenRobolectricTest {
         narrowLineIndex: Int? = null,
         onNarrow: (Int) -> Unit = {},
         onViewFile: (String) -> Unit = {},
+        onResolveConflict: () -> Unit = {},
         wholeFileLineLimit: Int = com.rrajath.grove.ui.vault.WHOLE_FILE_LINE_LIMIT,
     ) {
         composeRule.setGroveContent {
@@ -73,6 +76,7 @@ class OutlineScreenRobolectricTest {
                 onNarrow = onNarrow,
                 onViewFile = onViewFile,
                 wholeFileLineLimit = wholeFileLineLimit,
+                onResolveConflict = onResolveConflict,
                 viewModel = vm,
             )
         }
@@ -86,6 +90,39 @@ class OutlineScreenRobolectricTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Backlog", substring = true).assertIsDisplayed()
+    }
+
+    /** The banner follows the index: there with the conflict, gone once it is resolved. */
+    @Test
+    fun aConflictInAServerVaultIsMarkedAboveTheOutline() {
+        env.vaultFlow.value = Vault(RemoteVaultStore("v", env.store) {})
+        val dao = env.database.indexDao()
+        runBlocking { dao.setConflict("projects.org", "projects (conflicted copy 2026-12-20 101500).org") }
+        var opened = 0
+        content(onResolveConflict = { opened++ })
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("outline_conflict_banner").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Nextcloud saved a second version of this file.").assertIsDisplayed()
+        composeRule.onNodeWithTag("outline_conflict_resolve").performClick()
+        assertEquals(1, opened)
+
+        runBlocking { dao.setConflict("projects.org", null) }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("outline_conflict_banner").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun aLocalFolderVaultShowsNoConflictBanner() {
+        runBlocking {
+            env.database.indexDao().setConflict("projects.org", "projects.sync-conflict-20261220-101500-ABCDEFG.org")
+        }
+        content()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("outline_toggle").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithTag("outline_conflict_banner").assertCountEquals(0)
     }
 
     @Test

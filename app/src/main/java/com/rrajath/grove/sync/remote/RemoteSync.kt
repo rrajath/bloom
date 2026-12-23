@@ -35,6 +35,8 @@ data class RemoteStatus(
     val lastSyncedAt: Long?,
     /** The mass delete waiting for the user's answer ([RemoteSync.answer]). */
     val heldDeletes: Set<String>,
+    /** Settled conflict copies the user must delete on the server, until [RemoteSync.refusedDeletesTold]. */
+    val refusedDeletes: Set<String> = emptySet(),
     /** Why the last pass failed: a [SyncState.Problem] or [SyncState.Error]. Kept while the next one runs. */
     val failure: SyncState? = null,
 )
@@ -135,6 +137,17 @@ class RemoteSync(
         scope.launch { pass("deletes answered", answer) } // i18n: sync log, stays English
     }
 
+    /** The user has read that [paths] have to be deleted on the server. */
+    fun refusedDeletesTold(paths: Set<String>) {
+        _status.update { it?.copy(refusedDeletes = it.refusedDeletes - paths) }
+        scope.launch {
+            try {
+                reconciler.refusedDeletesTold(paths)
+            } catch (_: IOException) { // Not stored, so the user is told again after a restart.
+            }
+        }
+    }
+
     /**
      * Stops a running pass and waits until it has let go of the vault's sync state. After this the
      * instance does nothing.
@@ -201,7 +214,10 @@ class RemoteSync(
     private suspend fun readStatus(passEnd: SyncState? = null) = statusMutex.withLock {
         val failure = if (passEnd == null) _status.value?.failure else passEnd.takeIf { it != SyncState.Idle }
         _status.value = try {
-            RemoteStatus(reconciler.pendingChanges(), reconciler.lastSyncedAt(), reconciler.heldDeletes(), failure)
+            RemoteStatus(
+                reconciler.pendingChanges(), reconciler.lastSyncedAt(), reconciler.heldDeletes(),
+                reconciler.refusedDeletes(), failure,
+            )
         } catch (_: IOException) { // The working copy can't be read; the next pass reports that.
             _status.value?.copy(failure = failure)
         }

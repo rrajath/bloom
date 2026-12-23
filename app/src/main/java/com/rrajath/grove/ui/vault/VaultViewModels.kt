@@ -30,6 +30,8 @@ import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
 import com.rrajath.grove.clock.ClockResult
@@ -92,6 +94,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -108,6 +111,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -897,6 +902,21 @@ class DocumentViewModel(
 
     private val _state = MutableStateFlow<DocumentUiState>(DocumentUiState.Loading)
     val state: StateFlow<DocumentUiState> = _state
+
+    /** What raised the unresolved conflict of the loaded file. Always null in a local folder vault. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val conflict: StateFlow<ConflictSource?> = _state
+        .map { (it as? DocumentUiState.Loaded)?.fileName }
+        .distinctUntilChanged()
+        .flatMapLatest { name ->
+            if (name == null || vaultFlow.value?.fileStore() !is RemoteVaultStore) {
+                flowOf(null)
+            } else {
+                database.indexDao().conflictFileNameFlow(name).distinctUntilChanged()
+                    .map { it?.let(RemoteConflicts::source) }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _toast = MutableStateFlow<OutlineToast?>(null)
     val toast: StateFlow<OutlineToast?> = _toast

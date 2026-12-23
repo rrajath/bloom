@@ -1,12 +1,22 @@
 package com.rrajath.grove.sync
 
 import com.github.difflib.DiffUtils
+import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 
 /**
  * The schemes a vault in a local folder runs: Syncthing only. A copy named by any other tool is
  * listed as an ordinary notebook there.
  */
 object SyncConflicts : ConflictSchemes(listOf(SyncthingScheme))
+
+/** The schemes a remote vault runs: any client can leave its copies on the server. */
+object RemoteConflicts :
+    ConflictSchemes(listOf(SyncthingScheme, NextcloudScheme, SeafileScheme, ServerSyncScheme))
+
+/** The schemes for the vault that [store] holds. */
+fun conflictSchemesOf(store: FileStore): ConflictSchemes =
+    if (store is RemoteVaultStore) RemoteConflicts else SyncConflicts
 
 object ConflictResolver {
 

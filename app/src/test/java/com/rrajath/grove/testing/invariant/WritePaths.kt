@@ -511,5 +511,13 @@ object WritePaths {
             check(result.changedHere == setOf("pulled.org")) { "$result" }
             movedTo += File(copy, "pulled.org").relativeTo(disk.root).invariantSeparatorsPath
         },
+        WritePath("sync: keep the server's text beside a changed note", perHeading = false) {
+            val copy = vaultWorkingCopy(disk.root, "v").apply { mkdirs() }
+            val note = File(copy, "note.org").apply { writeText("* Written here\n") }
+            val server = FakeRemoteBackend().apply { put("note.org", disk.raw(PathRun.FILE)!!) }
+            val result = Reconciler("v", disk.root, server, { Vault(JvmFileStore(copy)) }, Dispatchers.Unconfined).reconcile()
+            check(note.readText() == "* Written here\n") { "the note itself changed" }
+            movedTo += File(copy, result.changedHere.single()).relativeTo(disk.root).invariantSeparatorsPath
+        },
     )
 }

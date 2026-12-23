@@ -1,5 +1,8 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.RemoteConflicts
+import com.rrajath.grove.sync.ServerSyncScheme
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.vaultPath
 import com.rrajath.grove.vault.vaultSyncState
@@ -14,6 +17,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** What one pass did, by vault-relative path. */
 data class ReconcileResult(
@@ -21,7 +27,10 @@ data class ReconcileResult(
     val changedHere: Set<String>,
     /** Files written or deleted on the server. */
     val changedOnServer: Set<String>,
-    /** Files that differ on both sides. Neither version was touched. */
+    /**
+     * Files that differ on both sides and wait for the user, from this pass or an earlier one.
+     * Neither version was touched. A listed note has the server's text in a copy beside it.
+     */
     val conflicts: Set<String>,
     /** Files another client wrote at the same moment as this pass; one write may have hidden the other. */
     val changedDuringWrite: Set<String>,
@@ -103,8 +112,13 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * server confirms that the file is gone, and it isn't part of a mass delete the user hasn't
  * answered.
  *
- * A baseline is recorded only after both sides are known to hold the same content. If a pass dies
- * in between, the next one finds equal files with an old baseline and just records them.
+ * A note that changed on both sides keeps its text, and the server's goes into a conflict copy
+ * beside it ([ServerSyncScheme]). While the copy is there the note doesn't sync in any direction,
+ * deletes included. The copies themselves never sync either.
+ *
+ * A baseline is recorded only after both sides are known to hold the same content, or after the
+ * server's content is safe in a conflict copy. If a pass dies in between, the next one finds equal
+ * files with an old baseline and just records them.
  */
 class Reconciler(
     vaultId: String,
@@ -135,10 +149,12 @@ class Reconciler(
         val baselines = knownBaselines()
         val pending = sortedMapOf<String, PendingChange>()
         for (path in copy.list() + baselines.paths) {
+            if (isOwnCopy(path)) continue
             val base = baselines[path]?.hash
             val here = state.hashes.hashOf(path)
             when {
                 here == base -> Unit
+                here == null && baselines[path]?.refusal != null -> Unit // Only the user can end this.
                 here == null -> pending[path] = PendingChange.DELETED
                 base == null -> pending[path] = PendingChange.NEW
                 else -> pending[path] = PendingChange.EDITED
@@ -156,6 +172,25 @@ class Reconciler(
         baselines.paths.filterTo(sortedSetOf()) { baselines[it]?.deleteHeld == true }
     }
 
+    /**
+     * Other clients' conflict copies that are settled here but that the server refused to delete,
+     * until [refusedDeletesTold]. Never uses the network.
+     */
+    suspend fun refusedDeletes(): Set<String> = withContext(io) {
+        val baselines = knownBaselines()
+        baselines.paths.filterTo(sortedSetOf()) { baselines[it]?.refusal == DeleteRefusal.UNTOLD }
+    }
+
+    /** The user knows that [paths] have to be deleted on the server. */
+    suspend fun refusedDeletesTold(paths: Set<String>) = withContext(io) {
+        val baselines = state.baselines
+        for (path in paths) {
+            val base = baselines[path] ?: continue
+            if (base.refusal != null) baselines[path] = base.copy(refusal = DeleteRefusal.TOLD)
+        }
+        passMutex.withLock { baselines.save() } // A running pass saves too, and may do it first.
+    }
+
     /** Runs one pass. [onProgress] is called before each file, on the pass's own thread. */
     suspend fun reconcile(
         answer: HeldDeletesAnswer? = null,
@@ -170,6 +205,9 @@ class Reconciler(
      */
     private fun knownBaselines(): BaselineStore =
         state.baselines.also { if (!copy.exists()) it.clear() }
+
+    /** One of the conflict copies this class makes. */
+    private fun isOwnCopy(path: String): Boolean = ServerSyncScheme.parse(path) != null
 
     private inner class Pass(
         private val baselines: BaselineStore,
@@ -229,8 +267,17 @@ class Reconciler(
             if (remote.isEmpty() && baselines.paths.any { it in here }) {
                 throw SuspectListingException("The server folder is empty, but it had files before")
             }
+            val unresolved = here.mapNotNullTo(HashSet()) { ServerSyncScheme.parse(it)?.baseName }
+            conflicts += unresolved
             val steps = (here + remote.keys + baselines.paths).toSortedSet().mapNotNull { path ->
                 currentCoroutineContext().ensureActive()
+                if (isOwnCopy(path)) return@mapNotNull null
+                if (path in unresolved) {
+                    // Gone on the server too: whatever the user picks is then a new file, not one
+                    // that the server's delete would take away again.
+                    if (path !in remote) baselines.remove(path)
+                    return@mapNotNull null
+                }
                 val base = baselines[path]
                 val local = hashes.hashOf(path)
                 val entry = remote[path]
@@ -359,12 +406,40 @@ class Reconciler(
                             else -> upload(entry.revision, isRetry = true)
                         }
                         local == null || local == base?.hash -> install(temp, hash, entry.revision)
-                        else -> conflicts += path
+                        else -> raiseConflict(temp, hash, entry.revision)
                     }
                 } finally {
                     temp.delete()
                 }
             }
+
+            /**
+             * Keeps the server's text, in [temp], beside the note. From here on the baseline is
+             * the server's version, so the user's choice goes up as an edit of exactly that one.
+             *
+             * Only for notes the app lists. A conflict on any other file has nowhere to be
+             * resolved, so it is only reported.
+             */
+            private suspend fun raiseConflict(temp: File, hash: String, revision: String) {
+                conflicts += path
+                val vault = vault()
+                if (!isListedNote(vault)) return
+                val time = LocalDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneId.systemDefault())
+                val copyPath = ServerSyncScheme.copyName(path, time)
+                val kept = vault.withWriteLock {
+                    val unchanged = hashes.hashOf(path) == local
+                    if (unchanged) copy.install(temp, copyPath)
+                    unchanged
+                }
+                if (!kept) return // Saved here meanwhile; the next pass compares again.
+                agree(hash, revision)
+                changedHere += copyPath
+                onChangedHere(copyPath)
+            }
+
+            private suspend fun isListedNote(vault: Vault): Boolean =
+                path.endsWith(".org") && !RemoteConflicts.isConflictFile(path) &&
+                    !vault.isIgnored(path) && vault.fileStore().stat(path) != null
 
             private suspend fun install(temp: File, hash: String, revision: String) {
                 val installed = vault().withWriteLock {
@@ -380,7 +455,17 @@ class Reconciler(
 
             private suspend fun deleteOnServer(expected: String, isRetry: Boolean = false) {
                 if (copy.stat(path) != null) return // Created again since planning.
-                when (val outcome = writer.delete(serverPath, expected)) {
+                val outcome = try {
+                    writer.delete(serverPath, expected)
+                } catch (e: RemoteFileException) {
+                    val source = RemoteConflicts.source(path)
+                    val base = baselines[path]
+                    if (source != null && source != ConflictSource.SERVER_SYNC && base != null) {
+                        baselines[path] = base.copy(refusal = base.refusal ?: DeleteRefusal.UNTOLD)
+                    }
+                    throw e
+                }
+                when (outcome) {
                     is RemoteWriter.Outcome.Done -> {
                         baselines.remove(path)
                         changedOnServer += path
@@ -418,7 +503,7 @@ class Reconciler(
                 onChangedHere(path)
             }
 
-            /** Records that both sides hold the content [hash], at the server's [revision]. */
+            /** Records that the server holds the content [hash] at [revision], and that it is kept here. */
             private fun agree(hash: String, revision: String) {
                 baselines[path] = Baseline(hash, revision, serverPath)
             }

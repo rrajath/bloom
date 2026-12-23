@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rrajath.grove.R
 import com.rrajath.grove.org.LocalDates
@@ -146,6 +147,41 @@ internal fun ServerSyncBannersOf(
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let {
         ServerSyncBanners(it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes)
+    }
+}
+
+/** Names the first conflict copy the user still has to be told about. OK moves on to the next. */
+@Composable
+internal fun RefusedDeleteDialogOf(viewModel: ServerSyncViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val path = state?.refusedDeletes?.firstOrNull() ?: return
+    val told = { viewModel.refusedDeleteTold(path) }
+    Dialog(onDismissRequest = told) { RefusedDeleteNotice(path, told) }
+}
+
+@Composable
+internal fun RefusedDeleteNotice(path: String, onOk: () -> Unit) {
+    val c = MaterialTheme.grove
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(c.surface)
+            .testTag("server_refused_delete")
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+    ) {
+        SheetTitle(stringResource(R.string.server_refused_delete_title), Modifier.padding(bottom = 10.dp))
+        Text(
+            stringResource(R.string.server_refused_delete_body, stringResource(R.string.app_name), isolated(path)),
+            fontFamily = PlexSans, fontSize = 13.5.sp, lineHeight = 1.5.em, color = c.ink2,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+        TextButton(onClick = onOk, modifier = Modifier.align(Alignment.End).testTag("server_refused_delete_ok")) {
+            Text(
+                stringResource(R.string.action_ok),
+                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.accent,
+            )
+        }
     }
 }
 

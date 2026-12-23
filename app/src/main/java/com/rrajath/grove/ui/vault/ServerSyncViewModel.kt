@@ -40,6 +40,8 @@ data class ServerSyncState(
     val lastSyncedAt: Long? = null,
     /** Files the server deleted that wait for the user's answer. */
     val heldDeletes: ImmutableList<String> = persistentListOf(),
+    /** Settled conflict copies the server won't delete; the user has to. */
+    val refusedDeletes: ImmutableList<String> = persistentListOf(),
     val isBusy: Boolean = false,
     val progress: SyncProgress? = null,
     val problem: SyncProblem? = null,
@@ -96,6 +98,7 @@ class ServerSyncViewModel(
                     pending = it.pending.map { (path, change) -> PendingFile(path, change) }.toImmutableList(),
                     lastSyncedAt = it.lastSyncedAt,
                     heldDeletes = it.heldDeletes.toImmutableList(),
+                    refusedDeletes = it.refusedDeletes.toImmutableList(),
                     problem = (it.failure as? SyncState.Problem)?.problem,
                     hasFailed = it.failure is SyncState.Error,
                 )
@@ -114,6 +117,11 @@ class ServerSyncViewModel(
     /** Answers for exactly [paths], the files the user was shown. */
     fun answerDeletes(paths: List<String>, choice: HeldDeletesAnswer.Choice) {
         syncs.current.value?.answer(HeldDeletesAnswer(paths.toSet(), choice))
+    }
+
+    /** The user has read that [path] has to be deleted on the server. */
+    fun refusedDeleteTold(path: String) {
+        syncs.current.value?.refusedDeletesTold(setOf(path))
     }
 
     private val _signInResult = MutableStateFlow<SignInResult?>(null)

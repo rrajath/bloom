@@ -41,6 +41,7 @@ import com.rrajath.grove.ui.theme.systemDarkThemeSupported
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.sync.SyncManager
+import com.rrajath.grove.sync.conflictSchemesOf
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.OrgzlyIgnoreFile
 import com.rrajath.grove.vault.OrgzlyIgnoreReloader
@@ -357,7 +358,9 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     }
 
     val vault: StateFlow<Vault?> by lazy {
-        combine(fileStore, keywords) { store, kw -> store?.let { Vault(it, kw) } }
+        combine(fileStore, keywords) { store, kw ->
+            store?.let { Vault(it, kw, isConflictCopy = conflictSchemesOf(it)::isConflictFile) }
+        }
             .stateIn(appScope, SharingStarted.Eagerly, null)
     }
 

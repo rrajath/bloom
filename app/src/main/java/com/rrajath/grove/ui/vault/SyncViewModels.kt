@@ -7,7 +7,7 @@ import com.rrajath.grove.data.SyncLogEntity
 import com.rrajath.grove.sync.ConflictResolution
 import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.OrphanResolution
-import com.rrajath.grove.sync.SyncConflicts
+import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.SyncTrigger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,8 +24,8 @@ sealed class ConflictUiState {
         val currentText: String,
         val copyText: String,
         val copyLabel: String,
-        /** What made the copy; null when its name matches no known tool. */
-        val source: ConflictSource?,
+        /** What made the copy. */
+        val source: ConflictSource,
     ) : ConflictUiState()
 
     /**
@@ -36,8 +36,8 @@ sealed class ConflictUiState {
         val fileName: String,
         val copyText: String,
         val copyLabel: String,
-        /** What made the copy; null when its name matches no known tool. */
-        val source: ConflictSource?,
+        /** What made the copy. */
+        val source: ConflictSource,
     ) : ConflictUiState()
 
     data object Resolved : ConflictUiState()
@@ -53,25 +53,30 @@ class ConflictViewModel(
 
     fun load(fileName: String) {
         viewModelScope.launch {
-            val copyName = database.indexDao().conflictFileNameFor(fileName)
+            // Runs every scheme: whatever this vault's own schemes found is among them.
+            val copy = database.indexDao().conflictFileNameFor(fileName)?.let(RemoteConflicts::parse)
             val texts = sync.conflictTexts(fileName)
-            _state.value = if (texts != null && copyName != null) {
+            _state.value = if (texts != null && copy != null) {
                 ConflictUiState.Loaded(
                     fileName = fileName,
                     currentText = texts.first,
                     copyText = texts.second,
-                    copyLabel = SyncConflicts.label(copyName),
-                    source = SyncConflicts.source(copyName),
+                    copyLabel = copy.label,
+                    source = copy.source,
                 )
             } else {
-                sync.orphanedConflict(fileName)?.let {
+                val orphan = sync.orphanedConflict(fileName)
+                val orphanCopy = orphan?.let { RemoteConflicts.parse(it.copyName) }
+                if (orphan != null && orphanCopy != null) {
                     ConflictUiState.Orphaned(
                         fileName = fileName,
-                        copyText = it.text,
-                        copyLabel = SyncConflicts.label(it.copyName),
-                        source = SyncConflicts.source(it.copyName),
+                        copyText = orphan.text,
+                        copyLabel = orphanCopy.label,
+                        source = orphanCopy.source,
                     )
-                } ?: ConflictUiState.NoConflict
+                } else {
+                    ConflictUiState.NoConflict
+                }
             }
         }
     }
@@ -83,7 +88,7 @@ class ConflictViewModel(
                 _state.value = ConflictUiState.Resolved
             } else {
                 // The conflict copy vanished from under us (e.g. a background sync
-                // or Syncthing itself cleared it while the picker was open):
+                // or another client cleared it while the picker was open):
                 // nothing was written. Reload instead of reporting success, so the
                 // user sees the real state (no conflict, or a fresh copy to
                 // resolve) rather than a silent no-op that looks like "kept

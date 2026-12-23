@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.sync.RemoteConflicts
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -74,7 +75,7 @@ class SyncStateTest {
             assertEquals(
                 name,
                 mapOf("same.org" to "same", "here.org" to "new here", "there.org" to "old", "gone-there.org" to "kept"),
-                rig.contents(),
+                rig.contents().filterKeys { !RemoteConflicts.isConflictFile(it) },
             )
             assertEquals(
                 name,

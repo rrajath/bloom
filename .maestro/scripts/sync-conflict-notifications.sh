@@ -77,7 +77,7 @@ write_conflict "events" "org"
 write_conflict "projects" "org"
 run_maestro "$ROOT/subflows/trigger-sync.yaml"
 check "two conflicts in one sync: exactly one notification" "$(notif_count)" "1"
-check "notification is count-only, pluralized" "$(notif_text)" "2 sync conflicts found"
+check "notification is count-only, pluralized" "$(notif_text)" "2 notebooks need attention"
 
 # --- Scenario 3: a 3rd conflict landing while one is already posted must NOT re-post or update it ---
 before_when="$(notif_when)"
@@ -106,7 +106,7 @@ pre_resolve_when="$stable_when"
 write_conflict "notes" "org"
 run_maestro "$ROOT/subflows/trigger-sync.yaml"
 check "fresh conflict after all-clear: exactly one notification" "$(notif_count)" "1"
-check "fresh conflict notification is singular" "$(notif_text)" "1 sync conflict found"
+check "fresh conflict notification is singular" "$(notif_text)" "1 notebook needs attention"
 new_when="$(notif_when)"
 if [ "$new_when" != "$pre_resolve_when" ]; then
   echo "PASS: fresh episode re-notified (when: $pre_resolve_when -> $new_when)"

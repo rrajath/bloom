@@ -1,0 +1,266 @@
+package com.rrajath.grove.sync.remote
+
+import android.Manifest
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import androidx.test.core.app.ApplicationProvider
+import com.rrajath.grove.settings.SyncMode
+import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.OrphanResolution
+import com.rrajath.grove.sync.RemoteConflicts
+import com.rrajath.grove.sync.SyncManager
+import com.rrajath.grove.sync.conflictSchemesOf
+import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.support.MainDispatcherRule
+import com.rrajath.grove.testing.support.assertWaitsForVaultLock
+import com.rrajath.grove.vault.JvmFileStore
+import com.rrajath.grove.vault.LineEndingFileStore
+import com.rrajath.grove.vault.RemoteVaultStore
+import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.vaultWorkingCopy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+/**
+ * Conflicts of a vault on a server from the pass that finds them to the user's choice on both
+ * sides, wired as in the app: [SyncManager] resolves, [RemoteSync] carries the result to the server.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [34])
+class RemoteConflictFlowTest {
+
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val config = VaultConfig.webDav()
+    private val scope = CoroutineScope(main.dispatcher + SupervisorJob())
+    private val db = InMemoryGroveDatabase.create(queryCoroutineContext = main.dispatcher)
+    private val server = FakeRemoteBackend()
+    private val tree by lazy { vaultWorkingCopy(tmp.root, config.id).apply { mkdirs() } }
+
+    private val manager: SyncManager = SyncManager(
+        context = app,
+        scope = scope,
+        database = db,
+        withVaultWriteLock = { block -> vault.withWriteLock { block() } },
+        syncMode = { SyncMode.CONTINUOUS },
+    )
+    private val store by lazy {
+        RemoteVaultStore(config.id, LineEndingFileStore(JvmFileStore(tree)), manager::onLocalChange)
+    }
+    private val vault: Vault by lazy {
+        Vault(store, parseDispatcher = main.dispatcher, isConflictCopy = conflictSchemesOf(store)::isConflictFile)
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        db.close()
+    }
+
+    private fun file(path: String) = File(tree, path)
+    private fun here(): Map<String, String> = tree.walkTopDown().filter { it.isFile }
+        .associate { it.relativeTo(tree).invariantSeparatorsPath to it.readText() }
+
+    private suspend fun indexed() = db.indexDao().notebooks().map { it.fileName }.toSet()
+
+    private fun TestScope.start() {
+        manager.attach(store)
+        manager.attachRemote(
+            RemoteSync(
+                config.id, scope, Reconciler(config.id, tmp.root, server, { vault }, main.dispatcher),
+                manager::onServerPassDone,
+            ),
+        )
+        advanceUntilIdle()
+    }
+
+    private val mine = "* Shared\nmine\n"
+    private val theirs = "* Shared\ntheirs\n"
+
+    /** `inbox.org` edited here and on the server; returns the copy's name. */
+    private suspend fun TestScope.serverConflict(server: String = theirs): String {
+        this@RemoteConflictFlowTest.server.put("inbox.org", "* Shared\n")
+        start()
+        file("inbox.org").writeText(mine)
+        this@RemoteConflictFlowTest.server.put("inbox.org", server)
+        manager.syncNow("test")
+        advanceUntilIdle()
+        return manager.lastResult.value!!.conflicts.getValue("inbox.org")
+    }
+
+    private val nextcloudCopy = "inbox (conflicted copy 2026-12-20 101500).org"
+
+    private suspend fun TestScope.nextcloudConflict(): String {
+        server.put("inbox.org", mine)
+        server.put(nextcloudCopy, theirs)
+        start()
+        return manager.lastResult.value!!.conflicts.getValue("inbox.org")
+    }
+
+    @Test
+    fun `each choice leaves the same text on both sides and no copy on either`() = runTest {
+        val expected = mapOf(
+            ConflictResolution.KEEP_CURRENT to mine,
+            ConflictResolution.KEEP_CONFLICT_COPY to theirs,
+            ConflictResolution.KEEP_BOTH to "* Shared\nmine\ntheirs\n",
+        )
+        for ((choice, text) in expected) for (fromNextcloud in listOf(false, true)) {
+            if (fromNextcloud) nextcloudConflict() else serverConflict()
+            assertTrue(manager.resolveConflict("inbox.org", choice))
+            advanceUntilIdle()
+
+            val name = "$choice, from Nextcloud: $fromNextcloud"
+            assertEquals(name, mapOf("inbox.org" to text), here())
+            assertEquals(name, mapOf("inbox.org" to text), server.contents())
+            assertEquals(name, emptyMap<String, String>(), manager.lastResult.value!!.conflicts)
+            assertNull(name, db.indexDao().conflictFileNameFor("inbox.org"))
+        }
+    }
+
+    @Test
+    fun `the server's version is kept byte for byte and nothing goes up`() = runTest {
+        val windows = "\uFEFF* Shared\r\ntheirs\r\n"
+        serverConflict(windows)
+        server.writes.clear()
+        assertTrue(manager.resolveConflict("inbox.org", ConflictResolution.KEEP_CONFLICT_COPY))
+        advanceUntilIdle()
+        assertEquals(mapOf("inbox.org" to windows), here())
+        assertEquals(emptyList<Any>(), server.writes)
+    }
+
+    @Test
+    fun `copies are no notebooks, whoever made them`() = runTest {
+        server.put("work/inbox.org", mine)
+        server.put("work/inbox (SFConflict alex@example.com 2026-12-20-10-15-00).org", theirs)
+        server.put("inbox.org", "* A different one\n")
+        val copy = nextcloudConflict()
+        assertEquals(nextcloudCopy, copy)
+        assertEquals(setOf("inbox.org", "work/inbox.org"), manager.lastResult.value!!.conflicts.keys)
+        assertEquals(setOf("inbox.org", "work/inbox.org"), indexed())
+        assertEquals(setOf("inbox.org", "work/inbox.org"), vault.notebooks().map { it.fileName }.toSet())
+    }
+
+    @Test
+    fun `a copy that went away while the screen was open changes nothing`() = runTest {
+        val copy = serverConflict()
+        assertTrue(file(copy).delete())
+        assertFalse(manager.resolveConflict("inbox.org", ConflictResolution.KEEP_CONFLICT_COPY))
+        assertEquals(mapOf("inbox.org" to mine), here())
+    }
+
+    @Test
+    fun `raising waits for the vault write lock`() = runTest {
+        server.put("inbox.org", "* Shared\n")
+        start()
+        file("inbox.org").writeText(mine)
+        server.put("inbox.org", theirs)
+        // The download itself may finish first, in the hidden staging folder.
+        val visible = { here().filterKeys { !it.startsWith(".") } }
+        assertWaitsForVaultLock(vault, visible) { launch { manager.syncNow("test") } }
+        assertEquals(listOf(mine, theirs), visible().values.sorted())
+    }
+
+    @Test
+    fun `resolving waits for the vault write lock`() = runTest {
+        serverConflict()
+        assertWaitsForVaultLock(vault, { here() }) {
+            launch { manager.resolveConflict("inbox.org", ConflictResolution.KEEP_CONFLICT_COPY) }
+        }
+        assertEquals(mapOf("inbox.org" to theirs), here())
+    }
+
+    @Test
+    fun `a conflicted note deleted here is restored, or deleted on the server too`() = runTest {
+        for (choice in OrphanResolution.entries) {
+            serverConflict()
+            store.delete("inbox.org")
+            advanceUntilIdle()
+            manager.syncNow("test")
+            assertEquals(setOf("inbox.org"), manager.lastResult.value!!.orphanedConflicts.keys)
+            assertEquals("not deleted unasked", theirs, server.text("inbox.org"))
+
+            assertTrue(manager.resolveOrphanedConflict("inbox.org", choice))
+            advanceUntilIdle()
+
+            val expected = if (choice == OrphanResolution.RESTORE) mapOf("inbox.org" to theirs) else emptyMap()
+            assertEquals("$choice", expected, here())
+            assertEquals("$choice", expected, server.contents())
+        }
+    }
+
+    @Test
+    fun `a copy the server won't delete still counts as resolved`() = runTest {
+        nextcloudConflict()
+        server.before = { op, path -> if (op == FakeRemoteBackend.Op.DELETE) throw RemoteFileException("403: $path") }
+        assertTrue(manager.resolveConflict("inbox.org", ConflictResolution.KEEP_BOTH))
+        advanceUntilIdle()
+        manager.syncNow("test")
+        advanceUntilIdle()
+
+        assertEquals("* Shared\nmine\ntheirs\n", server.text("inbox.org"))
+        assertEquals(setOf("inbox.org"), here().keys)
+        assertEquals(emptyMap<String, String>(), manager.lastResult.value!!.conflicts)
+        assertNull(db.indexDao().conflictFileNameFor("inbox.org"))
+    }
+
+    // --- The notification ---
+
+    private val notifications =
+        shadowOf(app.getSystemService(Application.NOTIFICATION_SERVICE) as NotificationManager)
+
+    @Test
+    fun `one notification covers every source, and goes when the last conflict does`() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        serverConflict()
+        val posted = notifications.allNotifications.single()
+        assertEquals("1 notebook needs attention", posted.extras.getString(Notification.EXTRA_TEXT))
+
+        // Another source joins, and the user has swiped the notification away: no second alert.
+        (app.getSystemService(Application.NOTIFICATION_SERVICE) as NotificationManager).cancelAll()
+        server.put("plans.org", mine)
+        server.put("plans (SFConflict 2026-12-20-10-15-00).org", theirs)
+        manager.syncNow("test")
+        assertEquals(setOf("inbox.org", "plans.org"), manager.lastResult.value!!.conflicts.keys)
+        assertEquals(0, notifications.size())
+
+        manager.resolveConflict("inbox.org", ConflictResolution.KEEP_CURRENT)
+        manager.resolveConflict("plans.org", ConflictResolution.KEEP_CURRENT)
+        advanceUntilIdle()
+        assertEquals(emptyMap<String, String>(), manager.lastResult.value!!.conflicts)
+
+        file("inbox.org").writeText("* Shared\nmine again\n")
+        server.put("inbox.org", "* Shared\ntheirs again\n")
+        manager.syncNow("test")
+        assertEquals("a new conflict alerts again", 1, notifications.size())
+        manager.resolveConflict("inbox.org", ConflictResolution.KEEP_CURRENT)
+        advanceUntilIdle()
+        assertEquals("cleared with the last conflict", 0, notifications.size())
+    }
+}
