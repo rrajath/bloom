@@ -19,7 +19,7 @@ class ReconcilerRig(
 ) {
     val tree: File = vaultWorkingCopy(filesDir, vaultId).apply { mkdirs() }
     val stateDir: File = vaultSyncState(filesDir, vaultId)
-    private val vault = Vault(JvmFileStore(tree))
+    val vault = Vault(JvmFileStore(tree))
     var reconciler = newReconciler()
         private set
 

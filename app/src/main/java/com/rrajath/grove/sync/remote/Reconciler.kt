@@ -312,14 +312,14 @@ class Reconciler(
             val steps = (here.keys + remote.keys + baselines.paths).toSortedSet().mapNotNull { key ->
                 currentCoroutineContext().ensureActive()
                 if (key in colliding) return@mapNotNull null
+                val base = baselines[key]
                 if (key in unresolved) {
                     // Gone on the server too: whatever the user picks is then a new file, not one
                     // that the server's delete would take away again.
-                    if (key !in remote.keys) baselines.remove(key)
+                    if (key !in remote.keys && base != null && isGone(base.serverPath, base)) baselines.remove(key)
                     return@mapNotNull null
                 }
                 val path = here[key]
-                val base = baselines[key]
                 val local = path?.let(hashes::hashOf)
                 val entry = remote[key]
                 val action = decide(base, local, entry?.revision)
@@ -407,6 +407,20 @@ class Reconciler(
             }
         }
 
+        /**
+         * Whether the file missing from the listing at [serverPath] is really gone. The listing
+         * alone is no proof, so this asks for the very file. False when it is there again, changed
+         * since [base]; the next pass sees that.
+         */
+        private suspend fun isGone(serverPath: String, base: Baseline?): Boolean {
+            val there = backend.stat(serverPath)
+            if (there == null || there.isDir) return true
+            if (there.revision == base?.revision) {
+                throw SuspectListingException("The server's listing left out $serverPath")
+            }
+            return false
+        }
+
         private suspend fun listServer(): ServerListing {
             val listing = ServerListing()
             val folders = ArrayDeque(listOf(""))
@@ -450,7 +464,8 @@ class Reconciler(
             suspend fun run() {
                 when (action) {
                     SyncAction.NOTHING -> Unit
-                    SyncAction.FORGET -> baselines.remove(key)
+                    // Forgetting a file the listing only left out would bring it back here.
+                    SyncAction.FORGET -> if (isGone(serverPath, base)) baselines.remove(key)
                     SyncAction.UPLOAD -> upload(expected = remote?.revision)
                     SyncAction.DOWNLOAD, SyncAction.COMPARE -> fetch(remote!!)
                     SyncAction.DELETE_ON_SERVER -> deleteOnServer(remote!!.revision)
@@ -619,14 +634,7 @@ class Reconciler(
             }
 
             private suspend fun deleteHere() {
-                // The listing alone is no proof: ask for this very file.
-                val there = backend.stat(serverPath)
-                if (there != null && !there.isDir) {
-                    if (there.revision == base?.revision) {
-                        throw SuspectListingException("The server's listing left out $path")
-                    }
-                    return // Put there since the listing; the next pass sees it.
-                }
+                if (!isGone(serverPath, base)) return
                 val deleted = vault().withWriteLock {
                     val unchanged = hashes.hashOf(path) == local
                     if (unchanged) copy.delete(path)

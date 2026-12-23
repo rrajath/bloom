@@ -149,6 +149,8 @@ A file missing from the server's listing is deleted here only after three checks
 - **The server confirms it.** `deleteHere` stats the file first. Finding it at the baseline's revision means the listing was incomplete, which ends the pass. Finding it at another revision leaves it for the next pass.
 - **It isn't a mass delete.** Deletes of at least 10 files and at least 25% of the synced files here are held (`isMassDelete`; debug builds can change `massDeleteLimits` in Settings › Developer): they are reported in `ReconcileResult.heldDeletes`, and everything else in the pass still applies.
 
+A file that is gone here too is asked for in the same way before its baseline is forgotten (`Pass.isGone`), and so is a conflicted note before it counts as gone on the server. Otherwise a listing that left the file out would bring a deleted note back, or raise a settled conflict again.
+
 Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. Notebooks shows a banner while files are held, and its sheet (`HeldDeletesSheet`) answers through `RemoteSync.answer` with exactly the paths it was drawn with. The answer runs in a pass of its own and isn't stored: if that pass can't reach the server, the question comes back.
 
 ### What syncs

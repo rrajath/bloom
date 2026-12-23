@@ -9,6 +9,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
@@ -64,7 +65,31 @@ class TransferTest {
     }
 
     @Test
-    fun `files larger than the heap go both ways`() {
+    fun `a server that keeps half of a broken upload costs no text here`() = runTest {
+        for (existed in listOf(false, true)) {
+            val rig = ReconcilerRig(tmp.newFolder())
+            if (existed) rig.agreeOn("journal.org", "the old text")
+            rig.write("journal.org", "the new and longer text")
+            val broken = object : RemoteBackend by rig.server {
+                override suspend fun put(path: String, expected: String?, body: UploadBody): String? {
+                    val half = body.open().use { it.readNBytes((body.size / 2).toInt()) }
+                    rig.server.put(path, half.decodeToString())
+                    throw IOException("connection lost")
+                }
+            }
+            assertTrue(rig.newReconciler(broken).reconcile().error != null)
+            assertEquals("the new and longer text", rig.text("journal.org"))
+
+            // Nothing tells the half from another client's edit, so the user is asked.
+            rig.restart()
+            assertEquals(setOf("journal.org"), rig.sync().conflicts)
+            assertEquals("the new and longer text", rig.text("journal.org"))
+            assertTrue(rig.contents().containsValue(rig.server.text("journal.org")!!))
+        }
+    }
+
+    @Test
+    fun `files larger than the heap go both ways, also after breaking off halfway`() {
         val process = ProcessBuilder(
             File(System.getProperty("java.home"), "bin/java").path,
             "-Xmx${HEAP_MB}m", "-cp", System.getProperty("java.class.path"),
@@ -102,12 +127,25 @@ internal object LargeTransfer {
     private class Server : RemoteBackend {
         private val files = mutableMapOf("down.bin" to "r1")
         var received: String? = null
+        private val brokeOff = mutableSetOf<String>()
+
+        /** The first transfer in each direction breaks off halfway. */
+        private fun InputStream.breakOffOnce(what: String): InputStream {
+            if (!brokeOff.add(what)) return this
+            return object : FilterInputStream(this) {
+                private var left = SIZE / 2
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (left <= 0) throw RemoteFileException("connection lost")
+                    return super.read(b, off, len).also { left -= it }
+                }
+            }
+        }
 
         override suspend fun listFolder(dir: String) = files.keys.map { stat(it)!! }
         override suspend fun stat(path: String) = files[path]?.let { RemoteEntry(path, false, it, SIZE) }
-        override suspend fun <T> get(path: String, read: (InputStream) -> T): T = read(Pattern())
+        override suspend fun <T> get(path: String, read: (InputStream) -> T): T = read(Pattern().breakOffOnce("down"))
         override suspend fun put(path: String, expected: String?, body: UploadBody): String {
-            received = body.open().use { it.sha256() }
+            received = body.open().use { it.breakOffOnce("up").sha256() }
             return "r2".also { files[path] = it }
         }
         override suspend fun delete(path: String, expected: String) = error("no delete expected")
@@ -121,7 +159,11 @@ internal object LargeTransfer {
         val rig = ReconcilerRig(File(args[0]))
         File(rig.tree, "up.bin").outputStream().use { Pattern().copyTo(it) }
 
-        val result = rig.newReconciler(server, Dispatchers.Default).reconcile()
+        val reconciler = rig.newReconciler(server, Dispatchers.Default)
+        val broken = reconciler.reconcile()
+        check(broken.failed.keys == setOf("down.bin", "up.bin")) { broken }
+        check(!File(rig.tree, "down.bin").exists()) { "half a download was kept" }
+        val result = reconciler.reconcile()
 
         check(result.error == null && result.failed.isEmpty()) { result }
         val expected = Pattern().sha256()

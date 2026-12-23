@@ -8,6 +8,8 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.sync.remote.FakeRemoteBackend
 import com.rrajath.grove.sync.remote.FakeRemoteBackend.Op
+import com.rrajath.grove.sync.remote.Fault
+import com.rrajath.grove.sync.remote.FaultyBackend
 import com.rrajath.grove.sync.remote.Reconciler
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
@@ -30,6 +32,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,10 +59,11 @@ class PullVersusEditorTest {
     private val store by lazy { GatedFileStore(JvmFileStore(tree)) }
     private val vault by lazy { Vault(store, parseDispatcher = main.dispatcher) }
     private val server = FakeRemoteBackend()
+    private val connection = FaultyBackend(server)
     private val changedBySync = MutableSharedFlow<String>()
     private val db = InMemoryGroveDatabase.create(queryCoroutineContext = main.dispatcher)
     private val reconciler by lazy {
-        Reconciler(config.id, tmp.root, server, { vault }, main.dispatcher, onChangedHere = changedBySync::emit)
+        Reconciler(config.id, tmp.root, connection, { vault }, main.dispatcher, onChangedHere = changedBySync::emit)
     }
     private val editor by lazy {
         EditorViewModel(
@@ -138,5 +142,56 @@ class PullVersusEditorTest {
         assertEquals(fromServer, local())
         assertEquals(typed, editor.state.value.buffer)
         assertTrue(editor.state.value.staleFile)
+    }
+
+    /** One pass for each fault a download can have, the next one starting where that left off. */
+    private suspend fun TestScope.failEveryWay(check: () -> Unit) {
+        for (fault in Fault.entries) {
+            connection.happened.clear()
+            connection.faultFor = { _, op -> fault.takeIf { op == Op.GET || Op.GET !in it.ops } }
+            reconciler.reconcile()
+            advanceUntilIdle()
+            assertTrue("$fault never happened", connection.happened.isNotEmpty())
+            check()
+        }
+        connection.faultFor = { _, _ -> null }
+        do { // The rest of the burst of 503s.
+            val result = reconciler.reconcile()
+            advanceUntilIdle()
+        } while (result.error != null)
+    }
+
+    @Test
+    fun `an open note follows the server only once a download got through`() = runTest {
+        File(tree, "n.org").writeText(base)
+        reconciler.reconcile()
+        editor.load(NoteRef("n.org", 0))
+        advanceUntilIdle()
+        server.put("n.org", fromServer)
+
+        failEveryWay {
+            assertEquals(base, editor.state.value.buffer)
+            assertEquals(base, local())
+        }
+
+        assertEquals(fromServer, editor.state.value.buffer)
+        assertEquals(fromServer, local())
+    }
+
+    @Test
+    fun `unsaved edits stay through failed downloads and the one that lands`() = runTest {
+        openAndDiverge()
+
+        failEveryWay {
+            assertEquals(typed, editor.state.value.buffer)
+            assertFalse(editor.state.value.staleFile)
+        }
+
+        assertEquals(typed, editor.state.value.buffer)
+        assertTrue(editor.state.value.staleFile)
+        editor.save()
+        advanceUntilIdle()
+        assertEquals(fromServer, local())
+        assertEquals(fromServer, server.text("n.org"))
     }
 }
