@@ -153,6 +153,76 @@ class SyncManagerRoundTripTest {
         assertFalse(store.exists(copyName))
     }
 
+    // --- characterization: stored bytes of each conflict resolution ---
+
+    private val mainText = "* Heading\nshared\nmine\n"
+    private val copyText = "* Heading\nshared\ntheirs\n"
+
+    /** Writes a conflicted pair, resolves it, and returns the vault before and after. */
+    private suspend fun kotlinx.coroutines.test.TestScope.resolve(
+        resolution: ConflictResolution,
+    ): Pair<Map<String, String>, Map<String, String>> {
+        val copyName = "reading-list.sync-conflict-20261130-120000-DEVICE.org"
+        store.write("reading-list.org", mainText)
+        store.write(copyName, copyText)
+        val mgr = manager()
+        mgr.attach(store)
+        advanceUntilIdle()
+        val before = store.snapshot() - copyName
+
+        assertTrue(mgr.resolveConflict("reading-list.org", resolution))
+        advanceUntilIdle()
+
+        assertTrue(mgr.lastResult.value!!.conflicts.isEmpty())
+        return before to store.snapshot()
+    }
+
+    @Test
+    fun `keep current leaves every notebook as it was and removes the copy`() = runTest {
+        val (before, after) = resolve(ConflictResolution.KEEP_CURRENT)
+
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun `keep conflict copy replaces only the notebook with the copy's bytes`() = runTest {
+        val (before, after) = resolve(ConflictResolution.KEEP_CONFLICT_COPY)
+
+        assertEquals(before + ("reading-list.org" to copyText), after)
+    }
+
+    @Test
+    fun `keep both writes both versions into only that notebook`() = runTest {
+        val (before, after) = resolve(ConflictResolution.KEEP_BOTH)
+
+        assertEquals(before + ("reading-list.org" to "* Heading\nshared\nmine\ntheirs\n"), after)
+    }
+
+    @Test
+    fun `restoring an orphaned copy changes nothing but that pair`() = runTest {
+        val mgr = orphanedManager()
+        val before = store.snapshot()
+
+        assertTrue(mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.RESTORE))
+        advanceUntilIdle()
+
+        assertEquals(
+            before - orphanCopy + ("reading-list.org" to "* Edited on the laptop\n"),
+            store.snapshot(),
+        )
+    }
+
+    @Test
+    fun `discarding an orphaned copy changes nothing but the copy`() = runTest {
+        val mgr = orphanedManager()
+        val before = store.snapshot()
+
+        assertTrue(mgr.resolveOrphanedConflict("reading-list.org", OrphanResolution.DISCARD))
+        advanceUntilIdle()
+
+        assertEquals(before - orphanCopy, store.snapshot())
+    }
+
     // --- orphaned conflict copies (notebook deleted here, changed elsewhere) ---
 
     private val orphanCopy = "reading-list.sync-conflict-20261201-014416-DEVICE.org"

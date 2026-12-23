@@ -382,4 +382,31 @@ class SyncEngineTest {
 
         assertTrue(index.indexedOrder.isEmpty())
     }
+
+    @Test
+    fun `characterization - syncthing conflicts are mapped, newest wins, orphans kept apart`() = runTest {
+        fun write(name: String, text: String) =
+            File(tmp.root, name).apply { parentFile.mkdirs() }.writeText(text)
+        val older = "projects/acme.sync-conflict-20250610-090000-ZZZ.org"
+        val newer = "projects/acme.sync-conflict-20250611-143200-AAA.org"
+        val orphan = "gone.sync-conflict-20250611-143200-DEVICE.org"
+        write("projects/acme.org", "* current")
+        write("plain.org", "* plain")
+        write(older, "* older")
+        write(orphan, "* orphan")
+        val e = engine()
+
+        val first = e.sync()!!
+        assertEquals(mapOf("projects/acme.org" to older), first.conflicts.toMap())
+
+        // A newer copy lands while the notebook itself is unchanged.
+        write(newer, "* newer")
+        val second = e.sync()!!
+
+        assertEquals(mapOf("projects/acme.org" to newer), second.conflicts.toMap())
+        assertEquals(mapOf("gone.org" to orphan), second.orphanedConflicts.toMap())
+        assertEquals(newer, index.conflicts["projects/acme.org"])
+        assertNull(index.conflicts["plain.org"])
+        assertEquals(setOf("projects/acme.org", "plain.org"), index.revisions.keys)
+    }
 }
