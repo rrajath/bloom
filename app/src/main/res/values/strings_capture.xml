@@ -240,6 +240,9 @@
     <string name="filename_error_invalid_path">Not a valid path</string>
     <!-- Keep the list of characters exactly. -->
     <string name="filename_error_illegal_chars">Can\'t contain \\ : * ? \" &lt; &gt; |</string>
+    <!-- The same two for a vault on a server. Keep the list of characters exactly. -->
+    <string name="filename_error_server_illegal_chars">Remote sync does not allow \\ : * ? \" &lt; &gt; | in names.</string>
+    <string name="filename_error_server_control_chars">Remote sync does not allow control characters in names.</string>
     <string name="filename_error_must_end_org">Filename must end in .org</string>
     <!-- "Move" is the notebook menu action that changes a notebook's folder. -->
     <string name="filename_error_rename_no_slash">Names can\'t contain /. Use Move to change folders.</string>

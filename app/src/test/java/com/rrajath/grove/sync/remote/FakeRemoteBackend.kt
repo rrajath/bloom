@@ -16,6 +16,8 @@ class FakeRemoteBackend(
     var refusesMoves: Boolean = false,
     var namesRevisionOnPut: Boolean = true,
     var keepsRevisionOnMove: Boolean = false,
+    /** A server on a filesystem that ignores case: asking for `a.org` finds `A.org`. */
+    var ignoresCase: Boolean = false,
     /** Set for a server with no ETags: revisions are then `mtime:size` by this clock. */
     var clock: (() -> Long)? = null,
 ) : RemoteBackend {
@@ -44,11 +46,15 @@ class FakeRemoteBackend(
         files.remove(path)
     }
 
+    /** The name the file asked for as [path] is stored under. */
+    private fun stored(path: String): String =
+        if (ignoresCase) files.keys.firstOrNull { it.equals(path, ignoreCase = true) } ?: path else path
+
     /** A new revision for the same bytes, as after a server migration. */
     fun touch(path: String) = put(path, text(path)!!)
 
     fun text(path: String): String? = files[path]?.bytes?.decodeToString()
-    fun revision(path: String): String? = files[path]?.revision
+    fun revision(path: String): String? = files[stored(path)]?.revision
     fun contents(): Map<String, String> = files.mapValues { it.value.bytes.decodeToString() }
 
     // The client Bloom talks to.
@@ -69,27 +75,27 @@ class FakeRemoteBackend(
 
     override suspend fun <T> get(path: String, read: (InputStream) -> T): T = request(Op.GET, path) {
         gets += path
-        read(ByteArrayInputStream((files[path] ?: throw RemoteFileException("Not found: $path")).bytes))
+        read(ByteArrayInputStream((files[stored(path)] ?: throw RemoteFileException("Not found: $path")).bytes))
     }
 
     override suspend fun put(path: String, expected: String?, body: UploadBody): String? = request(Op.PUT, path) {
         writes += Op.PUT to path
         check(path, expected)
-        put(path, body.open().use { it.readBytes() }.decodeToString())
+        put(stored(path), body.open().use { it.readBytes() }.decodeToString())
         revision(path).takeIf { namesRevisionOnPut }
     }
 
     override suspend fun delete(path: String, expected: String) = request(Op.DELETE, path) {
         writes += Op.DELETE to path
-        if (path in files) check(path, expected)
-        remove(path)
+        if (stored(path) in files) check(path, expected)
+        remove(stored(path))
     }
 
     override suspend fun move(from: String, to: String, expected: String): Boolean = request(Op.MOVE, from) {
         writes += Op.MOVE to from
         if (refusesMoves) return@request false
         check(from, expected)
-        val moved = files.remove(from)!!
+        val moved = files.remove(stored(from))!!
         files[to] = Stored(moved.bytes, if (keepsRevisionOnMove) moved.revision else "r${++counter}")
         true
     }
@@ -99,6 +105,6 @@ class FakeRemoteBackend(
     }
 
     private fun entry(path: String): RemoteEntry? =
-        files[path]?.let { RemoteEntry(path, isDir = false, it.revision, it.bytes.size.toLong()) }
+        files[stored(path)]?.let { RemoteEntry(path, isDir = false, it.revision, it.bytes.size.toLong()) }
             ?: RemoteEntry(path, isDir = true, "", 0).takeIf { files.keys.any { f -> f.startsWith("$path/") } }
 }

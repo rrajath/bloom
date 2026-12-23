@@ -23,6 +23,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemePreference
 import com.rrajath.grove.sync.SyncProblem
+import com.rrajath.grove.sync.remote.NameCollision
 import com.rrajath.grove.sync.remote.PendingChange
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.HeldDeletesQuestion
@@ -30,6 +31,7 @@ import com.rrajath.grove.ui.screens.ServerSignInDialog
 import com.rrajath.grove.ui.screens.ServerSyncBanners
 import com.rrajath.grove.ui.screens.ServerSyncDetails
 import com.rrajath.grove.ui.screens.ServerSyncIcon
+import com.rrajath.grove.ui.screens.SkippedFiles
 import com.rrajath.grove.ui.screens.serverStatusSummary
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
 import com.rrajath.grove.ui.theme.GroveTheme
@@ -104,7 +106,7 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
     }
 
     @Composable
-    private fun Banners(state: ServerSyncState) = ServerSyncBanners(state, {}, {}, {})
+    private fun Banners(state: ServerSyncState) = ServerSyncBanners(state, {}, {}, {}, {})
 
     @Test
     fun icons() = plate("server_sync_icons") {
@@ -161,5 +163,19 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
             serverStatus = serverStatusSummary(OK.copy(pending = PENDING)),
             remoteVaults = true,
         )
+    }
+
+    @Test
+    fun skipped_files() = plate("server_sync_skipped_files") {
+        Box(Modifier.height(420.dp)) {
+            SkippedFiles(listOf(NameCollision(listOf("caf\u00e9.org", "cafe\u0301.org"), onServer = true)), {})
+        }
+    }
+
+    @Test
+    fun skipped_banner() = plate("server_sync_skipped_banner") {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Banners(OK.copy(collisions = persistentListOf(NameCollision(listOf("a", "b"), onServer = true))))
+        }
     }
 }

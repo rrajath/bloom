@@ -82,7 +82,7 @@ class ServerSyncRobolectricTest {
         compose.setContent {
             GroveTheme {
                 var review by remember { mutableStateOf(false) }
-                Column { ServerSyncBannersOf(vm, onServerSignIn = {}) { review = true } }
+                Column { ServerSyncBannersOf(vm, onServerSignIn = {}, onSeeSkippedFiles = {}) { review = true } }
                 ServerSyncSheets(
                     vm, showDetails = false, onDetailsClosed = {}, onOpenLog = {}, onServerSignIn = {},
                     showDeletes = review, onDeletesClosed = { review = false },
@@ -135,7 +135,7 @@ class ServerSyncRobolectricTest {
         var asked = 0
         var state by mutableStateOf(ServerSyncState(problem = SyncProblem.SIGN_IN_REJECTED))
         compose.setContent {
-            GroveTheme { Column { ServerSyncBanners(state, {}, { asked++ }, {}) } }
+            GroveTheme { Column { ServerSyncBanners(state, {}, { asked++ }, {}, {}) } }
         }
         compose.onNodeWithTag("server_reenter_password").performClick()
         assertEquals(1, asked)
@@ -153,5 +153,45 @@ class ServerSyncRobolectricTest {
         compose.onNodeWithTag("server_password").performTextInput("new")
         compose.onNodeWithTag("server_sign_in").performClick()
         assertEquals("new", password)
+    }
+
+    @Test
+    fun `the banner opens the skipped files, which close once a name is changed`() {
+        val config = VaultConfig.webDav()
+        val rig = ReconcilerRig(tmp.root, vaultId = config.id)
+        lateinit var sync: RemoteSync
+        val vm = runBlocking {
+            val accounts = RemoteAccounts(tmp.root) { SecretKeySpec(ByteArray(16), "AES") }
+            accounts.connect(config.id, RemoteAccount("https://one", "u", "p"))
+            rig.server.put("caf\u00e9.org", "one")
+            rig.server.put("cafe\u0301.org", "two")
+            val syncs = RemoteSyncs(accounts, Dispatchers.Unconfined) { vault, _ ->
+                RemoteSync(vault.id, scope, rig.newReconciler(), onPassDone = { _, _ -> }).also { sync = it }
+            }
+            syncs.open(config)
+            sync.syncNow("test")
+            ServerSyncViewModel(syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS)) {}
+        }
+        var open by mutableStateOf(false)
+        compose.setContent {
+            GroveTheme {
+                if (open) {
+                    SkippedFilesScreen(vm) { open = false }
+                } else {
+                    Column { ServerSyncBannersOf(vm, onServerSignIn = {}, onSeeSkippedFiles = { open = true }) {} }
+                }
+            }
+        }
+        compose.onNodeWithText("2 files are not syncing").assertExists()
+        compose.onNodeWithTag("server_skipped_see").performClick()
+        compose.onNodeWithText("Composed form").assertExists()
+        compose.onNodeWithText("Decomposed form").assertExists()
+
+        rig.server.remove("cafe\u0301.org")
+        rig.server.put("tea.org", "two")
+        runBlocking { sync.syncNow("again") }
+        compose.waitForIdle()
+        assertEquals(false, open)
+        compose.onNodeWithTag("server_skipped_banner").assertDoesNotExist()
     }
 }

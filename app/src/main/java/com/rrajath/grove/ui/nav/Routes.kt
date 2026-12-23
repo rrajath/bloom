@@ -60,6 +60,8 @@ object Routes {
     const val SETTINGS_WEBDAV = "settings/webdav"
     /** Dialog: a new password for the vault's server. Registered only in builds with remote vaults. */
     const val SERVER_SIGN_IN = "server/sign-in"
+    /** Files that don't sync because their names collide. Registered only in builds with remote vaults. */
+    const val SERVER_SKIPPED_FILES = "server/skipped-files"
     const val SETTINGS_NOTES = "settings/notes"
     const val SETTINGS_AGENDA = "settings/agenda"
     const val SETTINGS_CLOCKING = "settings/clocking"

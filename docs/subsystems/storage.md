@@ -76,6 +76,8 @@ Traversal skips, in every implementation (`isSkippedVaultDir`):
 
 Ignore rules shape listing and indexing only. Name-addressed calls (`stat`, `read`, `write`, `create`, `exists`, `rename`, `delete`) reach an ignored file or folder like any other, so captures, shares, daily notes and auto-archive into ignored paths save normally. After an in-app save, `GroveApplication.reindexNow` and `SyncEngine.reindexOne` skip ignored files, so they stay out of the index between syncs. System folders (the first two bullets) stay unreachable by name, as before.
 
+In a remote vault the rules don't affect syncing either: ignored files go to and come from the server like any other, and only dot-folders stay out (see [What syncs](sync.md#what-syncs)).
+
 ### SafFileStore
 
 `SafFileStore` is the production store over a persisted Storage Access Framework tree URI.

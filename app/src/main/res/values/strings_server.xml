@@ -88,6 +88,28 @@
     <string name="server_deletes_here">Delete here too</string>
     <string name="server_deletes_later">Decide later</string>
 
+    <!-- Files left out of sync because two names look the same but are stored differently ("é" as one
+         character, or as "e" plus an accent). -->
+    <plurals name="server_skipped_title">
+        <item quantity="one">%1$d file is not syncing</item>
+        <item quantity="other">%1$d files are not syncing</item>
+    </plurals>
+    <string name="server_skipped_banner">Their names collide.</string>
+    <string name="server_skipped_see">See files</string>
+    <!-- Title of the screen that lists them. -->
+    <string name="server_skipped_screen">Skipped files</string>
+    <string name="server_skipped_same_name">Two files have the same name</string>
+    <plurals name="server_skipped_same_name_more">
+        <item quantity="one">%1$d file has the same name</item>
+        <item quantity="other">%1$d files have the same name</item>
+    </plurals>
+    <string name="server_skipped_body">They differ only in how accented characters are encoded, so neither is synced. Rename one on the server.</string>
+    <!-- The same, when both files are on this device. -->
+    <string name="server_skipped_body_here">They differ only in how accented characters are encoded, so neither is synced. Rename one on this device.</string>
+    <!-- Under a file name: how its accented characters are stored (Unicode terms). -->
+    <string name="server_name_composed">Composed form</string>
+    <string name="server_name_decomposed">Decomposed form</string>
+
     <!-- After a conflict was resolved: the server kept the leftover copy of the file. %1$s = the app\'s
          name, %2$s = the copy\'s path ("projects/acme (conflicted copy 2026-12-20 101500).org"). -->
     <string name="server_refused_delete_title">Conflict resolved</string>

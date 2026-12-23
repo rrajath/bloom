@@ -31,7 +31,7 @@ internal data class Baseline(
 internal enum class DeleteRefusal { UNTOLD, TOLD }
 
 /**
- * The baselines of one vault, by vault-relative path. This is all sync remembers: whatever
+ * The baselines of one vault, by [nameKey]. This is all sync remembers: whatever
  * differs from it is a pending change, so nothing pending can be lost with the process.
  *
  * Losing the file is safe. With no baselines the next pass is a first sync, where files that
@@ -120,6 +120,21 @@ internal class LocalHashes(
 
     private companion object {
         const val SETTLE_MS = 2_000L
+    }
+}
+
+/** The files the last pass left alone because of their names, so they are still named after a restart. */
+internal class CollisionStore(stateDir: File) {
+    private val file = JsonMapFile(File(stateDir, "name-collisions.json"), NameCollision.serializer())
+
+    @Volatile
+    var current: List<NameCollision> = file.read().values.toList()
+        private set
+
+    fun save(collisions: List<NameCollision>) {
+        if (collisions == current) return
+        file.write(collisions.associateBy { (if (it.onServer) "server:" else "here:") + it.key })
+        current = collisions
     }
 }
 

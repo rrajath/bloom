@@ -17,6 +17,7 @@ import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
+import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -429,5 +431,28 @@ class NotebooksViewModelIntegrationTest {
         assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) { vm.deleteNotebook("reading-list.org") }
 
         settleUntil { !store.exists("reading-list.org") }
+    }
+
+    @Test
+    fun `a vault on a server says so and refuses a name that differs only in case`() = runTest {
+        vaultFlow.value = Vault(
+            RemoteVaultStore("v", store, onChange = {}), parseDispatcher = mainDispatcherRule.dispatcher,
+        )
+        val vm = seededVm()
+        settleUntil { vm.state.value is NotebooksUiState.Loaded }
+        assertTrue((vm.state.value as NotebooksUiState.Loaded).onServer)
+        val events = mutableListOf<NotebookEditEvent>()
+        // Unconfined: advanceUntilIdle doesn't wait for work that only the background scope has.
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.editEvents.collect { events += it } }
+        advanceUntilIdle()
+        val before = store.snapshot()
+
+        vm.createNotebook("INBOX")
+        settleUntil { events.size == 1 }
+        vm.renameNotebook("reading-list.org", "Inbox")
+        settleUntil { events.size == 2 }
+
+        assertTrue(events.all { it is NotebookEditEvent.NameTaken })
+        assertEquals(before, store.snapshot())
     }
 }

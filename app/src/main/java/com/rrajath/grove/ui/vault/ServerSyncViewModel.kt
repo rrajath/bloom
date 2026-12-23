@@ -6,6 +6,7 @@ import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.SyncProblem
 import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.sync.remote.HeldDeletesAnswer
+import com.rrajath.grove.sync.remote.NameCollision
 import com.rrajath.grove.sync.remote.PendingChange
 import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.sync.remote.RemoteSyncs
@@ -42,6 +43,8 @@ data class ServerSyncState(
     val heldDeletes: ImmutableList<String> = persistentListOf(),
     /** Settled conflict copies the server won't delete; the user has to. */
     val refusedDeletes: ImmutableList<String> = persistentListOf(),
+    /** Files that don't sync because their names can't be told apart. */
+    val collisions: ImmutableList<NameCollision> = persistentListOf(),
     val isBusy: Boolean = false,
     val progress: SyncProgress? = null,
     val problem: SyncProblem? = null,
@@ -99,6 +102,7 @@ class ServerSyncViewModel(
                     lastSyncedAt = it.lastSyncedAt,
                     heldDeletes = it.heldDeletes.toImmutableList(),
                     refusedDeletes = it.refusedDeletes.toImmutableList(),
+                    collisions = it.collisions.toImmutableList(),
                     problem = (it.failure as? SyncState.Problem)?.problem,
                     hasFailed = it.failure is SyncState.Error,
                 )

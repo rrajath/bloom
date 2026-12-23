@@ -60,6 +60,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.sync.SyncProblem
 import com.rrajath.grove.sync.remote.HeldDeletesAnswer
+import com.rrajath.grove.sync.remote.NameCollision
 import com.rrajath.grove.sync.remote.PendingChange
 import com.rrajath.grove.ui.components.GroveModalBottomSheet
 import com.rrajath.grove.ui.components.Pill
@@ -67,6 +68,7 @@ import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.ui.editor.BannerAction
 import com.rrajath.grove.ui.screens.settings.RowDivider
 import com.rrajath.grove.ui.screens.settings.SettingsGroup
+import com.rrajath.grove.ui.screens.settings.SettingsPageScaffold
 import com.rrajath.grove.ui.screens.settings.SetupButton
 import com.rrajath.grove.ui.screens.settings.SetupField
 import com.rrajath.grove.ui.theme.PlexMono
@@ -75,6 +77,7 @@ import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.ServerSyncState
 import com.rrajath.grove.ui.vault.ServerSyncViewModel
 import com.rrajath.grove.ui.vault.SyncProgress
+import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -99,7 +102,7 @@ internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: ()
             when {
                 state == null || (state.isBusy && state.problem == null) ->
                     Icon(Icons.Default.Sync, describe(stringResource(R.string.notebooks_sync_checking)), tint = c.ink2)
-                state.problem != null || state.hasFailed || state.heldDeletes.isNotEmpty() ->
+                state.problem != null || state.hasFailed || state.heldDeletes.isNotEmpty() || state.collisions.isNotEmpty() ->
                     Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_issue)), tint = c.amber)
                 conflicts > 0 ->
                     Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_conflicts)), tint = c.amber)
@@ -142,11 +145,14 @@ internal fun ServerSyncIconOf(viewModel: ServerSyncViewModel, conflicts: Int, on
 internal fun ServerSyncBannersOf(
     viewModel: ServerSyncViewModel,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
+    onSeeSkippedFiles: () -> Unit,
     onReviewDeletes: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let {
-        ServerSyncBanners(it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes)
+        ServerSyncBanners(
+            it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes, onSeeSkippedFiles,
+        )
     }
 }
 
@@ -229,13 +235,14 @@ internal fun ServerSyncSheets(
     }
 }
 
-/** What needs saying above the notebook list: the first sync's progress, a problem, a mass delete. */
+/** What needs saying above the notebook list: the first sync's progress, a problem, a mass delete, skipped files. */
 @Composable
 internal fun ServerSyncBanners(
     state: ServerSyncState,
     onRetry: () -> Unit,
     onReenterPassword: () -> Unit,
     onReviewDeletes: () -> Unit,
+    onSeeSkippedFiles: () -> Unit,
 ) {
     val spacing = Modifier.padding(top = 4.dp, bottom = 8.dp)
     if (state.progress != null && state.lastSyncedAt == null) {
@@ -250,7 +257,51 @@ internal fun ServerSyncBanners(
             modifier = spacing.testTag("server_deletes_banner"),
         ) { BannerActionRow(stringResource(R.string.server_deletes_review), "server_deletes_review", onReviewDeletes) }
     }
+    val skipped = state.collisions.sumOf { it.files.size }
+    if (skipped > 0) {
+        ConflictWarningBanner(
+            title = pluralStringResource(R.plurals.server_skipped_title, skipped, skipped),
+            text = stringResource(R.string.server_skipped_banner),
+            modifier = spacing.testTag("server_skipped_banner"),
+        ) { BannerActionRow(stringResource(R.string.server_skipped_see), "server_skipped_see", onSeeSkippedFiles) }
+    }
 }
+
+/** The files that don't sync because of their names. Closes itself once there are none. */
+@Composable
+internal fun SkippedFilesScreen(viewModel: ServerSyncViewModel, onBack: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val collisions = state?.collisions
+    if (collisions?.isEmpty() == true) LaunchedEffect(Unit) { onBack() }
+    SkippedFiles(collisions.orEmpty(), onBack)
+}
+
+@Composable
+internal fun SkippedFiles(collisions: List<NameCollision>, onBack: () -> Unit) =
+    SettingsPageScaffold(title = stringResource(R.string.server_skipped_screen), onBack = onBack) {
+        for (collision in collisions) {
+            val count = collision.files.size
+            ConflictWarningBanner(
+                title = if (count == 2) {
+                    stringResource(R.string.server_skipped_same_name)
+                } else {
+                    pluralStringResource(R.plurals.server_skipped_same_name_more, count, count)
+                },
+                text = stringResource(
+                    if (collision.onServer) R.string.server_skipped_body else R.string.server_skipped_body_here,
+                ),
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            FileList(count, limit = count) { i ->
+                val file = collision.files[i]
+                val composed = Normalizer.isNormalized(file, Normalizer.Form.NFC)
+                FileRow(
+                    file,
+                    stringResource(if (composed) R.string.server_name_composed else R.string.server_name_decomposed),
+                )
+            }
+        }
+    }
 
 @Composable
 private fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
@@ -476,7 +527,9 @@ internal fun ServerSyncDetails(
                     ),
                 )
             }
-        } else if (state.problem == null && !state.hasFailed && state.lastSyncedAt != null && state.heldDeletes.isEmpty()) {
+        } else if (state.problem == null && !state.hasFailed && state.lastSyncedAt != null &&
+            state.heldDeletes.isEmpty() && state.collisions.isEmpty()
+        ) {
             ConflictWarningBanner(
                 title = stringResource(R.string.server_all_synced),
                 text = stringResource(R.string.server_no_changes_waiting),

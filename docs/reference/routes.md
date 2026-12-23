@@ -24,6 +24,8 @@ Every route pattern in `ui/nav/Routes.kt`, by name. Build routes with the `Route
 | `PREFACE` | `preface/{fileName}` |
 | `REMINDER` | `reminder/{fileName}?headingPath={headingPath}&level={level}&clockIn={clockIn}` |
 | `SEARCH` | `search?q={q}&notebook={notebook}` |
+| `SERVER_SIGN_IN` | `server/sign-in` |
+| `SERVER_SKIPPED_FILES` | `server/skipped-files` |
 | `SETTINGS` | `settings` |
 | `SETTINGS_AGENDA` | `settings/agenda` |
 | `SETTINGS_APPEARANCE` | `settings/appearance` |
@@ -40,6 +42,7 @@ Every route pattern in `ui/nav/Routes.kt`, by name. Build routes with the `Route
 | `SETTINGS_SHARING` | `settings/sharing` |
 | `SETTINGS_SYNC` | `settings/sync` |
 | `SETTINGS_TIPS` | `settings/tips` |
+| `SETTINGS_WEBDAV` | `settings/webdav` |
 | `SETTINGS_WHATS_NEW` | `settings/whatsnew` |
 | `SETTINGS_WIDGET` | `settings/widget` |
 | `SYNC_LOG` | `settings/synclog` |

@@ -119,6 +119,7 @@ import com.rrajath.grove.ui.screens.settings.SettingKind
 import com.rrajath.grove.ui.screens.settings.inlineControls
 import com.rrajath.grove.ui.screens.ServerSignInDialog
 import com.rrajath.grove.ui.screens.ServerSyncSheets
+import com.rrajath.grove.ui.screens.SkippedFilesScreen
 import com.rrajath.grove.ui.screens.SyncLogScreen
 import com.rrajath.grove.ui.screens.serverStatusSummary
 import com.rrajath.grove.ui.vault.NoteRef
@@ -515,6 +516,7 @@ private fun GroveNavigation(
                     serverSync = serverSyncViewModel(),
                     onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
                     onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
+                    onSeeSkippedFiles = { navController.navigate(Routes.SERVER_SKIPPED_FILES) },
                     onOpenClock = { clock ->
                         navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
                     },
@@ -1216,6 +1218,12 @@ private fun GroveNavigation(
             if (BuildConfig.REMOTE_VAULTS) {
                 screen(Routes.SETTINGS_WEBDAV) {
                     SettingsWebDavScreen(onBack = { navController.popBackStack() })
+                }
+                screen(Routes.SERVER_SKIPPED_FILES) {
+                    SkippedFilesScreen(
+                        viewModel(factory = ServerSyncViewModel.Factory),
+                        onBack = { navController.popBackStack() },
+                    )
                 }
                 dialog(Routes.SERVER_SIGN_IN, deepLinks = DeepLinks.navDeepLinks(Routes.SERVER_SIGN_IN)) {
                     val vm: ServerSyncViewModel = viewModel(factory = ServerSyncViewModel.Factory)

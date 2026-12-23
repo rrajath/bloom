@@ -566,6 +566,7 @@ private fun serverPassLog(reason: String, result: ReconcileResult): List<String>
     add("server sync ($reason): ${result.changedHere.size} changed here, ${result.changedOnServer.size} on the server") // i18n: sync log, stays English
     result.conflicts.forEach { add("changed here and on the server: $it") } // i18n: sync log, stays English
     result.changedDuringWrite.forEach { add("changed on the server while uploading: $it") } // i18n: sync log, stays English
+    result.collisions.forEach { add("not synced, names differ only in Unicode form: ${it.files.joinToString()}") } // i18n: sync log, stays English
     if (result.heldDeletes.isNotEmpty()) add("${result.heldDeletes.size} deletes on the server wait for an answer") // i18n: sync log, stays English
     result.failed.forEach { (path, e) -> add("not synced: $path: ${e.message}") } // i18n: sync log, stays English
     result.error?.let { add("server sync failed: ${it.message}") } // i18n: sync log, stays English

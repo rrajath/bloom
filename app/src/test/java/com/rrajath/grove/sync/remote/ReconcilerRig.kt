@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assume.assumeFalse
 import java.io.File
 
 /** One remote vault on disk with its server, driven through [Reconciler] as the app will. */
@@ -51,4 +52,10 @@ class ReconcilerRig(
         server.writes.clear()
         server.gets.clear()
     }
+}
+
+/** Skips a test about case where the disk ignores it, unlike the app's private storage and CI: a Mac's. */
+fun assumeCaseSensitiveDisk(dir: File) {
+    File(dir, "probe").createNewFile()
+    assumeFalse(File(dir, "PROBE").exists())
 }

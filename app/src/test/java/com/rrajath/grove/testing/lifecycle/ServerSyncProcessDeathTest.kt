@@ -7,6 +7,7 @@ import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.sync.remote.FakeRemoteBackend
 import com.rrajath.grove.sync.remote.FakeRemoteBackend.Op
 import com.rrajath.grove.sync.remote.HeldDeletesAnswer.Choice
+import com.rrajath.grove.sync.remote.NameCollision
 import com.rrajath.grove.sync.remote.PendingChange
 import com.rrajath.grove.sync.remote.Reconciler
 import com.rrajath.grove.sync.remote.RemoteAccount
@@ -309,5 +310,20 @@ class ServerSyncProcessDeathTest {
         advanceUntilIdle()
         assertEquals(12, app.vm.state.value!!.heldDeletes.size)
         assertEquals(12, (0 until 12).count { File(tree, name(it)).exists() })
+    }
+
+    @Test
+    fun `skipped files are still named after a restart, from the first state on`() = runTest {
+        accounts.connect(config.id, login)
+        server.put("caf\u00e9.org", "one")
+        server.put("cafe\u0301.org", "two")
+        launchApp().syncs.current.value!!.syncNow("first")
+        advanceUntilIdle()
+        val expected = listOf(NameCollision(listOf("cafe\u0301.org", "caf\u00e9.org"), onServer = true))
+        assertEquals(expected, process!!.vm.state.value!!.collisions)
+
+        server.before = { _, _ -> throw Down() }
+        val restarted = launchApp()
+        assertEquals(listOf(expected), restarted.states.filterNotNull().map { it.collisions }.distinct())
     }
 }

@@ -39,6 +39,8 @@ data class ReconcileResult(
      * many of them. Pass the answer to [Reconciler.reconcile].
      */
     val heldDeletes: Set<String>,
+    /** Files left alone on both sides because their names can't be told apart. */
+    val collisions: List<NameCollision>,
     /** Files that couldn't be synced this time, with the reason. The rest of the pass went on. */
     val failed: Map<String, IOException>,
     /** Why the pass stopped early, or null when it ran to its end. */
@@ -77,7 +79,10 @@ internal fun isMassDelete(deletes: Int, synced: Int, limits: MassDeleteLimits = 
 
 /** What a pass does about one file. */
 internal enum class SyncAction {
-    NOTHING, UPLOAD, DOWNLOAD, COMPARE, DELETE_ON_SERVER, DELETE_HERE, FORGET
+    NOTHING, UPLOAD, DOWNLOAD, COMPARE, DELETE_ON_SERVER, DELETE_HERE, FORGET,
+
+    /** Renamed here: the server's file is moved. Never decided per file, but found in a pair of them. */
+    MOVE_ON_SERVER,
 }
 
 /**
@@ -112,6 +117,12 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * server confirms that the file is gone, and it isn't part of a mass delete the user hasn't
  * answered.
  *
+ * A file is known by its [nameKey] on both sides, while requests and the working copy use each
+ * side's own spelling. Case matters: `Inbox.org` and `inbox.org` are two files.
+ *
+ * A rename here isn't recorded anywhere. It shows as a file that is gone and a new one with the
+ * content both sides last agreed on, and is sent as a move. A rename on the server is downloaded.
+ *
  * A note that changed on both sides keeps its text, and the server's goes into a conflict copy
  * beside it ([ServerSyncScheme]). While the copy is there the note doesn't sync in any direction,
  * deletes included. The copies themselves never sync either.
@@ -134,12 +145,17 @@ class Reconciler(
      */
     private val onChangedHere: suspend (path: String) -> Unit = {},
 ) {
-    private class State(val baselines: BaselineStore, val hashes: LocalHashes, val lastSync: LastSync)
+    private class State(
+        val baselines: BaselineStore,
+        val hashes: LocalHashes,
+        val collisions: CollisionStore,
+        val lastSync: LastSync,
+    )
 
     private val copy = WorkingCopy(vaultWorkingCopy(filesDir, vaultId))
     private val state by lazy {
         val dir = vaultSyncState(filesDir, vaultId)
-        State(BaselineStore(dir), LocalHashes(dir, copy, now), LastSync(dir))
+        State(BaselineStore(dir), LocalHashes(dir, copy, now), CollisionStore(dir), LastSync(dir))
     }
     private val writer = RemoteWriter(backend)
     private val passMutex = Mutex()
@@ -148,17 +164,20 @@ class Reconciler(
     suspend fun pendingChanges(): Map<String, PendingChange> = withContext(io) {
         val baselines = knownBaselines()
         val pending = sortedMapOf<String, PendingChange>()
-        for (path in copy.list() + baselines.paths) {
+        val gone = baselines.paths.toMutableSet()
+        for (path in copy.list()) {
             if (isOwnCopy(path)) continue
-            val base = baselines[path]?.hash
-            val here = state.hashes.hashOf(path)
-            when {
-                here == base -> Unit
-                here == null && baselines[path]?.refusal != null -> Unit // Only the user can end this.
-                here == null -> pending[path] = PendingChange.DELETED
-                base == null -> pending[path] = PendingChange.NEW
+            val key = nameKey(path)
+            val here = state.hashes.hashOf(path) ?: continue
+            gone -= key
+            when (baselines[key]?.hash) {
+                here -> Unit
+                null -> pending[path] = PendingChange.NEW
                 else -> pending[path] = PendingChange.EDITED
             }
+        }
+        for (key in gone) {
+            if (baselines[key]?.refusal == null) pending[key] = PendingChange.DELETED // Else only the user can end it.
         }
         pending
     }
@@ -180,6 +199,9 @@ class Reconciler(
         val baselines = knownBaselines()
         baselines.paths.filterTo(sortedSetOf()) { baselines[it]?.refusal == DeleteRefusal.UNTOLD }
     }
+
+    /** The files the last pass left alone because of their names. Never uses the network. */
+    suspend fun collisions(): List<NameCollision> = withContext(io) { state.collisions.current }
 
     /** The user knows that [paths] have to be deleted on the server. */
     suspend fun refusedDeletesTold(paths: Set<String>) = withContext(io) {
@@ -209,6 +231,12 @@ class Reconciler(
     /** One of the conflict copies this class makes. */
     private fun isOwnCopy(path: String): Boolean = ServerSyncScheme.parse(path) != null
 
+    /** Everything on the server outside dot-folders, spelled as it is there. */
+    private class ServerListing {
+        val files = mutableListOf<RemoteEntry>()
+        val folders = mutableListOf<String>()
+    }
+
     private inner class Pass(
         private val baselines: BaselineStore,
         private val hashes: LocalHashes,
@@ -220,6 +248,7 @@ class Reconciler(
         private val conflicts = sortedSetOf<String>()
         private val changedDuringWrite = sortedSetOf<String>()
         private val heldDeletes = sortedSetOf<String>()
+        private var collisions = emptyList<NameCollision>()
         private val failed = sortedMapOf<String, IOException>()
 
         suspend fun run(): ReconcileResult {
@@ -257,34 +286,93 @@ class Reconciler(
                 }
             }
             return ReconcileResult(
-                changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, failed, error,
+                changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, collisions, failed, error,
             )
         }
 
         private suspend fun plan(): List<Step> {
-            val remote = listServer()
-            val here = copy.list()
-            if (remote.isEmpty() && baselines.paths.any { it in here }) {
+            val server = listServer()
+            val remote = FilesByName(server.files.filterNot { isOwnCopy(it.path) }) { it.path }
+            val listed = copy.list()
+            val here = FilesByName(listed.filterNot(::isOwnCopy)) { it }
+            if (server.files.isEmpty() && baselines.paths.any { it in here.keys }) {
                 throw SuspectListingException("The server folder is empty, but it had files before")
             }
-            val unresolved = here.mapNotNullTo(HashSet()) { ServerSyncScheme.parse(it)?.baseName }
-            conflicts += unresolved
-            val steps = (here + remote.keys + baselines.paths).toSortedSet().mapNotNull { path ->
+            collisions = remote.collisions(onServer = true) + here.collisions(onServer = false)
+            state.collisions.save(collisions)
+            val colliding = collisions.mapTo(HashSet()) { it.key }
+
+            val unresolved = listed.mapNotNullTo(HashSet()) { copy ->
+                ServerSyncScheme.parse(copy)?.baseName?.let(::nameKey)
+            }
+            unresolved.mapTo(conflicts) { here[it] ?: it }
+
+            val foldersHere = FolderNames(listed.map(::parentOf))
+            val foldersThere = FolderNames(server.folders)
+            val steps = (here.keys + remote.keys + baselines.paths).toSortedSet().mapNotNull { key ->
                 currentCoroutineContext().ensureActive()
-                if (isOwnCopy(path)) return@mapNotNull null
-                if (path in unresolved) {
+                if (key in colliding) return@mapNotNull null
+                if (key in unresolved) {
                     // Gone on the server too: whatever the user picks is then a new file, not one
                     // that the server's delete would take away again.
-                    if (path !in remote) baselines.remove(path)
+                    if (key !in remote.keys) baselines.remove(key)
                     return@mapNotNull null
                 }
-                val base = baselines[path]
-                val local = hashes.hashOf(path)
-                val entry = remote[path]
+                val path = here[key]
+                val base = baselines[key]
+                val local = path?.let(hashes::hashOf)
+                val entry = remote[key]
                 val action = decide(base, local, entry?.revision)
-                if (action == SyncAction.NOTHING) null else Step(path, action, base, local, entry)
+                if (action == SyncAction.NOTHING) return@mapNotNull null
+                Step(
+                    key, path ?: foldersHere.place(key), entry?.path ?: base?.serverPath ?: foldersThere.place(key),
+                    action, base, local, entry,
+                )
             }
-            return settleDeletes(steps, synced = here.count { baselines[it] != null })
+            val synced = here.keys.count { baselines[it] != null }
+            return inOrder(settleDeletes(pairRenames(steps), synced), here.keys)
+        }
+
+        /**
+         * Turns a file gone here and a new one with the same content into one move. Only if there
+         * is no doubt which became which; otherwise the new files are uploaded and the old deleted.
+         */
+        private fun pairRenames(steps: List<Step>): List<Step> {
+            val gone = steps.filter { it.action == SyncAction.DELETE_ON_SERVER }.groupBy { it.base?.hash }
+            if (gone.isEmpty()) return steps
+            val new = steps.filter { it.action == SyncAction.UPLOAD && it.base == null }.groupBy { it.local }
+            val oldOf = HashMap<Step, Step>()
+            for ((hash, olds) in gone) {
+                val old = olds.singleOrNull() ?: continue
+                val renamed = new[hash]?.singleOrNull() ?: continue
+                oldOf[renamed] = old
+            }
+            val moved = oldOf.values.toSet()
+            return steps.mapNotNull { step ->
+                val old = oldOf[step]
+                when {
+                    step in moved -> null
+                    old != null -> step.copy(action = SyncAction.MOVE_ON_SERVER, from = old)
+                    else -> step
+                }
+            }
+        }
+
+        /**
+         * Deletes on the server come last, so that a renamed file is there under its new name first.
+         * Except next to a file whose name differs only in case: to some servers the two are one
+         * file, and deleting the old name later would take the new one with it.
+         */
+        private fun inOrder(steps: List<Step>, here: Set<String>): List<Step> {
+            if (steps.none { it.action == SyncAction.DELETE_ON_SERVER }) return steps
+            val names = here.mapTo(HashSet()) { it.lowercase() }
+            return steps.sortedBy {
+                when {
+                    it.action != SyncAction.DELETE_ON_SERVER -> 1
+                    it.key.lowercase() in names -> 0
+                    else -> 2
+                }
+            }
         }
 
         /**
@@ -295,32 +383,32 @@ class Reconciler(
          */
         private fun settleDeletes(steps: List<Step>, synced: Int): List<Step> {
             val deletes = steps.filter { it.action == SyncAction.DELETE_HERE }
-            val (answered, open) = deletes.partition { answer != null && it.path in answer.paths }
+            val (answered, open) = deletes.partition { answer != null && it.key in answer.paths }
             val restored = answered.takeIf { answer?.choice == HeldDeletesAnswer.Choice.RESTORE_TO_SERVER }.orEmpty()
 
             if (isMassDelete(open.size, synced) || open.any { it.base?.deleteHeld == true }) {
-                open.mapTo(heldDeletes) { it.path }
+                open.mapTo(heldDeletes) { it.key }
             }
-            for (path in baselines.paths) {
-                val base = baselines[path] ?: continue
-                baselines[path] = base.copy(deleteHeld = path in heldDeletes)
+            for (key in baselines.paths) {
+                val base = baselines[key] ?: continue
+                baselines[key] = base.copy(deleteHeld = key in heldDeletes)
             }
             // With no baseline a file is new here, so it goes up even if this pass dies first.
-            for (step in restored) baselines.remove(step.path)
+            for (step in restored) baselines.remove(step.key)
             baselines.save()
 
-            val restoredPaths = restored.mapTo(HashSet()) { it.path }
+            val restoredKeys = restored.mapTo(HashSet()) { it.key }
             return steps.mapNotNull { step ->
-                when (step.path) {
+                when (step.key) {
                     in heldDeletes -> null
-                    in restoredPaths -> Step(step.path, SyncAction.UPLOAD, base = null, step.local, remote = null)
+                    in restoredKeys -> step.copy(action = SyncAction.UPLOAD, base = null)
                     else -> step
                 }
             }
         }
 
-        private suspend fun listServer(): Map<String, RemoteEntry> {
-            val files = HashMap<String, RemoteEntry>()
+        private suspend fun listServer(): ServerListing {
+            val listing = ServerListing()
             val folders = ArrayDeque(listOf(""))
             while (folders.isNotEmpty()) {
                 val dir = folders.removeFirst()
@@ -330,32 +418,79 @@ class Reconciler(
                         throw IOException("The server listed a name outside the folder \"$dir\"")
                     }
                     when {
-                        !entry.isDir -> files[entry.path] = entry
-                        !isSystemFolder(leaf) -> folders += entry.path
+                        !entry.isDir -> listing.files += entry
+                        !isSystemFolder(leaf) -> {
+                            listing.folders += entry.path
+                            folders += entry.path
+                        }
                     }
                 }
             }
-            return files
+            return listing
         }
 
         private inner class Step(
+            /** What the baseline is stored under. */
+            val key: String,
+            /** The file here, spelled as it is here, or as it will be if it isn't there yet. */
             val path: String,
+            /** The same for the server. */
+            val serverPath: String,
             val action: SyncAction,
             val base: Baseline?,
             /** Hash of the file here when the pass was planned. */
             val local: String?,
             val remote: RemoteEntry?,
+            /** For a move: the file this one was before. */
+            val from: Step? = null,
         ) {
-            private val serverPath = remote?.path ?: base?.serverPath ?: path
+            fun copy(action: SyncAction, base: Baseline? = this.base, from: Step? = this.from) =
+                Step(key, path, serverPath, action, base, local, remote, from)
 
             suspend fun run() {
                 when (action) {
                     SyncAction.NOTHING -> Unit
-                    SyncAction.FORGET -> baselines.remove(path)
+                    SyncAction.FORGET -> baselines.remove(key)
                     SyncAction.UPLOAD -> upload(expected = remote?.revision)
                     SyncAction.DOWNLOAD, SyncAction.COMPARE -> fetch(remote!!)
                     SyncAction.DELETE_ON_SERVER -> deleteOnServer(remote!!.revision)
                     SyncAction.DELETE_HERE -> deleteHere()
+                    SyncAction.MOVE_ON_SERVER -> moveOnServer(from!!)
+                }
+            }
+
+            /**
+             * Moves the server's file [from] here. Needs no look at the working copy: whatever was
+             * edited or renamed again since planning still differs from the baselines this leaves.
+             */
+            private suspend fun moveOnServer(from: Step) {
+                val expected = from.remote!!.revision
+                val hash = local!!
+                val outcome = try {
+                    writer.move(from.serverPath, serverPath, expected, hash)
+                } catch (_: RemoteFileException) {
+                    null // Refused; if the file itself is the reason, the upload will say so.
+                }
+                when (outcome) {
+                    is RemoteWriter.Outcome.Done -> {
+                        baselines.remove(from.key)
+                        agree(outcome.hash, outcome.revision)
+                        changedOnServer += setOf(from.path, path)
+                    }
+                    is RemoteWriter.Outcome.ChangedAfterWrite -> {
+                        changedDuringWrite += path
+                        baselines.remove(from.key)
+                        // An edit made there just before or after the move. It has the new name now,
+                        // and nothing changed here, so the next pass downloads it.
+                        if (outcome.now != null) agree(hash, expected)
+                    }
+                    is RemoteWriter.Outcome.ServerMoved, null -> {
+                        // To a server that ignores case, both names may be this one file.
+                        val sameFile = from.key.equals(key, ignoreCase = true)
+                        if (sameFile) from.deleteOnServer(expected)
+                        upload(expected = null)
+                        if (!sameFile && baselines[key] != null) from.deleteOnServer(expected)
+                    }
                 }
             }
 
@@ -459,26 +594,26 @@ class Reconciler(
                     writer.delete(serverPath, expected)
                 } catch (e: RemoteFileException) {
                     val source = RemoteConflicts.source(path)
-                    val base = baselines[path]
+                    val base = baselines[key]
                     if (source != null && source != ConflictSource.SERVER_SYNC && base != null) {
-                        baselines[path] = base.copy(refusal = base.refusal ?: DeleteRefusal.UNTOLD)
+                        baselines[key] = base.copy(refusal = base.refusal ?: DeleteRefusal.UNTOLD)
                     }
                     throw e
                 }
                 when (outcome) {
                     is RemoteWriter.Outcome.Done -> {
-                        baselines.remove(path)
+                        baselines.remove(key)
                         changedOnServer += path
                     }
                     // Edited there after the listing: the edit wins and comes back here.
                     is RemoteWriter.Outcome.ServerMoved -> when {
-                        outcome.now == null -> baselines.remove(path)
+                        outcome.now == null -> baselines.remove(key)
                         !isRetry -> fetch(outcome.now, isRetry = true)
                     }
                     is RemoteWriter.Outcome.ChangedAfterWrite -> {
                         changedDuringWrite += path
                         // What is there now was never seen here, so the next pass downloads it.
-                        baselines.remove(path)
+                        baselines.remove(key)
                     }
                 }
             }
@@ -498,14 +633,14 @@ class Reconciler(
                     unchanged
                 }
                 if (!deleted) return // Edited here meanwhile; the next pass uploads it.
-                baselines.remove(path)
+                baselines.remove(key)
                 changedHere += path
                 onChangedHere(path)
             }
 
             /** Records that the server holds the content [hash] at [revision], and that it is kept here. */
             private fun agree(hash: String, revision: String) {
-                baselines[path] = Baseline(hash, revision, serverPath)
+                baselines[key] = Baseline(hash, revision, serverPath)
             }
         }
     }

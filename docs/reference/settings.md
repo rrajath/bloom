@@ -22,7 +22,7 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | `notebooks.dockRight` | Right button | choice | Choose the buttons on either side of Capture at the bottom of Notebooks |
 | `notebooks.fileIcons` | Show file icons in notebooks | toggle, inline | Display the icon tile on each row of the notebooks list |
 | `notebooks.flatten` | Flatten folders | toggle, inline | Hide folders and list every note as one flat list, each showing its folder path |
-| `notebooks.ignoreList` | Ignore list | other | Files, folders, and patterns listed below are skipped during indexing. One per line. |
+| `notebooks.ignoreList` | Ignore list | other | Matching files and folders are left out of Notebooks, search and Agenda. One pattern per line, as in .gitignore. |
 | `notebooks.order` | Order | choice, inline |  |
 | `notebooks.sort` | Notebooks sort order | choice, inline | Pinned notebooks and folders are excluded from sorting; they keep their pinned order |
 
@@ -40,6 +40,8 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | `sync.folder` | Folder | other |  |
 | `sync.interval` | Interval | choice |  |
 | `sync.log` | View sync log | other |  |
+| `sync.status` | Sync status | other |  |
+| `sync.webdav` | WebDAV | other | Nextcloud, Seafile, rclone and other WebDAV servers |
 
 ## Notes
 

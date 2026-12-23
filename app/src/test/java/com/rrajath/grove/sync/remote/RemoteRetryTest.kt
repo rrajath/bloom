@@ -179,4 +179,14 @@ class RemoteRetryTest {
         sync.close()
         assertEquals(WorkInfo.State.CANCELLED, job()?.state)
     }
+
+    @Test
+    fun `colliding names wait for the user, not for a job`() = runTest {
+        rig.agreeOn("caf\u00e9.org", "same")
+        rig.write("caf\u00e9.org", "here")
+        rig.server.put("cafe\u0301.org", "there")
+        sync.syncNow("test")
+        assertEquals(setOf("caf\u00e9.org"), sync.status.value?.pending?.keys)
+        assertEquals(null, job())
+    }
 }

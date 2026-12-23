@@ -37,6 +37,8 @@ data class RemoteStatus(
     val heldDeletes: Set<String>,
     /** Settled conflict copies the user must delete on the server, until [RemoteSync.refusedDeletesTold]. */
     val refusedDeletes: Set<String> = emptySet(),
+    /** Files that don't sync because of their names. */
+    val collisions: List<NameCollision> = emptyList(),
     /** Why the last pass failed: a [SyncState.Problem] or [SyncState.Error]. Kept while the next one runs. */
     val failure: SyncState? = null,
 )
@@ -163,10 +165,10 @@ class RemoteSync(
         byRetryJob: Boolean = false,
     ): Boolean = passMutex.withLock {
         _state.value = SyncState.Checking
-        var conflicts = emptySet<String>()
+        var waiting = emptySet<String>()
         val end = try {
             val result = reconcile(answer)
-            conflicts = result.conflicts
+            waiting = result.conflicts + result.collisions.flatMap { it.files }
             _state.value = SyncState.Checking
             onPassDone(reason, result)
             result.error?.let(::failureState) ?: SyncState.Idle
@@ -179,9 +181,16 @@ class RemoteSync(
         readStatus(passEnd = end)
         _state.value = end
         val status = _status.value
-        val needsRetry = needsRetry(end, status?.pending?.keys.orEmpty() - conflicts)
+        val needsRetry = needsRetry(end, status?.pending?.keys.orEmpty().without(waiting))
         followUp.onPassSettled(this, status, needsRetry, byRetryJob)
         needsRetry
+    }
+
+    /** These files less [others], where the same name may be spelled the server's way. */
+    private fun Set<String>.without(others: Set<String>): Set<String> {
+        if (others.isEmpty()) return this
+        val keys = others.mapTo(HashSet(), ::nameKey)
+        return filterNotTo(HashSet()) { nameKey(it) in keys }
     }
 
     private suspend fun reconcile(answer: HeldDeletesAnswer?): ReconcileResult = coroutineScope {
@@ -216,7 +225,7 @@ class RemoteSync(
         _status.value = try {
             RemoteStatus(
                 reconciler.pendingChanges(), reconciler.lastSyncedAt(), reconciler.heldDeletes(),
-                reconciler.refusedDeletes(), failure,
+                reconciler.refusedDeletes(), reconciler.collisions(), failure,
             )
         } catch (_: IOException) { // The working copy can't be read; the next pass reports that.
             _status.value?.copy(failure = failure)
@@ -230,8 +239,8 @@ class RemoteSync(
 
         /**
          * Whether to try again unasked. Not after a rejected sign-in: only a new password helps,
-         * and repeating the old one can lock the account. [pending] leaves out conflicts, which
-         * wait for the user.
+         * and repeating the old one can lock the account. [pending] leaves out conflicts and
+         * colliding names, which wait for the user.
          */
         internal fun needsRetry(end: SyncState, pending: Set<String>): Boolean = when (end) {
             SyncState.Problem(SyncProblem.SIGN_IN_REJECTED) -> false

@@ -17,6 +17,9 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Single-file reindex and full rebuild](#single-file-reindex-and-full-rebuild)
 - [Remote vaults](#remote-vaults)
   - [How a file is decided](#how-a-file-is-decided)
+  - [What syncs](#what-syncs)
+  - [Names](#names)
+  - [Renames](#renames)
   - [Writing to the server](#writing-to-the-server)
   - [Writing to the working copy](#writing-to-the-working-copy)
   - [Sync state](#sync-state)
@@ -148,6 +151,27 @@ A file missing from the server's listing is deleted here only after three checks
 
 Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. Notebooks shows a banner while files are held, and its sheet (`HeldDeletesSheet`) answers through `RemoteSync.answer` with exactly the paths it was drawn with. The answer runs in a pass of its own and isn't stored: if that pass can't reach the server, the question comes back.
 
+### What syncs
+
+Every file outside dot-folders syncs in both directions: notes, attachments, files the ignore rules hide, and `.orgzlyignore` itself. `WorkingCopy.list` walks the disk directly, below the skip and ignore rules of `FileStore`. The rules then decide what is listed and indexed, as in a local folder, so removing one needs no download. When a pass brings a new `.orgzlyignore`, the index pass after it applies the rules (see [One sync pass](#one-sync-pass)).
+
+### Names
+
+A file is known by its path in Unicode form NFC (`nameKey` in `FileNames.kt`), because a Mac client may send "é" as two characters. Baselines are stored under that key. Requests use the server's spelling, disk access uses the device's, and a new file goes into the folder that is already there, however it is spelled (`FolderNames`).
+
+- **Two files with one key are left alone** (`NameCollision`), since nothing tells which of them the other side's file is. They are kept in `name-collisions.json`, so Notebooks still shows the banner after a restart, and `SkippedFilesScreen` lists them. They don't make the retry job run.
+- **Names that differ only in case are two files.** The working copy's filesystem is case-sensitive.
+- In a remote vault the name dialogs on Notebooks give remote sync as the reason for a refused character (`FilenameValidation`, `onServer`), and folder names are checked too.
+
+### Renames
+
+A rename here isn't recorded. `pairRenames` finds it: a baseline whose file is gone here and unchanged on the server, and a new file with the baseline's hash. That pair is sent as one `MOVE`, so a refile doesn't upload its attachments again. A folder rename is one move per file.
+
+- **No guessing.** When several files share the hash, the new ones are uploaded and the old ones deleted.
+- **A refused move** falls back to the same: upload the new name, then delete the old one if it is still the version last seen. If it was edited there, it comes back here under its old name.
+- **Deletes on the server run last**, so a renamed file is there under its new name first. The exception is a change of case: a server that ignores case has one file for both names, and deleting the old name afterwards would delete the note. There the delete comes first.
+- A rename on the server arrives as a delete and a new file, and is downloaded.
+
 ### Writing to the server
 
 `RemoteWriter` is the only code that changes the server. Every upload, delete and move stats the file, sends the expected revision, and stats again. If the revision found afterwards isn't provably ours, the content is read back. When it is someone else's, the old baseline stays and the file is reported in `changedDuringWrite`, so the next pass sees both sides changed. On a server that ignores the expected revision, an edit that lands between the first stat and our write is replaced without a trace; nothing in the protocol shows it.
@@ -158,11 +182,11 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 ### Sync state
 
-`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. `last-sync` holds when a pass last got through, for display only. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
+`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. `last-sync` holds when a pass last got through, for display only. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. `name-collisions.json` lists the files left alone because of their [names](#names). A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
 
 ### Status and problems
 
-`RemoteSync.status` is what the UI shows between passes: the pending files, the last successful sync, held deletes, and why the last pass failed. All but the failure is read from disk, so it is the same after a restart. It is null until that read is done, and no screen may show "synced" before then. It is read at start, after a local change (also in manual mode) and after each pass. A failure stays in it while the next pass runs, so banners don't flicker.
+`RemoteSync.status` is what the UI shows between passes: the pending files, the last successful sync, held deletes, colliding names, and why the last pass failed. All but the failure is read from disk, so it is the same after a restart. It is null until that read is done, and no screen may show "synced" before then. It is read at start, after a local change (also in manual mode) and after each pass. A failure stays in it while the next pass runs, so banners don't flicker.
 
 `ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync.
 

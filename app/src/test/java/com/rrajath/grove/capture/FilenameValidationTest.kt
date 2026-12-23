@@ -162,4 +162,23 @@ class FilenameValidationTest {
         assertNotNull(dir("in:box"))
         assertNotNull(dir("sub\\inbox"))
     }
+
+    // --- a vault on a server ---
+
+    @Test
+    fun `a vault on a server names remote sync as the reason`() {
+        for (c in "\\:*?\"<>|") {
+            assertEquals(FilenameValidation.SERVER_ILLEGAL_CHARS, FilenameValidation.errorForNewNotebook("q4${c}plan", onServer = true))
+            assertEquals(FilenameValidation.SERVER_ILLEGAL_CHARS, FilenameValidation.errorForRenameNotebook("q4${c}plan", onServer = true))
+            assertEquals(FilenameValidation.SERVER_ILLEGAL_CHARS, FilenameValidation.errorForServerFolder("q4${c}plan"))
+        }
+        val control = "no\u0007tes"
+        assertEquals(FilenameValidation.SERVER_CONTROL_CHARS, FilenameValidation.errorForNewNotebook(control, onServer = true))
+        assertEquals(FilenameValidation.SERVER_CONTROL_CHARS, FilenameValidation.errorForRenameNotebook(control, onServer = true))
+        assertEquals(FilenameValidation.SERVER_CONTROL_CHARS, FilenameValidation.errorForServerFolder(control))
+
+        assertNull(FilenameValidation.errorForNewNotebook("projects/caf\u00e9 (2)", onServer = true))
+        assertNull(FilenameValidation.errorForServerFolder("projects 2026"))
+        assertEquals(FilenameValidation.ILLEGAL_CHARS, FilenameValidation.errorForNewNotebook("q4: plan"))
+    }
 }

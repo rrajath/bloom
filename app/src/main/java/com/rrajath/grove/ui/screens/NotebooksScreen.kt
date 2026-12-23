@@ -156,6 +156,7 @@ import com.rrajath.grove.ui.vault.LookupTarget
 import com.rrajath.grove.ui.vault.NotebooksUiState
 import com.rrajath.grove.ui.vault.NotebooksViewModel
 import com.rrajath.grove.ui.vault.PinnedRow
+import com.rrajath.grove.ui.util.asString
 import com.rrajath.grove.ui.vault.ServerSyncViewModel
 import com.rrajath.grove.vault.vaultPath
 import kotlinx.coroutines.delay
@@ -192,6 +193,7 @@ fun NotebooksScreen(
     onOpenSyncLog: () -> Unit = {},
     /** Signing in to the server again; the argument says that its address is gone too. */
     onServerSignIn: (loginMissing: Boolean) -> Unit = {},
+    onSeeSkippedFiles: () -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -378,7 +380,7 @@ fun NotebooksScreen(
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     if (serverSync != null && s.onServer) {
-                        ServerSyncBannersOf(serverSync, onServerSignIn) { showServerDeletes = true }
+                        ServerSyncBannersOf(serverSync, onServerSignIn, onSeeSkippedFiles) { showServerDeletes = true }
                     }
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
                     // A notebook deleted here that another device changed: no row to
@@ -763,6 +765,7 @@ fun NotebooksScreen(
         )
     }
 
+    val onServer = (state as? NotebooksUiState.Loaded)?.onServer == true
     createInDir?.let { dir ->
         NameDialog(
             title = stringResource(R.string.notebooks_new_notebook),
@@ -771,7 +774,7 @@ fun NotebooksScreen(
             contextLabel = if (dir.isNotEmpty()) stringResource(R.string.notebooks_new_in_folder, "$dir/") else null,
             placeholder = stringResource(R.string.refile_new_file_placeholder),
             filenameSuffix = ".org",
-            validate = FilenameValidation::errorForNewNotebook,
+            validate = { FilenameValidation.errorForNewNotebook(it, onServer) },
             helperText = stringResource(R.string.refile_new_file_helper),
             onDismiss = { createInDir = null },
             // Closed by the editEvents collector: on success, or left open with a
@@ -789,6 +792,7 @@ fun NotebooksScreen(
                 displayName = nb.displayName,
                 currentDir = nb.dir,
                 notebooks = loaded.notebooks,
+                onServer = onServer,
                 vaultName = loaded.vaultDisplayName.ifEmpty { stringResource(R.string.nav_notebooks) },
                 onConfirm = { newDir ->
                     if (newDir.trim('/') == nb.dir.trim('/')) {
@@ -836,7 +840,7 @@ fun NotebooksScreen(
             initial = target.substringAfterLast('/'),
             confirmLabel = stringResource(R.string.action_rename),
             filenameSuffix = ".org",
-            validate = FilenameValidation::errorForRenameNotebook,
+            validate = { FilenameValidation.errorForRenameNotebook(it, onServer) },
             onDismiss = { renameTarget = null },
             // Closed by the editEvents collector (see the create dialog).
             onConfirm = { name -> viewModel.renameNotebook(target, name) },
@@ -868,6 +872,7 @@ fun NotebooksScreen(
             initial = dir.substringAfterLast('/'),
             confirmLabel = stringResource(R.string.action_rename),
             placeholder = stringResource(R.string.notebooks_folder_name_placeholder),
+            validate = if (onServer) FilenameValidation::errorForServerFolder else null,
             onDismiss = { folderRenameTarget = null },
             // Closed by the editEvents collector (see the create dialog).
             onConfirm = { name -> viewModel.renameFolder(dir, name) },
@@ -1563,6 +1568,7 @@ private fun MoveToFolderSheet(
     displayName: String,
     currentDir: String,
     notebooks: List<NotebookItem>,
+    onServer: Boolean,
     vaultName: String,
     onConfirm: (newDir: String) -> Unit,
     onDismiss: () -> Unit,
@@ -1640,19 +1646,28 @@ private fun MoveToFolderSheet(
             }
             Spacer(Modifier.height(10.dp))
             if (creatingFolder) {
+                val error = if (onServer) FilenameValidation.errorForServerFolder(newFolder) else null
                 OutlinedTextField(
                     value = newFolder,
                     onValueChange = { newFolder = it },
                     singleLine = true,
+                    isError = error != null,
                     placeholder = { Text(stringResource(R.string.notebooks_folder_name_placeholder), fontFamily = PlexMono, color = c.ink3) },
                     textStyle = TextStyle(fontFamily = PlexMono, color = c.ink),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (error != null) {
+                    Text(
+                        error.asString(),
+                        fontFamily = PlexSans, fontSize = 12.sp, color = c.red,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 val newDir = vaultPath(pickerDir, newFolder.trim().trim('/'))
                 MoveConfirmButton(
                     label = stringResource(R.string.notebooks_move_create_here),
-                    enabled = newFolder.isNotBlank() && newDir != currentDir,
+                    enabled = newFolder.isNotBlank() && newDir != currentDir && error == null,
                     onClick = { onConfirm(newDir) },
                     modifier = Modifier.fillMaxWidth(),
                 )
