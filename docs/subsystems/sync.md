@@ -15,6 +15,11 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Trigger coalescing](#trigger-coalescing)
   - [Continuous-poll change detection](#continuous-poll-change-detection)
   - [Single-file reindex and full rebuild](#single-file-reindex-and-full-rebuild)
+- [Remote reconciler (not wired in yet)](#remote-reconciler-not-wired-in-yet)
+  - [How a file is decided](#how-a-file-is-decided)
+  - [Writing to the server](#writing-to-the-server)
+  - [Writing to the working copy](#writing-to-the-working-copy)
+  - [Sync state](#sync-state)
 - [Conflicts](#conflicts)
   - [Schemes](#schemes)
   - [Detection](#detection)
@@ -26,7 +31,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
 
 ## What sync means here
 
-Only the Local Directory backend exists: a folder picked through the Storage Access Framework, usually kept in step with other devices by Syncthing. The `.org` files are already the truth and Syncthing moves the bytes, so for Bloom "sync" means **re-indexing**: noticing which files changed on disk and bringing the Room index up to date (see [Indexing](indexing.md)). Nothing is uploaded. Remote backends (WebDAV, Dropbox) are unbuilt ideas; nothing in the code implements them.
+Only the Local Directory backend exists: a folder picked through the Storage Access Framework, usually kept in step with other devices by Syncthing. The `.org` files are already the truth and Syncthing moves the bytes, so for Bloom "sync" means **re-indexing**: noticing which files changed on disk and bringing the Room index up to date (see [Indexing](indexing.md)). Nothing is uploaded. `sync/remote/` holds the [reconciler](#remote-reconciler-not-wired-in-yet) that will sync a server, but it has no client for a real server and nothing in the app calls it.
 
 ## The state machine
 
@@ -87,6 +92,36 @@ The 10 s poll lists the vault and hashes the listing (`directoryFingerprint`, FN
 - `GroveApplication.reindexNow` is a third, mutex-free path used by widgets, reminders and the clock, which can run before a store is attached to `SyncManager`. It indexes one file the same way `reindexOne` does.
 
 Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch-up work (overdue reminders, widget refresh). The argument is the pass's `SyncResult`, or null after a single-file reindex or a failed pass.
+
+## Remote reconciler (not wired in yet)
+
+`Reconciler` (`sync/remote/Reconciler.kt`) brings one remote vault's working copy and its server folder in step. There is one instance per vault ID. A provider supplies only a `RemoteBackend`: list a folder, stat, get, put, delete, move. It reports revisions and moves bytes; every rule lives in the reconciler, so there are no capability flags. Today only a fake backend in the tests implements it.
+
+### How a file is decided
+
+`decide` compares each side with the file's baseline, the content hash and server revision both sides last agreed on:
+
+| | Server unchanged | Server changed | Not on the server |
+|---|---|---|---|
+| **Here unchanged** | nothing | download | delete here |
+| **Here changed** | upload | compare | upload |
+| **Not here** | delete on the server | download | forget the baseline |
+
+With no baseline (a first sync, or lost state) a file on one side is copied and a file on both is compared. Comparing downloads the server's text: equal content just records a baseline, different content is reported in `ReconcileResult.conflicts` and neither side is touched. A delete never wins against an edit. A new server revision with the baseline's content is not a change.
+
+A `RemoteFileException` or `LocalFileException` skips one file. Any other `IOException`, including a failed listing, ends the pass, and what was finished stays recorded.
+
+### Writing to the server
+
+`RemoteWriter` is the only code that changes the server. Every upload, delete and move stats the file, sends the expected revision, and stats again. If the revision found afterwards isn't provably ours, the content is read back. When it is someone else's, the old baseline stays and the file is reported in `changedDuringWrite`, so the next pass sees both sides changed. On a server that ignores the expected revision, an edit that lands between the first stat and our write is replaced without a trace; nothing in the protocol shows it.
+
+### Writing to the working copy
+
+Downloads go to a temp file in the working copy's `.bloom-sync` folder and are renamed into place. `WorkingCopy.install` and `WorkingCopy.delete` run under `Vault.withWriteLock`, after checking that the file still has the hash the pass was planned with. If it doesn't, it is left for the next pass as a change made here.
+
+### Sync state
+
+`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
 
 ## Conflicts
 

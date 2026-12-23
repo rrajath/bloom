@@ -68,6 +68,9 @@ fun vaultDir(filesDir: File, vaultId: String): File = File(filesDir, "vaults/$va
 /** The working copy of the remote vault [vaultId]. */
 fun vaultWorkingCopy(filesDir: File, vaultId: String): File = File(vaultDir(filesDir, vaultId), "tree")
 
+/** What sync remembers about the remote vault [vaultId]. Outside the working copy, so no listing sees it. */
+fun vaultSyncState(filesDir: File, vaultId: String): File = File(vaultDir(filesDir, vaultId), "state")
+
 /**
  * The store holding [vault]'s files: its SAF folder, or a remote vault's working copy. The working
  * copy opens whether or not this build can sync it ([VaultConfig.isSyncPaused]).

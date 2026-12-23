@@ -20,7 +20,7 @@ import java.util.jar.JarFile
  * Scans the compiled main classes (not the source text, so `v.save(...)` and
  * default-argument calls are found by type) for calls to the vault's write API:
  * [VAULT_WRITES] on `Vault` and [STORE_WRITES] on `FileStore` or any of its
- * implementations. `Vault` itself and the `FileStore` implementations are the
+ * implementations, and [WORKING_COPY_WRITES] on a remote vault's `WorkingCopy`. `Vault` itself and the `FileStore` implementations are the
  * write API, not callers, so they are not counted.
  *
  * The per-file call count must match the registry exactly. A new writing file,
@@ -127,7 +127,8 @@ class WritePathRegistryTest {
             for (call in c.calls) {
                 val method = call.name.removeSuffix("\$default")
                 val isWrite = (call.owner == VAULT && method in VAULT_WRITES) ||
-                    (method in STORE_WRITES && isStore(call.owner))
+                    (method in STORE_WRITES && isStore(call.owner)) ||
+                    (call.owner == WORKING_COPY && method in WORKING_COPY_WRITES)
                 if (!isWrite) continue
                 val file = c.name.substringBeforeLast('/').removePrefix(ROOT_PKG).let { if (it.isEmpty()) source else "$it/$source" }
                 out.getOrPut(file) { mutableListOf() } +=
@@ -213,6 +214,7 @@ class WritePathRegistryTest {
         const val ROOT_PKG = "com/rrajath/grove/"
         const val VAULT = "com/rrajath/grove/vault/Vault"
         const val FILE_STORE = "com/rrajath/grove/vault/FileStore"
+        const val WORKING_COPY = "com/rrajath/grove/sync/remote/WorkingCopy"
 
         /** `Vault` methods that create, change, move or delete vault files. */
         val VAULT_WRITES = setOf(
@@ -226,5 +228,8 @@ class WritePathRegistryTest {
          * and `moveDir` are listed because a folder holds notes.
          */
         val STORE_WRITES = setOf("write", "create", "rename", "delete", "deleteDir", "moveDir")
+
+        /** `WorkingCopy` methods sync changes notes with. */
+        val WORKING_COPY_WRITES = setOf("install", "delete")
     }
 }

@@ -72,6 +72,10 @@ object WritePathRegistry {
             tests = listOf("SyncManagerRoundTripTest", "SyncConflictsTest"),
         ),
         WriteSite(
+            "sync/remote/Reconciler.kt", calls = 2,
+            tests = listOf("ReconcilerTest", "DeleteVersusEditTest"),
+        ),
+        WriteSite(
             "ui/AppViewModel.kt", calls = 2,
             tests = listOf("AppViewModelIntegrationTest"),
         ),
