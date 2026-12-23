@@ -7,6 +7,7 @@ import com.rrajath.grove.search.SavedSearch
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSerialization
 import com.rrajath.grove.settings.SettingsSource
+import com.rrajath.grove.testing.localVaults
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -106,7 +107,7 @@ class AutoBackupManagerTest {
         writer.writes.clear()
 
         // Fields outside the export (vault, onboarding) change: same JSON.
-        settings.update { it.copy(vaultTreeUri = "content://vault", onboardingDone = true) }
+        settings.update { it.copy(vaults = localVaults("content://vault"), onboardingDone = true) }
         settle()
         assertEquals(0, writer.writes.size)
     }

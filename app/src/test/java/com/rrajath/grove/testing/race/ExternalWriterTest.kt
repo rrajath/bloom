@@ -25,6 +25,7 @@ import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.ui.capture.CaptureViewModel
@@ -112,7 +113,7 @@ class ExternalWriterTest(private val backend: Backend) {
     private lateinit var vaultFlow: MutableStateFlow<Vault?>
 
     private val sync = FakeSyncTrigger()
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree")))
     private val db: GroveDatabase = InMemoryGroveDatabase.create(queryCoroutineContext = mainDispatcherRule.dispatcher)
     private val scope = CoroutineScope(mainDispatcherRule.dispatcher)
     private val settingsStore = IsolatedPreferencesDataStore()

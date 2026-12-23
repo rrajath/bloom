@@ -1,6 +1,7 @@
 package com.rrajath.grove.settings
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -14,6 +15,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.rrajath.grove.org.ClockOutPolicy
 import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.NotePlacement
+import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.VaultConfigCodec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,7 +28,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import java.time.LocalTime
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    produceMigrations = { listOf(VaultConfigMigration) },
+)
 
 /** Whether a [PinnedItem] pins a notebook file or a folder. */
 enum class PinKind(val tag: Char) { FILE('f'), FOLDER('d') }
@@ -131,8 +138,11 @@ data class GroveSettings(
     val providerWarningAckedUri: String? = null,
     /** The vault URI whose Notebooks provider banner was dismissed. Device-specific: not exported. */
     val providerBannerDismissedUri: String? = null,
-    /** Persisted SAF tree URI of the sync folder; null until the user picks one. */
-    val vaultTreeUri: String? = null,
+    /**
+     * The configured vaults: empty until the user picks one, and at most one today.
+     * Device-specific: not exported.
+     */
+    val vaults: List<VaultConfig> = emptyList(),
     /** Settings > Backup: keep `<app name>-settings.json` up to date in [autoBackupTreeUri]. Device-specific: not exported. */
     val autoBackupEnabled: Boolean = false,
     /** Persisted SAF tree URI of the automatic-backup folder; kept when the toggle goes off. Device-specific: not exported. */
@@ -433,6 +443,12 @@ data class GroveSettings(
     val linkedNotesSuggestionsActive: Boolean
         get() = linkedNotesEnabled && linkedNotesShowSuggestions
 
+    /** The vault the app has open, or null before one is configured. */
+    val vault: VaultConfig? get() = vaults.firstOrNull()
+
+    /** The SAF tree URI of a vault in a folder on the device; null for a remote vault or none. */
+    val vaultTreeUri: String? get() = (vault?.backend as? VaultBackend.Local)?.treeUri
+
     companion object {
         const val DEFAULT_TODO_KEYWORDS = "TODO IN-PROGRESS | DONE CANCELLED"  // i18n: org keywords, never translate
         const val DEFAULT_SHARE_TARGET = "inbox.org"
@@ -441,6 +457,37 @@ data class GroveSettings(
         const val DEFAULT_AGENDA_DEADLINE_WARNING_DAYS = 14
         const val MAX_AGENDA_DEADLINE_WARNING_DAYS = 365
     }
+}
+
+/**
+ * Moves the single vault folder URI into [GroveSettings.vaults], giving that vault its ID.
+ * Runs inside DataStore before the first read, so no reader sees a vault without one.
+ *
+ * Also runs when the old key holds a different folder than the stored local vault: only a build
+ * from before the vault list writes the old key alone, so its folder is the newer choice.
+ */
+internal object VaultConfigMigration : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean {
+        val legacyUri = currentData[SettingsRepository.Keys.legacyVaultTreeUri] ?: return false
+        return when (val backend = stored(currentData)?.backend) {
+            null -> true
+            is VaultBackend.Local -> backend.treeUri != legacyUri
+            is VaultBackend.Remote -> false
+        }
+    }
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val legacyUri = currentData[SettingsRepository.Keys.legacyVaultTreeUri] ?: return currentData
+        val vault = VaultConfig.local(legacyUri, previous = stored(currentData))
+        return currentData.toMutablePreferences()
+            .apply { this[SettingsRepository.Keys.vaults] = VaultConfigCodec.encode(listOf(vault)) }
+            .toPreferences()
+    }
+
+    override suspend fun cleanUp() = Unit
+
+    private fun stored(prefs: Preferences): VaultConfig? =
+        VaultConfigCodec.decode(prefs[SettingsRepository.Keys.vaults]).firstOrNull()
 }
 
 class SettingsRepository(
@@ -454,7 +501,7 @@ class SettingsRepository(
     private val dataStore: DataStore<Preferences> = context.settingsDataStore,
 ) : SettingsSource, com.rrajath.grove.settings.backup.AutoBackupStatusSink {
 
-    private object Keys {
+    internal object Keys {
         /** Retired single-theme key: read only to migrate into [themeMode]/[lightTheme]/[darkTheme]. */
         val legacyTheme = stringPreferencesKey("theme")
         val themeMode = stringPreferencesKey("theme_mode")
@@ -483,7 +530,12 @@ class SettingsRepository(
         val clockLiveUpdatesPromptShown = booleanPreferencesKey("clock_live_updates_prompt_shown")
         val providerWarningAckedUri = stringPreferencesKey("provider_warning_acked_uri")
         val providerBannerDismissedUri = stringPreferencesKey("provider_banner_dismissed_uri")
-        val vaultTreeUri = stringPreferencesKey("vault_tree_uri")
+        val vaults = stringPreferencesKey("vaults")
+        /**
+         * The single-folder setting [vaults] replaced. Still written for a local vault, never
+         * read outside [VaultConfigMigration], so a build from before [vaults] keeps its folder.
+         */
+        val legacyVaultTreeUri = stringPreferencesKey("vault_tree_uri")
         val autoBackupEnabled = booleanPreferencesKey("auto_backup_enabled")
         val autoBackupTreeUri = stringPreferencesKey("auto_backup_tree_uri")
         val autoBackupLastSuccessAt = longPreferencesKey("auto_backup_last_success_at")
@@ -656,7 +708,7 @@ class SettingsRepository(
             clockLiveUpdatesPromptShown = prefs[Keys.clockLiveUpdatesPromptShown] ?: false,
             providerWarningAckedUri = prefs[Keys.providerWarningAckedUri],
             providerBannerDismissedUri = prefs[Keys.providerBannerDismissedUri],
-            vaultTreeUri = prefs[Keys.vaultTreeUri],
+            vaults = VaultConfigCodec.decode(prefs[Keys.vaults]),
             autoBackupEnabled = prefs[Keys.autoBackupEnabled] ?: false,
             autoBackupTreeUri = prefs[Keys.autoBackupTreeUri],
             autoBackupLastSuccessAt = prefs[Keys.autoBackupLastSuccessAt],
@@ -1067,8 +1119,13 @@ class SettingsRepository(
         }
     }
 
+    /** Put the vault in the folder at [uri]. An already configured vault keeps its ID. */
     suspend fun setVaultTreeUri(uri: String) {
-        editSettings { it[Keys.vaultTreeUri] = uri }
+        editSettings { prefs ->
+            val current = VaultConfigCodec.decode(prefs[Keys.vaults]).firstOrNull()
+            prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(VaultConfig.local(uri, previous = current)))
+            prefs[Keys.legacyVaultTreeUri] = uri
+        }
     }
 
     suspend fun setAutoBackupEnabled(enabled: Boolean) {

@@ -19,6 +19,7 @@ import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.ui.capture.CaptureEditorScreen
 import com.rrajath.grove.ui.capture.CaptureViewModel
 import com.rrajath.grove.ui.theme.GroveTheme
@@ -57,7 +58,7 @@ class CaptureProcessDeathTest {
     private val store = FakeFileStore(OrgFixtures.all)
     private val database = InMemoryGroveDatabase.create(ApplicationProvider.getApplicationContext())
     // The capture write path refuses to run without a configured vault folder.
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://grove-test-vault"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://grove-test-vault")))
 
     private val viewModel = CaptureViewModel(
         templatesRepository = TemplatesRepository(ApplicationProvider.getApplicationContext<android.app.Application>()),

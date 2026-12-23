@@ -1,6 +1,7 @@
 package com.rrajath.grove.vault
 
 import com.rrajath.grove.settings.GroveSettings
+import java.io.File
 
 /**
  * Which app serves the vault folder, judged from its SAF tree URI. Only the device's own
@@ -13,6 +14,14 @@ import com.rrajath.grove.settings.GroveSettings
  */
 object VaultProvider {
     const val LOCAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
+
+    /**
+     * Whether there is a vault to write to, whatever its backend. [testRoot] is the
+     * debug/benchmark directory vault (Maestro, :macrobenchmark), which feeds
+     * `GroveApplication.fileStore` without a stored setting; always null in release.
+     */
+    fun isVaultConfigured(settings: GroveSettings, testRoot: File? = TestVaultHook.root.value): Boolean =
+        settings.vault != null || testRoot != null
 
     /** The authority of a `content://authority/tree/...` URI, or null if it isn't one. */
     fun authorityOf(treeUri: String): String? {

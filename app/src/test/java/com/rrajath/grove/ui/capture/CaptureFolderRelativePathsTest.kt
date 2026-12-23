@@ -19,6 +19,7 @@ import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.ui.util.UiText
@@ -60,7 +61,7 @@ class CaptureFolderRelativePathsTest {
     private val sync = FakeSyncTrigger()
     private val settings = FakeSettingsRepository(
         GroveSettings(
-            vaultTreeUri = "content://vault/tree",
+            vaults = localVaults("content://vault/tree"),
             orgRoamFolder = "org-roam",
             orgRoamDailiesDirectory = "journal",
         ),

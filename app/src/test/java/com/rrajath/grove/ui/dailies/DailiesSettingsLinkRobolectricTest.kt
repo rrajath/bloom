@@ -32,6 +32,7 @@ import com.rrajath.grove.dailies.DailiesConfig
 import com.rrajath.grove.dailies.DailyNoteLookup
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.ui.capture.CaptureEditorScreen
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.screens.settings.SettingSpecs
@@ -106,7 +107,7 @@ class DailiesSettingsLinkRobolectricTest {
         env = RobolectricScreenTestEnv()
         env.fakeSettings.update {
             it.copy(
-                vaultTreeUri = "content://grove-test-vault",
+                vaults = localVaults("content://grove-test-vault"),
                 orgRoamFolder = "org-roam",
                 orgRoamDailiesDirectory = null,
             )

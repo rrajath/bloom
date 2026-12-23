@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.testing.localVaults
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.launch
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
@@ -56,14 +57,14 @@ class ShareIntakeConsumeShareTest {
     )
 
     private val configured = GroveSettings(
-        vaultTreeUri = "content://vault/tree",
+        vaults = localVaults("content://vault/tree"),
         shareTargetFile = "notes",
         addCreatedToNewNotes = false,
     )
 
     @Test
     fun `without a vault nothing is written and the user is told to pick a folder`() = runTest {
-        ShareIntake.consumeShare(deps(GroveSettings(vaultTreeUri = null)), SharedPayload(text = "Hi"))
+        ShareIntake.consumeShare(deps(GroveSettings(vaults = emptyList())), SharedPayload(text = "Hi"))
 
         assertEquals(
             listOf(context.getString(R.string.share_no_vault, context.getString(R.string.app_name))),

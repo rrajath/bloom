@@ -11,6 +11,7 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.settings.GroveSettings
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.ui.screens.settings.shownTemplateKinds
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -50,7 +51,7 @@ class TemplateVisibilityByScopeTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree")))
 
     /** Whether the linked notes folder is on disk; false is a folder not created yet. */
     private val folderOnDisk = MutableStateFlow(true)
@@ -86,7 +87,7 @@ class TemplateVisibilityByScopeTest {
 
     private suspend fun use(s: GroveSettings, onDisk: Boolean = true) {
         templatesRepository.save(listOf(org, node, daily))
-        settings.set(s.copy(vaultTreeUri = "content://vault/tree"))
+        settings.set(s.copy(vaults = localVaults("content://vault/tree")))
         folderOnDisk.value = onDisk
     }
 

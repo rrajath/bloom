@@ -1,7 +1,6 @@
 package com.rrajath.grove.ui.vault
 
 import android.content.Intent
-import android.provider.DocumentsContract
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -115,22 +114,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-/**
- * The vault folder's own name, from its SAF tree URI — e.g. a URI whose tree
- * document id is `primary:Documents/org` yields `org`. Used as the breadcrumb
- * root in the drill-down view; falls back to "" when there's no vault
- * or the id can't be read. Empty means "no name": the screen shows the
- * translated "Notebooks" instead.
- */
-private fun vaultDisplayName(treeUri: String?): String {
-    if (treeUri.isNullOrEmpty()) return ""
-    return runCatching {
-        DocumentsContract.getTreeDocumentId(treeUri.toUri())
-            .substringAfterLast('/')
-            .substringAfterLast(':')
-    }.getOrDefault("")
-}
 
 data class NotebookItem(
     /** Vault-relative path with `/` separators, e.g. `projects/clients/acme.org`. */
@@ -303,7 +286,7 @@ class NotebooksViewModel(
         expandedFoldersFlow.filterNotNull(),
     ) { vault, notebooks, settings, expandedFolders ->
         if (vault == null) {
-            return@combine if (settings.vaultTreeUri != null) TreeSource.Opening else TreeSource.NoVault
+            return@combine if (settings.vault != null) TreeSource.Opening else TreeSource.NoVault
         }
         val items = notebooks.map {
             NotebookItem(
@@ -325,7 +308,8 @@ class NotebooksViewModel(
             settings.showNotebookFileIcons,
             settings.flattenNotebookFolders,
             expandedFolders,
-            vaultDisplayName(settings.vaultTreeUri),
+            // Empty means "no name": the screen shows the translated "Notebooks" instead.
+            settings.vault?.name.orEmpty(),
             settings.folderColors,
             settings.pinnedFolders,
             settings.pinnedItems,

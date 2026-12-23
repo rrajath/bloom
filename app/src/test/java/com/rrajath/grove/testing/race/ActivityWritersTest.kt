@@ -8,6 +8,7 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.GatedFileStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
@@ -53,7 +54,7 @@ class ActivityWritersTest {
     private val store = GatedFileStore(fake)
     private val vault = Vault(store, keywords, parseDispatcher = mainDispatcherRule.dispatcher)
     private val settings = FakeSettingsRepository(
-        GroveSettings(vaultTreeUri = "content://vault/tree", addIdToNewNotes = false, addCreatedToNewNotes = false),
+        GroveSettings(vaults = localVaults("content://vault/tree"), addIdToNewNotes = false, addCreatedToNewNotes = false),
     )
     private val now = LocalDateTime.parse("2026-12-01T09:00")
 

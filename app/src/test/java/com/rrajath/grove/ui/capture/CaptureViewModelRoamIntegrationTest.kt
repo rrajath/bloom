@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.testing.localVaults
 import kotlinx.coroutines.flow.map
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.attach.AttachConfig
@@ -56,7 +57,7 @@ class CaptureViewModelRoamIntegrationTest {
     private val store = FakeFileStore(OrgFixtures.all)
     private val vaultFlow = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = mainDispatcherRule.dispatcher))
     private val sync = FakeSyncTrigger()
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree")))
     private val db: GroveDatabase =
         InMemoryGroveDatabase.create(queryCoroutineContext = mainDispatcherRule.dispatcher)
     private val templatesRepository =

@@ -9,6 +9,7 @@ reviewed-at: 2f0230e9
 How Bloom reads and writes the vault: the `FileStore` abstraction and its SAF implementation, the `Vault` facade over it, how notebooks and folders are identified, and what keeps concurrent writers from losing each other's edits.
 
 - [Layers](#layers)
+- [The vault setting](#the-vault-setting)
 - [FileStore](#filestore)
   - [What a walk skips](#what-a-walk-skips)
   - [SafFileStore](#saffilestore)
@@ -35,7 +36,19 @@ Vault                 parse cache, notebook and folder operations, write lock
         JvmFileStore      tests and Maestro/benchmark test vaults: plain java.io
 ```
 
-`GroveApplication.fileStore` builds the store from the vault URI, the ignore rules (the cached `.orgzlyignore` text followed by the Settings ignore list, `OrgzlyIgnoreFile.rulesFor`) and the attachment-folder configuration, and builds a new one whenever any of them changes: a new store starts with fresh listing caches, and attaching it to `SyncManager` runs the sync that reindexes under the new rules. `GroveApplication.vault` wraps the current store in a `Vault`.
+`GroveApplication.fileStore` builds the store from the configured vault (`openVaultStore`), the ignore rules (the cached `.orgzlyignore` text followed by the Settings ignore list, `OrgzlyIgnoreFile.rulesFor`) and the attachment-folder configuration, and builds a new one whenever any of them changes: a new store starts with fresh listing caches, and attaching it to `SyncManager` runs the sync that reindexes under the new rules. `GroveApplication.vault` wraps the current store in a `Vault`.
+
+## The vault setting
+
+`GroveSettings.vaults` lists the configured vaults, at most one today; `GroveSettings.vault` is that one. A `VaultConfig` (`vault/VaultConfig.kt`) holds:
+
+- an `id`: a UUID made once. Picking another folder keeps it, because it says which vault this is, not where it is;
+- a `name`: the folder's own name;
+- a `VaultBackend`: `Local` with a SAF tree URI, or `Remote` with a provider kind.
+
+`openVaultStore` turns it into a `FileStore`: `SafFileStore` for `Local`, and `JvmFileStore` over the working copy at `filesDir/vaults/<id>/tree/` for `Remote`. No screen can create a `Remote` vault yet. A kind this build doesn't know is kept as stored and reads as `VaultConfig.isSyncPaused`: its working copy opens and can be edited, and nothing may talk to its server.
+
+Ask `VaultProvider.isVaultConfigured` whether there is a vault to write to. `GroveSettings.vaultTreeUri` is null for a remote vault, so use it only for things that are about a SAF folder (the provider warning, permission grants, picker start folders).
 
 ## FileStore
 

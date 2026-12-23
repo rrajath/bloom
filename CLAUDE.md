@@ -107,7 +107,7 @@ Invariants only; `docs/architecture.md` has the details.
 | Path | What's there |
 |---|---|
 | `org/` | Hand-written org-mode parser: tokenizer, blocks, tables, timestamps, mutations (`OrgParser.kt`, `OrgTable.kt`) |
-| `sync/` | Sync engine/state machine, scheduling and Syncthing conflict-copy detection (`SyncEngine.kt`, `SyncManager.kt`, `SyncConflicts.kt`) |
+| `sync/` | Sync engine/state machine, scheduling and Syncthing conflict-copy detection (`SyncEngine.kt`, `SyncManager.kt`, `ConflictScheme.kt`) |
 | `vault/` | Filesystem abstraction over the vault: `FileStore` interface, `JvmFileStore`, `SafFileStore` (SAF); `Vault` (write lock, undo) |
 | `capture/` | Share-sheet intake, capture templates (`ShareReceiverActivity.kt`, `TemplatesRepository.kt`) |
 | `reminders/` | Alarms, notifications, digest scheduling, boot rescheduling |

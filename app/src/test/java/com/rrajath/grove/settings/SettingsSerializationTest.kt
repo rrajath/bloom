@@ -1,6 +1,9 @@
 package com.rrajath.grove.settings
 
 import com.rrajath.grove.org.NotePlacement
+import com.rrajath.grove.testing.localVaults
+import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.VaultConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -95,7 +98,7 @@ class SettingsSerializationTest {
         // Off is not the default, so the round trip proves it travels.
         linkedNotesOpenWholeFile = false,
         // Device-specific fields that must NOT travel with an export.
-        vaultTreeUri = "content://com.android.externalstorage/tree/primary%3Aorg",
+        vaults = localVaults("content://com.android.externalstorage/tree/primary%3Aorg"),
         onboardingDone = true,
     )
 
@@ -347,13 +350,26 @@ class SettingsSerializationTest {
     @Test
     fun `import preserves the existing vault and onboarding state`() {
         val json = SettingsSerialization.export(sample)
-        val base = GroveSettings(vaultTreeUri = "content://existing/tree", onboardingDone = false)
+        val base = GroveSettings(vaults = localVaults("content://existing/tree"), onboardingDone = false)
         val restored = SettingsSerialization.import(json, base)
 
         // The export never carried these, so the base install's values win.
         assertEquals("content://existing/tree", restored.vaultTreeUri)
         assertEquals(false, restored.onboardingDone)
         assertNotEquals(sample.vaultTreeUri, restored.vaultTreeUri)
+    }
+
+    @Test
+    fun `a remote vault is left out of the export and an import keeps the current vault`() {
+        val remote = VaultConfig("vault-id-1", "cloud-notes", VaultBackend.Remote("webdav"))
+        val json = SettingsSerialization.export(sample.copy(vaults = listOf(remote)))
+
+        listOf("vaults", "vault-id-1", "cloud-notes", "webdav").forEach {
+            assertTrue("$it must not be exported", !json.contains(it, ignoreCase = true))
+        }
+        assertEquals(json, SettingsSerialization.export(sample))
+        assertEquals(sample.vaults, SettingsSerialization.import(json, sample).vaults)
+        assertEquals(emptyList<VaultConfig>(), SettingsSerialization.import(json).vaults)
     }
 
     @Test

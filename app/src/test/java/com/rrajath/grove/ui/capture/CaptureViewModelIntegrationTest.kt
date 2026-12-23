@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -52,7 +53,7 @@ class CaptureViewModelIntegrationTest {
     private val store = FakeFileStore(OrgFixtures.all)
     private val vaultFlow = MutableStateFlow<Vault?>(Vault(store, parseDispatcher = mainDispatcherRule.dispatcher))
     private val sync = FakeSyncTrigger()
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree")))
     private val db: GroveDatabase =
         InMemoryGroveDatabase.create(queryCoroutineContext = mainDispatcherRule.dispatcher)
     private val templatesRepository =
@@ -126,7 +127,7 @@ class CaptureViewModelIntegrationTest {
 
     @Test
     fun `save with no vault folder configured fails and never fires a sync`() = runTest {
-        val vm = capture(FakeSettingsRepository(GroveSettings(vaultTreeUri = null)))
+        val vm = capture(FakeSettingsRepository(GroveSettings(vaults = emptyList())))
         val before = store.snapshot()
 
         vm.save(quickNote, "* Should not be saved", context)

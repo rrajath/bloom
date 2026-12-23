@@ -53,8 +53,8 @@ import com.rrajath.grove.ui.editor.DiskHeadingMarks
 import com.rrajath.grove.ui.editor.autoLinkIndex
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.vault.sortedFolderDirs
-import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultProvider
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -549,12 +549,7 @@ class CaptureViewModel(
         // running after this returns, and would otherwise overwrite the failure
         // with SaveState.Saved and fire a spurious sync. [save]'s catch turns
         // this back into SaveState.Failed; [autosave] swallows it.
-        //
-        // TestVaultHook.root is the debug/benchmark direct-directory vault
-        // (Maestro, :macrobenchmark): it feeds GroveApplication.fileStore
-        // without ever writing vaultTreeUri, so treat it as a configured vault
-        // here too. Always null in release (R8 strips the path).
-        if (currentSettings.vaultTreeUri == null && TestVaultHook.root.value == null) {
+        if (!VaultProvider.isVaultConfigured(currentSettings)) {
             error("No sync folder configured")
         }
         // On a cold start (e.g. launched via app shortcut) the vault may
@@ -683,7 +678,7 @@ class CaptureViewModel(
         template: CaptureTemplate?,
     ): Pair<String, String> {
         val currentSettings = settings.current()
-        if (currentSettings.vaultTreeUri == null && TestVaultHook.root.value == null) {
+        if (!VaultProvider.isVaultConfigured(currentSettings)) {
             error("No sync folder configured")
         }
         if (template?.kind == TemplateKind.DAILY && currentSettings.orgRoamDailiesDirectory == null) {

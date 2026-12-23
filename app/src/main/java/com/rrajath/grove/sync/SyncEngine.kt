@@ -20,12 +20,11 @@ import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Sync state machine (PRD §13): Idle → Checking → Pulling → Done/Conflict/Error.
- * For the v1 Local Directory backend the .org files on disk ARE the source of
- * truth, so "pulling" means re-indexing files whose revision changed (Syncthing
- * or any other tool may rewrite them at any time). Merging/Pushing states exist
- * for the v2 remote backends (WebDAV/Dropbox) which implement [FileStore]
- * against a remote and add an upload leg.
+ * Sync state machine (PRD §13): Idle → Checking → Pulling → Done/Error.
+ * In a local-folder vault the .org files on disk ARE the source of truth, so
+ * "pulling" means re-indexing files whose revision changed (Syncthing or any
+ * other tool may rewrite them at any time). [Problem] is only for vaults on a
+ * remote provider; a local-folder vault never reports it.
  */
 sealed class SyncState {
     data object Idle : SyncState()
@@ -34,12 +33,28 @@ sealed class SyncState {
     data class Done(val result: SyncResult) : SyncState()
     /** [message] is the failure's own text, or null when it had none (the UI then says "Sync failed"). */
     data class Error(val message: String?) : SyncState()
+    /** The provider can't be synced with right now, for a reason the user can act on. */
+    data class Problem(val problem: SyncProblem) : SyncState()
+}
+
+/** Why a remote provider can't be synced with. */
+enum class SyncProblem {
+    /** The device has no network connection. */
+    OFFLINE,
+    /** There is a network, but the server didn't answer as expected (down, VPN off, captive portal). */
+    UNREACHABLE,
+    /** The server refused the username or password. */
+    SIGN_IN_REJECTED,
+    /** The server has no room for the upload. */
+    STORAGE_FULL,
+    /** The server asked for fewer requests. */
+    RATE_LIMITED,
 }
 
 data class SyncResult(
     val pulled: ImmutableList<String>,
     val removed: ImmutableList<String>,
-    /** Notebook file name → Syncthing conflict copy file name. */
+    /** Notebook file name → its conflict copy's file name (see [ConflictScheme]). */
     val conflicts: ImmutableMap<String, String>,
     val completedAt: Long,
     /**

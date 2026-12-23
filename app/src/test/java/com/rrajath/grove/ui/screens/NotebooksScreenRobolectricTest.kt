@@ -1,11 +1,15 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import com.rrajath.grove.sync.SyncProblem
+import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
@@ -107,5 +111,16 @@ class NotebooksScreenRobolectricTest {
             composeRule.onAllNodesWithTag("notebooks_empty_state").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("notebooks_empty_state").assertIsDisplayed()
+    }
+
+    /** A provider problem must never fall through to the "Synced" check mark. */
+    @Test
+    fun aSyncProblemShowsAsAnIssueNotAsSynced() {
+        env.sync.emitState(SyncState.Problem(SyncProblem.OFFLINE))
+        content()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("Sync issue").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithContentDescription("Synced").assertCountEquals(0)
     }
 }

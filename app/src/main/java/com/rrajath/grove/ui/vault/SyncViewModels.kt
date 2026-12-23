@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.SyncLogEntity
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.SyncConflicts
 import com.rrajath.grove.sync.SyncTrigger
@@ -23,6 +24,8 @@ sealed class ConflictUiState {
         val currentText: String,
         val copyText: String,
         val copyLabel: String,
+        /** What made the copy; null when its name matches no known tool. */
+        val source: ConflictSource?,
     ) : ConflictUiState()
 
     /**
@@ -33,6 +36,8 @@ sealed class ConflictUiState {
         val fileName: String,
         val copyText: String,
         val copyLabel: String,
+        /** What made the copy; null when its name matches no known tool. */
+        val source: ConflictSource?,
     ) : ConflictUiState()
 
     data object Resolved : ConflictUiState()
@@ -56,6 +61,7 @@ class ConflictViewModel(
                     currentText = texts.first,
                     copyText = texts.second,
                     copyLabel = SyncConflicts.label(copyName),
+                    source = SyncConflicts.source(copyName),
                 )
             } else {
                 sync.orphanedConflict(fileName)?.let {
@@ -63,6 +69,7 @@ class ConflictViewModel(
                         fileName = fileName,
                         copyText = it.text,
                         copyLabel = SyncConflicts.label(it.copyName),
+                        source = SyncConflicts.source(it.copyName),
                     )
                 } ?: ConflictUiState.NoConflict
             }

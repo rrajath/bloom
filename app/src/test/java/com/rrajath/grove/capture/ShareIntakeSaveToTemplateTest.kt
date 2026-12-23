@@ -6,6 +6,7 @@ import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +45,7 @@ class ShareIntakeSaveToTemplateTest {
         readClipboard: suspend () -> String = { error("clipboard must not be read") },
     ) = ShareIntake.Deps(
         settings = FakeSettingsRepository(
-            GroveSettings(vaultTreeUri = "content://vault/tree", shareTargetFile = "notes", fetchSharedLinkTitles = true),
+            GroveSettings(vaults = localVaults("content://vault/tree"), shareTargetFile = "notes", fetchSharedLinkTitles = true),
         ),
         vault = MutableStateFlow(vault),
         sync = sync,

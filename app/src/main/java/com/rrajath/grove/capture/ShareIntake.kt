@@ -13,8 +13,8 @@ import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.ui.vault.IgnoredTarget
-import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.VaultProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -180,7 +180,7 @@ object ShareIntake {
     suspend fun saveToTemplate(deps: Deps, template: CaptureTemplate, payload: SharedPayload): SavedEntry? {
         val context = deps.context
         val settings = deps.settings.current()
-        if (settings.vaultTreeUri == null && TestVaultHook.root.value == null) {
+        if (!VaultProvider.isVaultConfigured(settings)) {
             deps.notify(context.getString(R.string.share_no_vault, context.getString(R.string.app_name)))
             return null
         }
@@ -235,7 +235,7 @@ object ShareIntake {
     suspend fun consumeShare(deps: Deps, payload: SharedPayload) {
         val context = deps.context
         val settings = deps.settings.current()
-        if (settings.vaultTreeUri == null && TestVaultHook.root.value == null) {
+        if (!VaultProvider.isVaultConfigured(settings)) {
             deps.notify(context.getString(R.string.share_no_vault, context.getString(R.string.app_name)))
             return
         }

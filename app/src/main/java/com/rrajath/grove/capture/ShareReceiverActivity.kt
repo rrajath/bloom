@@ -50,6 +50,7 @@ import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.theme.resolveForSystem
 import com.rrajath.grove.vault.TestVaultHook
+import com.rrajath.grove.vault.VaultProvider
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -147,7 +148,7 @@ class ShareReceiverActivity : ComponentActivity() {
         // No vault: no sheet. Leaving runs the default save, which reports that a
         // sync folder is needed and writes nothing.
         val testVaultRoot by TestVaultHook.root.collectAsStateWithLifecycle()
-        val noVault = settings.vaultTreeUri == null && testVaultRoot == null
+        val noVault = !VaultProvider.isVaultConfigured(settings, testVaultRoot)
         LaunchedEffect(noVault) { if (noVault) viewModel.leave() }
 
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

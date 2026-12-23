@@ -11,6 +11,7 @@ import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -44,7 +45,7 @@ class ShareSheetViewModelTest {
     private val deps = ShareIntake.Deps(
         settings = FakeSettingsRepository(
             GroveSettings(
-                vaultTreeUri = "content://vault/tree",
+                vaults = localVaults("content://vault/tree"),
                 shareTargetFile = "notes",
                 addCreatedToNewNotes = false,
                 addIdToNewNotes = false,

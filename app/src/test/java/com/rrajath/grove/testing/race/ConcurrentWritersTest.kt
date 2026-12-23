@@ -27,6 +27,7 @@ import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.TestClockService
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.testing.TestVaultSeeder
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.GatedFileStore
 import com.rrajath.grove.testing.support.IsolatedPreferencesDataStore
 import com.rrajath.grove.testing.support.MainDispatcherRule
@@ -94,7 +95,7 @@ class ConcurrentWritersTest {
     private val vault = Vault(store, keywords, parseDispatcher = mainDispatcherRule.dispatcher)
     private val vaultFlow = MutableStateFlow<Vault?>(vault)
     private val sync = FakeSyncTrigger()
-    private val settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree"))
+    private val settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree")))
     private val db: GroveDatabase = InMemoryGroveDatabase.create(queryCoroutineContext = mainDispatcherRule.dispatcher)
     private val scope = CoroutineScope(mainDispatcherRule.dispatcher)
     private var now = LocalDateTime.parse("2026-12-01T09:00")
@@ -266,7 +267,7 @@ class ConcurrentWritersTest {
     private fun shareDeps() = ShareIntake.Deps(
         settings = FakeSettingsRepository(
             GroveSettings(
-                vaultTreeUri = "content://vault/tree",
+                vaults = localVaults("content://vault/tree"),
                 shareTargetFile = "work",
                 fetchSharedLinkTitles = false,
                 addIdToNewNotes = false,

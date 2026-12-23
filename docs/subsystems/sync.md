@@ -16,6 +16,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Continuous-poll change detection](#continuous-poll-change-detection)
   - [Single-file reindex and full rebuild](#single-file-reindex-and-full-rebuild)
 - [Conflicts](#conflicts)
+  - [Schemes](#schemes)
   - [Detection](#detection)
   - [Resolution](#resolution)
   - [Notification](#notification)
@@ -32,8 +33,10 @@ Only the Local Directory backend exists: a folder picked through the Storage Acc
 `SyncEngine` is the pure core. It talks only to the `FileStore` and `NoteIndex` interfaces, so the whole pass runs in JVM unit tests against `JvmFileStore` and a fake index. Its `SyncState` moves through:
 
 ```
-Idle → Checking → Pulling(file, index, total)* → Done(SyncResult) | Error(message)
+Idle → Checking → Pulling(file, index, total)* → Done(SyncResult) | Error(message) | Problem(SyncProblem)
 ```
+
+`Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited). Nothing emits it yet, and a local-folder vault never will. The Notebooks status icon shows it as a sync issue.
 
 There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` mirrors the engine's state as its own `state` flow for the UI, and keeps the last `SyncResult` in `lastResult`.
 
@@ -44,7 +47,7 @@ Before the engine runs, `SyncManager.runSyncPass` calls its `beforeSyncPass` hoo
 `SyncEngine.sync`:
 
 1. Lists the whole vault once (`FileStore.list`). The store already skips dot-directories, Syncthing's own folders and attachment shards (see [Storage](storage.md#what-a-walk-skips)).
-2. Splits the listing into notebooks (`.org` files that aren't conflict copies) and conflict copies (`SyncConflicts.detect`). Conflict copies of non-`.org` files are dropped here, because the UI only understands notebooks.
+2. Splits the listing into notebooks (`.org` files that aren't conflict copies) and conflict copies (`SyncConflicts`, through `ConflictSchemes.detect`). Conflict copies of non-`.org` files are dropped here, because the UI only understands notebooks.
 3. Diffs each notebook's revision (`"mtime:size"`) against `NoteIndex.knownNotebooks`. A file is re-read when it is new, its revision moved, or its row is only a stub (`KnownNotebook.isIndexed` is false, e.g. after a pass interrupted mid-parse). Files in the index but no longer on disk are removed.
 4. Writes a stub row for every newly seen file in one batch, so the notebook list shows the whole vault at once and fills in titles and counts as parsing lands.
 5. Reads and parses changed files with bounded concurrency, and hands the parsed files to a committer that writes them in batches (`sync/IndexBatcher.kt`). Removals are batched the same way.
@@ -87,9 +90,15 @@ Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch
 
 ## Conflicts
 
+### Schemes
+
+A conflict is always a copy file next to its note, and a `ConflictScheme` (`sync/ConflictScheme.kt`) is one tool's way of naming that copy. It parses a vault-relative name into a `ConflictCopy`: the base file, a sortable time stamp, and the `ConflictSource` that made it, whose `label` names the tool. `ConflictSchemes` runs a list of schemes over a listing.
+
+`SyncConflicts` is the list a local-folder vault runs: `SyncthingScheme` only, so a copy named by any other tool is an ordinary notebook there. `ConflictViewModel` passes the source to the conflict screen's state; the screen doesn't show it yet.
+
 ### Detection
 
-When two devices change the same file, Syncthing keeps one version in place and writes the other as `name.sync-conflict-YYYYMMDD-HHMMSS-DEVICEID.org` in the same folder. `SyncConflicts` recognizes that name, maps it back to its base notebook (the directory prefix is kept, so nested notebooks work), and keeps the newest copy when there are several.
+When two devices change the same file, Syncthing keeps one version in place and writes the other as `name.sync-conflict-YYYYMMDD-HHMMSS-DEVICEID.org` in the same folder. `SyncthingScheme` recognizes that name, maps it back to its base notebook (the directory prefix is kept, so nested notebooks work), and keeps the newest copy when there are several.
 
 - A copy whose notebook exists is a regular **conflict**: the notebook's index row carries the copy's name as its conflict marker.
 - A copy whose notebook is gone (deleted here while another device changed it) is an **orphaned conflict**: there is no row to mark, so it goes into `SyncResult.orphanedConflicts` and the UI lists it on its own.
@@ -124,6 +133,7 @@ After each full pass `SyncManager` posts one notification for the set of conflic
 - **Don't add a `FileObserver`.** SAF trees can't be observed reliably across providers, and the design already assumes changes are found by listing. Make the listing cheaper instead (the poll fingerprint, the `SafFileStore` caches).
 - **Don't run a full `requestSync` after an in-app save.** It pays for a whole vault listing to rediscover the one file the caller already has. Use `requestReindex`, or `reindexNow` off the main app path.
 - **A `WorkManager` job must finish its work before `doWork` returns.** Use `syncNow`, not `requestSync`, from a worker.
+- **Escape `}` and `]` in a scheme's pattern.** Android's ICU regex engine rejects them unescaped and the JVM doesn't, so only a device run catches it.
 - **Conflict copies are vault-relative paths.** A copy in a `projects` folder belongs to that folder's `acme.org`, not to a root-level one; keep the directory prefix when matching.
 
 ## Related

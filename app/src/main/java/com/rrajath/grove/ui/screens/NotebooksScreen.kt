@@ -984,10 +984,11 @@ private fun SyncStatusIcon(state: NotebooksUiState.Loaded, context: android.cont
     }
     val resources = LocalResources.current
     when (val sync = state.syncState) {
-        is SyncState.Error -> {
+        is SyncState.Error, is SyncState.Problem -> {
+            val message = (sync as? SyncState.Error)?.message
             IconButton(
                 onClick = {
-                    Toast.makeText(context, resources.getString(R.string.notebooks_sync_issue_detail, sync.message ?: resources.getString(R.string.sync_failed)), Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, resources.getString(R.string.notebooks_sync_issue_detail, message ?: resources.getString(R.string.sync_failed)), Toast.LENGTH_SHORT).show()
                 },
             ) {
                 Icon(Icons.Default.Warning, contentDescription = stringResource(R.string.notebooks_sync_issue), tint = c.amber)

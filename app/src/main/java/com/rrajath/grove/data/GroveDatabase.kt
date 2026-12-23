@@ -39,7 +39,7 @@ data class NotebookEntity(
     val revision: String,
     val noteCount: Int,
     val lastModified: Long,
-    /** Name of a Syncthing .sync-conflict file shadowing this notebook, if any. */
+    /** Name of the conflict copy shadowing this notebook, if any. */
     val conflictFileName: String?,
     /** Cached `#+TITLE:` preamble value, so the list doesn't re-parse files just to display it. */
     val title: String? = null,

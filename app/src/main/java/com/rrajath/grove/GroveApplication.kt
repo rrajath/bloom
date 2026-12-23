@@ -48,9 +48,9 @@ import com.rrajath.grove.settings.IgnoreListLiveMigration
 import com.rrajath.grove.widget.CaptureNotification
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
-import com.rrajath.grove.vault.SafFileStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.openVaultStore
 import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.widget.Widgets
 import androidx.glance.appwidget.updateAll
@@ -278,14 +278,15 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     }
 
     /**
-     * The active vault file store, swapping whenever the configured tree URI
-     * changes. [TestVaultHook.root] is a test-only override (null in any
-     * `release` build — the path is R8-stripped) that forces a plain-directory
-     * store for Maestro / the macrobenchmark module; see `debug.DebugTestVault`.
+     * The active vault file store, swapping whenever the configured vault changes: a local
+     * vault's SAF folder, or a remote vault's working copy on the device.
+     * [TestVaultHook.root] is a test-only override (null in any `release` build: the
+     * path is R8-stripped) that forces a plain-directory store for Maestro / the
+     * macrobenchmark module; see `debug.DebugTestVault`.
      */
     val fileStore: StateFlow<FileStore?> by lazy {
         combine(
-            settingsRepository.settings.map { it.vaultTreeUri }.distinctUntilChanged(),
+            settingsRepository.settings.map { it.vault }.distinctUntilChanged(),
             // `.orgzlyignore` as the last sync read it, then Bloom's own lines: a change to
             // either builds a new store (see OrgzlyIgnoreReloader).
             settingsRepository.settings.map { it.orgzlyIgnoreText to it.ignoreList }.distinctUntilChanged(),
@@ -294,13 +295,13 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             // SyncManager.attach requests the sync that reindexes under the new shard skip.
             // Null until settings load, so a store never exists under a stand-in config.
             attachConfigSource.config,
-        ) { uriString, (orgzlyIgnoreText, ignoreListText), testRoot, attachConfig ->
+        ) { vaultConfig, (orgzlyIgnoreText, ignoreListText), testRoot, attachConfig ->
             val ignore = OrgzlyIgnoreFile.rulesFor(orgzlyIgnoreText, ignoreListText)
             val attachRoots = attachConfig?.let { com.rrajath.grove.attach.AttachSkipRoots.of(it) }
             when {
                 attachRoots == null -> null
                 testRoot != null -> JvmFileStore(testRoot, ignore, attachRoots = attachRoots)
-                uriString != null -> SafFileStore(this, uriString.toUri(), ignore, attachRoots = attachRoots)
+                vaultConfig != null -> openVaultStore(this, vaultConfig, ignore, attachRoots)
                 else -> null
             }?.let(::LineEndingFileStore)
         }.stateIn(appScope, SharingStarted.Eagerly, null)

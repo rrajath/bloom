@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.vault
 import android.app.Application
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.OrphanedConflictCopy
 import com.rrajath.grove.sync.SyncConflicts
@@ -81,6 +82,7 @@ class ConflictViewModelIntegrationTest {
         assertEquals(OrgFixtures.CONFLICT_REMOTE, state.copyText)
         assertEquals(SyncConflicts.label(OrgFixtures.CONFLICT_SIBLING), state.copyLabel)
         assertEquals("2026-09-03 12:00", state.copyLabel)
+        assertEquals(ConflictSource.SYNCTHING, state.source)
     }
 
     @Test
@@ -168,6 +170,7 @@ class ConflictViewModelIntegrationTest {
                 fileName = orphanName,
                 copyText = "* Edited on the laptop",
                 copyLabel = "2026-12-01 01:44",
+                source = ConflictSource.SYNCTHING,
             ),
             vm.state.value,
         )

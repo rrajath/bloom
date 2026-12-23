@@ -13,6 +13,7 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.ui.CaptureSavedSnack
 import com.rrajath.grove.ui.captureSavedMessage
@@ -74,7 +75,7 @@ class CaptureIgnoredTargetTest {
         vaultFlow = MutableStateFlow<Vault?>(
             Vault(JvmFileStore(tmp.root, IgnorePatterns(rules)), parseDispatcher = main.dispatcher),
         ),
-        settings = FakeSettingsRepository(GroveSettings(vaultTreeUri = "content://vault/tree")),
+        settings = FakeSettingsRepository(GroveSettings(vaults = localVaults("content://vault/tree"))),
         dispatchers = main.appDispatchers,
     )
 

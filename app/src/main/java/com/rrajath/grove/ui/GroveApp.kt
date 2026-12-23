@@ -122,6 +122,8 @@ import com.rrajath.grove.ui.theme.resolveForSystem
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.vault.Notebook
 import com.rrajath.grove.vault.TestVaultHook
+import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.VaultConfig
 import com.rrajath.grove.vault.matchOpenedFileToNotebook
 import com.rrajath.grove.org.LocalDates
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -230,12 +232,16 @@ private fun externalOrgFileName(context: android.content.Context, uri: android.n
 }
 
 /**
- * Human-readable form of the persisted SAF tree URI for the drawer header,
- * e.g. "primary:Documents/org" → "~/Documents/org".
+ * Where the vault is, for the drawer header: a local vault's folder path
+ * ("primary:Documents/org" → "~/Documents/org"), or a remote vault's name.
  */
 @Composable
-private fun vaultDisplayPath(treeUri: String?): String {
-    if (treeUri == null) return stringResource(R.string.nav_vault_no_folder)
+private fun vaultDisplayPath(vault: VaultConfig?): String {
+    if (vault == null) return stringResource(R.string.nav_vault_no_folder)
+    val treeUri = when (val backend = vault.backend) {
+        is VaultBackend.Local -> backend.treeUri
+        is VaultBackend.Remote -> return vault.name
+    }
     val storageRoot = stringResource(R.string.nav_vault_storage_root)
     val docId = runCatching {
         android.provider.DocumentsContract.getTreeDocumentId(treeUri.toUri())
@@ -423,7 +429,7 @@ private fun GroveNavigation(
             ) {
                 GroveDrawerContent(
                     currentRoute = currentRoute,
-                    vaultPath = vaultDisplayPath(settings.vaultTreeUri),
+                    vaultPath = vaultDisplayPath(settings.vault),
                     savedSearches = viewModel.savedSearches.collectAsStateWithLifecycle().value,
                     favorites = favorites,
                     logoFollowsTheme = settings.syncAppIconWithTheme,

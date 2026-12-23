@@ -11,6 +11,7 @@ import com.rrajath.grove.capture.SharedPayload
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.support.waitUntilRealTime
@@ -81,7 +82,7 @@ class ShareCaptureEditorTest {
     fun setUp() {
         env = RobolectricScreenTestEnv()
         env.fakeSettings.update {
-            it.copy(vaultTreeUri = "content://grove-test-vault", orgRoamFolder = "", orgRoamDailiesDirectory = "journal")
+            it.copy(vaults = localVaults("content://grove-test-vault"), orgRoamFolder = "", orgRoamDailiesDirectory = "journal")
         }
         runBlocking {
             env.templatesRepository.upsert(literature)

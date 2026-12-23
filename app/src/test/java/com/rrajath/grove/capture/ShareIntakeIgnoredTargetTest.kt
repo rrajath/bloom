@@ -6,6 +6,7 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeSettingsRepository
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.vault.IgnorePatterns
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.Vault
@@ -44,7 +45,7 @@ class ShareIntakeIgnoredTargetTest {
     private fun deps(rules: String) = ShareIntake.Deps(
         settings = FakeSettingsRepository(
             GroveSettings(
-                vaultTreeUri = "content://vault/tree",
+                vaults = localVaults("content://vault/tree"),
                 shareTargetFile = "inbox",
                 fetchSharedLinkTitles = false,
                 addCreatedToNewNotes = false,

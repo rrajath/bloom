@@ -19,6 +19,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
 import com.rrajath.grove.ui.capture.CaptureEditorScreen
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
@@ -131,7 +132,7 @@ class ToolbarTimestampPickerRobolectricTest {
     @Test
     fun captureEditorLongPressOpensPicker() {
         val env = RobolectricScreenTestEnv().also { this.env = it }
-        env.fakeSettings.update { it.copy(vaultTreeUri = "content://grove-test-vault") }
+        env.fakeSettings.update { it.copy(vaults = localVaults("content://grove-test-vault")) }
         val vm = env.captureViewModel()
         composeRule.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(composeRule.activity.window, false) }
         composeRule.setGroveContent {
