@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Paths AttachmentFileProvider may serve: only the camera temp folder in the app cache. -->
+<!-- Paths AttachmentFileProvider may serve: the camera temp folder in the app cache, and the working
+     copies of remote vaults. A path here can't leave out the sync state beside a working copy, so
+     addresses are only ever made by JvmFileStore.contentUri, for files inside one. -->
 <paths>
     <cache-path name="attach_camera" path="attach-camera/" />
+    <files-path name="vault" path="vaults/" />
 </paths>

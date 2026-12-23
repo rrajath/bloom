@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.attach.AttachSkipRoots
+import com.rrajath.grove.attach.AttachmentFileProvider
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -96,7 +97,10 @@ fun openVaultStore(
 ): FileStore = when (val backend = vault.backend) {
     is VaultBackend.Local -> SafFileStore(context, backend.treeUri.toUri(), ignore, attachRoots = attachRoots)
     is VaultBackend.Remote ->
-        JvmFileStore(vaultWorkingCopy(context.filesDir, vault.id), ignore, attachRoots = attachRoots)
+        JvmFileStore(
+            vaultWorkingCopy(context.filesDir, vault.id), ignore, attachRoots = attachRoots,
+            uriFor = { AttachmentFileProvider.uriFor(context, it) },
+        )
 }
 
 /**

@@ -1,5 +1,6 @@
 package com.rrajath.grove.vault
 
+import android.net.Uri
 import com.rrajath.grove.attach.AttachSkipRoots
 import java.io.File
 import java.io.FileInputStream
@@ -19,6 +20,8 @@ class JvmFileStore(
     skipAttachShards: Boolean = SKIP_ATTACH_SHARDS,
     /** Where shards are skipped (from the attach config); a config change builds a new store. */
     attachRoots: AttachSkipRoots = AttachSkipRoots.DataOnly,
+    /** Makes the [contentUri] of a file here; by default there is none. */
+    private val uriFor: (File) -> Uri? = { null },
 ) : FileStore {
     private val skipRoots = attachRoots.takeIf { skipAttachShards }
 
@@ -125,6 +128,8 @@ class JvmFileStore(
 
     override suspend fun statRaw(name: String): FileEntry? =
         resolve(name).takeIf { it.isFile }?.let { FileEntry(name.trim('/'), it.lastModified(), it.length()) }
+
+    override suspend fun contentUri(name: String): Uri? = resolve(name).takeIf { it.isFile }?.let(uriFor)
 
     override suspend fun renameRaw(name: String, newLeaf: String): Boolean {
         require('/' !in newLeaf && newLeaf.isNotBlank()) { "Bad leaf name: $newLeaf" }
