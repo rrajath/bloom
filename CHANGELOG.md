@@ -59,6 +59,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Fixed
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.
+- Pull to refresh now works in Notebooks when the vault has no notes yet.
 
 ## [1.20.0] - 2026-12-21
 

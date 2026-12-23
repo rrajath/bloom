@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import com.rrajath.grove.ui.components.GroveDropdownMenu
@@ -1499,7 +1500,8 @@ private fun NoVaultState(onChooseFolder: () -> Unit) {
 @Composable
 private fun CenterMessage(glyph: String, title: String, subtitle: String? = null) {
     val c = MaterialTheme.grove
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Scrollable though it always fits: pull to refresh only sees drags that something scrolls.
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(glyph, fontFamily = PlexMono, fontSize = 28.sp, color = c.ink3)
             Spacer(Modifier.height(10.dp))

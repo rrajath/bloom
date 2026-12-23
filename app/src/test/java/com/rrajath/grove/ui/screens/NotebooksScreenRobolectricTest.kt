@@ -1,13 +1,18 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.rrajath.grove.sync.SyncProblem
 import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.testing.OrgFixtures
@@ -122,5 +127,19 @@ class NotebooksScreenRobolectricTest {
             composeRule.onAllNodesWithContentDescription("Sync issue").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onAllNodesWithContentDescription("Synced").assertCountEquals(0)
+    }
+
+    /** In Manual mode this pull is the only way to get the first files of a remote vault. */
+    @Test
+    fun pullingDownAnEmptyVaultSyncs() {
+        env.close()
+        env = RobolectricScreenTestEnv(vaultFiles = emptyMap())
+        content()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("No .org files here yet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onRoot().performTouchInput { swipe(Offset(centerX, height * 0.3f), Offset(centerX, height * 0.8f), 400) }
+        composeRule.waitForIdle()
+        assertEquals(listOf("manual"), env.sync.syncRequests)
     }
 }

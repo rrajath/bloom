@@ -22,6 +22,9 @@ class RemoteSyncs(
     private val mutex = Mutex()
     private var vault: VaultConfig? = null
 
+    /** The user just connected, which asks for a first sync in every sync mode. */
+    private var connected = false
+
     private val _current = MutableStateFlow<RemoteSync?>(null)
 
     /** Null for a local vault, a vault whose sync is paused, or one whose login is missing. */
@@ -45,6 +48,7 @@ class RemoteSyncs(
             stop()
             try {
                 withContext(io) { accounts.connect(vaultId, account) }
+                connected = true
             } finally {
                 start()
             }
@@ -60,6 +64,9 @@ class RemoteSyncs(
     private suspend fun start() {
         val vault = vault?.takeIf { it.backend is VaultBackend.Remote && !it.isSyncPaused } ?: return
         val account = withContext(io) { accounts.load(vault.id) } ?: return
-        _current.value = create(vault, account)
+        val sync = create(vault, account)
+        _current.value = sync
+        if (connected) sync.request("connected") // i18n: sync log, stays English
+        connected = false
     }
 }

@@ -73,15 +73,16 @@ Any exception ends the pass in `Error` with the failure's message; the next trig
 | App foreground and background | `GroveApplication` lifecycle callbacks call `onAppForeground` and `onAppBackground` | all except manual |
 | Continuous poll | every 10 s while the app is in the foreground | continuous |
 | Periodic job | `SyncWorker`, a unique periodic `WorkManager` job (floored at 15 minutes, battery not low) | periodic |
-| Manual | the sync button | all |
+| Manual | pull to refresh in Notebooks | all |
 | Follow-up | after a conflict resolution or a force reload | all |
 
 For a remote vault, these also start a pass with the server:
 
 | Trigger | When | Modes |
 |---|---|---|
-| Server attached | `SyncManager.attachRemote`, at app start and after a server is connected | all except manual |
-| App foreground and background, sync button | `requestServerSync` | as above |
+| Server attached | `SyncManager.attachRemote`, at app start | all except manual |
+| Server connected | `RemoteSyncs.connect`, from the setup screen | all |
+| App foreground and background, pull to refresh | `requestServerSync` | as above |
 | Periodic job | `syncNow`, which runs the server pass, then the index pass | periodic |
 | In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds | all except manual |
 

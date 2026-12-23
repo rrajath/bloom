@@ -263,4 +263,28 @@ class RemoteSyncTest {
         syncs.open(VaultConfig.local("content://tree/x", config))
         assertNull(syncs.current.value)
     }
+
+    @Test
+    fun `connecting syncs once even in manual mode, and reopening the app doesn't`() = runTest {
+        mode = SyncMode.MANUAL
+        manager.attach(store)
+        server.put("a.org", "* A\n")
+        val syncs = RemoteSyncs(accounts, main.dispatcher) { _, _ -> remote() }
+        // The setup screen's order: the login first, then the vault setting.
+        syncs.connect(config.id, RemoteAccount("https://one", "u", "p"))
+        syncs.open(config)
+        manager.attachRemote(syncs.current.value)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals("* A\n", File(tree, "a.org").readText())
+        assertEquals(setOf("a.org"), indexed())
+
+        server.put("b.org", "* B\n")
+        val restarted = RemoteSyncs(accounts, main.dispatcher) { _, _ -> remote() }
+        restarted.open(config)
+        manager.attachRemote(restarted.current.value)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertFalse(File(tree, "b.org").exists())
+    }
 }
