@@ -120,6 +120,9 @@ class RemoteSync(
     /** Asks for a pass shortly, so that a burst of saves goes up together. */
     fun requestUpload(reason: String) = uploads.request(reason)
 
+    /** [RemoteStatus.pending] read afresh, also after [close]. */
+    suspend fun pendingNow(): Map<String, PendingChange> = reconciler.pendingChanges()
+
     /** A file changed here: brings [status] up to date. Doesn't talk to the server. */
     fun recountPending() = recounts.request("")
 

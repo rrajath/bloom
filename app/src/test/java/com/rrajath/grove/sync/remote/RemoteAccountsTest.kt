@@ -32,7 +32,7 @@ class RemoteAccountsTest {
     val tmp = TemporaryFolder()
 
     private val keys = FakeKeys()
-    private val accounts by lazy { RemoteAccounts(tmp.root, keys) }
+    private val accounts by lazy { RemoteAccounts(tmp.root, key = keys) }
     private val account = RemoteAccount("https://cloud.example.com/dav/notes/", "alex", "correct horse")
     private val secrets = listOf("cloud.example.com", "alex", "correct horse")
 
@@ -41,7 +41,7 @@ class RemoteAccountsTest {
     @Test
     fun `an account survives a restart, and other vaults don't see it`() {
         accounts.connect("v1", account)
-        assertEquals(account, RemoteAccounts(tmp.root, keys).load("v1"))
+        assertEquals(account, RemoteAccounts(tmp.root, key = keys).load("v1"))
         assertNull(accounts.load("v2"))
         assertTrue(vaultWorkingCopy(tmp.root, "v1").isDirectory)
     }
@@ -59,7 +59,7 @@ class RemoteAccountsTest {
     @Test
     fun `a lost key or a damaged file reads as no account`() {
         accounts.connect("v1", account)
-        assertNull(RemoteAccounts(tmp.root, FakeKeys()).load("v1"))
+        assertNull(RemoteAccounts(tmp.root, key = FakeKeys()).load("v1"))
 
         val stored = File(vaultDir(tmp.root, "v1"), "account")
         stored.writeBytes(stored.readBytes().copyOf(20))
@@ -89,7 +89,7 @@ class RemoteAccountsTest {
     fun `an unreadable account forgets what sync knew`() {
         accounts.connect("v1", account)
         state().writeText("baseline")
-        RemoteAccounts(tmp.root, FakeKeys()).connect("v1", account)
+        RemoteAccounts(tmp.root, key = FakeKeys()).connect("v1", account)
         assertFalse(state().exists())
     }
 

@@ -162,24 +162,7 @@ class Reconciler(
 
     /** Files with a change here that hasn't reached the server. Never uses the network. */
     suspend fun pendingChanges(): Map<String, PendingChange> = withContext(io) {
-        val baselines = knownBaselines()
-        val pending = sortedMapOf<String, PendingChange>()
-        val gone = baselines.paths.toMutableSet()
-        for (path in copy.list()) {
-            if (isOwnCopy(path)) continue
-            val key = nameKey(path)
-            val here = state.hashes.hashOf(path) ?: continue
-            gone -= key
-            when (baselines[key]?.hash) {
-                here -> Unit
-                null -> pending[path] = PendingChange.NEW
-                else -> pending[path] = PendingChange.EDITED
-            }
-        }
-        for (key in gone) {
-            if (baselines[key]?.refusal == null) pending[key] = PendingChange.DELETED // Else only the user can end it.
-        }
-        pending
+        pendingChanges(copy, knownBaselines(), state.hashes)
     }
 
     /** When the last pass that got through to its end did so, or null if none has yet. */
@@ -227,15 +210,6 @@ class Reconciler(
      */
     private fun knownBaselines(): BaselineStore =
         state.baselines.also { if (!copy.exists()) it.clear() }
-
-    /** One of the conflict copies this class makes. */
-    private fun isOwnCopy(path: String): Boolean = ServerSyncScheme.parse(path) != null
-
-    /** Everything on the server outside dot-folders, spelled as it is there. */
-    private class ServerListing {
-        val files = mutableListOf<RemoteEntry>()
-        val folders = mutableListOf<String>()
-    }
 
     private inner class Pass(
         private val baselines: BaselineStore,
@@ -291,7 +265,7 @@ class Reconciler(
         }
 
         private suspend fun plan(): List<Step> {
-            val server = listServer()
+            val server = listServer(backend)
             val remote = FilesByName(server.files.filterNot { isOwnCopy(it.path) }) { it.path }
             val listed = copy.list()
             val here = FilesByName(listed.filterNot(::isOwnCopy)) { it }
@@ -419,28 +393,6 @@ class Reconciler(
                 throw SuspectListingException("The server's listing left out $serverPath")
             }
             return false
-        }
-
-        private suspend fun listServer(): ServerListing {
-            val listing = ServerListing()
-            val folders = ArrayDeque(listOf(""))
-            while (folders.isNotEmpty()) {
-                val dir = folders.removeFirst()
-                for (entry in backend.listFolder(dir)) {
-                    val leaf = entry.path.substringAfterLast('/')
-                    if (!isPlainName(leaf) || entry.path != vaultPath(dir, leaf)) {
-                        throw IOException("The server listed a name outside the folder \"$dir\"")
-                    }
-                    when {
-                        !entry.isDir -> listing.files += entry
-                        !isSystemFolder(leaf) -> {
-                            listing.folders += entry.path
-                            folders += entry.path
-                        }
-                    }
-                }
-            }
-            return listing
         }
 
         private inner class Step(
@@ -657,4 +609,68 @@ class Reconciler(
         /** Files between saves of the baselines; what a killed first sync has to compare again. */
         const val SAVE_EVERY = 50
     }
+}
+
+/** One of the conflict copies [Reconciler] makes. They never sync. */
+internal fun isOwnCopy(path: String): Boolean = ServerSyncScheme.parse(path) != null
+
+/** Everything on the server outside dot-folders, spelled as it is there. */
+internal class ServerListing {
+    val files = mutableListOf<RemoteEntry>()
+    val folders = mutableListOf<String>()
+}
+
+internal suspend fun listServer(backend: RemoteBackend): ServerListing {
+    val listing = ServerListing()
+    val folders = ArrayDeque(listOf(""))
+    while (folders.isNotEmpty()) {
+        val dir = folders.removeFirst()
+        for (entry in backend.listFolder(dir)) {
+            val leaf = entry.path.substringAfterLast('/')
+            if (!isPlainName(leaf) || entry.path != vaultPath(dir, leaf)) {
+                throw IOException("The server listed a name outside the folder \"$dir\"")
+            }
+            when {
+                !entry.isDir -> listing.files += entry
+                !isSystemFolder(leaf) -> {
+                    listing.folders += entry.path
+                    folders += entry.path
+                }
+            }
+        }
+    }
+    return listing
+}
+
+private fun pendingChanges(
+    copy: WorkingCopy, baselines: BaselineStore, hashes: LocalHashes,
+): Map<String, PendingChange> {
+    val pending = sortedMapOf<String, PendingChange>()
+    val gone = baselines.paths.toMutableSet()
+    for (path in copy.list()) {
+        if (isOwnCopy(path)) continue
+        val key = nameKey(path)
+        val here = hashes.hashOf(path) ?: continue
+        gone -= key
+        when (baselines[key]?.hash) {
+            here -> Unit
+            null -> pending[path] = PendingChange.NEW
+            else -> pending[path] = PendingChange.EDITED
+        }
+    }
+    for (key in gone) {
+        if (baselines[key]?.refusal == null) pending[key] = PendingChange.DELETED // Else only the user can end it.
+    }
+    return pending
+}
+
+/**
+ * [Reconciler.pendingChanges] of a vault that nothing syncs right now: its login is missing, or
+ * this build can't sync it. While something does, what is on disk can be behind.
+ */
+internal fun storedPendingChanges(filesDir: File, vaultId: String): Map<String, PendingChange> {
+    val copy = WorkingCopy(vaultWorkingCopy(filesDir, vaultId))
+    if (!copy.exists()) return emptyMap()
+    val state = vaultSyncState(filesDir, vaultId)
+    return pendingChanges(copy, BaselineStore(state), LocalHashes(state, copy, System::currentTimeMillis))
 }

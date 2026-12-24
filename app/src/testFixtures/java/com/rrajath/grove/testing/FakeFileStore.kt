@@ -154,6 +154,8 @@ class FakeFileStore(
 
     override suspend fun listSubdirs(dir: String): List<String> = unsupported()
 
+    override suspend fun listAllRaw(): List<FileEntry> = list()
+
     override suspend fun deleteDir(dir: String): Boolean = unsupported()
 
     override suspend fun moveDir(src: String, dstParent: String): Boolean = unsupported()

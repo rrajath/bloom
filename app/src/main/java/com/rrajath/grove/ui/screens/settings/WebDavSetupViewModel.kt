@@ -7,14 +7,17 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.rrajath.grove.GroveApplication
+import com.rrajath.grove.sync.remote.CopyProgress
+import com.rrajath.grove.sync.remote.FolderCopyException
+import com.rrajath.grove.sync.remote.MoveOnSummary
 import com.rrajath.grove.sync.remote.RemoteAccount
-import com.rrajath.grove.sync.remote.RemoteAccounts
+import com.rrajath.grove.sync.remote.VaultMover
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.sync.remote.webdav.ConnectionResult
 import com.rrajath.grove.sync.remote.webdav.parseWebDavAddress
 import com.rrajath.grove.sync.remote.webdav.plainHttpProblem
 import com.rrajath.grove.sync.remote.webdav.testConnection
-import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.VaultBackend
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +36,9 @@ sealed interface SetupNotice {
     data class Works(val files: Int) : SetupNotice
     data class Failed(val failure: ConnectionFailure) : SetupNotice
     data object NotSaved : SetupNotice
+
+    /** The vault's folder couldn't be copied; [path] names the file, if it was one. */
+    data class NotCopied(val path: String?) : SetupNotice
 }
 
 data class WebDavSetupState(
@@ -44,14 +50,20 @@ data class WebDavSetupState(
     val testing: Boolean = false,
     /** Asking whether to go on without encryption. */
     val confirmHttp: Boolean = false,
+    /** What moving the vault here would do; shown instead of the form until the user starts it. */
+    val summary: MoveOnSummary? = null,
+    /** Copying the vault's folder, once started from [summary]. */
+    val copying: CopyProgress? = null,
+    /** Connect was tapped and its first step isn't done yet. */
+    val isPreparing: Boolean = false,
     /** The vault is on the server now; the screen closes. */
     val connected: Boolean = false,
 ) {
     val canTest: Boolean
-        get() = !testing && address.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
+        get() = !testing && !isPreparing && address.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
 
     /** Only what was tested can be saved: any edit clears [notice]. */
-    val canConnect: Boolean get() = !testing && notice is SetupNotice.Works
+    val canConnect: Boolean get() = !testing && !isPreparing && notice is SetupNotice.Works
 }
 
 /** Settings › Sync › WebDAV: connects the vault to a server folder, after testing it. */
@@ -61,11 +73,7 @@ class WebDavSetupViewModel(
      * from another app. Never the password: saved state is written to disk unencrypted.
      */
     private val handle: SavedStateHandle,
-    private val accounts: RemoteAccounts,
-    /** Stores a login; [com.rrajath.grove.sync.remote.RemoteSyncs.connect] in the app. */
-    private val connectAccount: suspend (vaultId: String, account: RemoteAccount) -> Unit,
-    private val currentVault: suspend () -> VaultConfig?,
-    private val saveVault: suspend (VaultConfig) -> Unit,
+    private val mover: VaultMover,
     private val io: CoroutineDispatcher,
     private val httpProblem: (HttpUrl) -> ConnectionFailure? = { plainHttpProblem(it) },
     private val test: suspend (RemoteAccount) -> ConnectionResult = { testConnection(it) },
@@ -76,6 +84,9 @@ class WebDavSetupViewModel(
     )
     val state: StateFlow<WebDavSetupState> = _state.asStateFlow()
 
+    /** Asks what to do with changes the old server doesn't have, before a new one is used. */
+    val prompt = PendingChangesPrompt(viewModelScope, mover)
+
     private var testJob: Job? = null
 
     /** The http:// address the user agreed to use unencrypted. */
@@ -84,7 +95,7 @@ class WebDavSetupViewModel(
     init {
         if (_state.value.address.isEmpty() && _state.value.username.isEmpty()) {
             viewModelScope.launch {
-                val stored = currentVault()?.let { withContext(io) { accounts.load(it.id) } } ?: return@launch
+                val stored = mover.account() ?: return@launch
                 _state.update {
                     // Typing may have begun meanwhile.
                     if (it != WebDavSetupState()) it
@@ -153,25 +164,81 @@ class WebDavSetupViewModel(
 
     fun cancelUnencrypted() = _state.update { it.copy(confirmHttp = false) }
 
+    /**
+     * Connects to the folder that was tested. A vault in a local folder is copied there, so the
+     * user first sees what will happen ([WebDavSetupState.summary]). One on another server or
+     * account first asks about changes that never reached that one.
+     */
     fun connect() {
-        val form = _state.value
-        val url = parseWebDavAddress(form.address)
-        if (!form.canConnect || url == null) return
-        _state.update { it.copy(testing = true) }
-        viewModelScope.launch {
-            val saved = try {
-                val vault = VaultConfig.webDav(previous = currentVault())
-                connectAccount(vault.id, RemoteAccount(url.toString(), form.username, form.password))
-                saveVault(vault)
+        val account = testedAccount() ?: return
+        prepare(SetupNotice.NotSaved) {
+            val vault = mover.vault()
+            if (vault?.backend is VaultBackend.Local) {
+                val summary = try {
+                    mover.summary(account)
+                } catch (_: IOException) {
+                    // The vault's own folder or the server; the test tells which.
+                    val result = withContext(io) { test(account) }
+                    if (result is ConnectionResult.Failed) return@prepare showFailure(result.failure)
+                    return@prepare _state.update { it.copy(notice = SetupNotice.NotCopied(null)) }
+                }
+                return@prepare _state.update { it.copy(summary = summary) }
+            }
+            val old = mover.account()
+            if (old == null || old.isSameFolder(account)) return@prepare save(account)
+            val change = if (old.address != account.address) ServerChange.ADDRESS else ServerChange.ACCOUNT
+            prompt.ask(change) {
+                prepareNow(SetupNotice.NotSaved) { save(account) }
                 true
-            } catch (_: IOException) {
-                false
-            } catch (_: GeneralSecurityException) {
-                false
             }
-            _state.update {
-                it.copy(testing = false, connected = saved, notice = if (saved) it.notice else SetupNotice.NotSaved)
-            }
+        }
+    }
+
+    private fun testedAccount(): RemoteAccount? {
+        val form = _state.value
+        val url = parseWebDavAddress(form.address)?.takeIf { form.canConnect } ?: return null
+        return RemoteAccount(url.toString(), form.username, form.password)
+    }
+
+    private suspend fun save(account: RemoteAccount) {
+        mover.connect(account)
+        _state.update { it.copy(connected = true) }
+    }
+
+    /** Starts the move [WebDavSetupState.summary] describes. */
+    fun startMove() {
+        val account = testedAccount() ?: return
+        if (_state.value.summary == null) return
+        moveJob = prepare(SetupNotice.NotCopied(null)) {
+            mover.moveOnto(account) { progress -> _state.update { it.copy(copying = progress) } }
+            _state.update { it.copy(connected = true) }
+        }
+    }
+
+    /** Back from the summary to the form. Stops the copying: the vault is still the folder. */
+    fun cancelMove() {
+        moveJob?.cancel()
+        _state.update { it.copy(summary = null) }
+    }
+
+    private var moveJob: Job? = null
+
+    private fun prepare(onFailure: SetupNotice, block: suspend () -> Unit): Job =
+        viewModelScope.launch { prepareNow(onFailure, block) }
+
+    private suspend fun prepareNow(onFailure: SetupNotice, block: suspend () -> Unit) {
+        fun fail(notice: SetupNotice) = _state.update { it.copy(notice = notice, summary = null) }
+        _state.update { it.copy(isPreparing = true) }
+        try {
+            block()
+        } catch (e: FolderCopyException) {
+            fail(SetupNotice.NotCopied(e.path))
+        } catch (_: IOException) {
+            fail(onFailure)
+        } catch (_: GeneralSecurityException) {
+            fail(SetupNotice.NotSaved)
+        } finally {
+            _state.update { it.copy(isPreparing = false, copying = null) }
         }
     }
 
@@ -185,10 +252,7 @@ class WebDavSetupViewModel(
                 val app = extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as GroveApplication
                 return WebDavSetupViewModel(
                     handle = extras.createSavedStateHandle(),
-                    accounts = app.remoteAccounts,
-                    connectAccount = app.remoteSyncs::connect,
-                    currentVault = { app.settingsRepository.current().vault },
-                    saveVault = app.settingsRepository::setRemoteVault,
+                    mover = app.vaultMover,
                     io = app.dispatchers.io,
                 ) as T
             }

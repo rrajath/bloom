@@ -31,7 +31,7 @@ class RemoteVaultStoreTest {
     /** Leave the vault's files as they are; an empty folder isn't synced. */
     private val reads = setOf(
         "list", "listDir", "stat", "canonicalName", "read", "exists", "isIgnored", "pruneEmptyDirs", "absolutePath",
-        "openInput", "statRaw", "dirExists", "listDirRaw", "listSubdirs", "contentUri", "dropRawSnapshots",
+        "openInput", "statRaw", "dirExists", "listDirRaw", "listAllRaw", "listSubdirs", "contentUri", "dropRawSnapshots",
     )
 
     @Test

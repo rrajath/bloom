@@ -228,6 +228,8 @@ internal fun SettingsRow(
     modifier: Modifier = Modifier,
     /** False draws the label and description in `ink3` and drops [onClick]. */
     enabled: Boolean = true,
+    /** Draws the label in `red`, for a row that takes something away. */
+    destructive: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
     val clickMod = if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier
@@ -243,7 +245,11 @@ internal fun SettingsRow(
                 Text(
                     label,
                     fontFamily = PlexSans, fontWeight = FontWeight.Medium,
-                    fontSize = 14.5.sp, color = if (enabled) MaterialTheme.grove.ink else MaterialTheme.grove.ink3,
+                    fontSize = 14.5.sp, color = when {
+                        !enabled -> MaterialTheme.grove.ink3
+                        destructive -> MaterialTheme.grove.red
+                        else -> MaterialTheme.grove.ink
+                    },
                 )
                 if (labelBadge != null) {
                     Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) { labelBadge() }
@@ -348,6 +354,7 @@ internal fun SettingsRow(
     labelBadge: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
+    destructive: Boolean = false,
     trailing: @Composable () -> Unit,
 ) = SettingsRow(
     label = spec.labelText(),
@@ -357,6 +364,7 @@ internal fun SettingsRow(
     onClick = onClick,
     modifier = Modifier.settingAnchor(spec),
     enabled = enabled,
+    destructive = destructive,
     trailing = trailing,
 )
 

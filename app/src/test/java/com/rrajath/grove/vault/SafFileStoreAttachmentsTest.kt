@@ -62,6 +62,25 @@ class SafFileStoreAttachmentsTest {
     }
 
     @Test
+    fun `listing for a move has every file outside dot-folders and fails on a folder it can't read`() = runTest {
+        write("inbox.org")
+        write(".orgzlyignore")
+        write(".git/config")
+        write("data/3F/2504E0-4F89/photo.jpg")
+
+        val (saf, provider) = store()
+        assertEquals(
+            listOf(".orgzlyignore", "data/3F/2504E0-4F89/photo.jpg", "inbox.org"), saf.listAllRaw().map { it.name },
+        )
+
+        provider.unreadable = "3F"
+        assertTrue(runCatching { saf.listAllRaw() }.exceptionOrNull() is java.io.IOException)
+        provider.unreadable = null
+        provider.isLoading = true
+        assertTrue(runCatching { saf.listAllRaw() }.exceptionOrNull() is java.io.IOException)
+    }
+
+    @Test
     fun `with the skip off every folder is listed as before`() = runTest {
         write("inbox.org")
         write("data/3F/2504E0-4F89/photo.jpg")

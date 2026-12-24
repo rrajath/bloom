@@ -110,6 +110,9 @@ import com.rrajath.grove.ui.screens.settings.SettingsAttachmentsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsLinkedNotesScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSharingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
+import com.rrajath.grove.ui.screens.settings.DisconnectDialog
+import com.rrajath.grove.ui.screens.settings.DisconnectViewModel
+import com.rrajath.grove.ui.screens.settings.MoveOffScreen
 import com.rrajath.grove.ui.screens.settings.SettingsWebDavScreen
 import com.rrajath.grove.ui.screens.settings.SettingsTipsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsWhatsNewScreen
@@ -1191,6 +1194,8 @@ private fun GroveNavigation(
                 }
                 val serverSync = serverSyncViewModel()
                 var showServerSync by rememberSaveable { mutableStateOf(false) }
+                val disconnect: DisconnectViewModel? =
+                    if (BuildConfig.REMOTE_VAULTS) viewModel(factory = DisconnectViewModel.Factory) else null
                 SettingsSyncScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
@@ -1204,7 +1209,10 @@ private fun GroveNavigation(
                         vm.state.collectAsStateWithLifecycle().value?.let { serverStatusSummary(it) }
                     },
                     onOpenServerStatus = { showServerSync = true },
+                    onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
+                    onDisconnect = { disconnect?.disconnect() },
                 )
+                disconnect?.let { DisconnectDialog(it) }
                 if (serverSync != null) {
                     ServerSyncSheets(
                         serverSync,
@@ -1218,6 +1226,12 @@ private fun GroveNavigation(
             if (BuildConfig.REMOTE_VAULTS) {
                 screen(Routes.SETTINGS_WEBDAV) {
                     SettingsWebDavScreen(onBack = { navController.popBackStack() })
+                }
+                screen(Routes.SETTINGS_MOVE_OFF) {
+                    MoveOffScreen(
+                        onBack = { navController.popBackStack() },
+                        onResolve = { note -> navController.navigate(Routes.conflict(note)) },
+                    )
                 }
                 screen(Routes.SERVER_SKIPPED_FILES) {
                     SkippedFilesScreen(

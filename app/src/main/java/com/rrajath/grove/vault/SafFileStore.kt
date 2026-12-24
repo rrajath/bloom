@@ -7,10 +7,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentHashMap
@@ -893,6 +895,33 @@ class SafFileStore(
 
     override suspend fun listSubdirs(dir: String): List<String> = withContext(Dispatchers.IO) {
         rawChildren(dir.trim('/')).filter { it.second.isDir }.map { it.second.name }.sorted()
+    }
+
+    override suspend fun listAllRaw(): List<FileEntry> = withContext(Dispatchers.IO) {
+        val files = mutableListOf<FileEntry>()
+        val folders = ArrayDeque(listOf("" to rootDocId))
+        while (folders.isNotEmpty()) {
+            coroutineContext.ensureActive()
+            val (path, docId) = folders.removeFirst()
+            for (child in completeChildren(docId) ?: throw IOException("Couldn't list the folder \"$path\"")) {
+                val childPath = childPath(path, child.name)
+                when {
+                    !child.isDir -> files += FileEntry(childPath, child.lastModified, child.size)
+                    !child.name.startsWith(".") -> folders += childPath to child.docId
+                }
+            }
+        }
+        files.sortedBy { it.name }
+    }
+
+    /** Children of [docId], or null when the provider can't list them or is still loading some. */
+    private fun completeChildren(docId: String): List<DocMeta>? {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+        val cursor = runCatching { resolver.query(uri, projection, null, null, null) }.getOrNull() ?: return null
+        return cursor.use {
+            if (it.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true) return null
+            buildList { while (it.moveToNext()) add(metaOf(it, "")?.takeIf { m -> m.docId.isNotEmpty() } ?: return null) }
+        }
     }
 
     /** (path, meta) for each child of directory [path]; empty when it isn't a directory. */

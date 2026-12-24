@@ -51,4 +51,79 @@
     <string name="remote_http_title">Unencrypted connection</string>
     <string name="remote_http_body">Your password and notes are sent without encryption. Anyone on the same network, such as a café Wi-Fi, could read them or pose as your server.</string>
     <string name="remote_http_confirm">Connect anyway</string>
+
+    <!-- Shown after Connect when the vault is in a local folder: what the first sync will do. The numbers are at the row's end. -->
+    <string name="remote_summary_title">Before you start</string>
+    <string name="remote_summary_intro">Nothing on either side is overwritten. Your local folder stays as it is, and new changes go to the server instead.</string>
+    <string name="remote_summary_upload">Files to upload</string>
+    <string name="remote_summary_upload_hint">Only on this device</string>
+    <string name="remote_summary_download">Already on the server</string>
+    <string name="remote_summary_download_hint">Downloaded to this device</string>
+    <string name="remote_summary_both">On both sides</string>
+    <string name="remote_summary_both_hint">If they differ, both versions are kept as a conflict</string>
+    <string name="remote_summary_start">Start sync</string>
+    <string name="remote_copy_failed_title">Couldn\'t copy your notes</string>
+    <!-- After a failed copy: the vault didn't move. -->
+    <string name="remote_copy_failed_body_on">Your notes still use the local folder. Try again.</string>
+    <string name="remote_copy_failed_body_off">Your notes are still in %1$s and on the server. Try again.</string>
+    <!-- %1$s = a file name; %2$s = one of the two sentences above. -->
+    <string name="remote_copy_failed_file">%1$s could not be copied. %2$s</string>
+
+    <!-- Row in Settings > Sync that removes a server's vault from this device. -->
+    <string name="remote_disconnect">Disconnect</string>
+    <string name="remote_disconnect_hint">Remove the notes and the login from this device</string>
+
+    <!-- Asked before the vault leaves its server, or changes to another one. "Changes" are files. -->
+    <string name="remote_change_address_title">Change server address?</string>
+    <string name="remote_change_account_title">Change account?</string>
+    <string name="remote_disconnect_title">Disconnect?</string>
+    <plurals name="remote_pending_body">
+        <item quantity="one">%1$d change on this device is not on the server yet.</item>
+        <item quantity="other">%1$d changes on this device are not on the server yet.</item>
+    </plurals>
+    <string name="remote_pending_kept">If you keep them, they go to the new server.</string>
+    <string name="remote_disconnect_body">Your notes are removed from this device. The server keeps its files.</string>
+    <plurals name="remote_exported">
+        <item quantity="one">%1$d changed file was exported.</item>
+        <item quantity="other">%1$d changed files were exported.</item>
+    </plurals>
+    <string name="remote_pending_sync_failed">Not all changes could be synced.</string>
+    <string name="remote_pending_export_failed">The changes could not be exported.</string>
+    <string name="remote_pending_change_failed">That didn\'t work. Try again.</string>
+    <string name="remote_pending_export">Export</string>
+    <string name="remote_pending_keep">Keep changes</string>
+    <string name="remote_pending_discard">Discard</string>
+    <plurals name="remote_discard_title">
+        <item quantity="one">Discard %1$d change?</item>
+        <item quantity="other">Discard %1$d changes?</item>
+    </plurals>
+    <string name="remote_discard_body">These changes exist only on this device. This can\'t be undone.</string>
+
+    <!-- Moving the vault from its server into a folder on the device. -->
+    <string name="remote_move_off_title">Move to a local folder</string>
+    <!-- %1$s = the app's name. -->
+    <string name="remote_move_off_body">Pick the folder your notes will live in. The server keeps its files, but %1$s stops syncing with it.</string>
+    <plurals name="remote_move_off_pending">
+        <item quantity="one">%1$d change that has not reached the server is included.</item>
+        <item quantity="other">%1$d changes that have not reached the server are included.</item>
+    </plurals>
+    <string name="remote_move_off_choose">Choose folder</string>
+    <string name="remote_move_off_comparing">Checking the folder…</string>
+    <string name="remote_move_off_leave_note">If you leave this screen, the move stops and your notes stay on the server.</string>
+    <string name="remote_move_off_blocked_title">Resolve conflicts first</string>
+    <plurals name="remote_move_off_blocked">
+        <item quantity="one">%1$d notebook has a conflict.</item>
+        <item quantity="other">%1$d notebooks have a conflict.</item>
+    </plurals>
+    <string name="remote_move_off_resolve">Resolve</string>
+    <!-- Screen listing files that are in the way of the move. -->
+    <string name="remote_differing_title">Files already there</string>
+    <string name="remote_differing_body">These files in the new folder differ from yours. Keep both renames the ones in the folder.</string>
+    <string name="remote_differing_row">Different content</string>
+    <string name="remote_differing_overwrite">Overwrite</string>
+    <string name="remote_differing_keep_both">Keep both</string>
+    <string name="remote_case_pair_body">These names differ only in upper and lower case. Choose which file keeps its name.</string>
+    <string name="remote_case_pair_keeps">Keeps its name</string>
+    <string name="remote_case_pair_renamed">Gets a new name</string>
+    <string name="remote_move_off_start">Move notes</string>
 </resources>

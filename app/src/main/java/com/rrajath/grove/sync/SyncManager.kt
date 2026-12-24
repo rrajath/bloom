@@ -127,6 +127,15 @@ class SyncManager(
         if (store != null) requestSync("folder configured")
     }
 
+    /** The vault is gone from this device: forgets its index too, which nothing would clear otherwise. */
+    suspend fun detach() {
+        attach(null)
+        mutex.withLock {
+            database.indexDao().clearAll()
+            onSyncCompleted(null)
+        }
+    }
+
     /**
      * Sets what syncs the vault with its server: null for a local folder. The working copy itself
      * is [attach]ed like any other store.

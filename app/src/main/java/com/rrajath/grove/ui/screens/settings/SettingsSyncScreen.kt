@@ -54,6 +54,9 @@ fun SettingsSyncScreen(
     /** Pending changes and last sync of a remote vault, in one line; null hides the row. */
     serverStatus: String? = null,
     onOpenServerStatus: () -> Unit = {},
+    /** Moves the vault from its server into a local folder. */
+    onMoveOff: () -> Unit = {},
+    onDisconnect: () -> Unit = {},
     remoteVaults: Boolean = BuildConfig.REMOTE_VAULTS,
 ) {
     val c = MaterialTheme.grove
@@ -83,7 +86,10 @@ fun SettingsSyncScreen(
                     label = stringResource(R.string.remote_storage_local),
                     hint = stringResource(R.string.remote_storage_local_hint),
                     selected = settings.vault?.backend is VaultBackend.Local,
-                    onClick = { if (settings.vaultTreeUri == null) folderPicker.launch(null) },
+                    onClick = {
+                        // Picking a folder here would leave the server vault's notes behind.
+                        if (onServer) onMoveOff() else if (settings.vaultTreeUri == null) folderPicker.launch(null)
+                    },
                 )
                 RowDivider()
                 StorageChoiceRow(
@@ -125,6 +131,8 @@ fun SettingsSyncScreen(
                 ) {
                     Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
                 }
+                RowDivider()
+                SettingsRow(spec = SettingSpecs.SyncDisconnect, onClick = onDisconnect, destructive = true) {}
             } else {
                 SettingsRow(spec = SettingSpecs.SyncFolder, onClick = { folderPicker.launch(null) }) {
                     Text(
@@ -206,7 +214,7 @@ private fun SyncLogRow(onOpenSyncLog: () -> Unit) {
 
 /** One place the notes can live. The 18dp ring fills to a 5dp `accent` ring when [selected]. */
 @Composable
-private fun StorageChoiceRow(
+internal fun StorageChoiceRow(
     label: String,
     hint: String,
     selected: Boolean,

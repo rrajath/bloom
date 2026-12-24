@@ -37,6 +37,7 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | Id | Label | Kind | Description |
 |---|---|---|---|
 | `sync.auto` | Auto-sync | choice |  |
+| `sync.disconnect` | Disconnect | other | Remove the notes and the login from this device |
 | `sync.folder` | Folder | other |  |
 | `sync.interval` | Interval | choice |  |
 | `sync.log` | View sync log | other |  |

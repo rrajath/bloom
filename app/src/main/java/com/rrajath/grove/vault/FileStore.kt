@@ -150,6 +150,13 @@ interface FileStore {
     /** Names (leaves, not paths) of the directories directly inside [dir]. */
     suspend fun listSubdirs(dir: String): List<String> = unsupported()
 
+    /**
+     * Every file outside dot-folders, whatever the skip and ignore rules hide: what a copy of the
+     * whole vault has to take along. Throws [java.io.IOException] when a folder can't be read,
+     * where [list] and [listDirRaw] would leave its files out without a word.
+     */
+    suspend fun listAllRaw(): List<FileEntry> = unsupported()
+
     /** Deletes [dir] and everything in it. Never the root. False if missing or refused. */
     suspend fun deleteDir(dir: String): Boolean = unsupported()
 

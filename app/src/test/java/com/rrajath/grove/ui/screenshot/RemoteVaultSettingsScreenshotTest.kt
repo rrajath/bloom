@@ -18,9 +18,20 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemePreference
+import com.rrajath.grove.sync.remote.CopyProgress
+import com.rrajath.grove.sync.remote.CopyQuestions
+import com.rrajath.grove.sync.remote.MoveOnSummary
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.settings.AddressError
+import com.rrajath.grove.ui.screens.settings.MoveOffFailure
+import com.rrajath.grove.ui.screens.settings.MoveOffQuestions
+import com.rrajath.grove.ui.screens.settings.MoveOffStart
+import com.rrajath.grove.ui.screens.settings.MoveOffState
+import com.rrajath.grove.ui.screens.settings.MoveOnSummaryContent
+import com.rrajath.grove.ui.screens.settings.PendingChangesDialog
+import com.rrajath.grove.ui.screens.settings.PendingPromptState
+import com.rrajath.grove.ui.screens.settings.ServerChange
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
 import com.rrajath.grove.ui.screens.settings.SetupNotice
 import com.rrajath.grove.ui.screens.settings.WebDavSetupContent
@@ -37,7 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Plates for Settings › Sync's storage choice and the WebDAV setup screen, in Bloom Light,
+ * Plates for Settings › Sync's storage choice, the WebDAV setup screen and leaving a server, in Bloom Light,
  * Bloom Dark, RTL, and Bloom Light at a 1.3 system font scale.
  *
  * Record goldens:  `./gradlew :app:recordRoborazziDebug`
@@ -131,9 +142,71 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
     }
 
     @Test
-    fun setup_unencrypted_dialog() {
-        show { Setup(FORM.copy(address = "http://192.168.1.20:8080/dav", confirmHttp = true)) }
-        composeRule.onNode(isDialog())
-            .captureRoboImage(filePath = "$outDir/webdav_setup_unencrypted_${variant.suffix}.png")
+    fun setup_unencrypted_dialog() = dialogPlate("webdav_setup_unencrypted") {
+        Setup(FORM.copy(address = "http://192.168.1.20:8080/dav", confirmHttp = true))
+    }
+
+    private fun dialogPlate(name: String, content: @Composable () -> Unit) {
+        show(content)
+        composeRule.onNode(isDialog()).captureRoboImage(filePath = "$outDir/${name}_${variant.suffix}.png")
+    }
+
+    private val summary = MoveOnSummary(onlyHere = 28, onlyOnServer = 14, onBoth = 2)
+
+    @Test
+    fun move_on_summary() = plate("server_move_on_summary") { MoveOnSummaryContent(summary, null, {}, {}) }
+
+    @Test
+    fun move_on_copying() = plate("server_move_on_copying") {
+        MoveOnSummaryContent(summary, CopyProgress("projects/garden.org", 18, 44), {}, {})
+    }
+
+    @Composable
+    private fun MoveOff(state: MoveOffState) = MoveOffStart(state, {}, {}, {}, {})
+
+    @Test
+    fun move_off_start() = plate("server_move_off_start") { MoveOff(MoveOffState(pending = 3, canSync = true)) }
+
+    @Test
+    fun move_off_blocked() = plate("server_move_off_blocked") {
+        MoveOff(MoveOffState(pending = 0, conflicts = listOf("inbox.org")))
+    }
+
+    @Test
+    fun move_off_failed() = plate("server_move_off_failed") {
+        MoveOff(MoveOffState(pending = 0, failure = MoveOffFailure("projects/a:b.org")))
+    }
+
+    @Test
+    fun move_off_questions() = plate("server_move_off_questions") {
+        val questions = CopyQuestions(
+            differing = listOf("inbox.org", "projects/garden.org"), casePairs = listOf(listOf("Ideas.org", "ideas.org")),
+        )
+        MoveOffQuestions(
+            MoveOffState(pending = 0, questions = questions, keepsName = listOf("Ideas.org")), questions, {}, {}, {}, {},
+        )
+    }
+
+    @Composable
+    private fun Prompt(state: PendingPromptState) = PendingChangesDialog(state, {}, {}, {}, {})
+
+    @Test
+    fun change_address() = dialogPlate("server_change_address") {
+        Prompt(PendingPromptState(ServerChange.ADDRESS, changes = 3, canExport = true, canSync = true))
+    }
+
+    @Test
+    fun disconnect_pending() = dialogPlate("server_disconnect_pending") {
+        Prompt(PendingPromptState(ServerChange.DISCONNECT, changes = 3, canExport = true, canSync = true))
+    }
+
+    @Test
+    fun disconnect_clean() = dialogPlate("server_disconnect_clean") {
+        Prompt(PendingPromptState(ServerChange.DISCONNECT, changes = 0))
+    }
+
+    @Test
+    fun discard_confirm() = dialogPlate("server_discard_confirm") {
+        Prompt(PendingPromptState(ServerChange.DISCONNECT, changes = 3, confirmDiscard = true))
     }
 }

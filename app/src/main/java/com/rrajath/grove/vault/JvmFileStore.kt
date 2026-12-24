@@ -6,6 +6,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -155,6 +156,20 @@ class JvmFileStore(
 
     override suspend fun listSubdirs(dir: String): List<String> =
         dirFile(dir).listFiles().orEmpty().filter { it.isDirectory }.map { it.name }.sorted()
+
+    override suspend fun listAllRaw(): List<FileEntry> {
+        val files = mutableListOf<FileEntry>()
+        fun walk(dir: File, prefix: String) {
+            for (child in dir.listFiles() ?: throw IOException("Couldn't list the folder \"$prefix\"")) {
+                when {
+                    child.isFile -> files += FileEntry(prefix + child.name, child.lastModified(), child.length())
+                    child.isDirectory && !child.name.startsWith(".") -> walk(child, "$prefix${child.name}/")
+                }
+            }
+        }
+        walk(root, "")
+        return files.sortedBy { it.name }
+    }
 
     override suspend fun deleteDir(dir: String): Boolean {
         require(dir.trim('/').isNotEmpty()) { "Refusing to delete the vault root" }

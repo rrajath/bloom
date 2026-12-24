@@ -304,7 +304,7 @@ internal fun SkippedFiles(collisions: List<NameCollision>, onBack: () -> Unit) =
     }
 
 @Composable
-private fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
+internal fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
     // Pulled out by its own padding, so the label lines up with the text above.
     Row(Modifier.offset(x = (-8).dp)) { BannerAction(label, tag, onClick) }
 }
@@ -377,7 +377,7 @@ internal fun ProblemBanner(
 }
 
 @Composable
-private fun ProgressCard(title: String, progress: SyncProgress, modifier: Modifier = Modifier) {
+internal fun ProgressCard(title: String, progress: SyncProgress, modifier: Modifier = Modifier) {
     val c = MaterialTheme.grove
     Column(
         modifier
@@ -412,7 +412,7 @@ private fun ProgressCard(title: String, progress: SyncProgress, modifier: Modifi
 }
 
 /** Keeps a path or host in one piece inside right-to-left text. */
-private fun isolated(text: String) = "\u2066$text\u2069"
+internal fun isolated(text: String) = "\u2066$text\u2069"
 
 /** "Last synced today, 14:32", or with the date when it wasn't today. */
 @Composable
@@ -604,7 +604,7 @@ private fun SheetText(text: String) = Text(
 
 /** The first [limit] of [count] rows in a card, and how many there are beyond them. */
 @Composable
-private fun FileList(count: Int, limit: Int, row: @Composable (Int) -> Unit) {
+internal fun FileList(count: Int, limit: Int, row: @Composable (Int) -> Unit) {
     Box(Modifier.padding(bottom = 12.dp)) {
         SettingsGroup {
             val shown = minOf(count, limit)
@@ -621,7 +621,7 @@ private fun FileList(count: Int, limit: Int, row: @Composable (Int) -> Unit) {
 }
 
 @Composable
-private fun FileRow(path: String, detail: String? = null) = FileRowText(isolated(path), detail)
+internal fun FileRow(path: String, detail: String? = null) = FileRowText(isolated(path), detail)
 
 @Composable
 private fun FileRowText(label: String, detail: String?) {

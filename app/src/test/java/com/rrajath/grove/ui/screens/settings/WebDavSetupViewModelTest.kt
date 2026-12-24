@@ -1,16 +1,21 @@
 package com.rrajath.grove.ui.screens.settings
 
 import androidx.lifecycle.SavedStateHandle
-import com.rrajath.grove.sync.remote.FakeKeys
+import com.rrajath.grove.sync.remote.MoveOnSummary
+import com.rrajath.grove.sync.remote.MoverRig
 import com.rrajath.grove.sync.remote.RemoteAccount
-import com.rrajath.grove.sync.remote.RemoteAccounts
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.sync.remote.webdav.ConnectionResult
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,25 +34,25 @@ class WebDavSetupViewModelTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private val accounts by lazy { RemoteAccounts(tmp.root, FakeKeys()) }
-    private var vault: VaultConfig? = VaultConfig("v1", "org", VaultBackend.Local("content://org"))
+    private val scope = CoroutineScope(dispatcher + SupervisorJob())
+    private val rig by lazy { MoverRig(tmp.root, scope, dispatcher) }
     private var httpProblem: ConnectionFailure? = null
     private val tested = mutableListOf<RemoteAccount>()
     private var result: suspend () -> ConnectionResult = { ConnectionResult.Works(42) }
 
-    private fun viewModel(
-        handle: SavedStateHandle = SavedStateHandle(),
-        accounts: RemoteAccounts = this.accounts,
-    ) = WebDavSetupViewModel(
+    @After
+    fun tearDown() = scope.cancel()
+
+    private fun viewModel(handle: SavedStateHandle = SavedStateHandle()) = WebDavSetupViewModel(
         handle = handle,
-        accounts = accounts,
-        connectAccount = accounts::connect,
-        currentVault = { vault },
-        saveVault = { vault = it },
+        mover = rig.mover,
         io = dispatcher,
         httpProblem = { httpProblem },
         test = { tested += it; result() },
     )
+
+    private fun tested(address: String = "https://cloud.example.com/dav") =
+        viewModel().apply { fill(address); testConnection() }
 
     private fun WebDavSetupViewModel.fill(address: String = "https://cloud.example.com/dav") {
         setAddress(address)
@@ -58,19 +63,94 @@ class WebDavSetupViewModelTest {
     private val WebDavSetupViewModel.now get() = state.value
 
     @Test
-    fun `only a passed test can be saved, and saving switches the vault but keeps its id`() {
+    fun `only a passed test can be saved, and without a vault it is connected right away`() {
+        rig.config = null
         val vm = viewModel()
         vm.fill()
         vm.connect()
-        assertEquals(VaultBackend.Local("content://org"), vault!!.backend)
+        assertNull(rig.config)
 
         vm.testConnection()
         assertEquals(SetupNotice.Works(42), vm.now.notice)
         vm.connect()
 
         assertTrue(vm.now.connected)
-        assertEquals(VaultConfig("v1", "WebDAV", VaultBackend.Remote("webdav")), vault)
-        assertEquals(RemoteAccount("https://cloud.example.com/dav/", "alex", "secret"), accounts.load("v1"))
+        assertEquals(VaultBackend.Remote("webdav"), rig.config!!.backend)
+        assertEquals(rig.account, rig.accounts.load(rig.config!!.id))
+    }
+
+    @Test
+    fun `a local vault shows what will happen first, and moves only once started`() {
+        rig.write(rig.folder, "a.org", "a")
+        rig.server.put("b.org", "b")
+        val vm = tested()
+        vm.connect()
+        assertEquals(MoveOnSummary(onlyHere = 1, onlyOnServer = 1, onBoth = 0), vm.now.summary)
+        assertFalse(vm.now.connected)
+        assertFalse(rig.vaultData.exists())
+
+        vm.cancelMove()
+        assertNull(vm.now.summary)
+        vm.startMove()
+        assertEquals(VaultBackend.Local(rig.folder.path), rig.config!!.backend)
+
+        vm.connect()
+        vm.startMove()
+        assertTrue(vm.now.connected)
+        assertEquals(VaultConfig("v1", "WebDAV", VaultBackend.Remote("webdav")), rig.config)
+        assertEquals("a", rig.contents(rig.tree)["a.org"])
+    }
+
+    @Test
+    fun `a new address asks about pending changes, and keeping them sends them to the new server`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        rig.write(rig.tree, "a.org", "edited")
+        val vm = tested("https://new.example.com/dav")
+        vm.connect()
+        assertEquals(ServerChange.ADDRESS, vm.prompt.state.value!!.reason)
+        assertEquals(1, vm.prompt.state.value!!.changes)
+        assertEquals(rig.account, rig.accounts.load("v1"))
+
+        vm.prompt.cancel()
+        assertFalse(vm.now.connected)
+        assertEquals(rig.account, rig.accounts.load("v1"))
+
+        vm.connect()
+        vm.prompt.goAhead()
+        assertTrue(vm.now.connected)
+        assertNull(vm.prompt.state.value)
+        rig.settle()
+        rig.sync()
+        assertEquals(mapOf("a.org" to "edited"), rig.otherServer.contents())
+    }
+
+    @Test
+    fun `another username is an account change, and nothing pending means no question`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        val clean = tested()
+        clean.setUsername("sam")
+        clean.testConnection()
+        clean.connect()
+        assertNull(clean.prompt.state.value)
+        assertTrue(clean.now.connected)
+
+        rig.write(rig.tree, "new.org", "new")
+        val vm = tested()
+        vm.connect()
+        assertEquals(ServerChange.ACCOUNT, vm.prompt.state.value!!.reason)
+    }
+
+    @Test
+    fun `only a new password never asks`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        rig.write(rig.tree, "a.org", "edited")
+        val vm = viewModel()
+        vm.setPassword("newer")
+        vm.testConnection()
+        vm.connect()
+        assertNull(vm.prompt.state.value)
+        assertTrue(vm.now.connected)
+        assertEquals("newer", rig.accounts.load("v1")!!.password)
     }
 
     @Test
@@ -159,14 +239,16 @@ class WebDavSetupViewModelTest {
 
     @Test
     fun `when the password can't be stored the vault stays where it was`() {
-        val broken = RemoteAccounts(tmp.root) { throw java.security.GeneralSecurityException() }
-        val vm = viewModel(accounts = broken)
-        vm.fill()
-        vm.testConnection()
+        rig.write(rig.folder, "a.org", "a")
+        rig.keysFail = true
+        val vm = tested()
         vm.connect()
+        vm.startMove()
         assertEquals(SetupNotice.NotSaved, vm.now.notice)
         assertFalse(vm.now.connected)
-        assertEquals(VaultBackend.Local("content://org"), vault!!.backend)
+        assertNull(vm.now.summary)
+        assertEquals(VaultBackend.Local(rig.folder.path), rig.config!!.backend)
+        assertFalse(rig.vaultData.exists())
     }
 
     @Test
@@ -182,11 +264,10 @@ class WebDavSetupViewModelTest {
     }
 
     @Test
-    fun `a connected vault's account is filled in`() {
-        val stored = RemoteAccount("https://cloud.example.com/dav/", "alex", "secret")
-        accounts.connect("v1", stored)
+    fun `a connected vault's account is filled in`() = runBlocking {
+        rig.startOnServer()
         val state = viewModel().now
-        assertEquals(stored, RemoteAccount(state.address, state.username, state.password))
+        assertEquals(rig.account, RemoteAccount(state.address, state.username, state.password))
         assertFalse(state.canConnect)
     }
 }

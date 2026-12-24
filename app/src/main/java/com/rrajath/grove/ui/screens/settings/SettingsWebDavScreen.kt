@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +73,15 @@ fun SettingsWebDavScreen(
     viewModel: WebDavSetupViewModel = viewModel(factory = WebDavSetupViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val prompt by viewModel.prompt.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.connected) { if (state.connected) onBack() }
+    prompt?.let { PendingChangesDialog(it, viewModel.prompt) }
+    val summary = state.summary
+    if (summary != null) {
+        BackHandler(onBack = viewModel::cancelMove)
+        MoveOnSummaryContent(summary, state.copying, onStart = viewModel::startMove, onCancel = viewModel::cancelMove)
+        return
+    }
     WebDavSetupContent(
         state = state,
         onBack = onBack,
@@ -249,6 +259,8 @@ private fun SetupNoticeCard(notice: SetupNotice) {
         is SetupNotice.Failed -> notice.failure.texts().let { (t, b) -> stringResource(t) to stringResource(b) }
         SetupNotice.NotSaved ->
             stringResource(R.string.remote_fail_save_title) to stringResource(R.string.remote_fail_save_body)
+        is SetupNotice.NotCopied -> stringResource(R.string.remote_copy_failed_title) to
+            copyFailedText(notice.path, stringResource(R.string.remote_copy_failed_body_on))
     }
     Row(
         Modifier
@@ -294,7 +306,15 @@ private fun ConnectionFailure.texts(): Pair<Int, Int> = when (this) {
 }
 
 @Composable
-internal fun SetupButton(label: String, enabled: Boolean, primary: Boolean, tag: String, onClick: () -> Unit) {
+internal fun SetupButton(
+    label: String,
+    enabled: Boolean,
+    primary: Boolean,
+    tag: String,
+    /** Set for one of several choices, which is [primary] while it is the chosen one. */
+    selected: Boolean? = null,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.grove
     val shape = RoundedCornerShape(14.dp)
     val outlined = enabled && !primary
@@ -307,6 +327,7 @@ internal fun SetupButton(label: String, enabled: Boolean, primary: Boolean, tag:
             .background(if (!enabled) c.surface3 else if (primary) c.accent else c.surface)
             .then(if (outlined) Modifier.border(1.dp, c.line, shape) else Modifier)
             .testTag(tag)
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

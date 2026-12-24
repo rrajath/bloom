@@ -192,6 +192,11 @@ object SettingSpecs {
         "sync.status", SettingsPageId.SYNC, R.string.server_status_row, fallback = "sync.webdav",
         visible = BuildConfig.REMOTE_VAULTS,
     )
+    /** Only on the page of a remote vault. */
+    val SyncDisconnect = s(
+        "sync.disconnect", SettingsPageId.SYNC, R.string.remote_disconnect, R.string.remote_disconnect_hint,
+        fallback = "sync.webdav", visible = BuildConfig.REMOTE_VAULTS,
+    )
     val SyncAuto = s("sync.auto", SettingsPageId.SYNC, R.string.settings_sync_auto, kind = CHOICE)
     val SyncInterval = s("sync.interval", SettingsPageId.SYNC, R.string.settings_sync_interval, kind = CHOICE, fallback = "sync.auto")
     val SyncLog = s("sync.log", SettingsPageId.SYNC, R.string.settings_sync_view_log)
@@ -427,7 +432,7 @@ object SettingSpecs {
         NotebooksFileIcons, NotebooksFlatten, NotebooksDisplayName, NotebooksSort, NotebooksOrder, NotebooksIgnoreList,
         NotebooksDockLeft, NotebooksDockRight,
         TemplatesNotification,
-        SyncWebDav, SyncStatus, SyncFolder, SyncAuto, SyncInterval, SyncLog,
+        SyncWebDav, SyncStatus, SyncFolder, SyncDisconnect, SyncAuto, SyncInterval, SyncLog,
         NotesTodoKeywords, NotesDefaultPriority, NotesDateLanguage, NotesDefaultMode, NotesFontSize, NotesShowPreface, NotesShowDrawers,
         NotesAddId, NotesAddCreated, NotesNewNoteCursor, NotesAutoSave, NotesCapitalize, NotesHighlightLine,
         NotesLineNumbers, NotesAutoArchive, NotesArchiveLocation,

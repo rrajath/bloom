@@ -1137,6 +1137,14 @@ class SettingsRepository(
         editSettings { prefs -> prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(vault)) }
     }
 
+    /** Leaves the app without a vault, as before the first one was picked. */
+    suspend fun clearVault() {
+        editSettings { prefs ->
+            prefs.remove(Keys.vaults)
+            prefs.remove(Keys.legacyVaultTreeUri) // Else [VaultConfigMigration] would bring an old folder back.
+        }
+    }
+
     suspend fun setAutoBackupEnabled(enabled: Boolean) {
         editSettings { it[Keys.autoBackupEnabled] = enabled }
     }

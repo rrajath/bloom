@@ -20,7 +20,8 @@ import java.util.jar.JarFile
  * Scans the compiled main classes (not the source text, so `v.save(...)` and
  * default-argument calls are found by type) for calls to the vault's write API:
  * [VAULT_WRITES] on `Vault` and [STORE_WRITES] on `FileStore` or any of its
- * implementations, and [WORKING_COPY_WRITES] on a remote vault's `WorkingCopy`. `Vault` itself and the `FileStore` implementations are the
+ * implementations, [WORKING_COPY_WRITES] on a remote vault's `WorkingCopy`, and
+ * [FOLDER_COPY_WRITES] on `FolderCopy`. `Vault` itself and the `FileStore` implementations are the
  * write API, not callers, so they are not counted.
  *
  * The per-file call count must match the registry exactly. A new writing file,
@@ -128,7 +129,8 @@ class WritePathRegistryTest {
                 val method = call.name.removeSuffix("\$default")
                 val isWrite = (call.owner == VAULT && method in VAULT_WRITES) ||
                     (method in STORE_WRITES && isStore(call.owner)) ||
-                    (call.owner == WORKING_COPY && method in WORKING_COPY_WRITES)
+                    (call.owner == WORKING_COPY && method in WORKING_COPY_WRITES) ||
+                    (call.owner == FOLDER_COPY && method in FOLDER_COPY_WRITES && c.name.substringBefore('$') != FOLDER_COPY)
                 if (!isWrite) continue
                 val file = c.name.substringBeforeLast('/').removePrefix(ROOT_PKG).let { if (it.isEmpty()) source else "$it/$source" }
                 out.getOrPut(file) { mutableListOf() } +=
@@ -215,6 +217,10 @@ class WritePathRegistryTest {
         const val VAULT = "com/rrajath/grove/vault/Vault"
         const val FILE_STORE = "com/rrajath/grove/vault/FileStore"
         const val WORKING_COPY = "com/rrajath/grove/sync/remote/WorkingCopy"
+        const val FOLDER_COPY = "com/rrajath/grove/sync/remote/FolderCopy"
+
+        /** `FolderCopy` methods that write a whole vault into another folder, through streams. */
+        val FOLDER_COPY_WRITES = setOf("copy", "catchUp")
 
         /** `Vault` methods that create, change, move or delete vault files. */
         val VAULT_WRITES = setOf(

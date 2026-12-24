@@ -315,6 +315,36 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** Moves the vault onto a server, off it, or off this device. */
+    val vaultMover: com.rrajath.grove.sync.remote.VaultMover by lazy {
+        com.rrajath.grove.sync.remote.VaultMover(
+            filesDir = filesDir,
+            accounts = remoteAccounts,
+            syncs = remoteSyncs,
+            currentVault = { settingsRepository.current().vault },
+            saveVault = { config ->
+                when (val backend = config?.backend) {
+                    null -> settingsRepository.clearVault()
+                    is VaultBackend.Local -> settingsRepository.setVaultTreeUri(backend.treeUri)
+                    is VaultBackend.Remote -> settingsRepository.setRemoteVault(config)
+                }
+            },
+            vaultOf = { config ->
+                // [vault] follows the setting with a delay; a local folder's store has no vault ID.
+                val serverId = config.id.takeIf { config.backend is VaultBackend.Remote }
+                vault.filterNotNull().first { (it.fileStore() as? RemoteVaultStore)?.vaultId == serverId }
+            },
+            openFolder = { com.rrajath.grove.vault.SafFileStore(this, it.toUri()) },
+            onVaultGone = {
+                vault.first { it == null }
+                syncManager.detach()
+                reminderReconciler.disableAll()
+            },
+            backend = { com.rrajath.grove.sync.remote.webdav.WebDavBackend(it) },
+            io = dispatchers.io,
+        )
+    }
+
     // Suspends the pass instead of dropping an event: an editor that misses one keeps old text.
     private val changedBySyncEvents = MutableSharedFlow<String>(extraBufferCapacity = 64)
 

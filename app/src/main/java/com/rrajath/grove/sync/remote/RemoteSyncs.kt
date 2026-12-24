@@ -63,6 +63,23 @@ class RemoteSyncs(
         }
     }
 
+    /**
+     * Runs [leave], which takes the vault off its server or off the device, with no pass running
+     * and none starting. If it returns false or throws, syncing goes on as before.
+     */
+    suspend fun leave(leave: suspend () -> Boolean): Boolean = withContext(NonCancellable) {
+        mutex.withLock {
+            stop()
+            var hasLeft = false
+            try {
+                hasLeft = leave()
+            } finally {
+                if (!hasLeft) start()
+            }
+            hasLeft
+        }
+    }
+
     /** Replaces only the password of the current vault's login, then syncs. False if there is no login. */
     suspend fun signIn(password: String): Boolean {
         val vaultId = _current.value?.vaultId ?: return false

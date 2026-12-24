@@ -1,0 +1,80 @@
+---
+title: Remote vaults (WebDAV)
+description: Keep your notes on a WebDAV server such as Nextcloud, Seafile or rclone, and edit them offline in Bloom.
+draft: true
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import settingsLight from '../assets/light/remote-vault-settings.png';
+import settingsDark from '../assets/dark/remote-vault-settings.png';
+import setupLight from '../assets/light/remote-vault-setup.png';
+import setupDark from '../assets/dark/remote-vault-setup.png';
+import summaryLight from '../assets/light/remote-vault-summary.png';
+import summaryDark from '../assets/dark/remote-vault-summary.png';
+
+Bloom can keep a vault on a WebDAV server, such as Nextcloud, Seafile or `rclone serve webdav`, and sync with it directly. Your notes stay plain `.org` files on the server. Bloom keeps a full copy on the device, so you can read and edit everything offline.
+
+:::caution[Experimental]
+Keep your own backup of your notes while remote sync is experimental.
+:::
+
+## When to use it
+
+- **Use a remote vault** if your notes already live on a WebDAV server.
+- **Use a local folder** if you sync with Syncthing, or if other apps on the device need to open the files. Other apps can't see the copy Bloom keeps of a remote vault, and Android deletes it when you uninstall Bloom or clear its data.
+
+## Connect to a server
+
+1. Open Settings › Sync and choose **WebDAV**.
+2. Enter the address of the folder that holds your notes, your username and your password. If your server offers app passwords, use one.
+3. Tap **Test connection**, then **Connect**.
+
+<ThemeShot
+  light={setupLight}
+  dark={setupDark}
+  alt="The WebDAV setup screen after a successful connection test."
+  widths={[360, 540, 720]}
+  sizes="(max-width: 480px) 90vw, 360px"
+/>
+
+An `http://` address works only for a server on your own network, and Bloom warns you that the connection isn't encrypted.
+
+## Move an existing vault to a server
+
+If your notes are in a local folder, Bloom first shows how many files are only on the device, only on the server, or on both sides. Nothing is copied until you tap **Start sync**.
+
+<ThemeShot
+  light={summaryLight}
+  dark={summaryDark}
+  alt="The summary shown before a vault moves to a server, with the number of files on each side."
+  widths={[360, 540, 720]}
+  sizes="(max-width: 480px) 90vw, 360px"
+/>
+
+The first sync overwrites nothing. A file that is on both sides with different text becomes a [conflict](/features/conflict-resolution) that holds both versions. Your local folder stays as it is, but Bloom no longer reads or changes it.
+
+## Change the server or account
+
+Tap **Server** in Settings › Sync, enter the new details, test them and connect. If some changes haven't reached the old server, Bloom tells you how many and lets you sync first, export those files to a folder, or keep the changes. Changes you keep go to the new server.
+
+## Move back to a local folder
+
+Choose **Local folder** in Settings › Sync and pick a folder. Bloom copies every note and attachment there, including changes the server doesn't have yet.
+
+- If a note has a conflict, resolve it first.
+- If the folder has files that differ from yours, Bloom lists them and asks whether to overwrite them or keep both. Keeping both renames the files that were in the folder.
+- If two of your files differ only in upper and lower case, you choose which one keeps its name.
+
+The server keeps its files.
+
+## Disconnect
+
+**Disconnect** in Settings › Sync removes the notes and the login from this device. The server keeps its files. If some changes haven't reached the server, you can sync or export them first. Discarding them asks a second time, because they exist only on this device.
+
+<ThemeShot
+  light={settingsLight}
+  dark={settingsDark}
+  alt="Settings › Sync for a remote vault, with the server, Disconnect and sync options."
+  widths={[360, 540, 720]}
+  sizes="(max-width: 480px) 90vw, 360px"
+/>

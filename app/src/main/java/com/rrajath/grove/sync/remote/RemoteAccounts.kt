@@ -25,6 +25,9 @@ data class RemoteAccount(val address: String, val username: String, val password
     /** Host and username, to show the user which server this is. */
     fun label(): String = "${server().host} · $username"
 
+    /** Whether [other] is the same folder of the same user, so that what sync remembers still holds. */
+    fun isSameFolder(other: RemoteAccount): Boolean = address == other.address && username == other.username
+
     fun server(): ServerInfo = ServerInfo(
         host = address.substringAfter("://").substringBefore('/'),
         isEncrypted = !address.startsWith("http://", ignoreCase = true),
@@ -39,6 +42,7 @@ data class RemoteAccount(val address: String, val username: String, val password
 class RemoteAccounts(
     private val filesDir: File,
     /** The encryption key of a vault, by vault ID. Created when missing. */
+    private val deleteKey: (String) -> Unit = ::deleteKeystoreKey,
     private val key: (String) -> SecretKey = ::keystoreKey,
 ) {
     /** The account of [vaultId], or null when there is none or its key is gone (a restored device). */
@@ -65,7 +69,7 @@ class RemoteAccounts(
      */
     fun connect(vaultId: String, account: RemoteAccount) {
         val previous = load(vaultId)
-        val sameFolder = previous?.address == account.address && previous.username == account.username
+        val sameFolder = previous?.isSameFolder(account) == true
         val state = vaultSyncState(filesDir, vaultId)
         if (!sameFolder && state.exists() && !state.deleteRecursively()) {
             throw IOException("Couldn't clear the old sync state")
@@ -73,6 +77,21 @@ class RemoteAccounts(
         val copy = vaultWorkingCopy(filesDir, vaultId)
         if (!copy.isDirectory && !copy.mkdirs()) throw IOException("Couldn't create the working copy")
         save(vaultId, account)
+    }
+
+    /**
+     * Deletes everything stored for [vaultId] on this device: working copy, sync state, login and
+     * its key. The login goes first, so a delete cut short leaves nothing that would sync.
+     */
+    fun remove(vaultId: String) {
+        val dir = vaultDir(filesDir, vaultId)
+        file(vaultId).delete()
+        vaultSyncState(filesDir, vaultId).deleteRecursively()
+        if (dir.exists() && !dir.deleteRecursively()) throw IOException("Couldn't delete the working copy")
+        try {
+            deleteKey(vaultId)
+        } catch (_: GeneralSecurityException) { // It protects nothing any more.
+        }
     }
 
     private fun save(vaultId: String, account: RemoteAccount) {
@@ -98,6 +117,13 @@ class RemoteAccounts(
 private fun keystoreKey(vaultId: String): SecretKey = try {
     findOrCreateKey("remote-vault-$vaultId")
 } catch (e: ProviderException) { // The Keystore service itself failed; unchecked.
+    throw GeneralSecurityException(e)
+}
+
+private fun deleteKeystoreKey(vaultId: String) = try {
+    KeyStore.getInstance("AndroidKeyStore") // i18n: a system name
+        .apply { load(null) }.deleteEntry("remote-vault-$vaultId")
+} catch (e: ProviderException) {
     throw GeneralSecurityException(e)
 }
 

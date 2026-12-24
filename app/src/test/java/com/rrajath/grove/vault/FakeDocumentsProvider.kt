@@ -36,6 +36,12 @@ class FakeDocumentsProvider : ContentProvider() {
     val queries = AtomicInteger()
     var supportsMove = true
     var caseInsensitive = false
+
+    /** The name of a folder whose listing fails. */
+    var unreadable: String? = null
+
+    /** Says of every listing that more is on its way, as cloud apps do. */
+    var isLoading = false
     private lateinit var authority: String
 
     override fun onCreate(): Boolean = true
@@ -98,7 +104,8 @@ class FakeDocumentsProvider : ContentProvider() {
         val f = fileFor(docId)
         val cursor = MatrixCursor(projection ?: DEFAULT_PROJECTION)
         if (uri.lastPathSegment == "children") {
-            if (!f.isDirectory) throw FileNotFoundException(docId)
+            if (!f.isDirectory || f.name == unreadable) throw FileNotFoundException(docId)
+            if (isLoading) cursor.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
             f.listFiles().orEmpty().sortedBy { it.name }.forEach { cursor.addFile(it) }
         } else {
             if (!f.exists()) throw FileNotFoundException(docId)

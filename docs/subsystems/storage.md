@@ -57,6 +57,7 @@ Ask `VaultProvider.isVaultConfigured` whether there is a vault to write to. `Gro
 `FileStore` is a small `suspend` interface over a tree of files: `list`, `listDir`, `read`, `write`, `create`, `rename`, `delete`, `exists`, `stat`, `canonicalName` and `pruneEmptyDirs`. Every path is vault-relative with `/` separators (`projects/clients/acme.org`); a root-level file's path is just its name.
 
 - `list` walks the whole tree; `listDir` answers for one folder without a walk. Per-folder features (Dailies) use `listDir`.
+- `listAllRaw` lists every file outside dot-folders, whatever the ignore and attachment rules hide, and throws when a folder can't be read. Use it when files are copied and the originals may be deleted.
 - `create` makes missing intermediate folders and refuses to overwrite an existing file.
 - `pruneEmptyDirs(dir)` removes `dir` and any ancestors left empty (collapsing empty subfolders first, never touching the vault root). `Vault` calls it after a delete or a folder move empties a directory.
 - `canonicalName` returns a path's real spelling on a case-insensitive provider.

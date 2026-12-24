@@ -36,6 +36,7 @@ Every route pattern in `ui/nav/Routes.kt`, by name. Build routes with the `Route
 | `SETTINGS_CLOCKING` | `settings/clocking` |
 | `SETTINGS_DEVELOPER` | `settings/developer` |
 | `SETTINGS_LINKED_NOTES` | `settings/linked-notes` |
+| `SETTINGS_MOVE_OFF` | `settings/move-off` |
 | `SETTINGS_NOTEBOOKS` | `settings/notebooks` |
 | `SETTINGS_NOTES` | `settings/notes` |
 | `SETTINGS_REMINDERS` | `settings/reminders` |

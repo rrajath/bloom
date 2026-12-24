@@ -77,6 +77,11 @@ object WritePathRegistry {
             tests = listOf("ReconcilerTest", "RaisedConflictTest", "DeleteVersusEditTest", "PullVersusEditorTest"),
         ),
         WriteSite(
+            "sync/remote/VaultMover.kt", calls = 7,
+            harness = listOf("move: copy the vault into another folder"),
+            tests = listOf("VaultMoverTest", "FolderCopyTest"),
+        ),
+        WriteSite(
             "ui/AppViewModel.kt", calls = 2,
             tests = listOf("AppViewModelIntegrationTest"),
         ),

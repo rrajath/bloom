@@ -138,7 +138,10 @@ class BaselineProfileGenerator {
         shareJourney()
     }
 
-    /** Settings > Sync and the WebDAV setup form (benchmark builds have remote vaults on). */
+    /**
+     * Settings > Sync and the WebDAV setup form (benchmark builds have remote vaults on). The
+     * screens for moving and leaving need a server to answer, so they have no journey.
+     */
     @Test
     fun remoteVaultSetup() = rule.collect(
         packageName = BenchmarkVault.TARGET_PACKAGE,

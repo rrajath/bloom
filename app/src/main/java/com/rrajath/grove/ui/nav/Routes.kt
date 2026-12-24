@@ -58,6 +58,8 @@ object Routes {
     const val SETTINGS_SYNC = "settings/sync"
     /** The WebDAV server's setup form. Registered only in builds with remote vaults. */
     const val SETTINGS_WEBDAV = "settings/webdav"
+    /** Moves the vault from its server into a local folder. Registered only in builds with remote vaults. */
+    const val SETTINGS_MOVE_OFF = "settings/move-off"
     /** Dialog: a new password for the vault's server. Registered only in builds with remote vaults. */
     const val SERVER_SIGN_IN = "server/sign-in"
     /** Files that don't sync because their names collide. Registered only in builds with remote vaults. */
