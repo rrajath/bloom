@@ -188,12 +188,14 @@ fun NotebooksScreen(
     onOpenClock: (RunningClock) -> Unit = {},
     onClockOut: (RunningClock) -> Unit = {},
     onClockCancel: (RunningClock) -> Unit = {},
-    /** Status of a vault on a server; null in builds without remote vaults. */
+    /** Status of a vault on a server; may be null when the vault is a local folder. */
     serverSync: ServerSyncViewModel? = null,
     onOpenSyncLog: () -> Unit = {},
     /** Signing in to the server again; the argument says that its address is gone too. */
     onServerSignIn: (loginMissing: Boolean) -> Unit = {},
     onSeeSkippedFiles: () -> Unit = {},
+    /** Moves the vault from its server into a local folder. */
+    onMoveOff: () -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -380,7 +382,9 @@ fun NotebooksScreen(
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     if (serverSync != null && s.onServer) {
-                        ServerSyncBannersOf(serverSync, onServerSignIn, onSeeSkippedFiles) { showServerDeletes = true }
+                        ServerSyncBannersOf(serverSync, onServerSignIn, onSeeSkippedFiles, onMoveOff) {
+                            showServerDeletes = true
+                        }
                     }
                     ReminderPermissionBanner(pendingCount = s.remindersPendingPermission)
                     // A notebook deleted here that another device changed: no row to
@@ -752,6 +756,7 @@ fun NotebooksScreen(
             onDeletesClosed = { showServerDeletes = false },
             onOpenLog = onOpenSyncLog,
             onServerSignIn = onServerSignIn,
+            onMoveOff = onMoveOff,
         )
     }
 

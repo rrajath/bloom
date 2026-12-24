@@ -30,8 +30,11 @@ import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -113,6 +116,11 @@ class SyncManager(
 
     private val _lastResult = MutableStateFlow<SyncResult?>(null)
     override val lastResult: StateFlow<SyncResult?> = _lastResult
+
+    private val _localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** The app changed a file of a remote vault, also one whose sync is paused. */
+    val localChanges: SharedFlow<Unit> = _localChanges
 
     private var pollJob: Job? = null
     private var stateJob: Job? = null
@@ -196,6 +204,7 @@ class SyncManager(
      * the user syncs by hand. Never waits, so a writer can call this under the vault's write lock.
      */
     fun onLocalChange() {
+        _localChanges.tryEmit(Unit)
         val remote = remote ?: return
         remote.recountPending()
         scope.launch { if (syncMode() != SyncMode.MANUAL) remote.requestUpload("changed here") } // i18n: sync log, stays English

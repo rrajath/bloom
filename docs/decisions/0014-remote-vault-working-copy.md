@@ -33,5 +33,5 @@ A remote vault is synced into a working copy: a real folder in app-private stora
 - Edits not uploaded yet exist only in the working copy. It is app-private, so uninstalling the app or clearing its data loses them, and leaving a remote vault must account for them first.
 - The working copy, the sync state and the login are left out of Android backups and device transfers. A new phone signs in again and downloads the vault.
 - What sync remembers about a folder is only true for that server folder. Connecting to another address or user starts over as a first sync, which deletes nothing.
-- Turning remote vaults off in a build pauses sync. The working copy still opens and can be edited.
+- Turning remote vaults off in a build pauses sync. The working copy still opens and can be edited, and a banner offers to move the vault to a local folder.
 - Bloom now has a network client that carries a password. How it is protected is described in [Sync](../subsystems/sync.md#the-webdav-client).

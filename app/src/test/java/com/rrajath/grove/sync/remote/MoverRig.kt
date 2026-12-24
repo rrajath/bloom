@@ -10,13 +10,17 @@ import com.rrajath.grove.vault.vaultDir
 import com.rrajath.grove.vault.vaultWorkingCopy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
 import java.io.File
 
 /**
  * [VaultMover] with real logins, sync and files, and servers in memory by address. Stands in for
  * the app: [config] is the vault setting, and [settle] what follows a change of it.
  */
-class MoverRig(private val root: File, private val scope: CoroutineScope, private val io: CoroutineDispatcher) {
+class MoverRig(
+    private val root: File, private val scope: CoroutineScope, private val io: CoroutineDispatcher,
+    remoteVaults: Boolean = true,
+) {
     val filesDir = File(root, "app").apply { mkdirs() }
     val folder = File(root, "folder").apply { mkdirs() }
     val otherFolder = File(root, "other").apply { mkdirs() }
@@ -29,11 +33,13 @@ class MoverRig(private val root: File, private val scope: CoroutineScope, privat
     var config: VaultConfig? = VaultConfig("v1", "folder", VaultBackend.Local(folder.path))
     private val vaults = HashMap<VaultConfig, Vault>()
 
+    val localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** The app's vault over [config]; one instance each, since the lock is in it. */
     fun vaultOf(config: VaultConfig): Vault = vaults.getOrPut(config) {
         when (val backend = config.backend) {
             is VaultBackend.Local -> Vault(JvmFileStore(File(backend.treeUri)))
-            is VaultBackend.Remote -> Vault(RemoteVaultStore(config.id, JvmFileStore(tree), onChange = {}))
+            is VaultBackend.Remote -> Vault(RemoteVaultStore(config.id, JvmFileStore(tree), onChange = { localChanges.tryEmit(Unit) }))
         }
     }
 
@@ -46,7 +52,7 @@ class MoverRig(private val root: File, private val scope: CoroutineScope, privat
     val accounts = RemoteAccounts(
         filesDir, key = { if (keysFail) throw java.security.GeneralSecurityException() else keys(it) }, deleteKey = {},
     )
-    val syncs = RemoteSyncs(accounts, io) { vault, account ->
+    val syncs = RemoteSyncs(accounts, io, remoteVaults) { vault, account ->
         val reconciler = Reconciler(vault.id, filesDir, serverOf(account), { vaultOf(vault) }, io)
         RemoteSync(vault.id, scope, reconciler, onPassDone = { _, result -> lastPass = result })
     }

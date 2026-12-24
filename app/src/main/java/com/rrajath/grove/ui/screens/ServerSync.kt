@@ -100,8 +100,9 @@ internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: ()
     Box {
         IconButton(onClick = onClick, enabled = state != null, modifier = Modifier.testTag("server_sync_icon")) {
             when {
-                state == null || (state.isBusy && state.problem == null) ->
+                state == null || (state.isBusy && state.problem == null && !state.isPaused) ->
                     Icon(Icons.Default.Sync, describe(stringResource(R.string.notebooks_sync_checking)), tint = c.ink2)
+                state.isPaused -> Icon(Icons.Default.Warning, describe(stringResource(R.string.server_paused_title)), tint = c.amber)
                 state.problem != null || state.hasFailed || state.heldDeletes.isNotEmpty() || state.collisions.isNotEmpty() ->
                     Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_issue)), tint = c.amber)
                 conflicts > 0 ->
@@ -146,12 +147,13 @@ internal fun ServerSyncBannersOf(
     viewModel: ServerSyncViewModel,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
     onSeeSkippedFiles: () -> Unit,
+    onMoveOff: () -> Unit = {},
     onReviewDeletes: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let {
         ServerSyncBanners(
-            it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes, onSeeSkippedFiles,
+            it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes, onSeeSkippedFiles, onMoveOff,
         )
     }
 }
@@ -199,6 +201,7 @@ internal fun ServerSyncSheets(
     onDetailsClosed: () -> Unit,
     onOpenLog: () -> Unit,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
+    onMoveOff: () -> Unit = {},
     showDeletes: Boolean = false,
     onDeletesClosed: () -> Unit = {},
 ) {
@@ -215,6 +218,10 @@ internal fun ServerSyncSheets(
             onReenterPassword = {
                 onDetailsClosed()
                 onServerSignIn(state.isLoginMissing)
+            },
+            onMoveOff = {
+                onDetailsClosed()
+                onMoveOff()
             },
             onDismiss = onDetailsClosed,
         )
@@ -243,8 +250,10 @@ internal fun ServerSyncBanners(
     onReenterPassword: () -> Unit,
     onReviewDeletes: () -> Unit,
     onSeeSkippedFiles: () -> Unit,
+    onMoveOff: () -> Unit = {},
 ) {
     val spacing = Modifier.padding(top = 4.dp, bottom = 8.dp)
+    if (state.isPaused) PausedBanner(onMoveOff, spacing)
     if (state.progress != null && state.lastSyncedAt == null) {
         ProgressCard(stringResource(R.string.server_first_sync), state.progress, spacing)
     }
@@ -302,6 +311,14 @@ internal fun SkippedFiles(collisions: List<NameCollision>, onBack: () -> Unit) =
             }
         }
     }
+
+/** For a vault on a server in a build that can't sync it: the notes work, but only the device has the changes. */
+@Composable
+private fun PausedBanner(onMoveOff: () -> Unit, modifier: Modifier = Modifier) = ConflictWarningBanner(
+    title = stringResource(R.string.server_paused_title),
+    text = stringResource(R.string.server_paused_body),
+    modifier = modifier.testTag("server_paused_banner"),
+) { BannerActionRow(stringResource(R.string.remote_move_off_title), "server_paused_move_off", onMoveOff) }
 
 @Composable
 internal fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
@@ -430,6 +447,7 @@ internal fun lastSyncedText(at: Long?): String {
 internal fun serverStatusSummary(state: ServerSyncState): String = if (state.isLoginMissing) {
     stringResource(R.string.server_login_missing_title)
 } else listOfNotNull(
+    if (state.isPaused) stringResource(R.string.server_paused_title) else null,
     state.pending.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.server_changes_waiting, it, it) },
     lastSyncedText(state.lastSyncedAt),
 ).joinToString(" · ")
@@ -468,9 +486,10 @@ internal fun ServerSyncSheet(
     onSyncNow: () -> Unit,
     onOpenLog: () -> Unit,
     onReenterPassword: () -> Unit,
+    onMoveOff: () -> Unit,
     onDismiss: () -> Unit,
 ) = ServerSheet("server_sync_sheet", onDismiss) {
-    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword)
+    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword, onMoveOff)
 }
 
 @Composable
@@ -479,6 +498,7 @@ internal fun ServerSyncDetails(
     onSyncNow: () -> Unit,
     onOpenLog: () -> Unit,
     onReenterPassword: () -> Unit,
+    onMoveOff: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -498,6 +518,7 @@ internal fun ServerSyncDetails(
                 lastSyncedText(state.lastSyncedAt),
             ).joinToString(" · "),
         )
+        if (state.isPaused) PausedBanner(onMoveOff, Modifier.padding(bottom = 12.dp))
         if (state.problem != null) {
             ProblemBanner(state, state.problem, onSyncNow, onReenterPassword, Modifier.padding(bottom = 12.dp))
         } else if (state.hasFailed) {
@@ -527,7 +548,7 @@ internal fun ServerSyncDetails(
                     ),
                 )
             }
-        } else if (state.problem == null && !state.hasFailed && state.lastSyncedAt != null &&
+        } else if (!state.isPaused && state.problem == null && !state.hasFailed && state.lastSyncedAt != null &&
             state.heldDeletes.isEmpty() && state.collisions.isEmpty()
         ) {
             ConflictWarningBanner(
@@ -537,7 +558,7 @@ internal fun ServerSyncDetails(
                 tone = BannerTone.GOOD,
             )
         }
-        if (!state.isLoginMissing) {
+        if (!state.isLoginMissing && !state.isPaused) {
             SetupButton(
                 label = stringResource(if (state.isBusy) R.string.server_syncing else R.string.server_sync_now),
                 enabled = !state.isBusy, primary = true, tag = "server_sync_now", onClick = onSyncNow,

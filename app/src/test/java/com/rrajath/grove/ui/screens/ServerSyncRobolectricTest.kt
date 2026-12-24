@@ -6,12 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.SyncProblem
 import com.rrajath.grove.sync.SyncState
@@ -23,6 +26,8 @@ import com.rrajath.grove.sync.remote.RemoteFileException
 import com.rrajath.grove.sync.remote.RemoteSync
 import com.rrajath.grove.sync.remote.RemoteSyncs
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.screens.settings.SettingSpecs
+import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.vault.ServerSyncState
 import com.rrajath.grove.ui.vault.ServerSyncViewModel
@@ -58,6 +63,47 @@ class ServerSyncRobolectricTest {
 
     @After
     fun tearDown() = scope.cancel()
+
+    @Test
+    fun `in a build without remote vaults, the banner, the details and Settings lead to moving off`() {
+        val config = VaultConfig.webDav()
+        val syncs = RemoteSyncs(RemoteAccounts(tmp.root), Dispatchers.Unconfined, remoteVaults = false) { _, _ ->
+            error("must not sync")
+        }
+        runBlocking { syncs.open(config) }
+        val vm = ServerSyncViewModel(syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS)) {}
+        var moves = 0
+        var details by mutableStateOf(false)
+        compose.setContent {
+            GroveTheme {
+                Column {
+                    ServerSyncIconOf(vm, 0) { details = true }
+                    ServerSyncBannersOf(vm, {}, {}, onMoveOff = { moves++ }) {}
+                    SettingsSyncScreen(
+                        GroveSettings(vaults = listOf(config)), {}, {}, {}, {}, { error("would leave the notes behind") },
+                        onMoveOff = { moves++ }, remoteVaults = false,
+                    )
+                }
+                ServerSyncSheets(
+                    vm, showDetails = details, onDetailsClosed = { details = false }, onOpenLog = {},
+                    onServerSignIn = {}, onMoveOff = { moves++ },
+                )
+            }
+        }
+        compose.onNodeWithTag("server_paused_move_off").performClick()
+        assertEquals(1, moves)
+        compose.onNodeWithText("WebDAV").assertDoesNotExist()
+        compose.onNodeWithTag(SettingSpecs.SyncFolder.testTag).performScrollTo().performClick()
+        assertEquals(2, moves)
+
+        compose.onNodeWithTag("server_sync_icon").performClick()
+        compose.onNodeWithTag("server_sync_now").assertDoesNotExist()
+        compose.onNode(hasTestTag("server_paused_move_off") and hasAnyAncestor(hasTestTag("server_sync_sheet")))
+            .performClick()
+        compose.waitForIdle()
+        assertEquals(3, moves)
+        compose.onNodeWithTag("server_sync_sheet").assertDoesNotExist()
+    }
 
     @Test
     fun `the banner's question restores the deleted files`() {

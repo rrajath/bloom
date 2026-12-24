@@ -664,6 +664,13 @@ private fun pendingChanges(
     return pending
 }
 
+/** What is known of a remote vault without its [RemoteSync], as in a build that can't sync it. */
+data class StoredStatus(val pending: Map<String, PendingChange> = emptyMap(), val lastSyncedAt: Long? = null)
+
+internal fun storedStatus(filesDir: File, vaultId: String) = StoredStatus(
+    storedPendingChanges(filesDir, vaultId), LastSync(vaultSyncState(filesDir, vaultId)).at,
+)
+
 /**
  * [Reconciler.pendingChanges] of a vault that nothing syncs right now: its login is missing, or
  * this build can't sync it. While something does, what is on disk can be behind.

@@ -81,6 +81,7 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
             PendingFile("archive/2024.org", PendingChange.DELETED),
         )
         private val OK = ServerSyncState(host = "cloud.example.com", lastSyncedAt = SYNCED)
+        private val PAUSED = ServerSyncState(pending = PENDING, lastSyncedAt = SYNCED, isPaused = true)
         private val DELETED = List(12) { "journal/2026-12-%02d.org".format(it + 1) }.toImmutableList()
 
         @JvmStatic
@@ -126,6 +127,31 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
             Banners(OK.copy(pending = PENDING, problem = SyncProblem.UNREACHABLE, isAutomatic = false))
             Banners(OK.copy(heldDeletes = DELETED))
             Banners(OK.copy(lastSyncedAt = null, progress = SyncProgress(18, 44, "projects/bloom.org")))
+        }
+    }
+
+    @Test
+    fun paused() = plate("server_sync_paused") {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            ServerSyncIcon(PAUSED, 0) {}
+            Banners(PAUSED)
+        }
+    }
+
+    @Test
+    fun details_paused() = plate("server_sync_details_paused", { MaterialTheme.grove.surface }) {
+        ServerSyncDetails(PAUSED, {}, {}, {})
+    }
+
+    @Test
+    fun settings_paused() = plate("server_sync_settings_paused") {
+        Box(Modifier.height(480.dp)) {
+            SettingsSyncScreen(
+                settings = GroveSettings(vaults = listOf(VaultConfig.webDav())),
+                onBack = {}, onSetSyncMode = {}, onSetPeriodicMinutes = {}, onOpenSyncLog = {}, onSetVaultUri = {},
+                serverStatus = serverStatusSummary(PAUSED),
+                remoteVaults = false,
+            )
         }
     }
 

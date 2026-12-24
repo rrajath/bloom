@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.BuildConfig
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 class RemoteSyncs(
     private val accounts: RemoteAccounts,
     private val io: CoroutineDispatcher,
+    private val remoteVaults: Boolean = BuildConfig.REMOTE_VAULTS,
     private val create: (VaultConfig, RemoteAccount) -> RemoteSync,
 ) {
     private val mutex = Mutex()
@@ -37,6 +39,11 @@ class RemoteSyncs(
      * device. The address is gone with it, so the user has to go through setup again.
      */
     val loginMissing: StateFlow<Boolean> = _loginMissing
+
+    private val _pausedVault = MutableStateFlow<String?>(null)
+
+    /** The ID of the configured vault when it is a remote one this build can't sync ([VaultConfig.isSyncPaused]). */
+    val pausedVault: StateFlow<String?> = _pausedVault
 
     /** Follows the vault setting. */
     suspend fun open(vault: VaultConfig?) = mutex.withLock {
@@ -92,11 +99,16 @@ class RemoteSyncs(
         val old = _current.value
         _current.value = null
         _loginMissing.value = false
+        _pausedVault.value = null
         old?.close()
     }
 
     private suspend fun start() {
-        val vault = vault?.takeIf { it.backend is VaultBackend.Remote && !it.isSyncPaused } ?: return
+        val vault = vault?.takeIf { it.backend is VaultBackend.Remote } ?: return
+        if (vault.isSyncPaused(remoteVaults)) {
+            _pausedVault.value = vault.id
+            return
+        }
         val account = withContext(io) { accounts.load(vault.id) }
         if (account == null) {
             _loginMissing.value = true

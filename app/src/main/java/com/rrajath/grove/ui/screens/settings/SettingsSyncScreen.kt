@@ -133,6 +133,16 @@ fun SettingsSyncScreen(
                 }
                 RowDivider()
                 SettingsRow(spec = SettingSpecs.SyncDisconnect, onClick = onDisconnect, destructive = true) {}
+            } else if (settings.vault?.backend is VaultBackend.Remote) {
+                // This build can't sync the vault. Picking a folder here would leave its notes behind.
+                SettingsRow(
+                    label = stringResource(R.string.remote_move_off_title),
+                    description = stringResource(R.string.server_paused_title),
+                    onClick = onMoveOff,
+                    modifier = Modifier.settingAnchor(SettingSpecs.SyncFolder),
+                ) {
+                    Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
+                }
             } else {
                 SettingsRow(spec = SettingSpecs.SyncFolder, onClick = { folderPicker.launch(null) }) {
                     Text(

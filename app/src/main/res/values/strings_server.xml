@@ -43,6 +43,10 @@
         <item quantity="other">%1$d of %2$d files</item>
     </plurals>
 
+    <!-- The vault is on a server, but this version of the app has syncing with servers turned off. "Build" = app version. -->
+    <string name="server_paused_title">Sync is off in this build</string>
+    <string name="server_paused_body">Your notes open and save on this device. Nothing is sent to the server.</string>
+
     <!-- Problems, each a title and a sentence or two. -->
     <string name="server_offline_title">Offline</string>
     <plurals name="server_offline_pending">

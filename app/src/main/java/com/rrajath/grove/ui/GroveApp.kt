@@ -516,10 +516,11 @@ private fun GroveNavigation(
                     onOpenLinkedNode = { target -> lookupTargetRoute(target)?.let { navController.navigate(it) } },
                     liveClock = liveClock,
                     showClockBanner = settings.clockCardPlacement.onNotebooks,
-                    serverSync = serverSyncViewModel(),
+                    serverSync = serverSyncViewModel(settings.vault),
                     onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
                     onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
                     onSeeSkippedFiles = { navController.navigate(Routes.SERVER_SKIPPED_FILES) },
+                    onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
                     onOpenClock = { clock ->
                         navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
                     },
@@ -1192,7 +1193,7 @@ private fun GroveNavigation(
                         withContext(app.dispatchers.io) { app.remoteAccounts.load(it.id)?.label() }
                     }
                 }
-                val serverSync = serverSyncViewModel()
+                val serverSync = serverSyncViewModel(settings.vault)
                 var showServerSync by rememberSaveable { mutableStateOf(false) }
                 val disconnect: DisconnectViewModel? =
                     if (BuildConfig.REMOTE_VAULTS) viewModel(factory = DisconnectViewModel.Factory) else null
@@ -1220,18 +1221,20 @@ private fun GroveNavigation(
                         onDetailsClosed = { showServerSync = false },
                         onOpenLog = { navController.navigate(Routes.SYNC_LOG) },
                         onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
+                        onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
                     )
                 }
+            }
+            // In every build: the only way off a server for a vault that this build can't sync.
+            screen(Routes.SETTINGS_MOVE_OFF) {
+                MoveOffScreen(
+                    onBack = { navController.popBackStack() },
+                    onResolve = { note -> navController.navigate(Routes.conflict(note)) },
+                )
             }
             if (BuildConfig.REMOTE_VAULTS) {
                 screen(Routes.SETTINGS_WEBDAV) {
                     SettingsWebDavScreen(onBack = { navController.popBackStack() })
-                }
-                screen(Routes.SETTINGS_MOVE_OFF) {
-                    MoveOffScreen(
-                        onBack = { navController.popBackStack() },
-                        onResolve = { note -> navController.navigate(Routes.conflict(note)) },
-                    )
                 }
                 screen(Routes.SERVER_SKIPPED_FILES) {
                     SkippedFilesScreen(
@@ -1608,10 +1611,10 @@ private fun GroveNavigation(
     }
 }
 
-/** The server status of the vault, one per screen; null in builds without remote vaults. */
+/** The server status of the vault, one per screen; null in builds without remote vaults, unless [vault] is one. */
 @Composable
-private fun serverSyncViewModel(): ServerSyncViewModel? =
-    if (BuildConfig.REMOTE_VAULTS) viewModel(factory = ServerSyncViewModel.Factory) else null
+private fun serverSyncViewModel(vault: VaultConfig?): ServerSyncViewModel? =
+    if (BuildConfig.REMOTE_VAULTS || vault?.isSyncPaused == true) viewModel(factory = ServerSyncViewModel.Factory) else null
 
 /** Without the stored address a password isn't enough, so the whole setup form opens. */
 private fun serverSignInRoute(loginMissing: Boolean): String =
