@@ -34,7 +34,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.remote.CopyProgress
 import com.rrajath.grove.sync.remote.CopyQuestions
-import com.rrajath.grove.sync.remote.MoveOnSummary
 import com.rrajath.grove.ui.screens.BannerActionRow
 import com.rrajath.grove.ui.screens.BannerTone
 import com.rrajath.grove.ui.screens.ConflictWarningBanner
@@ -42,7 +41,6 @@ import com.rrajath.grove.ui.screens.FileList
 import com.rrajath.grove.ui.screens.FileRow
 import com.rrajath.grove.ui.screens.ProgressCard
 import com.rrajath.grove.ui.screens.isolated
-import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.SyncProgress
@@ -51,7 +49,7 @@ private const val DIFFERING_SHOWN = 50
 
 /** "inbox.org could not be copied. [consequence]", or only [consequence] when it wasn't one file. */
 @Composable
-internal fun copyFailedText(path: String?, consequence: String): String =
+private fun copyFailedText(path: String?, consequence: String): String =
     if (path == null) consequence else stringResource(R.string.remote_copy_failed_file, isolated(path), consequence)
 
 @Composable
@@ -66,44 +64,6 @@ private fun CopyingCard(progress: CopyProgress) = ProgressCard(
     stringResource(R.string.server_first_sync), SyncProgress(progress.done, progress.total, progress.path),
     Modifier.padding(bottom = 12.dp),
 )
-
-/** Says what putting the vault on a server will do, then shows the copying. */
-@Composable
-internal fun MoveOnSummaryContent(
-    summary: MoveOnSummary,
-    copying: CopyProgress?,
-    onStart: () -> Unit,
-    onCancel: () -> Unit,
-) = SettingsPageScaffold(title = stringResource(R.string.remote_summary_title), onBack = onCancel) {
-    HelpText(stringResource(R.string.remote_summary_intro))
-    Box(Modifier.padding(bottom = 12.dp)) {
-        SettingsGroup {
-            CountRow(R.string.remote_summary_upload, R.string.remote_summary_upload_hint, summary.onlyHere)
-            RowDivider()
-            CountRow(R.string.remote_summary_download, R.string.remote_summary_download_hint, summary.onlyOnServer)
-            RowDivider()
-            CountRow(R.string.remote_summary_both, R.string.remote_summary_both_hint, summary.onBoth)
-        }
-    }
-    if (copying != null) {
-        CopyingCard(copying)
-    } else {
-        SetupButton(
-            label = stringResource(R.string.remote_summary_start),
-            enabled = true, primary = true, tag = "move_on_start", onClick = onStart,
-        )
-    }
-    SetupButton(
-        label = stringResource(R.string.action_cancel),
-        enabled = true, primary = false, tag = "move_on_cancel", onClick = onCancel,
-    )
-}
-
-@Composable
-private fun CountRow(label: Int, hint: Int, count: Int) =
-    SettingsRow(label = stringResource(label), description = stringResource(hint)) {
-        Text("$count", fontFamily = PlexMono, fontSize = 12.sp, color = MaterialTheme.grove.accent) // i18n: a number
-    }
 
 /** Settings › Sync › Local folder, while the vault is on a server. Closes itself once the vault has moved. */
 @Composable

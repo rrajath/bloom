@@ -1,14 +1,12 @@
 package com.rrajath.grove.ui.screens.settings
 
 import androidx.lifecycle.SavedStateHandle
-import com.rrajath.grove.sync.remote.MoveOnSummary
 import com.rrajath.grove.sync.remote.MoverRig
 import com.rrajath.grove.sync.remote.RemoteAccount
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.sync.remote.webdav.ConnectionResult
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.vault.VaultBackend
-import com.rrajath.grove.vault.VaultConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -80,25 +78,42 @@ class WebDavSetupViewModelTest {
     }
 
     @Test
-    fun `a local vault shows what will happen first, and moves only once started`() {
+    fun `a local vault is replaced only once confirmed, and cancel changes nothing`() = runBlocking {
         rig.write(rig.folder, "a.org", "a")
         rig.server.put("b.org", "b")
+        rig.server.put("projects/c.org", "c")
+        val before = rig.config
         val vm = tested()
         vm.connect()
-        assertEquals(MoveOnSummary(onlyHere = 1, onlyOnServer = 1, onBoth = 0), vm.now.summary)
+        assertEquals("files in subfolders count too", 2, vm.now.confirmSwitch)
         assertFalse(vm.now.connected)
-        assertFalse(rig.vaultData.exists())
 
-        vm.cancelMove()
-        assertNull(vm.now.summary)
-        vm.startMove()
-        assertEquals(VaultBackend.Local(rig.folder.path), rig.config!!.backend)
+        vm.cancelSwitch()
+        assertNull(vm.now.confirmSwitch)
+        vm.confirmSwitch()
+        assertFalse(vm.now.connected)
+        assertEquals(before, rig.config)
+        assertFalse(java.io.File(rig.filesDir, "vaults").exists())
 
         vm.connect()
-        vm.startMove()
+        vm.confirmSwitch()
         assertTrue(vm.now.connected)
-        assertEquals(VaultConfig("v1", "WebDAV", VaultBackend.Remote("webdav")), rig.config)
-        assertEquals("a", rig.contents(rig.tree)["a.org"])
+        assertNull(vm.now.confirmSwitch)
+        rig.settle()
+        rig.sync()
+        assertEquals(mapOf("b.org" to "b", "projects/c.org" to "c"), rig.contents(rig.tree))
+        assertEquals(mapOf("a.org" to "a"), rig.contents(rig.folder))
+    }
+
+    @Test
+    fun `a server that stopped answering after the test is reported, not taken for empty`() {
+        val vm = tested()
+        rig.server.before = { _, _ -> throw java.io.IOException("down") }
+        result = { ConnectionResult.Failed(ConnectionFailure.UNREACHABLE) }
+        vm.connect()
+        assertNull(vm.now.confirmSwitch)
+        assertEquals(SetupNotice.Failed(ConnectionFailure.UNREACHABLE), vm.now.notice)
+        assertEquals(VaultBackend.Local(rig.folder.path), rig.config!!.backend)
     }
 
     @Test
@@ -243,10 +258,10 @@ class WebDavSetupViewModelTest {
         rig.keysFail = true
         val vm = tested()
         vm.connect()
-        vm.startMove()
+        vm.confirmSwitch()
         assertEquals(SetupNotice.NotSaved, vm.now.notice)
         assertFalse(vm.now.connected)
-        assertNull(vm.now.summary)
+        assertNull(vm.now.confirmSwitch)
         assertEquals(VaultBackend.Local(rig.folder.path), rig.config!!.backend)
         assertFalse(rig.vaultData.exists())
     }

@@ -39,12 +39,15 @@ class MoverRig(
     fun vaultOf(config: VaultConfig): Vault = vaults.getOrPut(config) {
         when (val backend = config.backend) {
             is VaultBackend.Local -> Vault(JvmFileStore(File(backend.treeUri)))
-            is VaultBackend.Remote -> Vault(RemoteVaultStore(config.id, JvmFileStore(tree), onChange = { localChanges.tryEmit(Unit) }))
+            is VaultBackend.Remote -> Vault(RemoteVaultStore(config.id, JvmFileStore(vaultWorkingCopy(filesDir, config.id)), onChange = { localChanges.tryEmit(Unit) }))
         }
     }
 
-    val tree: File get() = vaultWorkingCopy(filesDir, "v1")
-    val vaultData: File get() = vaultDir(filesDir, "v1")
+    /** The vault that is on a server, or was last. */
+    var serverVaultId = "v1"
+        private set
+    val tree: File get() = vaultWorkingCopy(filesDir, serverVaultId)
+    val vaultData: File get() = vaultDir(filesDir, serverVaultId)
 
     /** Fails every use of the login's key. */
     var keysFail = false
@@ -61,14 +64,21 @@ class MoverRig(
     /** Makes the target folder of a move; [JvmFileStore] unless a test needs one that fails. */
     var openFolder: (String) -> FileStore = { JvmFileStore(File(it)) }
     var onVaultGone: suspend () -> Unit = {}
+    var beforeSave: () -> Unit = {}
+    val replaced = mutableListOf<VaultConfig>()
 
     val mover = VaultMover(
         filesDir, accounts, syncs,
         currentVault = { config },
-        saveVault = { config = it },
+        saveVault = {
+            beforeSave()
+            config = it
+            if (it?.backend is VaultBackend.Remote) serverVaultId = it.id
+        },
         vaultOf = ::vaultOf,
         openFolder = { openFolder(it) },
         onVaultGone = { onVaultGone() },
+        onVaultReplaced = { replaced += it },
         backend = ::serverOf,
         io = io,
     )

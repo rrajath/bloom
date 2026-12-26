@@ -18,9 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemePreference
-import com.rrajath.grove.sync.remote.CopyProgress
 import com.rrajath.grove.sync.remote.CopyQuestions
-import com.rrajath.grove.sync.remote.MoveOnSummary
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.settings.AddressError
@@ -28,7 +26,6 @@ import com.rrajath.grove.ui.screens.settings.MoveOffFailure
 import com.rrajath.grove.ui.screens.settings.MoveOffQuestions
 import com.rrajath.grove.ui.screens.settings.MoveOffStart
 import com.rrajath.grove.ui.screens.settings.MoveOffState
-import com.rrajath.grove.ui.screens.settings.MoveOnSummaryContent
 import com.rrajath.grove.ui.screens.settings.PendingChangesDialog
 import com.rrajath.grove.ui.screens.settings.PendingPromptState
 import com.rrajath.grove.ui.screens.settings.ServerChange
@@ -115,7 +112,7 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
     )
 
     @Composable
-    private fun Setup(state: WebDavSetupState) = WebDavSetupContent(state, {}, {}, {}, {}, {}, {}, {}, {})
+    private fun Setup(state: WebDavSetupState) = WebDavSetupContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
     @Test
     fun sync_local() = plate("sync_storage_local") {
@@ -151,14 +148,14 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
         composeRule.onNode(isDialog()).captureRoboImage(filePath = "$outDir/${name}_${variant.suffix}.png")
     }
 
-    private val summary = MoveOnSummary(onlyHere = 28, onlyOnServer = 14, onBoth = 2)
+    @Test
+    fun switch_confirm() = dialogPlate("webdav_switch_confirm") {
+        Setup(FORM.copy(notice = SetupNotice.Works(42), confirmSwitch = 212))
+    }
 
     @Test
-    fun move_on_summary() = plate("server_move_on_summary") { MoveOnSummaryContent(summary, null, {}, {}) }
-
-    @Test
-    fun move_on_copying() = plate("server_move_on_copying") {
-        MoveOnSummaryContent(summary, CopyProgress("projects/garden.org", 18, 44), {}, {})
+    fun switch_empty_server() = dialogPlate("webdav_switch_empty") {
+        Setup(FORM.copy(notice = SetupNotice.Works(0), confirmSwitch = 0))
     }
 
     @Composable

@@ -9,8 +9,6 @@ import settingsLight from '../assets/light/remote-vault-settings.png';
 import settingsDark from '../assets/dark/remote-vault-settings.png';
 import setupLight from '../assets/light/remote-vault-setup.png';
 import setupDark from '../assets/dark/remote-vault-setup.png';
-import summaryLight from '../assets/light/remote-vault-summary.png';
-import summaryDark from '../assets/dark/remote-vault-summary.png';
 
 Bloom can keep a vault on a WebDAV server, such as Nextcloud, Seafile or `rclone serve webdav`, and sync with it directly. Your notes stay plain `.org` files on the server. Bloom keeps a full copy on the device, so you can read and edit everything offline.
 
@@ -39,19 +37,11 @@ Keep your own backup of your notes while remote sync is experimental.
 
 An `http://` address works only for a server on your own network, and Bloom warns you that the connection isn't encrypted.
 
-## Move an existing vault to a server
+## If your notes are in a local folder
 
-If your notes are in a local folder, Bloom first shows how many files are only on the device, only on the server, or on both sides. Nothing is copied until you tap **Start sync**.
+Bloom shows the notes that are on the server. It never copies or merges your local notes into them. When you tap **Connect**, Bloom says how many files it will download, and asks before it switches. Your local folder stays as it is, but Bloom no longer reads or changes it.
 
-<ThemeShot
-  light={summaryLight}
-  dark={summaryDark}
-  alt="The summary shown before a vault moves to a server, with the number of files on each side."
-  widths={[360, 540, 720]}
-  sizes="(max-width: 480px) 90vw, 360px"
-/>
-
-The first sync overwrites nothing. A file that is on both sides with different text becomes a [conflict](/features/conflict-resolution) that holds both versions. Your local folder stays as it is, but Bloom no longer reads or changes it.
+To use your local notes from the server, copy them into the server's folder with another app first, such as the Nextcloud app or a file manager on your computer.
 
 ## Change the server or account
 

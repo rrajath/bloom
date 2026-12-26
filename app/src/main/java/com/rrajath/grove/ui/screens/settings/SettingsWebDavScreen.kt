@@ -1,6 +1,5 @@
 package com.rrajath.grove.ui.screens.settings
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,12 +75,6 @@ fun SettingsWebDavScreen(
     val prompt by viewModel.prompt.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.connected) { if (state.connected) onBack() }
     prompt?.let { PendingChangesDialog(it, viewModel.prompt) }
-    val summary = state.summary
-    if (summary != null) {
-        BackHandler(onBack = viewModel::cancelMove)
-        MoveOnSummaryContent(summary, state.copying, onStart = viewModel::startMove, onCancel = viewModel::cancelMove)
-        return
-    }
     WebDavSetupContent(
         state = state,
         onBack = onBack,
@@ -92,6 +85,8 @@ fun SettingsWebDavScreen(
         onConnect = viewModel::connect,
         onConfirmHttp = viewModel::confirmUnencrypted,
         onCancelHttp = viewModel::cancelUnencrypted,
+        onConfirmSwitch = viewModel::confirmSwitch,
+        onCancelSwitch = viewModel::cancelSwitch,
     )
 }
 
@@ -106,6 +101,8 @@ internal fun WebDavSetupContent(
     onConnect: () -> Unit,
     onConfirmHttp: () -> Unit,
     onCancelHttp: () -> Unit,
+    onConfirmSwitch: () -> Unit,
+    onCancelSwitch: () -> Unit,
 ) {
     val c = MaterialTheme.grove
     SettingsPageScaffold(
@@ -163,7 +160,29 @@ internal fun WebDavSetupContent(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
-    if (state.confirmHttp) UnencryptedDialog(onConfirm = onConfirmHttp, onCancel = onCancelHttp)
+    if (state.confirmHttp) {
+        SetupDialog(
+            title = stringResource(R.string.remote_http_title),
+            body = stringResource(R.string.remote_http_body),
+            confirm = stringResource(R.string.remote_http_confirm),
+            isDanger = true,
+            onConfirm = onConfirmHttp, onCancel = onCancelHttp,
+        )
+    }
+    state.confirmSwitch?.let { files ->
+        val app = stringResource(R.string.app_name)
+        SetupDialog(
+            title = stringResource(if (files == 0) R.string.remote_switch_empty_title else R.string.remote_switch_title),
+            body = if (files == 0) {
+                stringResource(R.string.remote_switch_empty_body, app)
+            } else {
+                pluralStringResource(R.plurals.remote_switch_body, files, files, app)
+            },
+            confirm = stringResource(R.string.remote_connect),
+            isDanger = false,
+            onConfirm = onConfirmSwitch, onCancel = onCancelSwitch,
+        )
+    }
 }
 
 @Composable
@@ -259,8 +278,6 @@ private fun SetupNoticeCard(notice: SetupNotice) {
         is SetupNotice.Failed -> notice.failure.texts().let { (t, b) -> stringResource(t) to stringResource(b) }
         SetupNotice.NotSaved ->
             stringResource(R.string.remote_fail_save_title) to stringResource(R.string.remote_fail_save_body)
-        is SetupNotice.NotCopied -> stringResource(R.string.remote_copy_failed_title) to
-            copyFailedText(notice.path, stringResource(R.string.remote_copy_failed_body_on))
     }
     Row(
         Modifier
@@ -341,7 +358,9 @@ internal fun SetupButton(
 }
 
 @Composable
-private fun UnencryptedDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
+private fun SetupDialog(
+    title: String, body: String, confirm: String, isDanger: Boolean, onConfirm: () -> Unit, onCancel: () -> Unit,
+) {
     val c = MaterialTheme.grove
     AlertDialog(
         onDismissRequest = onCancel,
@@ -349,21 +368,22 @@ private fun UnencryptedDialog(onConfirm: () -> Unit, onCancel: () -> Unit) {
         shape = RoundedCornerShape(18.dp),
         title = {
             Text(
-                stringResource(R.string.remote_http_title),
+                title,
                 fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = c.ink,
             )
         },
         text = {
             Text(
-                stringResource(R.string.remote_http_body),
+                body,
                 fontFamily = PlexSans, fontSize = 13.5.sp, lineHeight = 1.5.em, color = c.ink2,
             )
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(
-                    stringResource(R.string.remote_http_confirm),
-                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.red,
+                    confirm,
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
+                    color = if (isDanger) c.red else c.accent,
                 )
             }
         },

@@ -1,9 +1,9 @@
 package com.rrajath.grove.sync.remote
 
-import com.rrajath.grove.sync.remote.FakeRemoteBackend.Op
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.vaultDir
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +15,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,7 +24,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 
-/** Moves of a whole vault, asserted on the bytes each side holds afterwards. */
+/** Changes of the configured vault, asserted on the bytes each side holds afterwards. */
 class VaultMoverTest {
 
     @get:Rule
@@ -36,105 +37,79 @@ class VaultMoverTest {
     @After
     fun tearDown() = scope.cancel()
 
-    private suspend fun moveOnto(onProgress: (CopyProgress) -> Unit = {}): ReconcileResult {
-        mover.moveOnto(rig.account, onProgress)
+    // --- A server in place of a local folder
+
+    private suspend fun connect(): ReconcileResult {
+        mover.connect(rig.account)
         rig.settle()
         return rig.sync()
     }
 
-    // --- Onto a server
-
     @Test
-    fun `a vault moves onto an empty server whole, and its folder stays as it was`() = runBlocking {
-        for (i in 1..300) rig.write(rig.folder, "n$i.org", "* Note $i\n")
-        rig.write(rig.folder, "data/3F/photo.jpg", "jpg")
-        rig.write(rig.folder, ".orgzlyignore", "n1.org")
-        rig.write(rig.folder, ".stfolder/marker", "x")
-        File(rig.folder, "n1.org").setLastModified(1_600_000_000_000)
-        val before = rig.contents(rig.folder)
-
-        moveOnto()
-
-        assertEquals(before - ".stfolder/marker", rig.server.contents())
-        assertEquals(before - ".stfolder/marker", rig.contents(rig.tree))
-        assertEquals(before, rig.contents(rig.folder))
-        assertEquals(VaultConfig("v1", "WebDAV", VaultBackend.Remote("webdav")), rig.config)
-        assertEquals(1_600_000_000_000, File(rig.tree, "n1.org").lastModified())
-        assertEquals(emptyMap<String, PendingChange>(), mover.pendingChanges())
-    }
-
-    @Test
-    fun `the first sync with files on both sides overwrites neither`() = runBlocking {
+    fun `connecting a server downloads its files and changes neither it nor the local folder`() = runBlocking {
         rig.write(rig.folder, "same.org", "same")
         rig.write(rig.folder, "here.org", "here")
         rig.write(rig.folder, "inbox.org", "* Device\n")
         rig.server.put("same.org", "same")
-        rig.server.put("there.org", "there")
         rig.server.put("inbox.org", "* Server\n")
-        assertEquals(MoveOnSummary(onlyHere = 1, onlyOnServer = 1, onBoth = 2), mover.summary(rig.account))
+        rig.server.put("projects/there.org", "there")
+        val folder = rig.contents(rig.folder)
+        val server = rig.server.contents()
+        assertEquals(3, mover.filesOnServer(rig.account))
+
+        val result = connect()
+
+        assertEquals(server, rig.contents(rig.tree))
+        assertEquals(server, rig.server.contents())
         assertEquals(emptyList<Any>(), rig.server.writes)
-
-        val result = moveOnto()
-
-        assertEquals(setOf("inbox.org"), result.conflicts)
-        assertEquals("* Server\n", rig.server.text("inbox.org"))
-        assertEquals(listOf(Op.PUT to "here.org"), rig.server.writes)
-        val here = rig.contents(rig.tree)
-        assertEquals("* Device\n", here["inbox.org"])
-        assertEquals("* Server\n", here.entries.single { "bloom-conflict" in it.key }.value)
-        assertEquals("there", here["there.org"])
-        assertEquals("same", here["same.org"])
+        assertEquals(folder, rig.contents(rig.folder))
+        assertEquals(emptySet<String>(), result.conflicts)
+        assertEquals(VaultBackend.Remote("webdav"), rig.config!!.backend)
+        assertEquals(listOf(rig.config), rig.replaced)
     }
 
     @Test
-    fun `an edit made while the folder is copied is in the vault afterwards`() = runBlocking {
-        rig.write(rig.folder, "a.org", "old")
-        rig.write(rig.folder, "z.org", "z")
-        moveOnto { if (it.path == "z.org") rig.write(rig.folder, "a.org", "edited meanwhile") }
-        assertEquals("edited meanwhile", rig.server.text("a.org"))
+    fun `an empty server stays empty`() = runBlocking {
+        rig.write(rig.folder, "a.org", "a")
+        assertEquals(0, mover.filesOnServer(rig.account))
+        connect()
+        assertEquals(emptyMap<String, String>(), rig.server.contents())
+        assertEquals(emptyMap<String, String>(), rig.contents(rig.tree))
+        assertEquals(mapOf("a.org" to "a"), rig.contents(rig.folder))
     }
 
     @Test
-    fun `a save that waited for the lock during the switch reaches the new vault`() = runBlocking {
-        rig.write(rig.folder, "a.org", "old")
-        val folder = rig.vaultOf(rig.config!!)
-        val hold = CompletableDeferred<Unit>()
-        launch(Dispatchers.Unconfined) { folder.withWriteLock { hold.await() } }
-        val move = async(Dispatchers.Unconfined) { mover.moveOnto(rig.account) {} }
-        val save = launch(Dispatchers.Unconfined) { folder.withWriteLock { rig.write(rig.folder, "a.org", "late save") } }
-        hold.complete(Unit)
-        save.join()
-        move.await()
-        assertEquals("late save", rig.contents(rig.tree)["a.org"])
-    }
-
-    @Test
-    fun `what an earlier time on the server left behind deletes nothing there`() = runBlocking {
+    fun `what an earlier time on the server left behind is neither uploaded nor deletes anything`() = runBlocking {
         rig.startOnServer("kept.org" to "kept", "other.org" to "other")
         rig.syncs.open(null)
         rig.config = VaultConfig("v1", "folder", VaultBackend.Local(rig.folder.path))
-        File(rig.tree, "kept.org").delete() // Clearing it away was cut short; to that state this is a delete.
-        rig.write(rig.folder, "new.org", "new")
+        // Clearing the old working copy away was cut short.
+        File(rig.tree, "kept.org").delete()
+        rig.write(rig.tree, "stale.org", "stale")
+        val server = rig.server.contents()
 
-        moveOnto()
+        connect()
 
-        val all = mapOf("kept.org" to "kept", "other.org" to "other", "new.org" to "new")
-        assertEquals(all, rig.server.contents())
-        assertEquals(all, rig.contents(rig.tree))
+        assertNotEquals("v1", rig.config!!.id)
+        assertEquals(server, rig.server.contents())
+        assertEquals(server, rig.contents(rig.tree))
+        assertFalse(vaultDir(rig.filesDir, "v1").exists())
     }
 
     @Test
-    fun `a failed or cancelled copy leaves the vault in its folder`() = runBlocking {
+    fun `a failed connect leaves the folder as the vault and no login behind`() = runBlocking {
         rig.write(rig.folder, "a.org", "a")
-        rig.write(rig.folder, "b.org", "b")
         val before = rig.config
-        for (stop in listOf<() -> Unit>({ throw IOException("full") }, { throw kotlinx.coroutines.CancellationException() })) {
-            val end = runCatching { mover.moveOnto(rig.account) { if (it.path == "b.org") stop() } }
-            assertTrue(end.isFailure)
+        val failures = listOf<() -> Unit>({ rig.keysFail = true }, { rig.beforeSave = { throw IOException("full") } })
+        for (fail in failures) {
+            fail()
+            assertTrue(runCatching { mover.connect(rig.account) }.isFailure)
+            rig.keysFail = false
             assertEquals(before, rig.config)
-            assertFalse(rig.vaultData.exists())
-            assertEquals(mapOf("a.org" to "a", "b.org" to "b"), rig.contents(rig.folder))
+            assertEquals(emptyList<File>(), File(rig.filesDir, "vaults").listFiles().orEmpty().toList())
+            assertEquals(emptyList<VaultConfig>(), rig.replaced)
         }
+        assertEquals(mapOf("a.org" to "a"), rig.contents(rig.folder))
         assertEquals(emptyMap<String, String>(), rig.server.contents())
     }
 

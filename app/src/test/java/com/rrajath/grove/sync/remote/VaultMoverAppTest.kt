@@ -1,8 +1,10 @@
 package com.rrajath.grove.sync.remote
 
 import androidx.test.core.app.ApplicationProvider
+import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.vault.FakeDocumentsProvider
+import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
 import com.rrajath.grove.vault.vaultDir
 import com.rrajath.grove.vault.vaultWorkingCopy
@@ -12,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -23,8 +26,8 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Leaving a server through the app's own settings, vault, index and storage access. The login can't
- * be read here, as after a restore to a new device: the way off must not need it.
+ * Changes of the vault through the app's own settings, vault, index and storage access. Leaving a
+ * server runs without a readable login, as after a restore to a new device: it must not need one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestGroveApplication::class, sdk = [34])
@@ -61,6 +64,36 @@ class VaultMoverAppTest {
         assertEquals("jpg", File(tmp.root, "data/3F/photo.jpg").readText())
         assertEquals(VaultConfig.local(treeUri, previous = config), app.settingsRepository.current().vault)
         assertFalse(vaultDir(app.filesDir, config.id).exists())
+    }
+
+    @Test
+    fun `connecting a server leaves the folder alone and nothing of its notes in the app`() = runBlocking {
+        val text = "* TODO A\nSCHEDULED: <2099-01-01 Thu 10:00>\n:LOGBOOK:\nCLOCK: [2026-12-25 Fri 10:00]\n:END:\n"
+        File(tmp.root, "a.org").writeText(text)
+        FakeDocumentsProvider.install(tmp.root)
+        app.settingsRepository.setVaultTreeUri(FakeDocumentsProvider.treeUri().toString())
+        app.vault.filterNotNull().first()
+        app.reindexNow("a.org", text)
+        assertEquals(1, app.database.indexDao().runningClocks().first().size)
+        app.database.reminderDao().upsert(
+            ReminderEntity("a.org/A", "a.org", "A", "A", 1, "SCHEDULED", triggerAtMillis = Long.MAX_VALUE, notificationId = 7),
+        )
+        val old = app.settingsRepository.current().vault!!
+
+        FakeAndroidKeyStore.use {
+            withTimeout(20_000) {
+                app.vaultMover.connect(RemoteAccount("https://cloud.example.com/dav/", "alex", "secret"))
+            }
+        }
+
+        val vault = app.settingsRepository.current().vault!!
+        assertTrue(vault.backend is VaultBackend.Remote)
+        assertNotEquals(old.id, vault.id)
+        assertEquals(emptyList<String>(), notebooks())
+        assertEquals(emptyList<Any>(), app.database.indexDao().runningClocks().first())
+        assertEquals(emptyList<Any>(), app.database.reminderDao().all())
+        assertEquals(emptyList<File>(), vaultWorkingCopy(app.filesDir, vault.id).listFiles()!!.toList())
+        assertEquals(text, File(tmp.root, "a.org").readText())
     }
 
     @Test

@@ -131,6 +131,26 @@ class SyncManagerRoundTripTest {
     }
 
     @Test
+    fun `a vault that takes another one's place is indexed from its own files`() = runTest {
+        // Same name, age and length, so the revision can't tell the two apart.
+        val old = FakeFileStore(mapOf("same.org" to "* Old\n", "gone.org" to "* Gone\n"))
+        val new = FakeFileStore(mapOf("same.org" to "* New\n"))
+        assertEquals(old.stat("same.org"), new.stat("same.org"))
+        val mgr = manager()
+        mgr.attach(old)
+        advanceUntilIdle()
+
+        var cleared = false
+        mgr.startOver(new) { cleared = true }
+        advanceUntilIdle()
+
+        assertTrue(cleared)
+        val notes = db.indexDao().notesMatching(rawQuery("SELECT * FROM notes"))
+        assertEquals(listOf("same.org" to "New"), notes.map { it.fileName to it.title })
+        assertEquals(listOf("same.org"), db.indexDao().notebooks().map { it.fileName })
+    }
+
+    @Test
     fun `resolving a conflict waits for the vault write lock`() = runTest {
         val copyName = "reading-list.sync-conflict-20261130-120000-DEVICE.org"
         store.write(copyName, "* From the other device\n")

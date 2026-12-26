@@ -52,21 +52,20 @@
     <string name="remote_http_body">Your password and notes are sent without encryption. Anyone on the same network, such as a café Wi-Fi, could read them or pose as your server.</string>
     <string name="remote_http_confirm">Connect anyway</string>
 
-    <!-- Shown after Connect when the vault is in a local folder: what the first sync will do. The numbers are at the row's end. -->
-    <string name="remote_summary_title">Before you start</string>
-    <string name="remote_summary_intro">Nothing on either side is overwritten. Your local folder stays as it is, and new changes go to the server instead.</string>
-    <string name="remote_summary_upload">Files to upload</string>
-    <string name="remote_summary_upload_hint">Only on this device</string>
-    <string name="remote_summary_download">Already on the server</string>
-    <string name="remote_summary_download_hint">Downloaded to this device</string>
-    <string name="remote_summary_both">On both sides</string>
-    <string name="remote_summary_both_hint">If they differ, both versions are kept as a conflict</string>
-    <string name="remote_summary_start">Start sync</string>
+    <!-- Asked after Connect when the vault is in a local folder. %1$d = files on the server, %2$s = the app's name. -->
+    <string name="remote_switch_title">Switch to WebDAV?</string>
+    <plurals name="remote_switch_body">
+        <item quantity="one">Your local folder stays as it is. The %1$d file on the server is downloaded to %2$s\'s private storage, where other apps can\'t open it.</item>
+        <item quantity="other">Your local folder stays as it is. The %1$d files on the server are downloaded to %2$s\'s private storage, where other apps can\'t open them.</item>
+    </plurals>
+    <!-- The same when the server has no files. %1$s = the app's name. -->
+    <string name="remote_switch_empty_title">This server folder is empty</string>
+    <string name="remote_switch_empty_body">%1$s will open without notes. Your local folder stays as it is. To use its notes from the server, first copy them there with another app.</string>
+
     <string name="remote_copy_failed_title">Couldn\'t copy your notes</string>
     <!-- After a failed copy: the vault didn't move. -->
-    <string name="remote_copy_failed_body_on">Your notes still use the local folder. Try again.</string>
     <string name="remote_copy_failed_body_off">Your notes are still in %1$s and on the server. Try again.</string>
-    <!-- %1$s = a file name; %2$s = one of the two sentences above. -->
+    <!-- %1$s = a file name; %2$s = the sentence above. -->
     <string name="remote_copy_failed_file">%1$s could not be copied. %2$s</string>
 
     <!-- Row in Settings > Sync that removes a server's vault from this device. -->

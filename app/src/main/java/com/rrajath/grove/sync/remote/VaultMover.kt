@@ -2,29 +2,24 @@ package com.rrajath.grove.sync.remote
 
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.vault.FileStore
-import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
-import com.rrajath.grove.vault.vaultWorkingCopy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** What the first sync will do, in files. Whether those on both sides differ, only that sync finds out. */
-data class MoveOnSummary(val onlyHere: Int, val onlyOnServer: Int, val onBoth: Int)
-
 /** The vault can't leave the server while these notes are conflicted. */
 class UnresolvedConflictsException(val notes: List<String>) : IOException("Unresolved conflicts")
 
 /**
- * Changes where the configured vault lives: onto a server, off it into a folder, to another server
- * or login, or off this device. The vault keeps its ID through all but the last.
+ * Changes which vault is configured: one on a server in place of a local folder, off the server into
+ * a folder, to another server or login, or none on this device.
  *
- * Nothing is deleted before the vault's files are safe somewhere else, except in [disconnect],
- * where the user gives them up.
+ * Connecting a server never takes the local folder's notes along: the two are different vaults.
+ * Nothing that exists only on this device is deleted without the user giving it up.
  */
 class VaultMover(
     private val filesDir: File,
@@ -38,6 +33,11 @@ class VaultMover(
     private val openFolder: (treeUri: String) -> FileStore,
     /** Called once no vault is configured: waits until the app has closed the old one, and clears its index. */
     private val onVaultGone: suspend () -> Unit,
+    /**
+     * Called once the given vault has taken another one's place: waits until the app has it open,
+     * and clears what the app remembers of the old one's notes.
+     */
+    private val onVaultReplaced: suspend (VaultConfig) -> Unit,
     private val backend: (RemoteAccount) -> RemoteBackend,
     private val io: CoroutineDispatcher,
 ) {
@@ -88,67 +88,48 @@ class VaultMover(
 
     // --- Onto a server
 
-    /** Compares the vault with the server folder of [account] by file names. Changes nothing. */
-    suspend fun summary(account: RemoteAccount): MoveOnSummary = withContext(io) {
-        val here = currentVault()?.let { vaultOf(it).fileStore().listAllRaw() }.orEmpty()
-            .mapTo(HashSet()) { nameKey(it.name) }
-        val there = listServer(backend(account)).files.map { it.path }.filterNot(::isOwnCopy)
-            .mapTo(HashSet(), ::nameKey)
-        val both = here.count { it in there }
-        MoveOnSummary(onlyHere = here.size - both, onlyOnServer = there.size - both, onBoth = both)
+    /** How many files the first sync would download from [account], those in subfolders included. */
+    suspend fun filesOnServer(account: RemoteAccount): Int = withContext(io) {
+        listServer(backend(account)).files.count { !isOwnCopy(it.path) }
     }
 
     /**
-     * Copies the vault in a local folder into a working copy and puts it on the server of [account].
-     * The first sync does the rest: it has nothing to go by, so it overwrites nothing. The folder
-     * stays as it is. If this fails or is cancelled, the vault is still the folder.
-     */
-    suspend fun moveOnto(account: RemoteAccount, onProgress: (CopyProgress) -> Unit) = withContext(io) {
-        val local = checkNotNull(currentVault()) { "No vault to move" }
-        check(local.backend is VaultBackend.Local) { "The vault is on a server already" }
-        val folder = vaultOf(local)
-        val tree = vaultWorkingCopy(filesDir, local.id)
-        // The app's private storage tells names apart that differ only in case, as the server does.
-        val copy = FolderCopy(folder.fileStore(), JvmFileStore(tree), ignoreCase = false) { target, source ->
-            // Notes keep their dates, and the index sees the same files it knows.
-            if (source.lastModified > 0) File(tree, target).setLastModified(source.lastModified)
-        }
-        val moved = VaultConfig.webDav(previous = local)
-        try {
-            // Whatever an earlier move left behind must not be taken for this vault.
-            accounts.remove(local.id)
-            if (!tree.mkdirs()) throw IOException("Couldn't create the working copy")
-            copy.copy(OnDifferent.OVERWRITE, onProgress = onProgress)
-            withContext(NonCancellable) {
-                folder.withWriteLock {
-                    copy.catchUp()
-                    syncs.connect(local.id, account)
-                    saveVault(moved)
-                }
-            }
-        } catch (e: Throwable) {
-            withContext(NonCancellable) { if (currentVault() == local) runCatching { accounts.remove(local.id) } }
-            throw e
-        }
-        withContext(NonCancellable) {
-            val now = vaultOf(moved)
-            // Writers that waited for the lock still wrote to the folder.
-            try {
-                folder.withWriteLock { now.withWriteLock { copy.catchUp() } }
-            } catch (_: FolderCopyException) { // The change is still in the folder, which stays.
-            }
-        }
-    }
-
-    /**
-     * Puts the vault on the server of [account] without copying a folder: there is no vault yet, or
-     * it is on a server and only the address or login changes. Files not on the old server go to
-     * the new one in its first sync.
+     * Puts the vault on the server of [account]. A local folder is replaced by a new vault, which
+     * holds only what is on the server; the folder stays as it is. If this fails, the folder is
+     * still the vault. A vault already on a server only changes its address or login, and files not
+     * on the old server go to the new one in its first sync.
      */
     suspend fun connect(account: RemoteAccount) {
-        val vault = VaultConfig.webDav(previous = currentVault())
-        syncs.connect(vault.id, account)
-        saveVault(vault)
+        val old = currentVault()
+        if (old?.backend is VaultBackend.Remote) {
+            syncs.connect(old.id, account)
+            saveVault(VaultConfig.webDav(previous = old))
+            return
+        }
+        // Halfway, the login of a vault nobody configured would stay behind, or the old index.
+        withContext(NonCancellable) {
+            // Its own ID, so nothing an earlier vault left on this device can count as its files.
+            val vault = VaultConfig.webDav()
+            try {
+                syncs.connect(vault.id, account)
+                saveVault(vault)
+            } catch (e: Throwable) {
+                if (currentVault() == old) deleteStored(vault.id)
+                throw e
+            }
+            if (old != null) {
+                onVaultReplaced(vault)
+                deleteStored(old.id)
+            }
+        }
+    }
+
+    /** Deletes what is stored for a vault that isn't configured any more. What can't be deleted is never used. */
+    private suspend fun deleteStored(vaultId: String) = withContext(io) {
+        try {
+            accounts.remove(vaultId)
+        } catch (_: IOException) {
+        }
     }
 
     // --- Off the server

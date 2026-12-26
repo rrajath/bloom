@@ -145,6 +145,20 @@ class SyncManager(
     }
 
     /**
+     * Another vault, over [store], has taken the place of the one that was attached. Its files may
+     * have the same names, so nothing indexed so far is kept. [clear] drops what else was derived
+     * from the old notes; no pass runs meanwhile, so it can't drop anything of the new ones.
+     */
+    suspend fun startOver(store: FileStore, clear: suspend () -> Unit) {
+        mutex.withLock {
+            attach(store) // Asks for a pass, which has to wait until everything is cleared.
+            database.indexDao().clearAll()
+            clear()
+            onSyncCompleted(null)
+        }
+    }
+
+    /**
      * Sets what syncs the vault with its server: null for a local folder. The working copy itself
      * is [attach]ed like any other store.
      *

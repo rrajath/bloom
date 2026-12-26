@@ -340,6 +340,10 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 syncManager.detach()
                 reminderReconciler.disableAll()
             },
+            onVaultReplaced = { config ->
+                val store = fileStore.filterNotNull().first { (it as? RemoteVaultStore)?.vaultId == config.id }
+                syncManager.startOver(store) { reminderReconciler.disableAll() }
+            },
             backend = { com.rrajath.grove.sync.remote.webdav.WebDavBackend(it) },
             io = dispatchers.io,
         )

@@ -100,7 +100,7 @@ Every path that writes a vault `.org` file:
 - Reminder Done and Reschedule, Ledger widget actions, widget quick add
 - Background attachment linking (`attach/AttachmentCopyManager.kt` `applyAttachDoneToFile`)
 - Sync conflict resolution (`sync/SyncManager.kt`, which receives the lock as `withVaultWriteLock` because it writes through `FileStore` directly)
-- Moving the vault, while it switches from one folder to the other; the copying before that takes no lock (`sync/remote/VaultMover.kt`)
+- Moving the vault off its server, while it switches to the folder; the copying before that takes no lock (`sync/remote/VaultMover.kt`)
 - Sync with a server, once per file it installs or deletes, after rechecking the file's content; never while the network is in use (`sync/remote/Reconciler.kt`)
 
 ## What the lock does not cover
