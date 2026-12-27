@@ -110,9 +110,8 @@ import com.rrajath.grove.ui.screens.settings.SettingsAttachmentsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsLinkedNotesScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSharingScreen
 import com.rrajath.grove.ui.screens.settings.SettingsSyncScreen
-import com.rrajath.grove.ui.screens.settings.DisconnectDialog
-import com.rrajath.grove.ui.screens.settings.DisconnectViewModel
-import com.rrajath.grove.ui.screens.settings.MoveOffScreen
+import com.rrajath.grove.ui.screens.settings.LeaveServerDialogs
+import com.rrajath.grove.ui.screens.settings.LeaveServerViewModel
 import com.rrajath.grove.ui.screens.settings.SettingsWebDavScreen
 import com.rrajath.grove.ui.screens.settings.SettingsTipsScreen
 import com.rrajath.grove.ui.screens.settings.SettingsWhatsNewScreen
@@ -502,6 +501,7 @@ private fun GroveNavigation(
                 )
             }
             screen(Routes.NOTEBOOKS) {
+                val leaveServer = leaveServerViewModel(settings.vault)
                 NotebooksScreen(
                     onOpenDrawer = { scope.launch { drawerState.open() } },
                     onOpenSearch = { navController.navigate(Routes.search()) },
@@ -520,13 +520,14 @@ private fun GroveNavigation(
                     onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
                     onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
                     onSeeSkippedFiles = { navController.navigate(Routes.SERVER_SKIPPED_FILES) },
-                    onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
+                    onSwitchToFolder = { leaveServer?.switchToFolder() },
                     onOpenClock = { clock ->
                         navController.navigate(Routes.note(NoteRef(clock.fileName, clock.lineIndex).encode()))
                     },
                     onClockOut = viewModel::clockOut,
                     onClockCancel = viewModel::cancelClock,
                 )
+                leaveServer?.let { LeaveServerDialogs(it) }
             }
             screen(
                 Routes.OUTLINE,
@@ -1195,8 +1196,7 @@ private fun GroveNavigation(
                 }
                 val serverSync = serverSyncViewModel(settings.vault)
                 var showServerSync by rememberSaveable { mutableStateOf(false) }
-                val disconnect: DisconnectViewModel? =
-                    if (BuildConfig.REMOTE_VAULTS) viewModel(factory = DisconnectViewModel.Factory) else null
+                val leaveServer = leaveServerViewModel(settings.vault)
                 SettingsSyncScreen(
                     settings = settings,
                     onBack = { navController.popBackStack() },
@@ -1210,10 +1210,10 @@ private fun GroveNavigation(
                         vm.state.collectAsStateWithLifecycle().value?.let { serverStatusSummary(it) }
                     },
                     onOpenServerStatus = { showServerSync = true },
-                    onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
-                    onDisconnect = { disconnect?.disconnect() },
+                    onSwitchToFolder = { leaveServer?.switchToFolder() },
+                    onDisconnect = { leaveServer?.disconnect() },
                 )
-                disconnect?.let { DisconnectDialog(it) }
+                leaveServer?.let { LeaveServerDialogs(it) }
                 if (serverSync != null) {
                     ServerSyncSheets(
                         serverSync,
@@ -1221,16 +1221,9 @@ private fun GroveNavigation(
                         onDetailsClosed = { showServerSync = false },
                         onOpenLog = { navController.navigate(Routes.SYNC_LOG) },
                         onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
-                        onMoveOff = { navController.navigate(Routes.SETTINGS_MOVE_OFF) },
+                        onSwitchToFolder = { leaveServer?.switchToFolder() },
                     )
                 }
-            }
-            // In every build: the only way off a server for a vault that this build can't sync.
-            screen(Routes.SETTINGS_MOVE_OFF) {
-                MoveOffScreen(
-                    onBack = { navController.popBackStack() },
-                    onResolve = { note -> navController.navigate(Routes.conflict(note)) },
-                )
             }
             if (BuildConfig.REMOTE_VAULTS) {
                 screen(Routes.SETTINGS_WEBDAV) {
@@ -1615,6 +1608,11 @@ private fun GroveNavigation(
 @Composable
 private fun serverSyncViewModel(vault: VaultConfig?): ServerSyncViewModel? =
     if (BuildConfig.REMOTE_VAULTS || vault?.isSyncPaused == true) viewModel(factory = ServerSyncViewModel.Factory) else null
+
+/** Null unless [vault] is on a server. In every build: nothing else takes a vault off a server this build can't sync. */
+@Composable
+private fun leaveServerViewModel(vault: VaultConfig?): LeaveServerViewModel? =
+    if (vault?.backend is VaultBackend.Remote) viewModel(factory = LeaveServerViewModel.Factory) else null
 
 /** Without the stored address a password isn't enough, so the whole setup form opens. */
 private fun serverSignInRoute(loginMissing: Boolean): String =

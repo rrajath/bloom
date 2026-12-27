@@ -147,13 +147,13 @@ internal fun ServerSyncBannersOf(
     viewModel: ServerSyncViewModel,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
     onSeeSkippedFiles: () -> Unit,
-    onMoveOff: () -> Unit = {},
+    onSwitchToFolder: () -> Unit = {},
     onReviewDeletes: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let {
         ServerSyncBanners(
-            it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes, onSeeSkippedFiles, onMoveOff,
+            it, viewModel::syncNow, { onServerSignIn(it.isLoginMissing) }, onReviewDeletes, onSeeSkippedFiles, onSwitchToFolder,
         )
     }
 }
@@ -201,7 +201,7 @@ internal fun ServerSyncSheets(
     onDetailsClosed: () -> Unit,
     onOpenLog: () -> Unit,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
-    onMoveOff: () -> Unit = {},
+    onSwitchToFolder: () -> Unit = {},
     showDeletes: Boolean = false,
     onDeletesClosed: () -> Unit = {},
 ) {
@@ -219,9 +219,9 @@ internal fun ServerSyncSheets(
                 onDetailsClosed()
                 onServerSignIn(state.isLoginMissing)
             },
-            onMoveOff = {
+            onSwitchToFolder = {
                 onDetailsClosed()
-                onMoveOff()
+                onSwitchToFolder()
             },
             onDismiss = onDetailsClosed,
         )
@@ -250,10 +250,10 @@ internal fun ServerSyncBanners(
     onReenterPassword: () -> Unit,
     onReviewDeletes: () -> Unit,
     onSeeSkippedFiles: () -> Unit,
-    onMoveOff: () -> Unit = {},
+    onSwitchToFolder: () -> Unit = {},
 ) {
     val spacing = Modifier.padding(top = 4.dp, bottom = 8.dp)
-    if (state.isPaused) PausedBanner(onMoveOff, spacing)
+    if (state.isPaused) PausedBanner(onSwitchToFolder, spacing)
     if (state.progress != null && state.lastSyncedAt == null) {
         ProgressCard(stringResource(R.string.server_first_sync), state.progress, spacing)
     }
@@ -314,11 +314,11 @@ internal fun SkippedFiles(collisions: List<NameCollision>, onBack: () -> Unit) =
 
 /** For a vault on a server in a build that can't sync it: the notes work, but only the device has the changes. */
 @Composable
-private fun PausedBanner(onMoveOff: () -> Unit, modifier: Modifier = Modifier) = ConflictWarningBanner(
+private fun PausedBanner(onSwitchToFolder: () -> Unit, modifier: Modifier = Modifier) = ConflictWarningBanner(
     title = stringResource(R.string.server_paused_title),
     text = stringResource(R.string.server_paused_body),
     modifier = modifier.testTag("server_paused_banner"),
-) { BannerActionRow(stringResource(R.string.remote_move_off_title), "server_paused_move_off", onMoveOff) }
+) { BannerActionRow(stringResource(R.string.remote_switch_folder), "server_paused_switch", onSwitchToFolder) }
 
 @Composable
 internal fun BannerActionRow(label: String, tag: String, onClick: () -> Unit) {
@@ -411,21 +411,27 @@ internal fun ProgressCard(title: String, progress: SyncProgress, modifier: Modif
             fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
             modifier = Modifier.padding(top = 2.dp),
         )
-        LinearProgressIndicator(
-            progress = { progress.done.toFloat() / progress.total.coerceAtLeast(1) },
-            modifier = Modifier.padding(vertical = 10.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-            color = c.accent,
-            trackColor = c.surface3,
-            strokeCap = StrokeCap.Butt,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
+        SyncProgressBar(progress.done, progress.total, Modifier.padding(vertical = 10.dp).fillMaxWidth())
         Text(
             isolated(progress.path),
             fontFamily = PlexMono, fontSize = 12.sp, color = c.ink2, maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+internal fun SyncProgressBar(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.grove
+    LinearProgressIndicator(
+        progress = { done.toFloat() / total.coerceAtLeast(1) },
+        modifier = modifier.height(4.dp).clip(RoundedCornerShape(2.dp)),
+        color = c.accent,
+        trackColor = c.surface3,
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }
 
 /** Keeps a path or host in one piece inside right-to-left text. */
@@ -486,10 +492,10 @@ internal fun ServerSyncSheet(
     onSyncNow: () -> Unit,
     onOpenLog: () -> Unit,
     onReenterPassword: () -> Unit,
-    onMoveOff: () -> Unit,
+    onSwitchToFolder: () -> Unit,
     onDismiss: () -> Unit,
 ) = ServerSheet("server_sync_sheet", onDismiss) {
-    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword, onMoveOff)
+    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword, onSwitchToFolder)
 }
 
 @Composable
@@ -498,7 +504,7 @@ internal fun ServerSyncDetails(
     onSyncNow: () -> Unit,
     onOpenLog: () -> Unit,
     onReenterPassword: () -> Unit,
-    onMoveOff: () -> Unit = {},
+    onSwitchToFolder: () -> Unit = {},
 ) {
     val c = MaterialTheme.grove
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -518,7 +524,7 @@ internal fun ServerSyncDetails(
                 lastSyncedText(state.lastSyncedAt),
             ).joinToString(" · "),
         )
-        if (state.isPaused) PausedBanner(onMoveOff, Modifier.padding(bottom = 12.dp))
+        if (state.isPaused) PausedBanner(onSwitchToFolder, Modifier.padding(bottom = 12.dp))
         if (state.problem != null) {
             ProblemBanner(state, state.problem, onSyncNow, onReenterPassword, Modifier.padding(bottom = 12.dp))
         } else if (state.hasFailed) {

@@ -63,11 +63,16 @@ class RemoteAccounts(
     }
 
     /**
-     * Stores [account] for [vaultId] and makes the vault ready to open. What sync remembers belongs
-     * to one server folder: against another one, every file missing there would count as deleted.
-     * So a different address or username starts over as a first sync, which deletes nothing.
+     * Stores [account] for [vaultId] and makes the vault ready to open. The working copy and what
+     * sync remembers of it belong to one server folder, so a different address or username starts
+     * over with an empty one. So does a login that can't be read any more.
+     *
+     * The order matters, because the process can die in between. Files deleted before the sync state
+     * would count as deletes and go from the old server too. A login stored before the files are
+     * gone would upload them to the new one.
      */
     fun connect(vaultId: String, account: RemoteAccount) {
+        val secret = encrypt(vaultId, account) // Fails, if it does, before anything is deleted.
         val previous = load(vaultId)
         val sameFolder = previous?.isSameFolder(account) == true
         val state = vaultSyncState(filesDir, vaultId)
@@ -75,8 +80,14 @@ class RemoteAccounts(
             throw IOException("Couldn't clear the old sync state")
         }
         val copy = vaultWorkingCopy(filesDir, vaultId)
+        if (!sameFolder && copy.exists() && !copy.deleteRecursively()) {
+            throw IOException("Couldn't clear the old working copy")
+        }
         if (!copy.isDirectory && !copy.mkdirs()) throw IOException("Couldn't create the working copy")
-        save(vaultId, account)
+        val target = file(vaultId)
+        val temp = File(target.path + ".tmp")
+        temp.writeBytes(secret)
+        if (!temp.renameTo(target)) throw IOException("Couldn't store the account")
     }
 
     /**
@@ -94,14 +105,11 @@ class RemoteAccounts(
         }
     }
 
-    private fun save(vaultId: String, account: RemoteAccount) {
+    private fun encrypt(vaultId: String, account: RemoteAccount): ByteArray {
         val cipher = Cipher.getInstance(CIPHER)
         cipher.init(Cipher.ENCRYPT_MODE, key(vaultId))
         val secret = cipher.doFinal(Json.encodeToString(RemoteAccount.serializer(), account).toByteArray())
-        val target = file(vaultId)
-        val temp = File(target.path + ".tmp")
-        temp.writeBytes(cipher.iv + secret)
-        if (!temp.renameTo(target)) throw IOException("Couldn't store the account")
+        return cipher.iv + secret
     }
 
     private fun file(vaultId: String) = File(vaultDir(filesDir, vaultId), "account")

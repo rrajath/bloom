@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -328,8 +327,6 @@ internal fun SetupButton(
     enabled: Boolean,
     primary: Boolean,
     tag: String,
-    /** Set for one of several choices, which is [primary] while it is the chosen one. */
-    selected: Boolean? = null,
     onClick: () -> Unit,
 ) {
     val c = MaterialTheme.grove
@@ -344,7 +341,6 @@ internal fun SetupButton(
             .background(if (!enabled) c.surface3 else if (primary) c.accent else c.surface)
             .then(if (outlined) Modifier.border(1.dp, c.line, shape) else Modifier)
             .testTag(tag)
-            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,

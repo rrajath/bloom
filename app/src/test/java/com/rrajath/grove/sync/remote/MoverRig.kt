@@ -76,6 +76,7 @@ class MoverRig(
             if (it?.backend is VaultBackend.Remote) serverVaultId = it.id
         },
         vaultOf = ::vaultOf,
+        reopenVault = { vaults.clear() },
         openFolder = { openFolder(it) },
         onVaultGone = { onVaultGone() },
         onVaultReplaced = { replaced += it },
@@ -87,7 +88,7 @@ class MoverRig(
 
     /** The vault is on [server] and in step with it. */
     suspend fun startOnServer(vararg files: Pair<String, String>) {
-        config = VaultConfig.webDav(previous = config)
+        config = VaultConfig.webDav().copy(id = "v1")
         accounts.connect("v1", account)
         files.forEach { (path, text) -> server.put(path, text) }
         settle()

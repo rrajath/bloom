@@ -882,6 +882,10 @@ class SafFileStore(
         ok
     }
 
+    override suspend fun checkRoot(): Unit = withContext(Dispatchers.IO) {
+        queryChildren(rootDocId) ?: throw IOException("Couldn't read the folder")
+    }
+
     override suspend fun dirExists(dir: String): Boolean = withContext(Dispatchers.IO) {
         val path = dir.trim('/')
         path.isEmpty() || rawLookup(path)?.isDir == true

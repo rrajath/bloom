@@ -1119,22 +1119,22 @@ class SettingsRepository(
         }
     }
 
-    /** Put the vault in the folder at [uri]. An already configured vault keeps its ID. */
+    /** Put the vault in the folder at [uri]. A vault that is in a folder already keeps its ID. */
     suspend fun setVaultTreeUri(uri: String) {
         editSettings { prefs ->
             val current = VaultConfigCodec.decode(prefs[Keys.vaults]).firstOrNull()
-            prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(VaultConfig.local(uri, previous = current)))
-            prefs[Keys.legacyVaultTreeUri] = uri
+            storeVault(prefs, VaultConfig.local(uri, previous = current))
         }
     }
 
-    /**
-     * Put the vault on the server [vault] stands for. The last folder stays under the old key,
-     * where only a build from before the vault list would find it.
-     */
-    suspend fun setRemoteVault(vault: VaultConfig) {
-        require(vault.backend is VaultBackend.Remote)
-        editSettings { prefs -> prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(vault)) }
+    /** Makes [vault] the configured one, in place of whichever is. */
+    suspend fun setVault(vault: VaultConfig) = editSettings { prefs -> storeVault(prefs, vault) }
+
+    private fun storeVault(prefs: MutablePreferences, vault: VaultConfig) {
+        prefs[Keys.vaults] = VaultConfigCodec.encode(listOf(vault))
+        // For a vault on a server the last folder stays under the old key, where only a build from
+        // before the vault list would find it.
+        (vault.backend as? VaultBackend.Local)?.let { prefs[Keys.legacyVaultTreeUri] = it.treeUri }
     }
 
     /** Leaves the app without a vault, as before the first one was picked. */

@@ -141,6 +141,9 @@ interface FileStore {
     /** Deletes the file [name]. False if it wasn't there or couldn't be removed. */
     suspend fun deleteRaw(name: String): Boolean = unsupported()
 
+    /** Throws [java.io.IOException] when the vault's top folder can't be read. */
+    suspend fun checkRoot(): Unit = unsupported()
+
     /** True when [dir] is an existing directory ("" is the vault root). */
     suspend fun dirExists(dir: String): Boolean = unsupported()
 

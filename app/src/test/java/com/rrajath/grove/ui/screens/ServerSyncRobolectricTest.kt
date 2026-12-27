@@ -65,7 +65,7 @@ class ServerSyncRobolectricTest {
     fun tearDown() = scope.cancel()
 
     @Test
-    fun `in a build without remote vaults, the banner, the details and Settings lead to moving off`() {
+    fun `in a build without remote vaults, the banner, the details and Settings lead to switching to a folder`() {
         val config = VaultConfig.webDav()
         val syncs = RemoteSyncs(RemoteAccounts(tmp.root), Dispatchers.Unconfined, remoteVaults = false) { _, _ ->
             error("must not sync")
@@ -78,19 +78,19 @@ class ServerSyncRobolectricTest {
             GroveTheme {
                 Column {
                     ServerSyncIconOf(vm, 0) { details = true }
-                    ServerSyncBannersOf(vm, {}, {}, onMoveOff = { moves++ }) {}
+                    ServerSyncBannersOf(vm, {}, {}, onSwitchToFolder = { moves++ }) {}
                     SettingsSyncScreen(
                         GroveSettings(vaults = listOf(config)), {}, {}, {}, {}, { error("would leave the notes behind") },
-                        onMoveOff = { moves++ }, remoteVaults = false,
+                        onSwitchToFolder = { moves++ }, remoteVaults = false,
                     )
                 }
                 ServerSyncSheets(
                     vm, showDetails = details, onDetailsClosed = { details = false }, onOpenLog = {},
-                    onServerSignIn = {}, onMoveOff = { moves++ },
+                    onServerSignIn = {}, onSwitchToFolder = { moves++ },
                 )
             }
         }
-        compose.onNodeWithTag("server_paused_move_off").performClick()
+        compose.onNodeWithTag("server_paused_switch").performClick()
         assertEquals(1, moves)
         compose.onNodeWithText("WebDAV").assertDoesNotExist()
         compose.onNodeWithTag(SettingSpecs.SyncFolder.testTag).performScrollTo().performClick()
@@ -98,7 +98,7 @@ class ServerSyncRobolectricTest {
 
         compose.onNodeWithTag("server_sync_icon").performClick()
         compose.onNodeWithTag("server_sync_now").assertDoesNotExist()
-        compose.onNode(hasTestTag("server_paused_move_off") and hasAnyAncestor(hasTestTag("server_sync_sheet")))
+        compose.onNode(hasTestTag("server_paused_switch") and hasAnyAncestor(hasTestTag("server_sync_sheet")))
             .performClick()
         compose.waitForIdle()
         assertEquals(3, moves)

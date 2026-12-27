@@ -115,94 +115,71 @@ class VaultMoverTest {
 
     // --- Off it
 
-    private suspend fun moveOff(
-        onDifferent: OnDifferent = OnDifferent.KEEP_BOTH, onProgress: (CopyProgress) -> Unit = {},
-    ) = mover.moveOff(rig.otherFolder.path).run {
-        questions()
-        move(onDifferent, emptySet(), onProgress)
-    }
+    private suspend fun pending() = mover.unsyncedChanges().files
+
+    private suspend fun switch(told: UnsyncedChanges? = null) =
+        mover.switchToFolder(rig.otherFolder.path, told ?: mover.unsyncedChanges())
 
     @Test
-    fun `moving off takes attachments and changes the server never got, and leaves nothing behind`() = runBlocking {
-        rig.startOnServer("a.org" to "a", "b.org" to "b", "data/3F/x.jpg" to "jpg", "skip/me.org" to "ignored")
-        rig.write(rig.tree, "a.org", "edited offline")
-        rig.write(rig.tree, "new.org", "new offline")
-        assertEquals(
-            mapOf("a.org" to PendingChange.EDITED, "new.org" to PendingChange.NEW), mover.pendingChanges(),
-        )
-        val all = rig.contents(rig.tree)
+    fun `switching to a folder opens it as it is and leaves nothing of the server behind`() = runBlocking {
+        rig.startOnServer("a.org" to "a", "b.org" to "b")
+        rig.write(rig.otherFolder, "mine.org", "mine")
         val server = rig.server.contents()
 
-        moveOff()
+        assertTrue(switch())
         rig.settle()
 
-        assertEquals(all, rig.contents(rig.otherFolder))
-        assertEquals("edited offline", all["a.org"])
-        assertEquals(VaultConfig("v1", "", VaultBackend.Local(rig.otherFolder.path)).id, rig.config!!.id)
+        assertEquals(mapOf("mine.org" to "mine"), rig.contents(rig.otherFolder))
         assertEquals(VaultBackend.Local(rig.otherFolder.path), rig.config!!.backend)
+        assertNotEquals("v1", rig.config!!.id)
+        assertEquals(listOf(rig.config), rig.replaced)
         assertFalse(rig.vaultData.exists())
         assertNull(rig.syncs.current.value)
         assertEquals(server, rig.server.contents())
     }
 
     @Test
-    fun `an unresolved conflict stops the move before anything is copied`() = runBlocking {
-        rig.startOnServer("inbox.org" to "* Base\n")
-        rig.write(rig.tree, "inbox.org", "* Device\n")
-        rig.server.put("inbox.org", "* Server\n")
-        rig.sync()
-        assertEquals(listOf("inbox.org"), mover.conflicts())
+    fun `a change made after the question keeps the vault on the server`() = runBlocking {
+        rig.startOnServer("a.org" to "a", "b.org" to "b")
+        rig.write(rig.tree, "a.org", "edited")
+        val told = mover.unsyncedChanges()
+        rig.write(rig.tree, "a.org", "edited again, longer")
+        val before = rig.contents(rig.tree)
 
-        val failure = runCatching { moveOff() }.exceptionOrNull()
+        assertFalse(switch(told))
 
-        assertEquals(listOf("inbox.org"), (failure as UnresolvedConflictsException).notes)
-        assertEquals(emptyMap<String, String>(), rig.contents(rig.otherFolder))
+        assertEquals(before, rig.contents(rig.tree))
         assertTrue(rig.config!!.backend is VaultBackend.Remote)
-        assertTrue(rig.syncs.current.value != null)
-    }
-
-    @Test
-    fun `a conflict that a sync finds during the copy keeps the vault on the server`() = runBlocking {
-        rig.startOnServer("inbox.org" to "* Base\n")
-        val copyName = "inbox.bloom-conflict-20261224-101112.org"
-        val failure = runCatching {
-            moveOff { rig.write(rig.tree, copyName, "* Server\n") }
-        }.exceptionOrNull()
-        assertTrue("$failure", failure is UnresolvedConflictsException)
-        assertTrue(rig.config!!.backend is VaultBackend.Remote)
-        assertEquals("* Base\n", rig.contents(rig.tree)["inbox.org"])
         assertTrue("sync goes on", rig.syncs.current.value != null)
     }
 
     @Test
-    fun `an edit during the copy and a save that waited for the lock both arrive`() = runBlocking {
-        rig.startOnServer("a.org" to "a", "b.org" to "b", "z.org" to "z")
+    fun `a save that waited for the lock fails instead of landing in the removed copy`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
         val old = rig.vaultOf(rig.config!!)
+        val told = mover.unsyncedChanges()
         val hold = CompletableDeferred<Unit>()
         launch(Dispatchers.Unconfined) { old.withWriteLock { hold.await() } }
-        val move = async(Dispatchers.Unconfined) {
-            moveOff { if (it.path == "z.org") rig.write(rig.tree, "a.org", "during") }
+        val move = async(Dispatchers.Unconfined) { switch(told) }
+        var save: Result<Unit>? = null
+        val saving = launch(Dispatchers.Unconfined) {
+            old.withWriteLock { save = runCatching { old.fileStore().write("a.org", "late save") } }
         }
-        val save = launch(Dispatchers.Unconfined) { old.withWriteLock { rig.write(rig.tree, "b.org", "late save") } }
         hold.complete(Unit)
-        save.join()
-        move.await()
-        assertEquals(
-            mapOf("a.org" to "during", "b.org" to "late save", "z.org" to "z"), rig.contents(rig.otherFolder),
-        )
+        saving.join()
+        assertTrue(move.await())
+        assertTrue("$save", save!!.isFailure)
         assertFalse(rig.vaultData.exists())
     }
 
     @Test
-    fun `a folder that can't take a file keeps the vault and its working copy`() = runBlocking {
+    fun `a folder that can't be opened keeps the vault and its working copy`() = runBlocking {
         rig.startOnServer("a.org" to "a", "b.org" to "b")
-        val target = MemoryStore(ignoresCase = true).apply { beforeWrite = { if (it == "b.org") throw IOException("full") } }
-        rig.openFolder = { target }
+        rig.openFolder = { JvmFileStore(File(rig.folder, "gone")) }
         val before = rig.contents(rig.tree)
 
-        val failure = runCatching { moveOff() }.exceptionOrNull()
+        assertTrue(runCatching { switch() }.isFailure)
 
-        assertEquals("b.org", (failure as FolderCopyException).path)
         assertEquals(before, rig.contents(rig.tree))
         assertTrue(rig.config!!.backend is VaultBackend.Remote)
         assertEquals(rig.account, rig.accounts.load("v1"))
@@ -211,17 +188,32 @@ class VaultMoverTest {
     // --- Another server, export, disconnect
 
     @Test
-    fun `changes the old server never got go to the new one`() = runBlocking {
+    fun `changes the old server never got are dropped only when told, and never reach the new one`() = runBlocking {
         rig.startOnServer("a.org" to "a", "b.org" to "b")
         rig.write(rig.tree, "a.org", "edited offline")
-        rig.otherServer.put("b.org", "b")
+        rig.otherServer.put("c.org", "c")
+        val newAccount = rig.account.copy(address = "https://new.example.com/dav/")
+        val before = rig.contents(rig.tree)
 
-        mover.connect(rig.account.copy(address = "https://new.example.com/dav/"))
+        assertFalse(mover.connect(newAccount))
+        assertEquals(before, rig.contents(rig.tree))
+        assertEquals(rig.account, rig.accounts.load("v1"))
+
+        assertTrue(mover.connect(newAccount, mover.unsyncedChanges()))
         rig.settle()
         rig.sync()
 
-        assertEquals(mapOf("a.org" to "edited offline", "b.org" to "b"), rig.otherServer.contents())
-        assertEquals("a", rig.server.text("a.org"))
+        assertEquals(mapOf("c.org" to "c"), rig.otherServer.contents())
+        assertEquals(mapOf("c.org" to "c"), rig.contents(rig.tree))
+        assertEquals(mapOf("a.org" to "a", "b.org" to "b"), rig.server.contents())
+    }
+
+    @Test
+    fun `a new password keeps the files and their pending changes`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        rig.write(rig.tree, "a.org", "edited offline")
+        assertTrue(mover.connect(rig.account.copy(password = "new")))
+        assertEquals(mapOf("a.org" to "edited offline"), rig.contents(rig.tree))
     }
 
     @Test
@@ -230,7 +222,7 @@ class VaultMoverTest {
         rig.write(rig.tree, "a.org", "edited")
         File(rig.tree, "b.org").delete()
         rig.syncs.open(null)
-        assertEquals(mapOf("a.org" to PendingChange.EDITED, "b.org" to PendingChange.DELETED), mover.pendingChanges())
+        assertEquals(mapOf("a.org" to PendingChange.EDITED, "b.org" to PendingChange.DELETED), pending())
         assertFalse(mover.isServerReachable())
     }
 
@@ -238,7 +230,7 @@ class VaultMoverTest {
     fun `disconnecting deletes only what the user agreed to lose, and nothing on the server`() = runBlocking {
         rig.startOnServer("a.org" to "a", "b.org" to "b")
         rig.write(rig.tree, "a.org", "edited")
-        val asked = mover.pendingChanges().keys
+        val asked = mover.unsyncedChanges()
         rig.write(rig.tree, "b.org", "edited after the question")
         val before = rig.contents(rig.tree)
 
@@ -249,7 +241,7 @@ class VaultMoverTest {
 
         var wasThere = false
         rig.onVaultGone = { wasThere = rig.tree.isDirectory }
-        assertTrue(mover.disconnect(mover.pendingChanges().keys))
+        assertTrue(mover.disconnect(mover.unsyncedChanges()))
         rig.settle()
         assertTrue("the index must go before the files", wasThere)
         assertNull(rig.config)
@@ -258,7 +250,7 @@ class VaultMoverTest {
     }
 
     @Test
-    fun `every file outside dot-folders is listed for a move, and an unreadable folder fails it`() = runBlocking {
+    fun `every file outside dot-folders is listed for an export, and an unreadable folder fails it`() = runBlocking {
         rig.write(rig.folder, "data/3F/x.jpg", "x")
         rig.write(rig.folder, ".hidden", "x")
         rig.write(rig.folder, ".git/config", "x")

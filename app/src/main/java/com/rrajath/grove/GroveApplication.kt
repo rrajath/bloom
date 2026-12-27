@@ -53,6 +53,7 @@ import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.TestVaultHook
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.VaultConfig
 import com.rrajath.grove.vault.openVaultStore
 import com.rrajath.grove.widget.ClockWidget
 import com.rrajath.grove.widget.Widgets
@@ -76,6 +77,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -299,7 +301,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                     vault = {
                         // Settings reach this and [vault] separately: right after a switch, [vault]
                         // can still be the previous one, whose lock guards other files.
-                        vault.filterNotNull().first { (it.fileStore() as? RemoteVaultStore)?.vaultId == config.id }
+                        openVault(serverId = config.id)
                     },
                     io = dispatchers.io,
                     onChangedHere = changedBySyncEvents::emit,
@@ -315,7 +317,16 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
         }
     }
 
-    /** Moves the vault onto a server, off it, or off this device. */
+    /** Counts up to have [fileStore] opened anew over the same vault. */
+    private val storeGeneration = MutableStateFlow(0)
+
+    /** [vault] once it is the one on the server [serverId], or a local one for null: it follows the setting with a delay. */
+    private suspend fun openVault(serverId: String?): Vault = vault.filterNotNull().first { isOpen(it.fileStore(), serverId) }
+
+    private fun isOpen(store: FileStore, serverId: String?): Boolean =
+        if (store is RemoteVaultStore) store.vaultId == serverId && !store.isClosed else serverId == null
+
+    /** Switches the vault to a server, another server or login, a local folder, or none. */
     val vaultMover: com.rrajath.grove.sync.remote.VaultMover by lazy {
         com.rrajath.grove.sync.remote.VaultMover(
             filesDir = filesDir,
@@ -323,17 +334,10 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             syncs = remoteSyncs,
             currentVault = { settingsRepository.current().vault },
             saveVault = { config ->
-                when (val backend = config?.backend) {
-                    null -> settingsRepository.clearVault()
-                    is VaultBackend.Local -> settingsRepository.setVaultTreeUri(backend.treeUri)
-                    is VaultBackend.Remote -> settingsRepository.setRemoteVault(config)
-                }
+                if (config == null) settingsRepository.clearVault() else settingsRepository.setVault(config)
             },
-            vaultOf = { config ->
-                // [vault] follows the setting with a delay; a local folder's store has no vault ID.
-                val serverId = config.id.takeIf { config.backend is VaultBackend.Remote }
-                vault.filterNotNull().first { (it.fileStore() as? RemoteVaultStore)?.vaultId == serverId }
-            },
+            vaultOf = { openVault(serverIdOf(it)) },
+            reopenVault = { storeGeneration.update { it + 1 } },
             openFolder = { com.rrajath.grove.vault.SafFileStore(this, it.toUri()) },
             onVaultGone = {
                 vault.first { it == null }
@@ -341,13 +345,16 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 reminderReconciler.disableAll()
             },
             onVaultReplaced = { config ->
-                val store = fileStore.filterNotNull().first { (it as? RemoteVaultStore)?.vaultId == config.id }
+                val store = fileStore.filterNotNull().first { isOpen(it, serverIdOf(config)) }
                 syncManager.startOver(store) { reminderReconciler.disableAll() }
             },
             backend = { com.rrajath.grove.sync.remote.webdav.WebDavBackend(it) },
             io = dispatchers.io,
         )
     }
+
+    /** Null for a vault in a local folder, whose store has no ID. */
+    private fun serverIdOf(config: VaultConfig): String? = config.id.takeIf { config.backend is VaultBackend.Remote }
 
     // Suspends the pass instead of dropping an event: an editor that misses one keeps old text.
     private val changedBySyncEvents = MutableSharedFlow<String>(extraBufferCapacity = 64)
@@ -373,7 +380,8 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
             // SyncManager.attach requests the sync that reindexes under the new shard skip.
             // Null until settings load, so a store never exists under a stand-in config.
             attachConfigSource.config,
-        ) { vaultConfig, (orgzlyIgnoreText, ignoreListText), testRoot, attachConfig ->
+            storeGeneration,
+        ) { vaultConfig, (orgzlyIgnoreText, ignoreListText), testRoot, attachConfig, _ ->
             val ignore = OrgzlyIgnoreFile.rulesFor(orgzlyIgnoreText, ignoreListText)
             val attachRoots = attachConfig?.let { com.rrajath.grove.attach.AttachSkipRoots.of(it) }
             when {

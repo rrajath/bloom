@@ -143,6 +143,10 @@ class JvmFileStore(
 
     override suspend fun deleteRaw(name: String): Boolean = resolve(name).let { it.isFile && it.delete() }
 
+    override suspend fun checkRoot() {
+        if (!root.isDirectory || !root.canRead()) throw IOException("Couldn't read the folder")
+    }
+
     override suspend fun dirExists(dir: String): Boolean = dirFile(dir).isDirectory
 
     override suspend fun listDirRaw(dir: String): List<FileEntry> {

@@ -32,6 +32,7 @@ class RemoteVaultStoreTest {
     private val reads = setOf(
         "list", "listDir", "stat", "canonicalName", "read", "exists", "isIgnored", "pruneEmptyDirs", "absolutePath",
         "openInput", "statRaw", "dirExists", "listDirRaw", "listAllRaw", "listSubdirs", "contentUri", "dropRawSnapshots",
+        "checkRoot",
     )
 
     @Test

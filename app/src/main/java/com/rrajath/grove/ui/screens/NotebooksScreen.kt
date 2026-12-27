@@ -195,7 +195,7 @@ fun NotebooksScreen(
     onServerSignIn: (loginMissing: Boolean) -> Unit = {},
     onSeeSkippedFiles: () -> Unit = {},
     /** Moves the vault from its server into a local folder. */
-    onMoveOff: () -> Unit = {},
+    onSwitchToFolder: () -> Unit = {},
     viewModel: NotebooksViewModel = viewModel(factory = NotebooksViewModel.Factory),
 ) {
     val c = MaterialTheme.grove
@@ -382,7 +382,7 @@ fun NotebooksScreen(
                 is NotebooksUiState.Loaded -> {
                     com.rrajath.grove.ui.vault.ProviderWarningBanner()
                     if (serverSync != null && s.onServer) {
-                        ServerSyncBannersOf(serverSync, onServerSignIn, onSeeSkippedFiles, onMoveOff) {
+                        ServerSyncBannersOf(serverSync, onServerSignIn, onSeeSkippedFiles, onSwitchToFolder) {
                             showServerDeletes = true
                         }
                     }
@@ -756,7 +756,7 @@ fun NotebooksScreen(
             onDeletesClosed = { showServerDeletes = false },
             onOpenLog = onOpenSyncLog,
             onServerSignIn = onServerSignIn,
-            onMoveOff = onMoveOff,
+            onSwitchToFolder = onSwitchToFolder,
         )
     }
 

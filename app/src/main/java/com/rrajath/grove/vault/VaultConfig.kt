@@ -39,21 +39,22 @@ data class VaultConfig(
 
     companion object {
         /**
-         * The vault on a WebDAV server. Keeps [previous]'s ID, as [local] does. Its name says only
-         * what kind of server it is: settings are backed up, and must not hold the address.
+         * A new vault on a WebDAV server. Its name says only what kind of server it is: settings
+         * are backed up, and must not hold the address.
          */
-        fun webDav(previous: VaultConfig? = null): VaultConfig = VaultConfig(
-            id = previous?.id ?: UUID.randomUUID().toString(),
+        fun webDav(): VaultConfig = VaultConfig(
+            id = UUID.randomUUID().toString(),
             name = "WebDAV", // i18n: a protocol name
             backend = VaultBackend.Remote(VaultBackend.Remote.WEBDAV),
         )
 
         /**
-         * The vault for the folder at [treeUri]. Keeps [previous]'s ID, so picking another
-         * folder (or the same one again) changes where the vault is, not which vault it is.
+         * The vault for the folder at [treeUri]. Keeps [previous]'s ID if that is a folder too, so
+         * picking another folder (or the same one again) changes where the vault is, not which
+         * vault it is. A vault on a server is another one.
          */
         fun local(treeUri: String, previous: VaultConfig? = null): VaultConfig = VaultConfig(
-            id = previous?.id ?: UUID.randomUUID().toString(),
+            id = previous?.takeIf { it.backend is VaultBackend.Local }?.id ?: UUID.randomUUID().toString(),
             name = vaultFolderName(treeUri),
             backend = VaultBackend.Local(treeUri),
         )

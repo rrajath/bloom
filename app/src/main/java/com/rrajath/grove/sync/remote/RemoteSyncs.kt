@@ -58,12 +58,22 @@ class RemoteSyncs(
      * outlived the change would write what it remembers of the old server back, and against the new
      * one every file missing there would then count as deleted.
      */
-    suspend fun connect(vaultId: String, account: RemoteAccount) = withContext(NonCancellable) {
+    suspend fun connect(vaultId: String, account: RemoteAccount) {
+        change {
+            withContext(io) { accounts.connect(vaultId, account) }
+            true
+        }
+    }
+
+    /**
+     * Runs [change], which stores another login for the vault, with no pass running and none
+     * starting. Then syncs with the login that is stored. False if [change] says it changed nothing.
+     */
+    suspend fun change(change: suspend () -> Boolean): Boolean = withContext(NonCancellable) {
         mutex.withLock {
             stop()
             try {
-                withContext(io) { accounts.connect(vaultId, account) }
-                connected = true
+                change().also { if (it) connected = true }
             } finally {
                 start()
             }

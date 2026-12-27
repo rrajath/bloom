@@ -15,167 +15,58 @@ import java.io.IOException
 /** The file at [path] couldn't be copied. */
 class FolderCopyException(val path: String, cause: Throwable? = null) : IOException("Couldn't copy $path", cause)
 
-/** What happens where the folder already has another file under a name that is needed. */
-enum class OnDifferent {
-    OVERWRITE,
-
-    /** The vault's file gets the name, and the folder's own is renamed. */
-    KEEP_BOTH,
-
-    /** The folder's file stays as it is, and the vault's gets another name. */
-    LEAVE_THERE,
-}
-
-/** What the user has to decide before files are copied into a folder. */
-data class CopyQuestions(
-    /** Files the folder has too, with other content. */
-    val differing: List<String> = emptyList(),
-    /** Files whose names differ only in case, so the folder may not tell them apart. */
-    val casePairs: List<List<String>> = emptyList(),
-)
-
-/** [done] of [total] files are copied; [path] is next. */
-data class CopyProgress(val path: String, val done: Int, val total: Int)
+/** [done] of [total] files are copied. */
+data class CopyProgress(val done: Int, val total: Int)
 
 /**
- * Copies a vault's files, all but dot-folders, from one store into another, byte for byte. Never
- * replaces a file the target already has unless told to, and reads every copy back, because the
- * originals may be deleted afterwards.
+ * Exports a vault's files, all but dot-folders, from one store into another, byte for byte. Never
+ * changes a file the target already has: a file whose name is taken there gets a new one, unless
+ * the one there has the same content. Reads every copy back, because the originals may be deleted
+ * afterwards.
  *
- * Copying takes no lock, so files can change meanwhile. [catchUp], called under the vault's write
- * lock, brings the copy up to date with them.
- *
- * The working copy may hold what the target can't: two names that differ only in case. Unless
- * [ignoreCase] is off, such names count as the same one, whether or not the target would.
+ * The working copy may hold what the target can't: two names that differ only in case. Such names
+ * count as the same one, whether or not the target would tell them apart.
  */
 internal class FolderCopy(
     private val from: FileStore,
     private val to: FileStore,
-    private val ignoreCase: Boolean = true,
     /** Copies only these files. */
     private val only: Set<String>? = null,
-    private val now: () -> Long = System::currentTimeMillis,
-    private val onCopied: (target: String, source: FileEntry) -> Unit = { _, _ -> },
 ) {
-    /** [isOurs]: this copy made the file, rather than finding it there with the same content. */
-    private class Copied(
-        val source: FileEntry, val isSettled: Boolean, val hash: String, val target: String, val isOurs: Boolean,
-    )
-
-    private val copied = LinkedHashMap<String, Copied>()
-    private var known: Folder? = null
-
-    /** The names the vault's files need, which no renamed file may take. */
-    private var needed: Set<String> = emptySet()
-
-    /** Compares the two sides. Changes nothing. */
-    suspend fun questions(): CopyQuestions {
-        val there = Folder(to.listAllRaw()).also { known = it }
-        val differing = mutableListOf<String>()
-        val casePairs = mutableListOf<List<String>>()
-        for (group in sources().groupBy { fold(it.name) }.values) {
+    /** Returns how many of the files are in the target now. Files that are gone meanwhile are left out. */
+    suspend fun copy(onProgress: (CopyProgress) -> Unit = {}): Int {
+        val there = Folder(to.listAllRaw())
+        val sources = from.listAllRaw().filter { only == null || it.name in only }
+        // No renamed file may take a name that another one still needs.
+        val needed = sources.mapTo(HashSet()) { fold(it.name) }
+        var copied = 0
+        sources.forEachIndexed { done, file ->
             currentCoroutineContext().ensureActive()
-            if (group.size > 1) {
-                if (group.any { !isSame(it.name, there.exactly(it.name)) }) casePairs += group.map { it.name }
-                continue
-            }
-            val path = group.single().name
-            val existing = there.find(path) ?: continue
-            if (!isSame(path, existing)) differing += path
+            onProgress(CopyProgress(done, sources.size))
+            if (place(there, file, needed)) copied++
         }
-        return CopyQuestions(differing, casePairs)
+        return copied
     }
 
-    /**
-     * Copies everything. [onDifferent] answers [CopyQuestions.differing]. Of names that differ only
-     * in case, the one in [keepsName] keeps it (the first if none is), and the others get a new one;
-     * the folder's own file of that name is then never overwritten, since nobody was asked.
-     */
-    suspend fun copy(
-        onDifferent: OnDifferent,
-        keepsName: Set<String> = emptySet(),
-        onProgress: (CopyProgress) -> Unit = {},
-    ) {
-        val there = folder()
-        val sources = sources()
-        val groups = sources.groupBy { fold(it.name) }
-        needed = groups.keys
-        var done = 0
-        for (group in groups.values) {
-            val first = group.firstOrNull { it.name in keepsName } ?: group.first()
-            for (file in listOf(first) + (group - first)) {
-                currentCoroutineContext().ensureActive()
-                onProgress(CopyProgress(file.name, done++, sources.size))
-                val same = there.exactly(file.name)
-                val how = when {
-                    group.size == 1 -> onDifferent
-                    file == first || (same != null && isSame(file.name, same)) -> OnDifferent.KEEP_BOTH
-                    else -> null
-                }
-                place(there, file, how)
-            }
-        }
-    }
-
-    /** Repeats what happened to the vault's files since they were copied. */
-    suspend fun catchUp() {
-        val there = folder()
-        val sources = sources()
-        needed = sources.mapTo(HashSet()) { fold(it.name) }
-        val names = sources.mapTo(HashSet()) { it.name }
-        for ((path, done) in copied.entries.toList()) {
-            if (path in names) continue
-            guarded(path) {
-                if (done.isOurs && hash(to, done.target) == done.hash && to.deleteRaw(done.target)) there.remove(done.target)
-            }
-            copied -= path
-        }
-        for (file in sources) {
-            val done = copied[file.name]
-            when {
-                done == null -> place(there, file, OnDifferent.LEAVE_THERE)
-                done.source == file && done.isSettled -> Unit
-                guarded(file.name) { hash(from, file.name) } == done.hash -> Unit
-                guarded(file.name) { hash(to, done.target) } == done.hash -> write(there, file, done.target, isNew = false)
-                else -> place(there, file, OnDifferent.LEAVE_THERE)
-            }
-        }
-    }
-
-    /** Null [onDifferent]: the file must take a new name whatever is there. */
-    private suspend fun place(there: Folder, file: FileEntry, onDifferent: OnDifferent?) {
-        val hash = guarded(file.name) { hash(from, file.name) } ?: return // Gone since it was listed.
+    /** False when the file is gone since it was listed. */
+    private suspend fun place(there: Folder, file: FileEntry, needed: Set<String>): Boolean {
+        val hash = guarded(file.name) { hash(from, file.name) } ?: return false
         val wanted = there.place(file.name)
-        val existing = there.find(wanted)
-        when {
-            onDifferent == null -> placeRenamed(there, file, wanted, hash)
-            existing == null -> write(there, file, wanted, isNew = true)
-            guarded(file.name) { hash(to, existing) } == hash -> remember(file, hash, existing, isOurs = false)
-            onDifferent == OnDifferent.OVERWRITE -> write(there, file, existing, isNew = false)
-            onDifferent == OnDifferent.LEAVE_THERE -> placeRenamed(there, file, wanted, hash)
-            else -> {
-                val aside = freeNames(existing).first { there.find(it) == null && fold(it) !in needed }
-                guarded(file.name) {
-                    if (!to.renameRaw(existing, aside.substringAfterLast('/'))) throw FolderCopyException(file.name)
-                }
-                there.remove(existing)
-                there.add(aside)
-                write(there, file, wanted, isNew = true)
+        val names = sequenceOf(wanted) + freeNames(wanted).filter { fold(it) !in needed }
+        for (name in names) {
+            val existing = there.find(name)
+            if (existing == null) {
+                write(there, file, name)
+                return true
             }
+            // There already, perhaps from an earlier try that didn't get to the end.
+            if (guarded(file.name) { hash(to, existing) } == hash) return true
         }
+        error("freeNames never ends")
     }
 
-    private suspend fun placeRenamed(there: Folder, file: FileEntry, wanted: String, hash: String) {
-        for (name in freeNames(wanted)) {
-            if (fold(name) in needed) continue
-            val existing = there.find(name) ?: return write(there, file, name, isNew = true)
-            // Copied by an earlier try that didn't get to the end.
-            if (guarded(file.name) { hash(to, existing) } == hash) return remember(file, hash, existing, isOurs = false)
-        }
-    }
-
-    private suspend fun write(there: Folder, file: FileEntry, target: String, isNew: Boolean) = guarded(file.name) {
-        if (isNew && !to.createBinary(target)) throw FolderCopyException(file.name)
+    private suspend fun write(there: Folder, file: FileEntry, target: String) = guarded(file.name) {
+        if (!to.createBinary(target)) throw FolderCopyException(file.name)
         var isDone = false
         try {
             val sent = from.openInput(file.name).use { input ->
@@ -184,25 +75,10 @@ internal class FolderCopy(
             if (hash(to, target) != sent) throw FolderCopyException(file.name)
             isDone = true
             there.add(target)
-            onCopied(target, file)
-            remember(file, sent, target, isOurs = true)
         } finally {
-            // Half a file would count as one that differs when the user tries again.
-            if (isNew && !isDone) withContext(NonCancellable) { runCatching { to.deleteRaw(target) } }
+            // Half a file would count as another one when the user tries again.
+            if (!isDone) withContext(NonCancellable) { runCatching { to.deleteRaw(target) } }
         }
-    }
-
-    private fun remember(file: FileEntry, hash: String, target: String, isOurs: Boolean) {
-        copied[file.name] = Copied(file, file.lastModified < now() - SETTLE_MS, hash, target, isOurs)
-    }
-
-    private suspend fun folder(): Folder = known ?: Folder(to.listAllRaw()).also { known = it }
-
-    private suspend fun sources(): List<FileEntry> =
-        from.listAllRaw().let { all -> if (only == null) all else all.filter { it.name in only } }
-
-    private suspend fun isSame(path: String, target: String?): Boolean = target != null && guarded(path) {
-        hash(from, path) == hash(to, target)
     }
 
     private suspend fun hash(store: FileStore, path: String): String? = try {
@@ -211,8 +87,6 @@ internal class FolderCopy(
         if (store.statRaw(path) != null) throw e
         null
     }
-
-    private fun fold(path: String): String = if (ignoreCase) nameKey(path).lowercase() else path
 
     /** Names [path]'s error. Storage providers throw more than IOExceptions. */
     private suspend fun <T> guarded(path: String, block: suspend () -> T): T = try {
@@ -228,8 +102,7 @@ internal class FolderCopy(
     }
 
     /** What is in the target, kept up to date as files are added. */
-    private inner class Folder(files: List<FileEntry>) {
-        private val exact = HashSet<String>()
+    private class Folder(files: List<FileEntry>) {
         private val byName = HashMap<String, String>()
         private val dirs = HashMap<String, String>()
 
@@ -238,20 +111,12 @@ internal class FolderCopy(
         }
 
         fun add(path: String) {
-            exact += path
             byName.putIfAbsent(fold(path), path)
             var dir = parentOf(path)
             while (dir.isNotEmpty() && dirs.putIfAbsent(fold(dir), dir) == null) dir = parentOf(dir)
         }
 
-        fun remove(path: String) {
-            exact -= path
-            byName.remove(fold(path), path)
-        }
-
-        fun exactly(path: String): String? = path.takeIf { it in exact }
-
-        fun find(path: String): String? = exactly(path) ?: byName[fold(path)]
+        fun find(path: String): String? = byName[fold(path)]
 
         /** [path], in the folder that is there already however it is spelled. */
         fun place(path: String): String {
@@ -263,12 +128,9 @@ internal class FolderCopy(
             return path
         }
     }
-
-    private companion object {
-        /** A second edit this soon after the first could leave a file's time and size as they were. */
-        const val SETTLE_MS = 2_000L
-    }
 }
+
+private fun fold(path: String): String = nameKey(path).lowercase()
 
 /** `notes/inbox (1).org`, `notes/inbox (2).org`, and so on for `notes/inbox.org`. */
 private fun freeNames(path: String): Sequence<String> {

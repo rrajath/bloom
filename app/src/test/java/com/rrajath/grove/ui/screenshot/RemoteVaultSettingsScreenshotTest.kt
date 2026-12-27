@@ -18,14 +18,10 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemePreference
-import com.rrajath.grove.sync.remote.CopyQuestions
+import com.rrajath.grove.sync.remote.CopyProgress
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.settings.AddressError
-import com.rrajath.grove.ui.screens.settings.MoveOffFailure
-import com.rrajath.grove.ui.screens.settings.MoveOffQuestions
-import com.rrajath.grove.ui.screens.settings.MoveOffStart
-import com.rrajath.grove.ui.screens.settings.MoveOffState
 import com.rrajath.grove.ui.screens.settings.PendingChangesDialog
 import com.rrajath.grove.ui.screens.settings.PendingPromptState
 import com.rrajath.grove.ui.screens.settings.ServerChange
@@ -159,32 +155,6 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
     }
 
     @Composable
-    private fun MoveOff(state: MoveOffState) = MoveOffStart(state, {}, {}, {}, {})
-
-    @Test
-    fun move_off_start() = plate("server_move_off_start") { MoveOff(MoveOffState(pending = 3, canSync = true)) }
-
-    @Test
-    fun move_off_blocked() = plate("server_move_off_blocked") {
-        MoveOff(MoveOffState(pending = 0, conflicts = listOf("inbox.org")))
-    }
-
-    @Test
-    fun move_off_failed() = plate("server_move_off_failed") {
-        MoveOff(MoveOffState(pending = 0, failure = MoveOffFailure("projects/a:b.org")))
-    }
-
-    @Test
-    fun move_off_questions() = plate("server_move_off_questions") {
-        val questions = CopyQuestions(
-            differing = listOf("inbox.org", "projects/garden.org"), casePairs = listOf(listOf("Ideas.org", "ideas.org")),
-        )
-        MoveOffQuestions(
-            MoveOffState(pending = 0, questions = questions, keepsName = listOf("Ideas.org")), questions, {}, {}, {}, {},
-        )
-    }
-
-    @Composable
     private fun Prompt(state: PendingPromptState) = PendingChangesDialog(state, {}, {}, {}, {})
 
     @Test
@@ -195,6 +165,20 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
     @Test
     fun disconnect_pending() = dialogPlate("server_disconnect_pending") {
         Prompt(PendingPromptState(ServerChange.DISCONNECT, changes = 3, canExport = true, canSync = true))
+    }
+
+    @Test
+    fun switch_folder_pending() = dialogPlate("server_switch_folder_pending") {
+        Prompt(PendingPromptState(ServerChange.LOCAL_FOLDER, changes = 3, canExport = true, canSync = true))
+    }
+
+    @Test
+    fun export_progress() = dialogPlate("server_export_progress") {
+        Prompt(
+            PendingPromptState(
+                ServerChange.ADDRESS, changes = 3, canExport = true, isBusy = true, progress = CopyProgress(40, 212),
+            ),
+        )
     }
 
     @Test

@@ -54,8 +54,8 @@ fun SettingsSyncScreen(
     /** Pending changes and last sync of a remote vault, in one line; null hides the row. */
     serverStatus: String? = null,
     onOpenServerStatus: () -> Unit = {},
-    /** Moves the vault from its server into a local folder. */
-    onMoveOff: () -> Unit = {},
+    /** Replaces the vault on a server with a local folder. */
+    onSwitchToFolder: () -> Unit = {},
     onDisconnect: () -> Unit = {},
     remoteVaults: Boolean = BuildConfig.REMOTE_VAULTS,
 ) {
@@ -87,8 +87,8 @@ fun SettingsSyncScreen(
                     hint = stringResource(R.string.remote_storage_local_hint),
                     selected = settings.vault?.backend is VaultBackend.Local,
                     onClick = {
-                        // Picking a folder here would leave the server vault's notes behind.
-                        if (onServer) onMoveOff() else if (settings.vaultTreeUri == null) folderPicker.launch(null)
+                        // Changes the server doesn't have must not be left behind unasked.
+                        if (onServer) onSwitchToFolder() else if (settings.vaultTreeUri == null) folderPicker.launch(null)
                     },
                 )
                 RowDivider()
@@ -134,11 +134,11 @@ fun SettingsSyncScreen(
                 RowDivider()
                 SettingsRow(spec = SettingSpecs.SyncDisconnect, onClick = onDisconnect, destructive = true) {}
             } else if (settings.vault?.backend is VaultBackend.Remote) {
-                // This build can't sync the vault. Picking a folder here would leave its notes behind.
+                // This build can't sync the vault. Its changes must not be left behind unasked.
                 SettingsRow(
-                    label = stringResource(R.string.remote_move_off_title),
+                    label = stringResource(R.string.remote_switch_folder),
                     description = stringResource(R.string.server_paused_title),
-                    onClick = onMoveOff,
+                    onClick = onSwitchToFolder,
                     modifier = Modifier.settingAnchor(SettingSpecs.SyncFolder),
                 ) {
                     Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)

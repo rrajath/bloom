@@ -8,7 +8,7 @@ import com.rrajath.grove.sync.remote.PendingChange
 import com.rrajath.grove.sync.remote.StoredStatus
 import com.rrajath.grove.sync.remote.storedStatus
 import com.rrajath.grove.testing.support.MainDispatcherRule
-import com.rrajath.grove.ui.screens.settings.MoveOffViewModel
+import com.rrajath.grove.ui.screens.settings.LeaveServerViewModel
 import com.rrajath.grove.ui.vault.PendingFile
 import com.rrajath.grove.ui.vault.ServerSyncState
 import com.rrajath.grove.ui.vault.ServerSyncViewModel
@@ -116,20 +116,20 @@ class PausedVaultTest {
     }
 
     @Test
-    fun `moving off takes every file along, without offering to sync`() = runBlocking {
+    fun `switching to a folder asks about the changes without offering to sync, and can export them`() = runBlocking {
         val now = updateWithChanges()
         val (status, _) = now.statusOf()
-        val vm = MoveOffViewModel(now.mover)
-        vm.refresh()
-        assertEquals(2, vm.state.value.pending)
-        assertFalse(vm.state.value.canSync)
-        vm.pick(now.otherFolder.path)
-        assertTrue(vm.state.value.isDone)
-        assertEquals(VaultBackend.Local(now.otherFolder.path), now.config!!.backend)
-        assertEquals(
-            mapOf("a.org" to "edited", "b.org" to "b", "new.org" to "new", "img/p.png" to "png"),
-            now.contents(now.otherFolder),
-        )
+        val vm = LeaveServerViewModel(now.mover)
+        vm.switchToFolder()
+        assertEquals(2, vm.prompt.state.value!!.changes)
+        assertFalse(vm.prompt.state.value!!.canSync)
+        vm.prompt.export(now.otherFolder.path)
+        assertEquals(mapOf("a.org" to "edited", "new.org" to "new"), now.contents(now.otherFolder))
+        vm.prompt.goAhead()
+        assertTrue(vm.isChoosingFolder.value)
+        vm.folderPickerOpened()
+        vm.pick(now.folder.path)
+        assertEquals(VaultBackend.Local(now.folder.path), now.config!!.backend)
         now.settle()
         assertNull("nothing is said about a local folder", status.state.value)
     }

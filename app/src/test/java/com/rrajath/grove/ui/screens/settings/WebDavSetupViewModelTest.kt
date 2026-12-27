@@ -117,7 +117,7 @@ class WebDavSetupViewModelTest {
     }
 
     @Test
-    fun `a new address asks about pending changes, and keeping them sends them to the new server`() = runBlocking {
+    fun `a new address asks first, and the pending changes never reach the new server`() = runBlocking {
         rig.startOnServer("a.org" to "a")
         rig.write(rig.tree, "a.org", "edited")
         val vm = tested("https://new.example.com/dav")
@@ -132,22 +132,29 @@ class WebDavSetupViewModelTest {
 
         vm.connect()
         vm.prompt.goAhead()
+        assertTrue("asks once more before dropping a change", vm.prompt.state.value!!.confirmDiscard)
+        vm.prompt.goAhead()
         assertTrue(vm.now.connected)
         assertNull(vm.prompt.state.value)
         rig.settle()
         rig.sync()
-        assertEquals(mapOf("a.org" to "edited"), rig.otherServer.contents())
+        assertEquals(emptyMap<String, String>(), rig.otherServer.contents())
+        assertEquals(mapOf("a.org" to "a"), rig.server.contents())
     }
 
     @Test
-    fun `another username is an account change, and nothing pending means no question`() = runBlocking {
+    fun `another username is an account change, and asks since the notes are replaced`() = runBlocking {
         rig.startOnServer("a.org" to "a")
         val clean = tested()
         clean.setUsername("sam")
         clean.testConnection()
         clean.connect()
-        assertNull(clean.prompt.state.value)
+        assertEquals(0, clean.prompt.state.value!!.changes)
+        assertFalse(clean.now.connected)
+        clean.prompt.goAhead()
         assertTrue(clean.now.connected)
+        rig.settle()
+        rig.sync()
 
         rig.write(rig.tree, "new.org", "new")
         val vm = tested()

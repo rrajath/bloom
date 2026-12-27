@@ -42,11 +42,11 @@ Vault                 parse cache, notebook and folder operations, write lock
 
 `GroveSettings.vaults` lists the configured vaults, at most one today; `GroveSettings.vault` is that one. A `VaultConfig` (`vault/VaultConfig.kt`) holds:
 
-- an `id`: a UUID made once. Picking another folder keeps it, because it says which vault this is, not where it is;
+- an `id`: a UUID made once. Picking another folder for a local vault keeps it, because it says which vault this is, not where it is;
 - a `name`: the folder's own name;
 - a `VaultBackend`: `Local` with a SAF tree URI, or `Remote` with a provider kind.
 
-`openVaultStore` turns it into a `FileStore`: `SafFileStore` for `Local`, and `JvmFileStore` over the working copy at `filesDir/vaults/<id>/tree/` for `Remote`. The WebDAV setup screen (`SettingsWebDavScreen`, builds with `BuildConfig.REMOTE_VAULTS`) creates it with `SettingsRepository.setRemoteVault`. The app wraps a working copy in `RemoteVaultStore`, which reports every change so that it gets uploaded (see [Sync](sync.md#remote-vaults)); a new writing method on `FileStore` needs an override there. A kind this build doesn't know, or any remote vault in a build with remote vaults off, is kept as stored and reads as `VaultConfig.isSyncPaused`: its working copy opens and can be edited, and nothing may talk to its server.
+`openVaultStore` turns it into a `FileStore`: `SafFileStore` for `Local`, and `JvmFileStore` over the working copy at `filesDir/vaults/<id>/tree/` for `Remote`. The WebDAV setup screen (`SettingsWebDavScreen`, builds with `BuildConfig.REMOTE_VAULTS`) creates it with `SettingsRepository.setVault`. The app wraps a working copy in `RemoteVaultStore`, which reports every change so that it gets uploaded (see [Sync](sync.md#remote-vaults)); a new writing method on `FileStore` needs an override there. A kind this build doesn't know, or any remote vault in a build with remote vaults off, is kept as stored and reads as `VaultConfig.isSyncPaused`: its working copy opens and can be edited, and nothing may talk to its server.
 
 Ask `VaultProvider.isVaultConfigured` whether there is a vault to write to. `GroveSettings.vaultTreeUri` is null for a remote vault, so use it only for things that are about a SAF folder (the provider warning, permission grants, picker start folders).
 

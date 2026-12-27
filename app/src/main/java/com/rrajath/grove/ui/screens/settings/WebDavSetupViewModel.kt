@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.sync.remote.RemoteAccount
+import com.rrajath.grove.sync.remote.UnsyncedChanges
 import com.rrajath.grove.sync.remote.VaultMover
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.sync.remote.webdav.ConnectionResult
@@ -76,7 +77,7 @@ class WebDavSetupViewModel(
     )
     val state: StateFlow<WebDavSetupState> = _state.asStateFlow()
 
-    /** Asks what to do with changes the old server doesn't have, before a new one is used. */
+    /** Asks before the notes here are replaced by those of another server or account. */
     val prompt = PendingChangesPrompt(viewModelScope, mover)
 
     private var testJob: Job? = null
@@ -158,8 +159,8 @@ class WebDavSetupViewModel(
 
     /**
      * Connects to the folder that was tested. In place of a local folder only once the user has
-     * agreed ([WebDavSetupState.confirmSwitch], [confirmSwitch]). A vault on another server or
-     * account first asks about changes that never reached that one.
+     * agreed ([WebDavSetupState.confirmSwitch], [confirmSwitch]). In place of another server or
+     * account after [prompt] has asked, since the notes from there are replaced.
      */
     fun connect() {
         val account = testedAccount() ?: return
@@ -178,11 +179,16 @@ class WebDavSetupViewModel(
                 return@prepare
             }
             val old = mover.account()
-            if (old == null || old.isSameFolder(account)) return@prepare save(account)
-            val change = if (old.address != account.address) ServerChange.ADDRESS else ServerChange.ACCOUNT
-            prompt.ask(change) {
-                prepareNow { save(account) }
-                true
+            if (old?.isSameFolder(account) == true || mover.vault() == null) {
+                save(account)
+                return@prepare
+            }
+            // Without a readable login nobody knows whether it is the same server, so it asks too.
+            val change = if (old?.address == account.address) ServerChange.ACCOUNT else ServerChange.ADDRESS
+            prompt.ask(change) { told ->
+                var isAnswered = true
+                prepareNow { isAnswered = save(account, told) }
+                isAnswered
             }
         }
     }
@@ -194,10 +200,9 @@ class WebDavSetupViewModel(
         return RemoteAccount(url.toString(), form.username, form.password)
     }
 
-    private suspend fun save(account: RemoteAccount) {
-        mover.connect(account)
-        _state.update { it.copy(connected = true) }
-    }
+    /** False if there are changes besides [told] that would be lost. */
+    private suspend fun save(account: RemoteAccount, told: UnsyncedChanges = UnsyncedChanges.NONE): Boolean =
+        mover.connect(account, told).also { isDone -> if (isDone) _state.update { it.copy(connected = true) } }
 
     /** Replaces the local folder with the server. */
     fun confirmSwitch() {

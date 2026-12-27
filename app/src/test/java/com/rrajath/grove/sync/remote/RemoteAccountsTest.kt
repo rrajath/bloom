@@ -69,20 +69,22 @@ class RemoteAccountsTest {
     }
 
     @Test
-    fun `another folder or user forgets what sync knew and keeps the notes, a new password forgets nothing`() {
+    fun `another folder or user forgets what sync knew and clears the notes, a new password forgets nothing`() {
         accounts.connect("v1", account)
         val note = File(vaultWorkingCopy(tmp.root, "v1"), "inbox.org").apply { writeText("* Only here\n") }
 
         state().writeText("baseline")
         accounts.connect("v1", account.copy(password = "new"))
         assertTrue(state().exists())
+        assertEquals("* Only here\n", note.readText())
 
         for (other in listOf(account.copy(address = "https://cloud.example.com/dav/other/"), account.copy(username = "sam"))) {
             state().writeText("baseline")
+            note.writeText("* Only here\n")
             accounts.connect("v1", other)
             assertFalse(state().exists())
+            assertFalse(note.exists())
         }
-        assertEquals("* Only here\n", note.readText())
     }
 
     @Test

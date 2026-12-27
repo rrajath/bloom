@@ -156,17 +156,20 @@ class VaultConfigSettingsTest {
     }
 
     @Test
-    fun `connecting to a server keeps the vault's id, and picking the folder again brings it back`() {
+    fun `a server vault is another vault, and so is the folder picked again after it`() {
         oldBuildPicks(documents)
         val local = storedVault()!!
 
-        session { repo, _ -> repo.setRemoteVault(VaultConfig.webDav(previous = repo.current().vault)) }
+        session { repo, _ -> repo.setVault(VaultConfig.webDav()) }
 
         val remote = storedVault()!!
-        assertEquals(VaultConfig(local.id, "WebDAV", VaultBackend.Remote("webdav")), remote)
+        assertNotEquals(local.id, remote.id)
+        assertEquals(VaultBackend.Remote("webdav"), remote.backend)
 
         session { repo, _ -> repo.setVaultTreeUri(documents) }
-        assertEquals(local, storedVault())
+        val again = storedVault()!!
+        assertEquals(local.backend, again.backend)
+        assertNotEquals(remote.id, again.id)
     }
 
     @Test

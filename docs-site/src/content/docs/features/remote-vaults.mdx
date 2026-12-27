@@ -45,17 +45,20 @@ To use your local notes from the server, copy them into the server's folder with
 
 ## Change the server or account
 
-Tap **Server** in Settings › Sync, enter the new details, test them and connect. If some changes haven't reached the old server, Bloom tells you how many and lets you sync first, export those files to a folder, or keep the changes. Changes you keep go to the new server.
+Tap **Server** in Settings › Sync, enter the new details, test them and connect. If only the password changed, nothing else happens.
 
-## Move back to a local folder
+A new address or username replaces the notes on this device with the ones on the new server. Bloom asks first, and never uploads your old notes to the new server.
 
-Choose **Local folder** in Settings › Sync and pick a folder. Bloom copies every note and attachment there, including changes the server doesn't have yet.
+- **Export all notes** copies every note and attachment to a folder you pick.
+- If some changes haven't reached the old server, Bloom tells you how many and lets you sync them first.
 
-- If a note has a conflict, resolve it first.
-- If the folder has files that differ from yours, Bloom lists them and asks whether to overwrite them or keep both. Keeping both renames the files that were in the folder.
-- If two of your files differ only in upper and lower case, you choose which one keeps its name.
+## Switch to a local folder
 
-The server keeps its files.
+Choose **Local folder** in Settings › Sync and pick a folder. Bloom opens the folder as it is and doesn't copy your server notes into it. The server keeps its files, and the copy on this device is removed.
+
+If some changes haven't reached the server, Bloom asks first. You can sync them, export the changed files to a folder, or discard them.
+
+An export never overwrites a file. If the folder already has another file with the same name, the exported one gets a new name, such as `inbox (1).org`.
 
 ## Disconnect
 

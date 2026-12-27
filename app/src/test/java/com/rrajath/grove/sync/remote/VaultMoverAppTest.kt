@@ -43,26 +43,28 @@ class VaultMoverAppTest {
         File(vaultWorkingCopy(app.filesDir, config.id), path).apply { parentFile?.mkdirs() }.writeText(text)
 
     private suspend fun open() {
-        app.settingsRepository.setRemoteVault(config)
+        app.settingsRepository.setVault(config)
         app.vault.filterNotNull().first()
     }
 
     private suspend fun notebooks() = app.database.indexDao().notebooks().map { it.fileName }
 
     @Test
-    fun `moving off ends in the picked folder with nothing left behind`() = runBlocking {
+    fun `switching to a folder opens it as it is with nothing of the server left`() = runBlocking {
         write("projects/a.org", "* A\r\n")
-        write("data/3F/photo.jpg", "jpg")
         open()
+        File(tmp.root, "mine.org").writeText("* Mine\n")
         FakeDocumentsProvider.install(tmp.root)
         val treeUri = FakeDocumentsProvider.treeUri().toString()
         withTimeout(20_000) {
-            app.vaultMover.moveOff(treeUri).move(OnDifferent.KEEP_BOTH, emptySet()) {}
+            assertTrue(app.vaultMover.switchToFolder(treeUri, app.vaultMover.unsyncedChanges()))
             app.vault.filterNotNull().first { it.fileStore() !is com.rrajath.grove.vault.RemoteVaultStore }
         }
-        assertEquals("* A\r\n", File(tmp.root, "projects/a.org").readText())
-        assertEquals("jpg", File(tmp.root, "data/3F/photo.jpg").readText())
-        assertEquals(VaultConfig.local(treeUri, previous = config), app.settingsRepository.current().vault)
+        assertEquals("* Mine\n", File(tmp.root, "mine.org").readText())
+        assertFalse(File(tmp.root, "projects").exists())
+        val vault = app.settingsRepository.current().vault!!
+        assertEquals(VaultBackend.Local(treeUri), vault.backend)
+        assertNotEquals(config.id, vault.id)
         assertFalse(vaultDir(app.filesDir, config.id).exists())
     }
 
@@ -104,8 +106,8 @@ class VaultMoverAppTest {
         assertEquals(listOf("a.org"), notebooks())
 
         withTimeout(20_000) {
-            assertFalse("a.org is not on the server", app.vaultMover.disconnect(emptySet()))
-            assertTrue(app.vaultMover.disconnect(setOf("a.org")))
+            assertFalse("a.org is not on the server", app.vaultMover.disconnect(UnsyncedChanges.NONE))
+            assertTrue(app.vaultMover.disconnect(app.vaultMover.unsyncedChanges()))
         }
 
         assertNull(app.settingsRepository.current().vault)

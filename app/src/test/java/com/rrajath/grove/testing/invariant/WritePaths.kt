@@ -26,7 +26,6 @@ import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.StateChangeResult
 import com.rrajath.grove.sync.remote.FakeRemoteBackend
 import com.rrajath.grove.sync.remote.FolderCopy
-import com.rrajath.grove.sync.remote.OnDifferent
 import com.rrajath.grove.sync.remote.Reconciler
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.vaultWorkingCopy
@@ -521,9 +520,9 @@ object WritePaths {
             check(note.readText() == "* Written here\n") { "the note itself changed" }
             movedTo += File(copy, result.changedHere.single()).relativeTo(disk.root).invariantSeparatorsPath
         },
-        WritePath("move: copy the vault into another folder", perHeading = false) {
+        WritePath("export: copy the vault into another folder", perHeading = false) {
             val folder = File(disk.root, ".moved").apply { mkdirs() }
-            FolderCopy(JvmFileStore(disk.root), JvmFileStore(folder)).copy(OnDifferent.KEEP_BOTH)
+            FolderCopy(JvmFileStore(disk.root), JvmFileStore(folder)).copy()
             movedTo += File(folder, PathRun.FILE).relativeTo(disk.root).invariantSeparatorsPath
         },
     )

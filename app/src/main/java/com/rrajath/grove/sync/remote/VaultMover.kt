@@ -1,25 +1,38 @@
 package com.rrajath.grove.sync.remote
 
-import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.vaultWorkingCopy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** The vault can't leave the server while these notes are conflicted. */
-class UnresolvedConflictsException(val notes: List<String>) : IOException("Unresolved conflicts")
+/** Files whose changes haven't reached the server, as they were when the user was told about them. */
+class UnsyncedChanges internal constructor(
+    val files: Map<String, PendingChange>,
+    /** Age and size of each file, null for a deleted one. */
+    private val stamps: Map<String, String?>,
+) {
+    /** Whether [now] has no change that isn't in here, a further edit of the same file included. */
+    internal fun covers(now: UnsyncedChanges): Boolean =
+        now.files.keys.all { it in files && stamps[it] == now.stamps[it] }
+
+    companion object {
+        val NONE = UnsyncedChanges(emptyMap(), emptyMap())
+    }
+}
 
 /**
- * Changes which vault is configured: one on a server in place of a local folder, off the server into
- * a folder, to another server or login, or none on this device.
+ * Changes which vault is configured: a local folder, one on a server, or none on this device. Also
+ * changes the server or login of the one that is on a server.
  *
- * Connecting a server never takes the local folder's notes along: the two are different vaults.
- * Nothing that exists only on this device is deleted without the user giving it up.
+ * A switch opens what the new place holds and never takes notes along. Nothing that exists only on
+ * this device is deleted without the user giving it up.
  */
 class VaultMover(
     private val filesDir: File,
@@ -30,12 +43,14 @@ class VaultMover(
     private val saveVault: suspend (VaultConfig?) -> Unit,
     /** The app's [Vault] over this vault, whose lock its writers take. Waits until the app has it open. */
     private val vaultOf: suspend (VaultConfig) -> Vault,
+    /** Opens the current vault's files anew, after its [RemoteVaultStore] was closed. */
+    private val reopenVault: () -> Unit,
     private val openFolder: (treeUri: String) -> FileStore,
     /** Called once no vault is configured: waits until the app has closed the old one, and clears its index. */
     private val onVaultGone: suspend () -> Unit,
     /**
-     * Called once the given vault has taken another one's place: waits until the app has it open,
-     * and clears what the app remembers of the old one's notes.
+     * Called once the given vault has taken another one's place, or holds another server's notes:
+     * waits until the app has it open, and clears what the app remembers of the old notes.
      */
     private val onVaultReplaced: suspend (VaultConfig) -> Unit,
     private val backend: (RemoteAccount) -> RemoteBackend,
@@ -51,11 +66,26 @@ class VaultMover(
 
     // --- What isn't on the server yet
 
-    /** Files whose changes here haven't reached the server. Works in builds that can't sync the vault too. */
-    suspend fun pendingChanges(): Map<String, PendingChange> {
-        val vault = serverVault() ?: return emptyMap()
+    /** What hasn't reached the server. Works in builds that can't sync the vault too. */
+    suspend fun unsyncedChanges(): UnsyncedChanges {
+        val vault = serverVault() ?: return UnsyncedChanges.NONE
         val sync = syncs.current.value?.takeIf { it.vaultId == vault.id }
-        return sync?.pendingNow() ?: withContext(io) { storedPendingChanges(filesDir, vault.id) }
+        val files = sync?.pendingNow()
+        return withContext(io) { stamped(vault, files ?: storedPendingChanges(filesDir, vault.id)) }
+    }
+
+    /** With no sync running, what is on disk is up to date. */
+    private suspend fun storedChanges(vault: VaultConfig): UnsyncedChanges =
+        withContext(io) { stamped(vault, storedPendingChanges(filesDir, vault.id)) }
+
+    private fun stamped(vault: VaultConfig, files: Map<String, PendingChange>): UnsyncedChanges {
+        val copy = WorkingCopy(vaultWorkingCopy(filesDir, vault.id))
+        return UnsyncedChanges(files, files.keys.associateWith { path -> copy.stat(path)?.let { "${it.lastModified}:${it.size}" } })
+    }
+
+    /** How many files of the server's vault are on this device. */
+    suspend fun fileCount(): Int = withContext(io) {
+        serverVault()?.let { WorkingCopy(vaultWorkingCopy(filesDir, it.id)).list().size } ?: 0
     }
 
     /** Whether the vault's server answers right now, so that [syncNow] has a chance. */
@@ -75,16 +105,14 @@ class VaultMover(
     }
 
     /**
-     * Copies the files in [paths] into the folder [treeUri], under new names where it has others
-     * already. Files that are gone are left out. Returns how many are there now.
+     * Copies the files in [paths], or all when null, into the folder [treeUri]. Never changes a file
+     * that is there already. Files that are gone are left out. Returns how many are there now.
      */
-    suspend fun export(paths: Set<String>, treeUri: String): Int = withContext(io) {
-        var count = 0
-        val vault = serverVault() ?: return@withContext 0
-        FolderCopy(vaultOf(vault).fileStore(), openFolder(treeUri), only = paths)
-            .copy(OnDifferent.LEAVE_THERE) { count = it.total }
-        count
-    }
+    suspend fun export(paths: Set<String>?, treeUri: String, onProgress: (CopyProgress) -> Unit = {}): Int =
+        withContext(io) {
+            val vault = serverVault() ?: return@withContext 0
+            FolderCopy(vaultOf(vault).fileStore(), openFolder(treeUri), only = paths).copy(onProgress)
+        }
 
     // --- Onto a server
 
@@ -94,18 +122,18 @@ class VaultMover(
     }
 
     /**
-     * Puts the vault on the server of [account]. A local folder is replaced by a new vault, which
-     * holds only what is on the server; the folder stays as it is. If this fails, the folder is
-     * still the vault. A vault already on a server only changes its address or login, and files not
-     * on the old server go to the new one in its first sync.
+     * Puts the vault on the server of [account], where it holds only what is on that server.
+     *
+     * A local folder is replaced by a new vault and stays as it is. If this fails, the folder is
+     * still the vault. A vault already on a server stays the same one: a new address or username
+     * replaces its files, a new password nothing.
+     *
+     * Returns false, having changed nothing, when files would be replaced that have changes besides
+     * [told], the ones the user agreed to lose.
      */
-    suspend fun connect(account: RemoteAccount) {
+    suspend fun connect(account: RemoteAccount, told: UnsyncedChanges = UnsyncedChanges.NONE): Boolean {
         val old = currentVault()
-        if (old?.backend is VaultBackend.Remote) {
-            syncs.connect(old.id, account)
-            saveVault(VaultConfig.webDav(previous = old))
-            return
-        }
+        if (old?.backend is VaultBackend.Remote) return changeAccount(old, account, told)
         // Halfway, the login of a vault nobody configured would stay behind, or the old index.
         withContext(NonCancellable) {
             // Its own ID, so nothing an earlier vault left on this device can count as its files.
@@ -122,6 +150,38 @@ class VaultMover(
                 deleteStored(old.id)
             }
         }
+        return true
+    }
+
+    private suspend fun changeAccount(vault: VaultConfig, account: RemoteAccount, told: UnsyncedChanges): Boolean {
+        if (account()?.isSameFolder(account) == true) {
+            syncs.connect(vault.id, account)
+            return true
+        }
+        return withContext(NonCancellable) {
+            val hasChanged = syncs.change {
+                val old = vaultOf(vault)
+                old.withWriteLock {
+                    told.covers(storedChanges(vault)).also { if (it) replaceFiles(old, vault, account) }
+                }
+            }
+            if (hasChanged) onVaultReplaced(vault)
+            hasChanged
+        }
+    }
+
+    private suspend fun replaceFiles(old: Vault, vault: VaultConfig, account: RemoteAccount) {
+        // A save that waits for the lock would put a file of the old server among the new one's.
+        close(old)
+        try {
+            withContext(io) { accounts.connect(vault.id, account) }
+        } finally {
+            reopenVault()
+        }
+    }
+
+    private fun close(vault: Vault) {
+        (vault.fileStore() as? RemoteVaultStore)?.close()
     }
 
     /** Deletes what is stored for a vault that isn't configured any more. What can't be deleted is never used. */
@@ -134,88 +194,46 @@ class VaultMover(
 
     // --- Off the server
 
-    /** The notes with a conflict the user can resolve in the app, by name. */
-    suspend fun conflicts(): List<String> = withContext(io) {
-        serverVault()?.let { conflictsIn(vaultOf(it)) }.orEmpty()
-    }
-
-    private suspend fun conflictsIn(vault: Vault): List<String> =
-        vault.fileStore().list().map { it.name }.filter { it.endsWith(".org") }
-            .mapNotNull { RemoteConflicts.baseName(it) }.distinct().sorted()
-
-    /** Prepares the move into the folder [treeUri]. Nothing is written before [MoveOff.move]. */
-    suspend fun moveOff(treeUri: String): MoveOff {
-        val vault = checkNotNull(serverVault()) { "The vault isn't on a server" }
-        return MoveOff(vault, treeUri, FolderCopy(vaultOf(vault).fileStore(), openFolder(treeUri)))
-    }
-
-    inner class MoveOff internal constructor(
-        private val vault: VaultConfig,
-        private val treeUri: String,
-        private val copy: FolderCopy,
-    ) {
-        /** What to ask the user before [move]. */
-        suspend fun questions(): CopyQuestions = withContext(io) { copy.questions() }
-
-        /**
-         * Copies the whole working copy, changes that never reached the server included, makes the
-         * folder the vault, and deletes the working copy and login. If anything fails before the
-         * switch, the vault is still the server's and [move] can be called again.
-         *
-         * Throws [UnresolvedConflictsException] when there is a conflict, also one that a sync
-         * found while the files were being copied.
-         */
-        suspend fun move(
-            onDifferent: OnDifferent, keepsName: Set<String>, onProgress: (CopyProgress) -> Unit,
-        ) = withContext(io) {
-            requireNoConflicts(vaultOf(vault))
-            copy.copy(onDifferent, keepsName, onProgress)
-            syncs.leave {
-                val old = vaultOf(vault)
-                val local = VaultConfig.local(treeUri, previous = vault)
-                old.withWriteLock {
-                    requireNoConflicts(old)
-                    copy.catchUp()
-                    saveVault(local)
-                }
-                vaultOf(local)
-                try {
-                    // Writers that waited for the lock still wrote to the working copy.
-                    old.withWriteLock { copy.catchUp() }
-                    accounts.remove(vault.id)
-                } catch (_: IOException) { // The move is done. What couldn't be copied or deleted stays on disk.
-                }
-                true
-            }
-            Unit
-        }
-
-        private suspend fun requireNoConflicts(vault: Vault) {
-            val notes = conflictsIn(vault)
-            if (notes.isNotEmpty()) throw UnresolvedConflictsException(notes)
-        }
+    /**
+     * Makes the folder [treeUri] the vault, as it is, and removes the server's vault from this
+     * device. If this fails, the vault is still the server's, with nothing removed.
+     *
+     * Returns false, having changed nothing, when there are changes besides [told], the ones the
+     * user agreed to lose.
+     */
+    suspend fun switchToFolder(treeUri: String, told: UnsyncedChanges): Boolean {
+        val old = serverVault() ?: return true
+        withContext(io) { openFolder(treeUri).checkRoot() }
+        val folder = VaultConfig.local(treeUri)
+        return leaveServer(old, told, next = folder) { onVaultReplaced(folder) }
     }
 
     /**
      * Removes the vault from this device: working copy, sync state and login. The server keeps its
-     * files. Returns false, having changed nothing, when there are pending changes besides
-     * [accepted], the ones the user agreed to lose.
+     * files. Returns false, having changed nothing, when there are changes besides [told], the ones
+     * the user agreed to lose.
      */
-    suspend fun disconnect(accepted: Set<String>): Boolean {
-        val vault = serverVault() ?: return true
-        return syncs.leave {
-            val isAccepted = vaultOf(vault).withWriteLock {
-                val pending = withContext(io) { storedPendingChanges(filesDir, vault.id) }
-                (pending.keys - accepted).isEmpty().also { if (it) saveVault(null) }
-            }
-            if (isAccepted) {
-                onVaultGone()
-                try {
-                    withContext(io) { accounts.remove(vault.id) }
-                } catch (_: IOException) { // Without its login and state, what is left never syncs.
+    suspend fun disconnect(told: UnsyncedChanges): Boolean {
+        val old = serverVault() ?: return true
+        return leaveServer(old, told, next = null) { onVaultGone() }
+    }
+
+    private suspend fun leaveServer(
+        old: VaultConfig, told: UnsyncedChanges, next: VaultConfig?, onLeft: suspend () -> Unit,
+    ): Boolean = syncs.leave {
+        val vault = vaultOf(old)
+        val isCovered = vault.withWriteLock {
+            told.covers(storedChanges(old)).also {
+                if (it) {
+                    saveVault(next)
+                    close(vault) // A save that waits for the lock fails, rather than being deleted unseen.
                 }
             }
-            isAccepted
         }
+        if (isCovered) {
+            onLeft()
+            deleteStored(old.id)
+        }
+        isCovered
     }
 }

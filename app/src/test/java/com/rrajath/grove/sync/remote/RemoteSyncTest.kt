@@ -289,9 +289,9 @@ class RemoteSyncTest {
         syncs.current.value!!.syncNow("third")
         advanceUntilIdle()
 
-        assertEquals("* A\n", File(tree, "a.org").readText())
-        assertEquals("* B\n", File(tree, "b.org").readText())
-        assertEquals("* A\n", servers.getValue("https://two").text("a.org"))
+        assertEquals(emptyList<String>(), tree.listFiles().orEmpty().map { it.name })
+        assertEquals(mapOf("a.org" to "* A\n", "b.org" to "* B\n", "c.org" to "* C\n"), server.contents())
+        assertEquals(emptyMap<String, String>(), servers.getValue("https://two").contents())
     }
 
     @Test

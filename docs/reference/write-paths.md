@@ -16,7 +16,7 @@ Every production file that writes the vault (`WritePathRegistry.entries`), sorte
 | `reminders/ReminderComplete.kt` | 1 | state: mark done; repeater: advance planning | ConcurrentWritersTest, ExternalWriterTest |  |
 | `sync/SyncManager.kt` | 5 |  | SyncManagerRoundTripTest, SyncConflictsTest, RemoteConflictFlowTest |  |
 | `sync/remote/Reconciler.kt` | 3 | sync: pull a file from the server; sync: keep the server's text beside a changed note | ReconcilerTest, RaisedConflictTest, DeleteVersusEditTest, PullVersusEditorTest |  |
-| `sync/remote/VaultMover.kt` | 4 | move: copy the vault into another folder | VaultMoverTest, FolderCopyTest |  |
+| `sync/remote/VaultMover.kt` | 1 | export: copy the vault into another folder | VaultMoverTest, FolderCopyTest |  |
 | `ui/AppViewModel.kt` | 2 |  | AppViewModelIntegrationTest |  |
 | `ui/agenda/AgendaViewModel.kt` | 7 | state: next keyword; state: mark done; repeater: advance planning | AgendaViewModelIntegrationTest |  |
 | `ui/capture/CaptureViewModel.kt` | 12 | capture: under a heading, first child; capture: under a heading, last child; capture: into a heading's body; capture: top of the file; capture: bottom of the file; capture: datetree; capture: draft removed from a heading; capture: draft removed from the top of the file; capture: draft removed from the bottom of the file; capture: draft removed from a datetree | CaptureViewModelIntegrationTest, ConcurrentWritersTest, ExternalWriterTest, CaptureProcessDeathTest |  |
