@@ -4,12 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -78,6 +83,11 @@ class SettingsLinkedNotesRobolectricTest {
     private val directories = listOf("journal", "org-roam", "org-roam/daily")
     private fun onDisk(folder: String) = directories.any { it == folder || it.startsWith("$folder/") }
 
+    /** The page's window focus; a dialog has its own window, so it is unaffected. */
+    private val pageWindow = object : WindowInfo {
+        override var isWindowFocused by mutableStateOf(true)
+    }
+
     @After
     fun tearDown() {
         scope.cancel()
@@ -103,7 +113,10 @@ class SettingsLinkedNotesRobolectricTest {
             it.orgRoamFolder == folder && it.orgRoamDailiesDirectory == dailies
         }
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides direction,
+                LocalWindowInfo provides pageWindow,
+            ) {
                 GroveTheme { Page(initial) }
             }
         }
@@ -322,6 +335,26 @@ class SettingsLinkedNotesRobolectricTest {
         composeRule.waitForIdle()
         assertEquals("", stored(dailiesKey))
         composeRule.onNode(notInError("linked_notes_dailies_location")).assertExists()
+    }
+
+    @Test
+    fun `the cleared Dailies field takes focus only once the page's window has it back`() {
+        setUp(folder = "org-roam", dailies = "daily")
+        openFolderPicker()
+        composeRule.onNodeWithText("journal").performClick()
+        composeRule.waitForIdle()
+        // The dialog's window still holds focus when the confirm lands. A field focused now
+        // gets no keyboard on old Android, and nothing asks for it again.
+        pageWindow.isWindowFocused = false
+        composeRule.onNodeWithText("Change folder").performClick()
+        awaitSettings { it.orgRoamFolder == "journal" }
+        composeRule.waitForIdle()
+        val field = hasSetTextAction() and hasAnyAncestor(hasTestTag("linked_notes_dailies_location"))
+        composeRule.onNode(field).assertIsNotFocused()
+
+        pageWindow.isWindowFocused = true
+        composeRule.waitForIdle()
+        composeRule.onNode(field).assertIsFocused()
     }
 
     @Test

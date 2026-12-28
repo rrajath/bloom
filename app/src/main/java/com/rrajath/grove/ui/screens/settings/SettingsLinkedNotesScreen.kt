@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,6 +47,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -154,8 +156,12 @@ fun SettingsLinkedNotesScreen(
         // After a confirmed folder change: open the cleared Dailies field's list and bring
         // the field into view. Re-runs when the new folder lands in settings; the box's
         // onSizeChanged below keeps it in view while the list expands.
+        val windowInfo = LocalWindowInfo.current
         LaunchedEffect(dailiesCleared, folder) {
             if (!dailiesCleared) return@LaunchedEffect
+            // The closing dialog still holds window focus here, and old Android drops the
+            // keyboard request of a field focused in an unfocused window.
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
             runCatching { dailiesFocus.requestFocus() }
             dailiesInView.bringIntoView()
         }
