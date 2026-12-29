@@ -19,6 +19,7 @@ How a query becomes results: parsing the Orgzly-compatible syntax, narrowing can
   - [Search scopes](#search-scopes)
   - [The agenda view](#the-agenda-view)
   - [Result rows](#result-rows)
+  - [Returning from a result](#returning-from-a-result)
 - [Memory and first results](#memory-and-first-results)
 - [Invariants](#invariants)
 - [Pitfalls](#pitfalls)
@@ -95,6 +96,14 @@ An `ad.N` query swaps the by-notebook layout for day sections: `SearchAgenda` (`
 ### Result rows
 
 Result rows share the Agenda's swipe-to-commit row. On an open task the start side is Done and State (a long swipe marks it done through `SearchViewModel.markDone`, the same `AutoArchive` path as the state picker); the end side is Schedule and Reveal. Reveal opens the heading's outline with `reveal` set: the Outline unfolds the heading's ancestors, scrolls to it and fades a highlight off it once per back-stack entry. Writes from a result row re-find their heading with `relocateHeadline` under the write lock (see [Indexing](indexing.md#acting-on-an-index-row-relocateheadline)).
+
+### Returning from a result
+
+`SearchScreen` leaves the composition while an opened note is on top, and comes back with the same `SearchViewModel`. Three things keep the list where it was:
+
+- The query the list was last scrolled to the top for is saveable, so only a real query edit restarts the results at the top.
+- The collapsed notebooks are saveable too, since the list position is a row index and a re-expanded group would shift the rows below it.
+- `SearchViewModel.enter` applies the route's query and notebook once per back-stack entry, so a return doesn't undo later edits or refocus the field. It is kept in the ViewModel, not in saved state: process death drops the query, so the arguments must apply again.
 
 ## Memory and first results
 

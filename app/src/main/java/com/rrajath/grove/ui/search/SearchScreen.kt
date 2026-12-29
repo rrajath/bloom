@@ -126,6 +126,9 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -209,7 +212,9 @@ fun SearchScreen(
         imeWasVisible = imeVisible
     }
     val listState = rememberLazyListState()
-    val collapsedFiles = remember { mutableStateMapOf<String, Boolean>() }
+    // Saved along with the list position: the position is a row index, so a group
+    // that re-expanded while a note was open would shift every row below it.
+    val collapsedFiles = rememberSaveable(saver = CollapsedFilesSaver) { mutableStateMapOf() }
 
     // TextFieldValue (not the plain-String overload) so a programmatic change
     // (an operator chip tap or a Filters-panel selection mirroring into the
@@ -230,7 +235,8 @@ fun SearchScreen(
     // a query-keyed reset would scroll the stale list and the fresh one would
     // still inherit the old offset. Guarding on the query means a background
     // re-run (a sync finishing mid-search) doesn't yank the user off their spot.
-    var lastScrolledQuery by remember { mutableStateOf<String?>(null) }
+    // Saveable, so coming back from an opened note isn't taken for a new query.
+    var lastScrolledQuery by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(state.groups, state.days) {
         if (state.query != lastScrolledQuery) {
             listState.scrollToItem(0)
@@ -238,12 +244,10 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(initialQuery) {
-        if (!initialQuery.isNullOrBlank()) viewModel.submit(initialQuery)
-        else focusRequester.requestFocus()
-    }
-    LaunchedEffect(initialNotebook) {
-        if (!initialNotebook.isNullOrBlank()) viewModel.pinNotebook(initialNotebook)
+    LaunchedEffect(initialQuery, initialNotebook) {
+        val firstVisit = viewModel.enter(initialQuery, initialNotebook)
+        // Returning from a note leaves the keyboard down, off the results.
+        if (firstVisit && initialQuery.isNullOrBlank()) focusRequester.requestFocus()
     }
 
     // First back press (system gesture or the in-screen arrow) clears back to the
@@ -935,13 +939,19 @@ private fun QuickCardView(card: QuickCard, modifier: Modifier = Modifier) {
     }
 }
 
+/** Keeps the names of the collapsed notebooks; an expanded one is the default. */
+private val CollapsedFilesSaver = listSaver<SnapshotStateMap<String, Boolean>, String>(
+    save = { files -> files.filterValues { it }.keys.toList() },
+    restore = { names -> mutableStateMapOf<String, Boolean>().apply { names.forEach { put(it, true) } } },
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GroupedResultsList(
     listState: LazyListState,
     groups: List<SearchFileGroup>,
     matchedTerms: List<String>,
-    collapsedFiles: androidx.compose.runtime.snapshots.SnapshotStateMap<String, Boolean>,
+    collapsedFiles: SnapshotStateMap<String, Boolean>,
     onOpenOutline: (fileName: String) -> Unit,
     actions: ResultRowActions,
 ) {

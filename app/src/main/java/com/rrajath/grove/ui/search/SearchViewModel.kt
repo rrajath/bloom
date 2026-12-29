@@ -460,6 +460,27 @@ class SearchViewModel(
         queryFlow.value = query
     }
 
+    /** The query and notebook [enter] last applied; null until the first visit. */
+    private var enteredWith: Pair<String?, String?>? = null
+
+    /**
+     * Applies what the screen was opened with, once per back-stack entry. The
+     * screen calls this every time it enters the composition, including on the
+     * way back from an opened note, where replaying the arguments would undo
+     * the query and filter edits made since. Held here, not in saved state: a
+     * process death drops the query too, so it has to be applied again then.
+     *
+     * Returns false when there was nothing new to apply (a return visit).
+     */
+    fun enter(initialQuery: String?, initialNotebook: String?): Boolean {
+        val args = initialQuery to initialNotebook
+        if (args == enteredWith) return false
+        enteredWith = args
+        if (!initialQuery.isNullOrBlank()) submit(initialQuery)
+        if (!initialNotebook.isNullOrBlank()) pinNotebook(initialNotebook)
+        return true
+    }
+
     /** Run immediately (drawer shortcuts, saved-search taps). */
     fun submit(query: String) {
         _state.value = _state.value.copy(query = query)
