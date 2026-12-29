@@ -139,6 +139,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextOverflow
 import com.rrajath.grove.ui.components.FlyUpPositionProvider
 import com.rrajath.grove.clock.RunningClock
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.ui.components.clock.RunningClockMark
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -451,13 +452,11 @@ fun SearchScreen(
     schedulePickerFor?.let { result ->
         PlanningDatesScreen(
             title = result.title,
-            scheduled = result.scheduledTs,
-            deadline = result.deadlineTs,
-            active = result.activeTs,
+            dates = PlanningDates(result.scheduledTs, result.deadlineTs, result.activeTs),
             focus = PlanningKind.SCHEDULED,
             onDismiss = { schedulePickerFor = null },
-            onConfirm = { sched, dead, active ->
-                viewModel.setPlanningDates(result.fileName, result.lineIndex, result.title, sched, dead, active)
+            onConfirm = { dates ->
+                viewModel.setPlanningDates(result.fileName, result.lineIndex, result.title, dates)
                 schedulePickerFor = null
             },
         )

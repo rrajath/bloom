@@ -87,6 +87,8 @@
     <string name="widget_quick_add_date_next_week">Next week</string>
     <string name="widget_quick_add_date_none">No date</string>
     <string name="widget_quick_add_date_custom">Custom date…</string>
+    <!-- After the first custom date on the date chip. %1$d = how many more dates the task gets, e.g. "+1". -->
+    <string name="widget_quick_add_date_more">+%1$d</string>
     <!-- Priority chip before a priority is picked; once picked it shows "#A", "#B" or "#C". -->
     <string name="widget_quick_add_priority">Priority</string>
     <!-- Title of the date picker when the task has no text yet. -->

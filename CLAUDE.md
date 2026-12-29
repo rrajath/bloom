@@ -137,6 +137,7 @@ When a feature isn't in this table, grep inside the closest matching package bef
 - **Testing a change** (the general rules live in the global instructions; these are Grove's specifics):
   - Writes a vault file: take `Vault.withWriteLock`, re-read the file under it, add a `WritePaths` harness entry, register the file in `WritePathRegistry` (`WritePathRegistryTest` fails otherwise), and pair it with the nearest other writer in `testing/race/`.
   - Acts on an index row (`fileName`, `lineIndex`): resolve it with `relocateHeadline` and test a file that changed underneath it.
+  - Opens a shared picker or sheet from a new place: test that host from tap to saved file, using every kind of value the picker returns (`PlanningDatesHostsGuardTest` enforces this for the Dates screen). Never discard part of a callback's result (`{ x, _, _ -> }`); hide the control instead.
   - Holds live state: add a process-death test (a fresh ViewModel over the same store) and a first-state cold-start test in `testing/lifecycle/`.
   - Reflection, serialization, ICU regex or SAF: the release smoke gate or a device test, not only a JVM test.
   - Changes a design-system component: re-record its Roborazzi plate. Changes the parser: add golden cases and run `:app:pitestOrg`.

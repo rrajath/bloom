@@ -16,6 +16,7 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.settings.GroveSettings
@@ -251,11 +252,11 @@ object WritePaths {
 
         // ---- Planning (Dates sheet, Reschedule, Search swipe, widget quick add)
         WritePath("planning: set scheduled, deadline and an event", perHeading = true) {
-            val text = OrgMutations.setPlanningAndActiveTimestamps(doc, heading, ts(3), ts(4), listOf(ts(5)))
+            val text = OrgMutations.setPlanningAndActiveTimestamps(doc, heading, PlanningDates(ts(3), ts(4), listOf(ts(5))))
             saveWithin(text, section())
         },
         WritePath("planning: clear", perHeading = true) {
-            val text = OrgMutations.setPlanningAndActiveTimestamps(doc, heading, null, null, emptyList())
+            val text = OrgMutations.setPlanningAndActiveTimestamps(doc, heading, PlanningDates.None)
             saveWithin(text, section())
         },
 
@@ -389,7 +390,7 @@ object WritePaths {
             val path = CaptureInserter.outlinePath(doc, heading)
             val target = CaptureInserter.findByPath(doc, path) ?: return@WritePath skip()
             val (text, _) = composeQuickAdd(
-                doc.text, path, "Quick add", doc.keywords, 'B', ts(7), "quick-id", PathRun.NOW,
+                doc.text, path, "Quick add", doc.keywords, 'B', PlanningDates(ts(7), ts(8), listOf(ts(9))), "quick-id", PathRun.NOW,
             )
             saveExpecting(text, Expect.Insertion(target.lineIndex + 1 until subtree(target).last + 1))
         },

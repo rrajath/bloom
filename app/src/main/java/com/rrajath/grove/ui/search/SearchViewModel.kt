@@ -25,6 +25,7 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.search.DatePresence
 import com.rrajath.grove.search.FacetNarrowing
@@ -635,9 +636,7 @@ class SearchViewModel(
         fileName: String,
         lineIndex: Int,
         title: String,
-        scheduled: OrgTimestamp?,
-        deadline: OrgTimestamp?,
-        active: List<OrgTimestamp>,
+        dates: PlanningDates,
     ) {
         viewModelScope.launch {
             val vault = vaultFlow.value ?: return@launch
@@ -645,7 +644,7 @@ class SearchViewModel(
                 val doc = vault.open(fileName) ?: return@launch
                 val headline = resultHeadline(fileName, doc, lineIndex, title) ?: return@launch
                 withContext(dispatchers.default) {
-                    OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+                    OrgMutations.setPlanningAndActiveTimestamps(doc, headline, dates)
                 }.also { vault.save(fileName, it) }
             }
             sync.requestReindex(fileName, newText, "search planning edit")

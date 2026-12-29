@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.Repeater
 import com.rrajath.grove.org.RepeaterType
@@ -40,12 +41,10 @@ class PlanningDatesScreenRobolectricTest {
         composeRule.setGroveContent {
             PlanningDatesScreen(
                 title = "Pay rent",
-                scheduled = null,
-                deadline = null,
-                active = emptyList(),
+                dates = PlanningDates(null, null, emptyList()),
                 focus = PlanningKind.SCHEDULED,
                 onDismiss = {},
-                onConfirm = { _, _, _ -> },
+                onConfirm = {},
             )
         }
         composeRule.onNodeWithText("SCHEDULED").performScrollTo().assertIsDisplayed()
@@ -59,12 +58,10 @@ class PlanningDatesScreenRobolectricTest {
         composeRule.setGroveContent {
             PlanningDatesScreen(
                 title = "Team offsite",
-                scheduled = null,
-                deadline = null,
-                active = listOf(OrgTimestamp(event)),
+                dates = PlanningDates(null, null, listOf(OrgTimestamp(event))),
                 focus = PlanningKind.ACTIVE,
                 onDismiss = {},
-                onConfirm = { _, _, active -> applied = active },
+                onConfirm = { applied = it.active },
             )
         }
 
@@ -83,12 +80,10 @@ class PlanningDatesScreenRobolectricTest {
         composeRule.setGroveContent {
             PlanningDatesScreen(
                 title = "Pay rent",
-                scheduled = null,
-                deadline = null,
-                active = emptyList(),
+                dates = PlanningDates(null, null, emptyList()),
                 focus = PlanningKind.SCHEDULED,
                 onDismiss = {},
-                onConfirm = { scheduled, _, _ -> applied = scheduled },
+                onConfirm = { applied = it.scheduled },
             )
         }
 
@@ -104,12 +99,10 @@ class PlanningDatesScreenRobolectricTest {
         composeRule.setGroveContent {
             PlanningDatesScreen(
                 title = "Pay rent",
-                scheduled = OrgTimestamp(LocalDate.now().plusDays(2)),
-                deadline = null,
-                active = emptyList(),
+                dates = PlanningDates(OrgTimestamp(LocalDate.now().plusDays(2)), null, emptyList()),
                 focus = PlanningKind.SCHEDULED,
                 onDismiss = {},
-                onConfirm = { _, _, _ -> },
+                onConfirm = {},
             )
         }
         composeRule.onNodeWithText("One day only", substring = true).performScrollTo().assertIsDisplayed()
@@ -134,12 +127,10 @@ class PlanningDatesScreenRobolectricTest {
     ) = composeRule.setGroveContent {
         PlanningDatesScreen(
             title = "Pay rent",
-            scheduled = scheduled,
-            deadline = deadline,
-            active = emptyList(),
+            dates = PlanningDates(scheduled, deadline, emptyList()),
             focus = focus,
             onDismiss = {},
-            onConfirm = { s, d, _ -> onConfirm(s, d) },
+            onConfirm = { onConfirm(it.scheduled, it.deadline) },
         )
     }
 
@@ -198,9 +189,9 @@ class PlanningDatesScreenRobolectricTest {
     fun activeTabShowsNeitherCookieRow() {
         composeRule.setGroveContent {
             PlanningDatesScreen(
-                title = "Offsite", scheduled = null, deadline = null,
-                active = listOf(OrgTimestamp(day)), focus = PlanningKind.ACTIVE,
-                onDismiss = {}, onConfirm = { _, _, _ -> },
+                title = "Offsite",
+                dates = PlanningDates(null, null, listOf(OrgTimestamp(day))), focus = PlanningKind.ACTIVE,
+                onDismiss = {}, onConfirm = {},
             )
         }
         composeRule.onNodeWithContentDescription("Delay").assertDoesNotExist()

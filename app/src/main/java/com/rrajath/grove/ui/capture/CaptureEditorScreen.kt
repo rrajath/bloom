@@ -1349,8 +1349,8 @@ fun CaptureEditorScreen(
             },
             onSetPriority = { p -> mutateDraft { d, h -> OrgMutations.setPriority(d, h, p) } },
             onSetTags = { tags -> mutateDraft { d, h -> OrgMutations.setTags(d, h, tags) } },
-            onSetPlanningDates = { sched, dead, active ->
-                mutateDraft { d, h -> OrgMutations.setPlanningAndActiveTimestamps(d, h, sched, dead, active) }
+            onSetPlanningDates = { dates ->
+                mutateDraft { d, h -> OrgMutations.setPlanningAndActiveTimestamps(d, h, dates) }
             },
             onAddNote = { note ->
                 val stamp = LocalDateTime.now().let {

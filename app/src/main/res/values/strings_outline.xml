@@ -196,7 +196,7 @@
     <string name="outline_demote_blocked_one">Can\'t demote: there\'s no heading above it to go under</string>
     <string name="outline_demote_blocked_many">Can\'t demote: there\'s no heading above them to go under</string>
 
-    <!-- Toasts after setting a heading's dates. %1$s = a short date, e.g. "Mon, Nov 23". -->
+    <!-- Toasts after setting a heading's dates; Deadline and Event also label the widget quick add's date chip. %1$s = a short date, e.g. "Mon, Nov 23". -->
     <string name="planning_toast_scheduled">Scheduled · %1$s</string>
     <string name="planning_toast_deadline">Deadline · %1$s</string>
     <!-- An event = an active timestamp in the heading's body. -->

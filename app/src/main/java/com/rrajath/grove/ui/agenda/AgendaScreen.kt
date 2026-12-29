@@ -81,6 +81,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.data.NoteKey
 import com.rrajath.grove.org.OrgClock
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.settings.AgendaGrouping
 import com.rrajath.grove.settings.AgendaStateFilter
@@ -120,9 +121,7 @@ private data class DatePickerRequest(
     val lineIndex: Int,
     val target: PlanningKind,
     val title: String,
-    val scheduled: OrgTimestamp?,
-    val deadline: OrgTimestamp?,
-    val active: List<OrgTimestamp>,
+    val dates: PlanningDates,
 )
 
 /**
@@ -174,9 +173,7 @@ fun AgendaScreen(
             lineIndex = row.lineIndex,
             target = target,
             title = row.title,
-            scheduled = row.scheduledTs,
-            deadline = row.deadlineTs,
-            active = row.activeTimestamps,
+            dates = PlanningDates(row.scheduledTs, row.deadlineTs, row.activeTimestamps),
         )
     }
 
@@ -302,13 +299,11 @@ fun AgendaScreen(
     datePickerRequest?.let { req ->
         PlanningDatesScreen(
             title = req.title,
-            scheduled = req.scheduled,
-            deadline = req.deadline,
-            active = req.active,
+            dates = req.dates,
             focus = req.target,
             onDismiss = { datePickerRequest = null },
-            onConfirm = { sched, dead, active ->
-                viewModel.setPlanningDates(req.fileName, req.lineIndex, req.title, sched, dead, active)
+            onConfirm = { dates ->
+                viewModel.setPlanningDates(req.fileName, req.lineIndex, req.title, dates)
                 datePickerRequest = null
             },
         )

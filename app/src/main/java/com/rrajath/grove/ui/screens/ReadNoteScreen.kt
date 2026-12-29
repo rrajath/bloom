@@ -577,10 +577,10 @@ fun ReadNoteScreen(
                     metadataOpen = false
                     viewModel.withIntroHeading("") { d, h -> OrgMutations.setTags(d, h, tags) }
                 },
-                onSetPlanningDates = { sched, dead, active ->
+                onSetPlanningDates = { dates ->
                     metadataOpen = false
                     viewModel.withIntroHeading(resources.getString(R.string.metadata_toast_planning_updated)) { d, h ->
-                        OrgMutations.setPlanningAndActiveTimestamps(d, h, sched, dead, active)
+                        OrgMutations.setPlanningAndActiveTimestamps(d, h, dates)
                     }
                 },
                 onAddNote = { note ->
@@ -616,7 +616,7 @@ fun ReadNoteScreen(
                 onChangeKeyword = { kw -> viewModel.setState(headline, kw) },
                 onSetPriority = { p -> viewModel.setPriority(headline, p) },
                 onSetTags = { tags -> viewModel.setTags(headline, tags) },
-                onSetPlanningDates = { sched, dead, active -> viewModel.setPlanningDates(headline, sched, dead, active) },
+                onSetPlanningDates = { dates -> viewModel.setPlanningDates(headline, dates) },
                 onAddNote = { note -> viewModel.addNote(headline, note) },
                 onGenerateId = { viewModel.generateId(headline) },
                 onRefile = { metadataOpen = false; viewModel.startRefile(headline) },

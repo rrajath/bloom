@@ -51,6 +51,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.findLines
 import com.rrajath.grove.org.newOrgId
 import com.rrajath.grove.org.nextRepeatOccurrence
@@ -747,11 +748,8 @@ class EditorViewModel(
     fun setDeadline(ts: OrgTimestamp?) = mutateBuffer { d, h -> OrgMutations.setDeadline(d, h, ts) }
 
     /** Planning dates + the dedicated active line in one edit: what the Dates screen commits. */
-    fun setPlanningDates(
-        scheduled: OrgTimestamp?,
-        deadline: OrgTimestamp?,
-        active: List<OrgTimestamp>,
-    ) = mutateBuffer { d, h -> OrgMutations.setPlanningAndActiveTimestamps(d, h, scheduled, deadline, active) }
+    fun setPlanningDates(dates: PlanningDates) =
+        mutateBuffer { d, h -> OrgMutations.setPlanningAndActiveTimestamps(d, h, dates) }
 
     /** Metadata sheet's "Add note": org's C-c C-z, logged into the LOGBOOK drawer. */
     fun addNote(note: String) {

@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.vault
 
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.org.planningDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,7 +43,7 @@ class BulkMetadataTest {
     fun `a bulk Dates edit only sets the fields that changed`() {
         val shown = summary.headline
         val newScheduled = doc.headlines[0].planning.deadline
-        val edit = BulkPlanningEdit.between(shown, newScheduled, shown.planning.deadline, shown.dedicatedActiveTimestamps)
+        val edit = BulkPlanningEdit.between(shown, shown.planningDates.copy(scheduled = newScheduled))
 
         assertTrue(edit.setScheduled)
         assertFalse(edit.setDeadline)
@@ -63,7 +64,7 @@ class BulkMetadataTest {
     fun `removing a mixed kind clears it on every heading even though the sheet showed none`() {
         val shown = summary.headline
         val edit = BulkPlanningEdit.between(
-            shown, shown.planning.scheduled, null, shown.dedicatedActiveTimestamps,
+            shown, shown.planningDates.copy(deadline = null),
             removed = setOf(PlanningKind.DEADLINE),
         )
 
@@ -78,7 +79,7 @@ class BulkMetadataTest {
     fun `confirming the Dates screen unchanged is no edit at all`() {
         val shown = summary.headline
         assertTrue(
-            BulkPlanningEdit.between(shown, shown.planning.scheduled, shown.planning.deadline, shown.dedicatedActiveTimestamps).isEmpty
+            BulkPlanningEdit.between(shown, shown.planningDates).isEmpty
         )
     }
 }

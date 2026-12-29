@@ -144,6 +144,8 @@ import com.rrajath.grove.ui.components.orgInlineStartsRtl
 import com.rrajath.grove.data.FavoriteNote
 import com.rrajath.grove.data.containsIdOf
 import com.rrajath.grove.data.matches
+import com.rrajath.grove.org.PlanningDates
+import com.rrajath.grove.org.planningDates
 import com.rrajath.grove.ui.components.favoriteIcon
 import com.rrajath.grove.ui.components.favoriteIconFilled
 import com.rrajath.grove.ui.components.searchIcon
@@ -967,13 +969,11 @@ fun OutlineScreen(
                     val headline = doc.headlineAtLine(line)
                     PlanningDatesScreen(
                         title = headline?.title.orEmpty(),
-                        scheduled = headline?.planning?.scheduled,
-                        deadline = headline?.planning?.deadline,
-                        active = headline?.dedicatedActiveTimestamps.orEmpty(),
+                        dates = headline?.planningDates ?: PlanningDates.None,
                         focus = if (target == "scheduled") PlanningKind.SCHEDULED else PlanningKind.DEADLINE,
                         onDismiss = { datePickerFor = null },
-                        onConfirm = { sched, dead, active ->
-                            if (headline != null) viewModel.setPlanningDates(headline, sched, dead, active)
+                        onConfirm = { dates ->
+                            if (headline != null) viewModel.setPlanningDates(headline, dates)
                             datePickerFor = null
                         },
                     )
@@ -1008,9 +1008,7 @@ fun OutlineScreen(
                             onChangeKeyword = { kw -> viewModel.setState(single, kw) },
                             onSetPriority = { p -> viewModel.setPriority(single, p) },
                             onSetTags = { tags -> viewModel.setTags(single, tags) },
-                            onSetPlanningDates = { sched, dead, active ->
-                                viewModel.setPlanningDates(single, sched, dead, active)
-                            },
+                            onSetPlanningDates = { dates -> viewModel.setPlanningDates(single, dates) },
                             onAddNote = { note -> viewModel.addNote(single, note) },
                             onGenerateId = { viewModel.generateId(single) },
                             onRefile = {
@@ -1048,12 +1046,12 @@ fun OutlineScreen(
                                 onSetTags = { tags ->
                                     viewModel.editTagsEach(lines, add = tags - shown.tags, remove = shown.tags - tags)
                                 },
-                                onSetPlanningDates = { sched, dead, active ->
-                                    viewModel.setPlanningEach(lines, BulkPlanningEdit.between(shown, sched, dead, active))
+                                onSetPlanningDates = { dates ->
+                                    viewModel.setPlanningEach(lines, BulkPlanningEdit.between(shown, dates))
                                 },
                                 datesMixed = summary.datesMixed,
-                                onSetPlanningDatesBulk = { sched, dead, active, removed ->
-                                    viewModel.setPlanningEach(lines, BulkPlanningEdit.between(shown, sched, dead, active, removed))
+                                onSetPlanningDatesBulk = { dates, removed ->
+                                    viewModel.setPlanningEach(lines, BulkPlanningEdit.between(shown, dates, removed))
                                 },
                                 onAddNote = { note -> viewModel.addNoteEach(lines, note) },
                                 onGenerateId = { viewModel.generateIdEach(lines) },

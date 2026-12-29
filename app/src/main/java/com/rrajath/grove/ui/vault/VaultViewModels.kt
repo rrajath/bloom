@@ -58,6 +58,7 @@ import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.headingRemap
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.clocks
 import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.org.warmClockCaches
@@ -2061,29 +2062,22 @@ class DocumentViewModel(
      * Both planning dates in one edit: what the Dates screen commits. The toast
      * names whichever dates survived so clearing one is still acknowledged.
      */
-    fun setPlanningDates(
-        headline: OrgHeadline,
-        scheduled: OrgTimestamp?,
-        deadline: OrgTimestamp?,
-        active: List<OrgTimestamp>,
-    ) {
+    fun setPlanningDates(headline: OrgHeadline, dates: PlanningDates) {
         vaultFlow.value ?: return
         mutate {
             val headline = this.headline(headline) ?: return@mutate
             val (newText, newDoc) = withContext(dispatchers.default) {
-                val text = OrgMutations.setPlanningAndActiveTimestamps(
-                    loaded.document, headline, scheduled, deadline, active,
-                )
+                val text = OrgMutations.setPlanningAndActiveTimestamps(loaded.document, headline, dates)
                 text to OrgParser.parse(text, loaded.document.keywords)
             }
             publish(loaded.fileName, loaded.document, newDoc)
             saveDoc(loaded.fileName, newText, "planning edit", newDoc)
             val fmt = LocalDates.formatter("EEEMMMd", "EEE, MMM d")
             val parts = listOfNotNull(
-                scheduled?.let { app.getString(R.string.planning_toast_scheduled, it.date.format(fmt)) },
-                deadline?.let { app.getString(R.string.planning_toast_deadline, it.date.format(fmt)) },
-                active.firstOrNull()?.let {
-                    if (active.size > 1) app.getString(R.string.planning_toast_event_more, it.date.format(fmt), active.size - 1)
+                dates.scheduled?.let { app.getString(R.string.planning_toast_scheduled, it.date.format(fmt)) },
+                dates.deadline?.let { app.getString(R.string.planning_toast_deadline, it.date.format(fmt)) },
+                dates.active.firstOrNull()?.let {
+                    if (dates.active.size > 1) app.getString(R.string.planning_toast_event_more, it.date.format(fmt), dates.active.size - 1)
                     else app.getString(R.string.planning_toast_event, it.date.format(fmt))
                 },
             )
@@ -2374,8 +2368,7 @@ class DocumentViewModel(
         if (edit.isEmpty) return
         // i18n: sync-log reason
         editEach(lines, "planning edit", { UiText.plural(R.plurals.outline_bulk_dates, it) }) { d, h ->
-            val (scheduled, deadline, active) = edit.applyTo(h)
-            OrgMutations.setPlanningAndActiveTimestamps(d, h, scheduled, deadline, active)
+            OrgMutations.setPlanningAndActiveTimestamps(d, h, edit.applyTo(h))
         }
     }
 

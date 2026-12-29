@@ -74,7 +74,9 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgTags
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.org.planningDates
 import com.rrajath.grove.ui.components.FlyUpPositionProvider
 import com.rrajath.grove.ui.components.GroveModalBottomSheet
 import com.rrajath.grove.ui.components.PlanningDatesScreen
@@ -107,7 +109,7 @@ fun MetadataSheet(
     onChangeKeyword: (String?) -> Unit,
     onSetPriority: (Char?) -> Unit,
     onSetTags: (List<String>) -> Unit,
-    onSetPlanningDates: (OrgTimestamp?, OrgTimestamp?, List<OrgTimestamp>) -> Unit,
+    onSetPlanningDates: (PlanningDates) -> Unit,
     onAddNote: (String) -> Unit,
     onGenerateId: () -> Unit,
     onRefile: () -> Unit,
@@ -129,9 +131,7 @@ fun MetadataSheet(
      * Several headings: replaces [onSetPlanningDates] and also gets the mixed
      * kinds the user removed from all of them on the Dates screen.
      */
-    onSetPlanningDatesBulk: (
-        (OrgTimestamp?, OrgTimestamp?, List<OrgTimestamp>, Set<PlanningKind>) -> Unit
-    )? = null,
+    onSetPlanningDatesBulk: ((dates: PlanningDates, removed: Set<PlanningKind>) -> Unit)? = null,
     /**
      * Header naming what the sheet edits, in place of [headline]'s title: e.g.
      * "3 headings" for a multi-select, or the intro's not-yet-created heading.
@@ -477,31 +477,23 @@ fun MetadataSheet(
     }
 
     if (planningOpen) {
-        val scheduled = headline?.planning?.scheduled
-        val deadline = headline?.planning?.deadline
-        val activeDates = headline?.dedicatedActiveTimestamps.orEmpty()
+        val shown = headline?.planningDates ?: PlanningDates.None
         PlanningDatesScreen(
             title = headline?.title.orEmpty(),
-            scheduled = scheduled,
-            deadline = deadline,
-            active = activeDates,
+            dates = shown,
             // Opens on whichever surface is most relevant: an unset planning
             // field when only one is set; the ACTIVE tab when only events exist;
             // otherwise SCHEDULED.
-            focus = when {
-                scheduled == null && deadline != null -> PlanningKind.DEADLINE
-                scheduled == null && deadline == null && activeDates.isNotEmpty() -> PlanningKind.ACTIVE
-                else -> PlanningKind.SCHEDULED
-            },
+            focus = shown.firstKind,
             onDismiss = { planningOpen = false },
-            onConfirm = { sched, dead, active ->
-                onSetPlanningDates(sched, dead, active)
+            onConfirm = { dates ->
+                onSetPlanningDates(dates)
                 planningOpen = false
             },
             mixed = datesMixed,
             onConfirmBulk = onSetPlanningDatesBulk?.let { bulk ->
-                { sched, dead, active, removed ->
-                    bulk(sched, dead, active, removed)
+                { dates, removed ->
+                    bulk(dates, removed)
                     planningOpen = false
                 }
             },

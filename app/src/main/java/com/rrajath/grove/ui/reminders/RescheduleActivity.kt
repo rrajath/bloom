@@ -33,6 +33,8 @@ import com.rrajath.grove.ui.theme.ContentFontScale
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.resolveForSystem
 import com.rrajath.grove.org.LocalDates
+import com.rrajath.grove.org.PlanningDates
+import com.rrajath.grove.org.planningDates
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -131,16 +133,14 @@ private fun RescheduleFlow(reminderKey: String, onDone: () -> Unit) {
     val resolved = target ?: return
     PlanningDatesScreen(
         title = resolved.headline.title,
-        scheduled = resolved.headline.planning.scheduled,
-        deadline = resolved.headline.planning.deadline,
-        active = resolved.headline.dedicatedActiveTimestamps,
+        dates = resolved.headline.planningDates,
         focus = if (resolved.isDeadline) PlanningKind.DEADLINE else PlanningKind.SCHEDULED,
         onDismiss = onDone,
-        onConfirm = { sched, dead, active ->
-            app.appScope.launch { writePlanning(app, reminderKey, sched, dead, active) }
+        onConfirm = { dates ->
+            app.appScope.launch { writePlanning(app, reminderKey, dates) }
             // The reminder that sent us here was for one of the two dates, so
             // the toast reports that one, not whichever else was also edited.
-            val reported = if (resolved.isDeadline) dead else sched
+            val reported = if (resolved.isDeadline) dates.deadline else dates.scheduled
             Toast.makeText(
                 context,
                 if (reported == null) {
@@ -171,13 +171,11 @@ private fun RescheduleFlow(reminderKey: String, onDone: () -> Unit) {
 private suspend fun writePlanning(
     app: GroveApplication,
     reminderKey: String,
-    scheduled: OrgTimestamp?,
-    deadline: OrgTimestamp?,
-    active: List<OrgTimestamp>,
+    dates: PlanningDates,
 ) {
     val reminder = app.database.reminderDao().get(reminderKey) ?: return
     val vault = app.vault.value ?: return
-    reschedulePlanningInFile(vault, reminder, scheduled, deadline, active) { newText ->
+    reschedulePlanningInFile(vault, reminder, dates) { newText ->
         app.syncManager.requestReindex(reminder.fileName, newText, "reminder rescheduled")
     } ?: return
     // Only now that the new date is durably on disk: the shown notification is
@@ -197,15 +195,13 @@ private suspend fun writePlanning(
 internal suspend fun reschedulePlanningInFile(
     vault: Vault,
     reminder: ReminderEntity,
-    scheduled: OrgTimestamp?,
-    deadline: OrgTimestamp?,
-    active: List<OrgTimestamp>,
+    dates: PlanningDates,
     onSaved: suspend (String) -> Unit = {},
 ): String? = vault.withWriteLock {
     val doc = vault.open(reminder.fileName) ?: return@withWriteLock null
     val headline = ReminderKeys.findHeadline(doc, reminder.headingPath, reminder.headingLevel)
         ?: return@withWriteLock null
-    val newText = OrgMutations.setPlanningAndActiveTimestamps(doc, headline, scheduled, deadline, active)
+    val newText = OrgMutations.setPlanningAndActiveTimestamps(doc, headline, dates)
     vault.save(reminder.fileName, newText)
     onSaved(newText)
     newText

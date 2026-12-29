@@ -33,6 +33,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.nextRepeatOccurrence
 import com.rrajath.grove.org.uiDateLocale
@@ -800,11 +801,9 @@ class AgendaViewModel(
         fileName: String,
         lineIndex: Int,
         title: String,
-        scheduled: OrgTimestamp?,
-        deadline: OrgTimestamp?,
-        active: List<OrgTimestamp>,
+        dates: PlanningDates,
     ) = mutatePlanning(fileName, lineIndex, title) { doc, h ->
-        OrgMutations.setPlanningAndActiveTimestamps(doc, h, scheduled, deadline, active)
+        OrgMutations.setPlanningAndActiveTimestamps(doc, h, dates)
     }
 
     /**

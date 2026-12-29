@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.search
 
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import android.app.Application
 import androidx.lifecycle.viewModelScope
@@ -494,7 +495,7 @@ class SearchViewModelIntegrationTest {
         val deadline = com.rrajath.grove.org.OrgTimestamp.parse("<2031-03-04 Tue>")
 
         assertWaitsForVaultLock(vaultFlow.value!!, { store.snapshot() }) {
-            vm.setPlanningDates("projects.org", line, titleAt("projects.org", line), scheduled = null, deadline = deadline, active = emptyList())
+            vm.setPlanningDates("projects.org", line, titleAt("projects.org", line), PlanningDates(null, deadline, emptyList()))
         }
 
         assertTrue(store.read("projects.org").contains("DEADLINE: <2031-03-04 Tue>"))

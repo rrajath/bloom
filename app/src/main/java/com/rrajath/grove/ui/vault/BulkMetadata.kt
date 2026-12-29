@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.vault
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.org.Planning
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 
 /**
@@ -65,9 +66,7 @@ fun bulkMetadataSummary(headlines: List<OrgHeadline>): BulkMetadataSummary? {
  * takes the kinds the user explicitly removed from all of them.
  */
 data class BulkPlanningEdit(
-    val scheduled: OrgTimestamp?,
-    val deadline: OrgTimestamp?,
-    val active: List<OrgTimestamp>,
+    val dates: PlanningDates,
     val setScheduled: Boolean,
     val setDeadline: Boolean,
     val setActive: Boolean,
@@ -75,24 +74,22 @@ data class BulkPlanningEdit(
     val isEmpty: Boolean get() = !setScheduled && !setDeadline && !setActive
 
     /** [h]'s SCHEDULED, DEADLINE and dedicated active timestamps after this edit. */
-    fun applyTo(h: OrgHeadline): Triple<OrgTimestamp?, OrgTimestamp?, List<OrgTimestamp>> = Triple(
-        if (setScheduled) scheduled else h.planning.scheduled,
-        if (setDeadline) deadline else h.planning.deadline,
-        if (setActive) active else h.dedicatedActiveTimestamps,
+    fun applyTo(h: OrgHeadline) = PlanningDates(
+        scheduled = if (setScheduled) dates.scheduled else h.planning.scheduled,
+        deadline = if (setDeadline) dates.deadline else h.planning.deadline,
+        active = if (setActive) dates.active else h.dedicatedActiveTimestamps,
     )
 
     companion object {
         fun between(
             shown: OrgHeadline,
-            scheduled: OrgTimestamp?,
-            deadline: OrgTimestamp?,
-            active: List<OrgTimestamp>,
+            dates: PlanningDates,
             removed: Set<PlanningKind> = emptySet(),
         ) = BulkPlanningEdit(
-            scheduled, deadline, active,
-            setScheduled = scheduled != shown.planning.scheduled || PlanningKind.SCHEDULED in removed,
-            setDeadline = deadline != shown.planning.deadline || PlanningKind.DEADLINE in removed,
-            setActive = active != shown.dedicatedActiveTimestamps || PlanningKind.ACTIVE in removed,
+            dates,
+            setScheduled = dates.scheduled != shown.planning.scheduled || PlanningKind.SCHEDULED in removed,
+            setDeadline = dates.deadline != shown.planning.deadline || PlanningKind.DEADLINE in removed,
+            setActive = dates.active != shown.dedicatedActiveTimestamps || PlanningKind.ACTIVE in removed,
         )
     }
 }

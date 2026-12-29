@@ -4,6 +4,7 @@ import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSettingsRepository
@@ -84,7 +85,7 @@ class ActivityWritersTest {
     private val newDate = OrgTimestamp(LocalDate.parse("2026-12-05"))
 
     private suspend fun rescheduleBeta() =
-        reschedulePlanningInFile(vault, betaReminder, scheduled = newDate, deadline = null, active = emptyList())
+        reschedulePlanningInFile(vault, betaReminder, PlanningDates(newDate, null, emptyList()))
 
     @Test
     fun `reschedule waits for the vault lock`() = runTest {
@@ -139,7 +140,7 @@ class ActivityWritersTest {
             target = QuickAddTarget("work.org", headingPath),
             entry = "TODO $title",
             priority = null,
-            date = null,
+            dates = PlanningDates.None,
             settings = settings,
             nextId = { error("IDs are off in this test") },
             now = { now },

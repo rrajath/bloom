@@ -19,6 +19,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.setGroveContent
@@ -59,12 +60,10 @@ class PlanningCalendarPagingTest {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             PlanningDatesScreen(
                 title = "Pay rent",
-                scheduled = initialScheduled,
-                deadline = initialDeadline,
-                active = emptyList(),
+                dates = PlanningDates(initialScheduled, initialDeadline, emptyList()),
                 focus = focus,
                 onDismiss = {},
-                onConfirm = { s, _, a -> scheduled = s; active = a },
+                onConfirm = { scheduled = it.scheduled; active = it.active },
             )
         }
     }

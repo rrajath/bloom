@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,7 +63,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.OrgTimestamp
-import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.ShorthandParse
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSource
@@ -149,12 +150,16 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
     var keyword by remember(keywords) { mutableStateOf(keywords.first()) }
     var priority by remember { mutableStateOf<Char?>(null) }
     // Exactly one of these two is "live" at a time: picking a preset clears
-    // customDate, confirming the custom picker clears dateOption (null). Kept
+    // customDates, confirming the custom picker clears dateOption (null). Kept
     // separate rather than one eagerly-resolved OrgTimestamp so a preset like
-    // "Today" still resolves at *send* time (see savedDate below), staying
+    // "Today" still resolves at *send* time (see savedDates below), staying
     // correct even if the sheet is left open across midnight.
     var dateOption by remember { mutableStateOf<QuickAddDate?>(QuickAddDate.TODAY) }
-    var customDate by remember { mutableStateOf<OrgTimestamp?>(null) }
+    var customDates by remember { mutableStateOf<PlanningDates?>(null) }
+    // False while "Today" is only the composer's default. The custom picker then
+    // opens empty, so adding just an event or a deadline doesn't also schedule
+    // the task today.
+    var presetPicked by remember { mutableStateOf(false) }
     var dateMenuOpen by remember { mutableStateOf(false) }
     var customDateOpen by remember { mutableStateOf(false) }
 
@@ -165,8 +170,10 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
         (DateShorthandParser.parse(sh, LocalDate.now()) as? ShorthandParse.Ok)?.value?.date
             ?.let { OrgTimestamp(it, active = true) }
     }
-    val selectedDate = customDate ?: resolvedPresetDate
-    val dateChipLabel = customDate?.formatHuman() ?: stringResource((dateOption ?: QuickAddDate.NONE).labelRes)
+    val selectedDates = customDates ?: PlanningDates.None.copy(scheduled = resolvedPresetDate)
+    val dateChipLabel = customDates?.let { customDatesLabel(it) }
+        ?: stringResource((dateOption ?: QuickAddDate.NONE).labelRes)
+    val moreDates = customDates?.let { listOfNotNull(it.scheduled, it.deadline).size + it.active.size - 1 } ?: 0
 
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -219,7 +226,13 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(11.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box {
-                    ComposerChip(dateChipLabel, active = dateOption != QuickAddDate.NONE || customDate != null) {
+                    ComposerChip(
+                        dateChipLabel,
+                        active = !selectedDates.isEmpty,
+                        // Capped so a long custom date can't push the send button off the row.
+                        modifier = Modifier.widthIn(max = 164.dp),
+                        suffix = if (moreDates > 0) stringResource(R.string.widget_quick_add_date_more, moreDates) else null,
+                    ) {
                         dateMenuOpen = true
                     }
                     GroveDropdownMenu(
@@ -229,7 +242,7 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
                         QuickAddDate.entries.forEach { preset ->
                             DropdownMenuItem(
                                 text = { Text(stringResource(preset.labelRes), fontFamily = PlexSans, color = MaterialTheme.grove.ink) },
-                                onClick = { dateOption = preset; customDate = null; dateMenuOpen = false },
+                                onClick = { dateOption = preset; presetPicked = true; customDates = null; dateMenuOpen = false },
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.grove.line)
@@ -265,10 +278,10 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
                             val savedText = text.trim()
                             val savedKeyword = keyword
                             val savedPriority = priority
-                            val savedDate = selectedDate
+                            val savedDates = selectedDates
                             val savedTarget = target ?: return@clickable
                             app.appScope.launch {
-                                val headingFound = submitQuickAdd(app, savedTarget, savedKeyword, savedPriority, savedText, savedDate)
+                                val headingFound = submitQuickAdd(app, savedTarget, savedKeyword, savedPriority, savedText, savedDates)
                                 // The toast waits for the write so a missing heading can be
                                 // reported; the app context outlives this finished activity.
                                 val vault = app.vault.value
@@ -295,16 +308,23 @@ private fun QuickAddSheet(onDismiss: () -> Unit) {
     }
 
     if (customDateOpen) {
+        val shown = if (customDates != null || presetPicked) selectedDates else PlanningDates.None
         PlanningDatesScreen(
             title = text.ifBlank { stringResource(R.string.widget_quick_add_new_task) },
-            scheduled = selectedDate,
-            deadline = null,
-            active = emptyList(),
-            focus = PlanningKind.SCHEDULED,
+            dates = shown,
+            focus = shown.firstKind,
             onDismiss = { customDateOpen = false },
-            // Quick-add only picks a scheduled day for a task that does not exist
-            // yet; the deadline and active halves of the result are never read.
-            onConfirm = { sched, _, _ -> dateOption = null; customDate = sched; customDateOpen = false },
+            onConfirm = { dates ->
+                presetPicked = true
+                if (dates.isEmpty) {
+                    dateOption = QuickAddDate.NONE
+                    customDates = null
+                } else {
+                    dateOption = null
+                    customDates = dates
+                }
+                customDateOpen = false
+            },
         )
     }
 }
@@ -327,11 +347,32 @@ private fun KeywordChip(keyword: String, onClick: () -> Unit) {
     }
 }
 
+/** The date chip's text for a custom pick: its first date, named unless it is the usual SCHEDULED. */
 @Composable
-private fun ComposerChip(label: String, active: Boolean, onClick: () -> Unit) {
+private fun customDatesLabel(dates: PlanningDates): String {
+    dates.scheduled?.let { return it.formatHuman() }
+    dates.deadline?.let { return stringResource(R.string.planning_toast_deadline, it.formatHuman()) }
+    return stringResource(R.string.planning_toast_event, dates.active.first().formatHuman())
+}
+
+/** [suffix] stays whole when [label] is too long for the chip and gets an ellipsis. */
+@Composable
+private fun ComposerChip(
+    label: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    suffix: String? = null,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.grove
-    Box(
-        Modifier
+    val style = TextStyle(
+        color = if (active) c.accent else c.ink2,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlexSans,
+    )
+    Row(
+        modifier
             .clip(RoundedCornerShape(9.dp))
             .background(if (active) c.accentSoft else Color.Transparent)
             .clickable(onClick = onClick)
@@ -339,11 +380,12 @@ private fun ComposerChip(label: String, active: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             label,
-            color = if (active) c.accent else c.ink2,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = PlexSans,
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
+        if (suffix != null) Text(suffix, style = style, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -357,9 +399,9 @@ private fun <T> List<T>.next(current: T): T {
  * at the bottom of its file when it names no heading (creating the file if
  * needed). A heading that no longer exists (renamed, deleted, or not synced yet)
  * falls back to the bottom of the file so the typed task is never lost; returns
- * false in that case so the caller can say so. Priority/scheduled are applied the
+ * false in that case so the caller can say so. Priority and dates are applied the
  * same way every other mutation surface does ([OrgMutations.setPriority]/
- * [OrgMutations.setScheduled]) so the on-disk formatting is identical to a
+ * [OrgMutations.setPlanningAndActiveTimestamps]) so the on-disk formatting is identical to a
  * heading edited from the Outline or Agenda.
  */
 private suspend fun submitQuickAdd(
@@ -368,7 +410,7 @@ private suspend fun submitQuickAdd(
     keyword: String,
     priority: Char?,
     title: String,
-    date: OrgTimestamp?,
+    dates: PlanningDates,
 ): Boolean {
     if (title.isBlank()) return true
     val vault = app.vault.filterNotNull().first()
@@ -377,7 +419,7 @@ private suspend fun submitQuickAdd(
         target = target,
         entry = "$keyword $title",
         priority = priority,
-        date = date,
+        dates = dates,
         settings = app.settingsRepository,
         nextId = { app.orgIdAllocator.next() },
     ) { text ->
@@ -400,7 +442,7 @@ internal suspend fun quickAddToFile(
     target: QuickAddTarget,
     entry: String,
     priority: Char?,
-    date: OrgTimestamp?,
+    dates: PlanningDates,
     settings: SettingsSource,
     nextId: suspend () -> String,
     now: () -> LocalDateTime = LocalDateTime::now,
@@ -419,7 +461,7 @@ internal suspend fun quickAddToFile(
             entry = entry,
             keywords = OrgKeywords.parse(s.todoKeywords),
             priority = priority,
-            date = date,
+            dates = dates,
             id = newId,
             createdAt = if (s.addCreatedToNewNotes) now() else null,
         )
@@ -432,7 +474,7 @@ internal suspend fun quickAddToFile(
 /**
  * Pure text side of [submitQuickAdd]: inserts [entry] under [headingPath] (or at
  * the bottom of the file when that heading is gone), then applies priority,
- * SCHEDULED, and the "add ID / CREATED to new notes" properties. Returns the new
+ * [dates], and the "add ID / CREATED to new notes" properties. Returns the new
  * file text and whether the target heading was found. Properties go last so the
  * drawer lands after the planning line, matching org's required order.
  */
@@ -442,7 +484,7 @@ internal fun composeQuickAdd(
     entry: String,
     keywords: OrgKeywords,
     priority: Char?,
-    date: OrgTimestamp?,
+    dates: PlanningDates,
     id: String?,
     createdAt: LocalDateTime?,
 ): Pair<String, Boolean> {
@@ -457,7 +499,7 @@ internal fun composeQuickAdd(
         doc.headlineAtLine(line)?.let { text = edit(doc, it) }
     }
     if (priority != null) apply { d, h -> OrgMutations.setPriority(d, h, priority) }
-    if (date != null) apply { d, h -> OrgMutations.setScheduled(d, h, date) }
+    if (!dates.isEmpty) apply { d, h -> OrgMutations.setPlanningAndActiveTimestamps(d, h, dates) }
     if (id != null) apply { d, h -> OrgMutations.upsertProperty(d, h, "ID", id) }
     if (createdAt != null) {
         val stamp = OrgTimestamp(

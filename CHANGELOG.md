@@ -71,6 +71,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 
 ### Fixed
+- Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.
 - Read mode tables now show text formatting and links inside cells.
 - Read mode tables no longer wrap the last character of a column's widest cell.
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.

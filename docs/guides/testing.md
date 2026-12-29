@@ -41,6 +41,7 @@ Pick tests by the risk a change carries, not by the lines it touches, and put ea
 | holds live state (drafts, clocks, selection) | a process-death test (a fresh ViewModel over the same store) and a first-state cold-start test | `testing/lifecycle/` |
 | touches more than one surface (screen, widget, notification, share sheet) | a redraw test for each surface on theme, locale and RTL changes | `testing/lifecycle/` |
 | depends on release-only or device-only behavior (R8, reflection, serialization, ICU regex, SAF) | the release smoke gate or a device test; a JVM test can't see it | `.maestro/`, `app/src/androidTest/` |
+| opens the Dates screen, or any shared picker, from a new place | a test that opens it through that host's UI, picks every kind of value it returns and asserts on the saved file; list the host in `PlanningDatesHosts` | `PlanningDatesHostsTest`, or next to the activity |
 | changes a design-system component | a re-recorded Roborazzi plate | `ui/screenshot/` |
 | changes the parser | golden cases, then a PITest run | `app/src/test/.../org/` |
 
@@ -123,6 +124,7 @@ These fail the normal suite when a change skips a step. Where an intended change
 |---|---|---|
 | `DocReferencesTest` | a doc or `CLAUDE.md` names a missing path or symbol, a package has no `CLAUDE.md` row, or `CLAUDE.md` `@`-imports a doc | fix the doc |
 | `WritePathRegistryTest` | a file's vault write calls change without a `WritePathRegistry` update | edit the registry |
+| `PlanningDatesHostsGuardTest` | a place that opens the Dates screen isn't listed in `PlanningDatesHosts` with a tap-to-file test for all three kinds of date | write the test, edit the list |
 | `WidgetViewBudgetTest` | a widget inflates more views than `widget-view-budget.txt` allows | `UPDATE_WIDGET_VIEW_BUDGET=1` |
 | `WidgetByteBudgetTest` | a widget's `RemoteViews` parcel passes `widget-byte-budget.txt` | `UPDATE_WIDGET_BYTE_BUDGET=1` |
 | `NoHardcodedUiStringsTest` | a file's count of hardcoded UI literals changes | `UPDATE_I18N_BASELINE=1` |

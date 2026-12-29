@@ -154,14 +154,12 @@ object OrgMutations {
     fun setPlanningAndActiveTimestamps(
         doc: OrgDocument,
         h: OrgHeadline,
-        scheduled: OrgTimestamp?,
-        deadline: OrgTimestamp?,
-        active: List<OrgTimestamp>,
+        dates: PlanningDates,
     ): String {
-        val withPlanning = setPlanningDates(doc, h, scheduled, deadline)
+        val withPlanning = setPlanningDates(doc, h, dates.scheduled, dates.deadline)
         val redoc = OrgParser.parse(withPlanning, doc.keywords)
         val again = redoc.headlines.first { it.lineIndex == h.lineIndex }
-        return setActiveTimestamps(redoc, again, active)
+        return setActiveTimestamps(redoc, again, dates.active)
     }
 
     /** True when [line] holds only active `<…>` timestamps (and whitespace). */

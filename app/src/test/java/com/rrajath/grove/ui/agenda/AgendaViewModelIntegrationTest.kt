@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda
 
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
 import com.rrajath.grove.org.OrgParser
@@ -421,7 +422,7 @@ class AgendaViewModelIntegrationTest {
         advanceUntilIdle()
 
         val line = headlineLine("agenda.org", "Renew the domain")
-        vm.setPlanningDates("agenda.org", line, titleAt("agenda.org", line), OrgTimestamp(inThreeDays), null, emptyList())
+        vm.setPlanningDates("agenda.org", line, titleAt("agenda.org", line), PlanningDates(OrgTimestamp(inThreeDays), null, emptyList()))
         advanceUntilIdle()
 
         assertTrue(store.read("agenda.org").contains("SCHEDULED: <$inThreeDays"))

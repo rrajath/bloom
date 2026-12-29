@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.vault
 
+import com.rrajath.grove.org.PlanningDates
 import kotlinx.coroutines.test.advanceTimeBy
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.R
@@ -731,7 +732,7 @@ class DocumentViewModelIntegrationTest {
         val vm = loaded("projects.org")
         val when_ = LocalDate.now().plusDays(2)
 
-        vm.setPlanningDates(headline(vm, "Backlog"), OrgTimestamp(when_), null, emptyList())
+        vm.setPlanningDates(headline(vm, "Backlog"), PlanningDates(OrgTimestamp(when_), null, emptyList()))
         advanceUntilIdle()
 
         assertTrue(store.read("projects.org").contains("SCHEDULED: <$when_"))
@@ -744,9 +745,7 @@ class DocumentViewModelIntegrationTest {
 
         vm.setPlanningDates(
             headline(vm, "Backlog"),
-            scheduled = null,
-            deadline = null,
-            active = listOf(OrgTimestamp(event)),
+            PlanningDates(scheduled = null, deadline = null, active = listOf(OrgTimestamp(event))),
         )
         advanceUntilIdle()
 
@@ -755,7 +754,7 @@ class DocumentViewModelIntegrationTest {
         assertEquals(listOf(event), backlog.dedicatedActiveTimestamps.map { it.date })
 
         // Clearing it removes the line again.
-        vm.setPlanningDates(headline(vm, "Backlog"), null, null, emptyList())
+        vm.setPlanningDates(headline(vm, "Backlog"), PlanningDates.None)
         advanceUntilIdle()
         assertFalse(store.read("projects.org").contains("<$event"))
     }

@@ -1654,9 +1654,11 @@ class OrgMutationsTest {
         val h = doc.findByTitle("Pay rent")!!
         val result = OrgMutations.setPlanningAndActiveTimestamps(
             doc, h,
-            scheduled = OrgTimestamp.parse("<2026-09-10 Thu>"),
-            deadline = null,
-            active = listOf(OrgTimestamp.parse("<2026-09-12 Fri>")!!),
+            PlanningDates(
+                scheduled = OrgTimestamp.parse("<2026-09-10 Thu>"),
+                deadline = null,
+                active = listOf(OrgTimestamp.parse("<2026-09-12 Fri>")!!),
+            ),
         )
         val redoc = OrgParser.parse(result)
         val again = redoc.findByTitle("Pay rent")!!
@@ -1669,7 +1671,7 @@ class OrgMutationsTest {
 
         // Clearing both removes both managed lines.
         val cleared = OrgMutations.setPlanningAndActiveTimestamps(
-            redoc, again, scheduled = null, deadline = null, active = emptyList(),
+            redoc, again, PlanningDates.None,
         )
         assertTrue(!cleared.contains("SCHEDULED:"))
         assertTrue(!cleared.contains("<2026-09-12"))
@@ -1889,7 +1891,8 @@ class OrgMutationsTest {
             "tags" to { d, h -> OrgMutations.setTags(d, h, h.tags + "bulk") },
             "dates" to { d, h ->
                 OrgMutations.setPlanningAndActiveTimestamps(
-                    d, h, null, OrgTimestamp.parse("<2026-11-03 Tue>"), listOfNotNull(OrgTimestamp.parse("<2026-11-04 Wed>")),
+                    d, h,
+                    PlanningDates(null, OrgTimestamp.parse("<2026-11-03 Tue>"), listOfNotNull(OrgTimestamp.parse("<2026-11-04 Wed>"))),
                 )
             },
         )

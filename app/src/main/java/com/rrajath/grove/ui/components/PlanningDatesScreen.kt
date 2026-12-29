@@ -115,6 +115,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.org.DateShorthandParser
 import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.PlanningDates
 import com.rrajath.grove.org.PlanningKind
 import com.rrajath.grove.org.Repeater
 import com.rrajath.grove.org.RepeaterType
@@ -155,7 +156,7 @@ import kotlinx.coroutines.flow.flowOn
  * shows an outlined cell in that kind's colour so it stays visible while you
  * work on the current tab (distinct from the small dots that mark other notes'
  * planned days).
- * Confirming commits all three at once ([onConfirm] takes the triple), so the
+ * Confirming commits all three at once ([onConfirm] takes one [PlanningDates]), so the
  * [focus] tab only decides where you start, not what gets written.
  *
  * For several notes at once (outline bulk edit), [mixed] names the kinds whose
@@ -205,16 +206,12 @@ private fun plannedDatesFlow(app: GroveApplication): Flow<Set<LocalDate>> =
 @Composable
 fun PlanningDatesScreen(
     title: String,
-    scheduled: OrgTimestamp?,
-    deadline: OrgTimestamp?,
-    active: List<OrgTimestamp>,
+    dates: PlanningDates,
     focus: PlanningKind,
     onDismiss: () -> Unit,
-    onConfirm: (scheduled: OrgTimestamp?, deadline: OrgTimestamp?, active: List<OrgTimestamp>) -> Unit,
+    onConfirm: (PlanningDates) -> Unit,
     mixed: Set<PlanningKind> = emptySet(),
-    onConfirmBulk: (
-        (scheduled: OrgTimestamp?, deadline: OrgTimestamp?, active: List<OrgTimestamp>, removed: Set<PlanningKind>) -> Unit
-    )? = null,
+    onConfirmBulk: ((dates: PlanningDates, removed: Set<PlanningKind>) -> Unit)? = null,
 ) {
     val c = MaterialTheme.grove
     val res = LocalResources.current
@@ -228,9 +225,9 @@ fun PlanningDatesScreen(
     val plannedDates by remember(app) { plannedDatesFlow(app) }.collectAsState(initial = emptySet())
     val firstDay = rememberFirstDayOfWeek()
 
-    var sched by remember { mutableStateOf(scheduled) }
-    var dead by remember { mutableStateOf(deadline) }
-    val acts = remember { active.sortedBy { it.date }.toMutableStateList() }
+    var sched by remember { mutableStateOf(dates.scheduled) }
+    var dead by remember { mutableStateOf(dates.deadline) }
+    val acts = remember { dates.active.sortedBy { it.date }.toMutableStateList() }
     var actI by remember { mutableIntStateOf(0) }
     var tab by remember { mutableStateOf(focus) }
     var shorthand by remember { mutableStateOf("") }
@@ -240,9 +237,9 @@ fun PlanningDatesScreen(
     var removed by remember { mutableStateOf(emptySet<PlanningKind>()) }
 
     val startDate = when (focus) {
-        PlanningKind.SCHEDULED -> scheduled?.date
-        PlanningKind.DEADLINE -> deadline?.date
-        PlanningKind.ACTIVE -> active.firstOrNull()?.date
+        PlanningKind.SCHEDULED -> dates.scheduled?.date
+        PlanningKind.DEADLINE -> dates.deadline?.date
+        PlanningKind.ACTIVE -> dates.active.firstOrNull()?.date
     } ?: today
     var month by remember { mutableStateOf(YearMonth.from(startDate)) }
 
@@ -707,8 +704,8 @@ fun PlanningDatesScreen(
                             .clip(RoundedCornerShape(13.dp))
                             .background(c.accent)
                             .clickable {
-                                onConfirmBulk?.invoke(sched, dead, acts.toList(), removed)
-                                    ?: onConfirm(sched, dead, acts.toList())
+                                val picked = PlanningDates(sched, dead, acts.toList())
+                                onConfirmBulk?.invoke(picked, removed) ?: onConfirm(picked)
                             }
                             .padding(vertical = 13.dp),
                     )
