@@ -19,6 +19,10 @@
     <string name="remote_address_placeholder">https://server/path</string>
     <string name="remote_username">Username</string>
     <string name="remote_password">Password</string>
+    <!-- Spoken label of the eye button in a password field, while the password is hidden. -->
+    <string name="remote_show_password">Show password</string>
+    <!-- Spoken label of the eye button in a password field, while the password is visible. -->
+    <string name="remote_hide_password">Hide password</string>
     <string name="remote_test">Test connection</string>
     <string name="remote_testing">Testing…</string>
     <string name="remote_connect">Connect</string>

@@ -13,15 +13,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -51,10 +62,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.ui.components.Pill
+import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -204,7 +215,6 @@ internal fun SetupField(
 ) {
     val c = MaterialTheme.grove
     val shape = RoundedCornerShape(13.dp)
-    val isPassword = keyboardType == KeyboardType.Password
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(Modifier.padding(bottom = 12.dp)) {
         Text(
@@ -212,49 +222,60 @@ internal fun SetupField(
             fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = c.ink2,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
         )
-        BasicTextField(
-            value = value,
-            onValueChange = onChange,
-            singleLine = true,
+        val textStyle = TextStyle(
             // Addresses and logins read left to right in every language, from the field's start edge.
-            textStyle = TextStyle(
-                fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
-                textDirection = TextDirection.Ltr,
-                textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
-            ),
-            cursorBrush = SolidColor(c.accent),
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-                keyboardType = keyboardType,
-                imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
-            ),
-            decorationBox = { field ->
-                Box(
+            fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
+            textDirection = TextDirection.Ltr,
+            textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
+        )
+        val keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None,
+            autoCorrectEnabled = false,
+            keyboardType = keyboardType,
+            imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
+        )
+        val modifier = Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .semantics {
+                contentDescription = label
+                if (error != null) error(error)
+            }
+        val box: @Composable (field: @Composable () -> Unit, trailing: (@Composable () -> Unit)?) -> Unit =
+            { field, trailing ->
+                Row(
                     Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(shape)
                         .background(c.surface)
                         .border(1.dp, if (error != null) c.red else c.line2, shape)
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .padding(start = 14.dp, end = if (trailing == null) 14.dp else 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (value.isEmpty()) {
-                        Text(placeholder, fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3)
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) {
+                            Text(placeholder, fontFamily = PlexSans, fontSize = 13.5.sp, color = c.ink3)
+                        }
+                        field()
                     }
-                    field()
+                    trailing?.invoke()
                 }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(tag)
-                .semantics {
-                    contentDescription = label
-                    if (error != null) error(error)
-                },
-        )
+            }
+        if (keyboardType == KeyboardType.Password) {
+            PasswordInput(value, onChange, textStyle, keyboardOptions, modifier, box)
+        } else {
+            BasicTextField(
+                value = value,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = keyboardOptions,
+                decorationBox = { field -> box(field, null) },
+                modifier = modifier,
+            )
+        }
         if (error != null) {
             Text(
                 error,
@@ -265,6 +286,55 @@ internal fun SetupField(
             )
         }
     }
+}
+
+/**
+ * A password: dots, except for the last typed character, which shows for a moment unless
+ * Android's "Show passwords" setting is off. The eye button shows all of it until it is tapped
+ * again or the field leaves the screen.
+ */
+@Composable
+private fun PasswordInput(
+    value: String,
+    onChange: (String) -> Unit,
+    textStyle: TextStyle,
+    keyboardOptions: KeyboardOptions,
+    modifier: Modifier,
+    box: @Composable (field: @Composable () -> Unit, trailing: (@Composable () -> Unit)?) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    // Not saveable, either of them: a password doesn't belong in the saved instance state.
+    val state = remember { TextFieldState(value) }
+    var visible by remember { mutableStateOf(false) }
+    // For a value set from outside, such as a saved password that loads after the field shows.
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    BasicSecureTextField(
+        state = state,
+        modifier = modifier,
+        // Reports the edit as it happens, so [value] never trails what was typed.
+        inputTransformation = InputTransformation { onChange(asCharSequence().toString()) },
+        textStyle = textStyle,
+        cursorBrush = SolidColor(c.accent),
+        keyboardOptions = keyboardOptions,
+        textObfuscationMode =
+            if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        decorator = { field ->
+            box(field) {
+                IconButton(onClick = { visible = !visible }) {
+                    Icon(
+                        if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        contentDescription = stringResource(
+                            if (visible) R.string.remote_hide_password else R.string.remote_show_password,
+                        ),
+                        tint = c.ink2,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        },
+    )
 }
 
 @Composable
