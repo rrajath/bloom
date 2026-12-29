@@ -61,6 +61,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 
 ### Fixed
+- Read mode tables now show text formatting and links inside cells.
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.
 - Pull to refresh now works in Notebooks when the vault has no notes yet.
 

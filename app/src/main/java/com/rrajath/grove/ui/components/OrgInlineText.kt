@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.components
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -11,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.org.InlineTokenizer
 import com.rrajath.grove.org.InlineType
@@ -33,6 +35,9 @@ fun annotateOrgInline(
      * alternate text, so every offset (links, selection) stays the same.
      */
     inlineIds: Map<IntRange, String> = emptyMap(),
+    /** Size of code, verbatim and timestamp runs; [TextUnit.Unspecified] keeps the surrounding size. */
+    monoSize: TextUnit = 13.5.sp,
+    codeBackground: Color = c.surface2,
 ): AnnotatedString = buildAnnotatedString {
     for (token in InlineTokenizer.tokenize(text)) {
         when (token.type) {
@@ -42,11 +47,11 @@ fun annotateOrgInline(
             InlineType.UNDERLINE -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(token.text) }
             InlineType.STRIKETHROUGH -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(token.text) }
             InlineType.CODE, InlineType.VERBATIM -> withStyle(
-                SpanStyle(fontFamily = PlexMono, fontSize = 13.5.sp, background = c.surface2)
+                SpanStyle(fontFamily = PlexMono, fontSize = monoSize, background = codeBackground)
             ) { append(token.text) }
 
             InlineType.TIMESTAMP -> withStyle(
-                SpanStyle(fontFamily = PlexMono, fontSize = 13.5.sp, color = c.synTs)
+                SpanStyle(fontFamily = PlexMono, fontSize = monoSize, color = c.synTs)
             ) { append(token.text) }
 
             InlineType.LINK -> if (token.range in inlineIds) {

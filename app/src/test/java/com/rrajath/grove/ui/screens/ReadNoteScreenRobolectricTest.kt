@@ -1,11 +1,15 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import com.rrajath.grove.org.OrgParser
@@ -16,6 +20,7 @@ import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.vault.NoteRef
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +56,7 @@ class ReadNoteScreenRobolectricTest {
     private fun content(
         noteRef: NoteRef,
         onOpenNote: (NoteRef) -> Unit = {},
+        onEdit: (NoteRef) -> Unit = {},
         revealBodyLine: Int? = null,
     ) {
         composeRule.setGroveContent {
@@ -58,7 +64,7 @@ class ReadNoteScreenRobolectricTest {
                 noteRef = noteRef,
                 onBack = {},
                 onOpenNote = onOpenNote,
-                onEdit = {},
+                onEdit = { onEdit(noteRef) },
                 revealBodyLine = revealBodyLine,
                 viewModel = vm,
             )
@@ -113,6 +119,33 @@ class ReadNoteScreenRobolectricTest {
         composeRule.onNodeWithTag("org_table").assertIsDisplayed()
         composeRule.onNodeWithText("Revenue", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("135", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun orgTableCellsRenderInlineMarkup() {
+        val opened = mutableListOf<NoteRef>()
+        val edited = mutableListOf<NoteRef>()
+        content(
+            NoteRef("table.org", lineOf(OrgFixtures.TABLE, "Formatted cells")),
+            onOpenNote = { opened += it },
+            onEdit = { edited += it },
+        )
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("org_table").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Markers are gone in header and body cells, and a link shows its label.
+        listOf("Key", "C-c C-c", "org-mode", "Align the current table", "Old new major mode", "manual")
+            .forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        val verbatim = composeRule.onNodeWithText("C-c C-c")
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single()
+        assertTrue("verbatim is styled", verbatim.spanStyles.any { it.item.background != Color.Unspecified })
+
+        composeRule.onNodeWithText("C-c C-c").performTouchInput { doubleClick() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { edited.isNotEmpty() }
+
+        composeRule.onNodeWithText("figures").performFirstLinkClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
     }
 
     @Test

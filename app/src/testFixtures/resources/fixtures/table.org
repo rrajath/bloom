@@ -7,3 +7,12 @@
 | Q1      | 120     | 4%     |
 | Q2      | 135     | 12%    |
 | Q3      | 128     | -5%    |
+
+* Formatted cells
+
+| =Key=      | Meaning                                  |
+|------------+------------------------------------------|
+| =C-c C-c=  | *Align* the /current/ table              |
+| ~org-mode~ | +Old+ _new_ major mode                   |
+| Docs       | [[https://orgmode.org/manual/][manual]]  |
+| Jump       | [[*Quarterly numbers][figures]]          |

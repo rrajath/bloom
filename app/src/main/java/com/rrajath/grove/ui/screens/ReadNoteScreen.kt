@@ -98,6 +98,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -1389,13 +1390,21 @@ internal fun OrgText(
     onDoubleTapAt: (() -> Unit)? = null,
     /** Draw local-file links as 1d attachment chips when [LocalAttachmentRender] is provided (note bodies). */
     attachmentChips: Boolean = false,
+    /** See [annotateOrgInline]. */
+    monoSize: TextUnit = 13.5.sp,
+    codeBackground: Color = MaterialTheme.grove.surface2,
 ) {
     val c = MaterialTheme.grove
     val render = if (attachmentChips) LocalAttachmentRender.current else null
     val chips = remember(text, render != null) { if (render != null) chipLinksIn(text) else emptyList() }
     val chipRun = if (render != null && chips.isNotEmpty()) rememberChipRun(chips, render) else null
-    val annotated = remember(text, c, onOpenLink, chips) {
-        annotateOrgInline(text, c, onOpenLink, inlineIds = chips.associate { it.range to it.id })
+    val annotated = remember(text, c, onOpenLink, chips, monoSize, codeBackground) {
+        annotateOrgInline(
+            text, c, onOpenLink,
+            inlineIds = chips.associate { it.range to it.id },
+            monoSize = monoSize,
+            codeBackground = codeBackground,
+        )
     }
     val links = remember(text, chips) {
         val plain = orgInlineLinks(text)
@@ -1907,6 +1916,8 @@ internal fun BodyBlocks(
                 }
                 OrgTableView(
                     block.lines,
+                    onOpenLink = openTarget,
+                    onLinkLongPress = onLinkLongPress,
                     onDoubleTap = onEditAt,
                     highlightSourceLine = tableSourceLine,
                     highlightProgress = { if (reveal?.active == true) reveal.highlight.value else 0f },

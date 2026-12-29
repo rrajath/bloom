@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -41,10 +40,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.org.parseOrgTable
+import com.rrajath.grove.ui.screens.OrgText
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.grove
 
@@ -63,12 +64,14 @@ private const val MAX_BODY_HEIGHT_FRACTION = 0.55f
  * are measured from the widest cell in each column (clamped, then the text wraps).
  *
  * A double-tap anywhere on the table switches to edit mode, matching every other
- * block in the renderer. v1 keeps cells as plain text (no inline markup) and
- * left-aligns every column.
+ * block in the renderer. Cells render org inline markup like body text, at the
+ * cell's own size. Every column is start-aligned.
  */
 @Composable
 fun OrgTableView(
     lines: List<String>,
+    onOpenLink: (String) -> Unit,
+    onLinkLongPress: (String, Offset, LayoutCoordinates) -> Unit,
     onDoubleTap: () -> Unit,
     modifier: Modifier = Modifier,
     /** Optional 0-based index into [lines] to reveal-highlight (Search text match). */
@@ -108,17 +111,17 @@ fun OrgTableView(
     // Keyed on `density` too: ContentFontScale (the Settings § Notes font lever)
     // swaps LocalDensity's fontScale, which changes measured text widths.
     //
-    // The cells are monospace (PlexMono), so the longest string by character
+    // The cells are monospace (PlexMono), so the longest rendered string by character
     // count is the widest — measure only that one per column instead of every
     // cell of every row (`cols` layouts, not `rows × cols`).
     val colWidths = remember(model, density) {
         (0 until model.columnCount).map { col ->
-            val widestHeader = model.headerRows.maxOfOrNull { it[col].length } ?: 0
-            val widestBody = model.bodyRows.maxOfOrNull { it[col].length } ?: 0
-            val headerPx = model.headerRows.firstOrNull { it[col].length == widestHeader }
-                ?.let { measurer.measure(it[col], headerStyle).size.width } ?: 0
-            val bodyPx = model.bodyRows.firstOrNull { it[col].length == widestBody }
-                ?.let { measurer.measure(it[col], bodyStyle).size.width } ?: 0
+            fun widestPx(rows: List<List<String>>, style: TextStyle): Int =
+                rows.maxByOrNull { orgInlinePlainText(it[col]).length }
+                    ?.let { measurer.measure(annotateOrgInline(it[col], c, monoSize = TextUnit.Unspecified), style).size.width }
+                    ?: 0
+            val headerPx = widestPx(model.headerRows, headerStyle)
+            val bodyPx = widestPx(model.bodyRows, bodyStyle)
             with(density) { maxOf(headerPx, bodyPx).toDp() }
                 .coerceIn(MIN_COL_WIDTH, MAX_COL_WIDTH) + CELL_PAD_H * 2
         }
@@ -155,6 +158,9 @@ fun OrgTableView(
                 val isTarget = i == highlightHeaderIdx
                 TableRow(
                     row, colWidths, headerStyle, c.surface2, c.line,
+                    onOpenLink, onLinkLongPress,
+                    // The header is already surface2, so code there takes the table's surface.
+                    codeBackground = c.surface,
                     divider = i < model.headerRows.lastIndex,
                     highlightProgress = if (isTarget) highlightProgress else null,
                     highlightColor = c.accentSoft,
@@ -175,6 +181,8 @@ fun OrgTableView(
                         val isTarget = i == highlightBodyIdx
                         TableRow(
                             row, colWidths, bodyStyle, Color.Transparent, c.line,
+                            onOpenLink, onLinkLongPress,
+                            codeBackground = c.surface2,
                             divider = i < model.bodyRows.lastIndex,
                             highlightProgress = if (isTarget) highlightProgress else null,
                             highlightColor = c.accentSoft,
@@ -196,6 +204,9 @@ private fun TableRow(
     style: TextStyle,
     background: Color,
     dividerColor: Color,
+    onOpenLink: (String) -> Unit,
+    onLinkLongPress: (String, Offset, LayoutCoordinates) -> Unit,
+    codeBackground: Color,
     divider: Boolean,
     highlightProgress: (() -> Float)? = null,
     highlightColor: Color = Color.Transparent,
@@ -239,9 +250,14 @@ private fun TableRow(
             },
     ) {
         cells.forEachIndexed { i, cell ->
-            Text(
+            // No onDoubleTapAt: the table's own handler covers every cell.
+            OrgText(
                 cell,
+                onOpenLink,
+                onLinkLongPress,
                 style = style,
+                monoSize = TextUnit.Unspecified,
+                codeBackground = codeBackground,
                 modifier = Modifier
                     .width(colWidths[i])
                     .padding(horizontal = CELL_PAD_H, vertical = CELL_PAD_V),

@@ -110,7 +110,7 @@ In Read mode an org table renders as a grid: `OrgTableView` draws the model that
 - The header row (every row above the first `|---|` rule) is bold and pinned.
 - The whole grid shares one horizontal scroll, so the header tracks its columns when a wide table pans sideways.
 - The body has a capped height and scrolls vertically beneath the pinned header.
-- Cells are plain text: cell-level inline markup and column alignment aren't implemented, and every column is start-aligned.
+- Cells render inline markup and links like body text, with code and verbatim at the cell's size. Column alignment isn't implemented: every column is start-aligned.
 
 Edit mode still shows the raw `| a | b |` text.
 
