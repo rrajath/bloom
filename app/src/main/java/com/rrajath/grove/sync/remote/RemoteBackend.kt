@@ -31,6 +31,9 @@ data class RemoteEntry(
  * [RemoteProblemException] whenever the user can be told why.
  */
 interface RemoteBackend {
+    /** A pass begins. A client that remembers whom it may send the login to forgets it here. */
+    fun onPassStart() = Unit
+
     /**
      * Files and folders directly inside [dir] ("" for the vault's folder). Must throw when the
      * listing failed, can't be shown to be complete, or [dir] isn't there; never return a partial one.

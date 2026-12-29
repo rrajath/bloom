@@ -91,9 +91,10 @@ class WebDavBackend(
         }
         .build()
 
+    /** The first request of a pass never carries the password. */
+    override fun onPassStart() = challenged.clear()
+
     override suspend fun listFolder(dir: String): List<RemoteEntry> {
-        // A pass starts here, and its first request never carries the password.
-        if (dir.isEmpty()) challenged.clear()
         return propfind(url(dir, folder = true), depth = "1") { resources, at ->
             val folder = segments(at)
             val (self, children) = resources.map { segments(at, it) to it }.partition { it.first == folder }

@@ -34,7 +34,11 @@ import kotlin.time.Duration.Companion.seconds
  * server.
  */
 @RunWith(Parameterized::class)
-class FaultInjectionTest(private val scenario: Scenario) {
+class FaultInjectionTest(
+    private val scenario: Scenario,
+    /** Every other pass, the first included, is the upload after a save instead of a whole one. */
+    private val startsWithUpload: Boolean,
+) {
 
     /** Where both sides end. Conflict copies are named without their time: `n.bloom-conflict.org`. */
     data class End(
@@ -77,6 +81,20 @@ class FaultInjectionTest(private val scenario: Scenario) {
             }
         }
 
+        /**
+         * Runs [act] once, after the pass looked at the whole server and before it checks the one
+         * file it is about to write. The upload after a save has only that second look.
+         */
+        fun onceBeforeTheCheck(act: () -> Unit) {
+            var isDone = false
+            fun run() {
+                if (!isDone) act()
+                isDone = true
+            }
+            server.after = { at, _ -> if (at == Op.LIST) run() }
+            server.before = { at, _ -> if (at == Op.STAT) run() }
+        }
+
         suspend fun agreeOn(vararg files: Pair<String, String>) {
             files.forEach { (path, text) -> rig.write(path, text) }
             rig.sync()
@@ -105,8 +123,10 @@ class FaultInjectionTest(private val scenario: Scenario) {
         private fun ignoring() = FakeRemoteBackend(honorsExpected = false, namesRevisionOnPut = false)
 
         @JvmStatic
-        @Parameterized.Parameters(name = "{0}")
-        fun scenarios() = listOf(
+        @Parameterized.Parameters(name = "{0}, starts with an upload: {1}")
+        fun parameters() = scenarios().flatMap { listOf(arrayOf(it, false), arrayOf(it, true)) }
+
+        private fun scenarios() = listOf(
             Scenario(
                 "offline edits, then the process is killed",
                 End(mapOf("inbox.org" to "edited offline", "ideas.org" to "created offline")),
@@ -199,12 +219,12 @@ class FaultInjectionTest(private val scenario: Scenario) {
             Scenario("the server changes during the sync", conflict) {
                 agreeOn("inbox.org" to "inbox")
                 rig.write("inbox.org", "typed here")
-                onceAfter(Op.LIST) { server.put("inbox.org", "from the desktop") }
+                onceBeforeTheCheck { server.put("inbox.org", "from the desktop") }
             },
             Scenario("the same on a server that ignores conditional writes", conflict, server = ::ignoring) {
                 agreeOn("inbox.org" to "inbox")
                 rig.write("inbox.org", "typed here")
-                onceAfter(Op.LIST) { server.put("inbox.org", "from the desktop") }
+                onceBeforeTheCheck { server.put("inbox.org", "from the desktop") }
             },
             Scenario("an autosave lands during a download", conflict) {
                 agreeOn("inbox.org" to "inbox")
@@ -353,7 +373,7 @@ class FaultInjectionTest(private val scenario: Scenario) {
             val before = rig.texts()
             val staying = rig.contents().keys intersect scenario.end.here.keys
             val faultsBefore = connection.happened.size
-            val result = reconciler.reconcile()
+            val result = if (startsWithUpload && pass % 2 == 1) reconciler.uploadChanges() else reconciler.reconcile()
             world.awaitDevice()
 
             val what = "pass $pass, after ${connection.happened}, restarts=$restarts"
@@ -367,7 +387,8 @@ class FaultInjectionTest(private val scenario: Scenario) {
                 result.changedHere.isEmpty() && result.changedOnServer.isEmpty() &&
                 connection.happened.size == faultsBefore
             quiet = if (isQuiet) quiet + 1 else 0
-        } while (quiet < 2) // One can be quiet because a save here made it leave a file for the next.
+                    // Two whole ones: one can be quiet because a save here made it leave a file for the next.
+        } while (quiet < if (startsWithUpload) 4 else 2)
 
         val end = scenario.end
         val here = rig.contents().mapKeys { it.key.replace(COPY_TIME, "bloom-conflict") }
@@ -393,5 +414,5 @@ class FaultInjectionTest(private val scenario: Scenario) {
 
 private val COPY_TIME = Regex("bloom-conflict-\\d+-\\d+")
 private const val BAD_PASSES = 6
-private const val PASSES_TO_SETTLE = 8
+private const val PASSES_TO_SETTLE = 16
 private const val CHAOS_RUNS = 40

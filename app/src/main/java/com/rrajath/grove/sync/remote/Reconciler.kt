@@ -132,6 +132,9 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * A baseline is recorded only after both sides are known to hold the same content, or after the
  * server's content is safe in a conflict copy. If a pass dies in between, the next one finds equal
  * files with an old baseline and just records them.
+ *
+ * After a save, [uploadChanges] sends just the changed files without listing the server. It only
+ * takes what can't go wrong without a listing, and leaves everything else to a whole pass.
  */
 class Reconciler(
     vaultId: String,
@@ -165,7 +168,7 @@ class Reconciler(
     /** Files with a change here that hasn't reached the server. Never uses the network. */
     suspend fun pendingChanges(): Map<String, PendingChange> = withContext(io) {
         PerfTrace.asyncSection(PerfTrace.REMOTE_PENDING_CHANGES) {
-            pendingChanges(copy, knownBaselines(), state.hashes)
+            pendingChanges(copy.list(), knownBaselines(), state.hashes)
         }
     }
 
@@ -204,10 +207,24 @@ class Reconciler(
     suspend fun reconcile(
         answer: HeldDeletesAnswer? = null,
         onProgress: (ReconcileProgress) -> Unit = {},
+    ): ReconcileResult = pass(answer, onProgress) { run() }
+
+    /**
+     * Uploads what changed here, asking the server only about those files. Changes made there are
+     * not looked for. Turns into a whole pass, as [reconcile] runs it, as soon as anything needs one.
+     */
+    suspend fun uploadChanges(onProgress: (ReconcileProgress) -> Unit = {}): ReconcileResult =
+        pass(answer = null, onProgress) { runUploads() ?: run() }
+
+    private suspend fun pass(
+        answer: HeldDeletesAnswer?,
+        onProgress: (ReconcileProgress) -> Unit,
+        kind: suspend Pass.() -> ReconcileResult,
     ): ReconcileResult = passMutex.withLock {
         withContext(io) {
             PerfTrace.asyncSection(PerfTrace.REMOTE_PASS) {
-                Pass(knownBaselines(), state.hashes, answer, onProgress).run()
+                backend.onPassStart()
+                Pass(knownBaselines(), state.hashes, answer, onProgress).kind()
             }
         }
     }
@@ -269,9 +286,124 @@ class Reconciler(
                     if (error == null) error = e
                 }
             }
-            return ReconcileResult(
-                changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, collisions, failed, error,
-            )
+            return result(error)
+        }
+
+        private fun result(error: IOException?) = ReconcileResult(
+            changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, collisions, failed, error,
+        )
+
+        /**
+         * Uploads the pending changes without a listing. Null when a whole pass has to take over,
+         * which can be after some files went up; those are recorded and no longer pending then.
+         */
+        suspend fun runUploads(): ReconcileResult? {
+            // Before the first whole pass, any file here may be on the server too.
+            if (state.lastSync.at == null || !copy.exists()) return null
+            var error: IOException? = null
+            var isDone = false
+            var listed = emptySet<String>()
+            try {
+                listed = copy.list()
+                val uploads = planUploads(listed)
+                isDone = uploads != null && sendAll(uploads)
+            } catch (e: IOException) {
+                error = e
+            } finally {
+                try {
+                    baselines.save()
+                    if (listed.isNotEmpty()) hashes.save(listed)
+                } catch (e: IOException) {
+                    if (error == null) error = e
+                }
+            }
+            if (isDone || error != null) return result(error)
+            // The whole pass looks at all of it again.
+            conflicts.clear()
+            failed.clear()
+            return null
+        }
+
+        /**
+         * The files to upload, or null if that can't be told without a listing: a file is gone here
+         * (a delete, or half of a rename), or the server's spelling of a new file's path isn't known.
+         */
+        private fun planUploads(listed: Set<String>): List<Upload>? {
+            val pending = pendingChanges(listed, baselines, hashes)
+            if (PendingChange.DELETED in pending.values) return null
+            val colliding = (state.collisions.current + FilesByName(listed.filterNot(::isOwnCopy)) { it }.collisions(onServer = false))
+                .mapTo(HashSet()) { it.key }
+            val unresolved = conflictedKeys(listed)
+            val known = baselines.paths.mapNotNull { baselines[it]?.serverPath }
+            val foldersThere = FolderNames(known.map(::parentOf))
+            return pending.mapNotNull { (path, _) ->
+                val key = nameKey(path)
+                if (key in colliding) return null
+                if (key in unresolved) {
+                    conflicts += path // Waits for the user, in a whole pass too.
+                    return@mapNotNull null
+                }
+                val base = baselines[key]
+                val serverPath = base?.serverPath
+                    ?: foldersThere.placeInKnown(key)?.takeIf { hasOneSpelling(key.substringAfterLast('/')) }
+                    ?: return null
+                Upload(key, path, serverPath, base?.revision)
+            }
+        }
+
+        /** False when a whole pass has to take over: the server isn't as the baselines say. */
+        private suspend fun sendAll(uploads: List<Upload>): Boolean {
+            // A new file in an emptied or wrong folder would make it look like a believable listing
+            // in which everything else was deleted. An edited file needs no such check: it must be
+            // there at its baseline's revision.
+            if (uploads.any { it.expected == null } && !hasKnownFile(uploads)) return false
+            for ((done, upload) in uploads.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                onProgress(ReconcileProgress(upload.path, done, uploads.size, changedHere = 0))
+                try {
+                    when (val outcome = send(upload.path, upload.serverPath, upload.expected)) {
+                        null -> return false // Gone since planning: a delete.
+                        is RemoteWriter.Outcome.Done -> {
+                            baselines[upload.key] = Baseline(outcome.hash, outcome.revision, upload.serverPath)
+                            changedOnServer += upload.path
+                        }
+                        is RemoteWriter.Outcome.ServerMoved -> return false
+                        // The old baseline stays, so a later pass sees both sides changed and keeps both.
+                        is RemoteWriter.Outcome.ChangedAfterWrite -> changedDuringWrite += upload.path
+                    }
+                } catch (e: RemoteFileException) {
+                    failed[upload.path] = e
+                } catch (e: LocalFileException) {
+                    failed[upload.path] = e
+                }
+            }
+            return true
+        }
+
+        /** Whether a file both sides agreed on, other than [uploads], is still on the server. */
+        private suspend fun hasKnownFile(uploads: List<Upload>): Boolean {
+            val sending = uploads.mapTo(HashSet()) { it.key }
+            val known = baselines.paths.firstOrNull { it !in sending && baselines[it]?.deleteHeld == false }
+                ?: return false
+            return backend.stat(baselines[known]!!.serverPath)?.isDir == false
+        }
+
+        /** Sends the file at [path] as it is now. Null when it is gone. */
+        private suspend fun send(path: String, serverPath: String, expected: String?): RemoteWriter.Outcome? {
+            val size = copy.stat(path)?.size ?: return null
+            val body = UploadBody(size) {
+                try {
+                    copy.open(path)
+                } catch (_: IOException) {
+                    throw LocalFileException("Couldn't read $path")
+                }
+            }
+            return PerfTrace.asyncSection(PerfTrace.REMOTE_UPLOAD) { writer.upload(serverPath, expected, body) }
+        }
+
+        /** The notes in [listed] that have a conflict copy beside them. */
+        private fun conflictedKeys(listed: Set<String>): Set<String> = listed.mapNotNullTo(HashSet()) { copy ->
+            ServerSyncScheme.parse(copy)?.baseName?.let(::nameKey)
         }
 
         private suspend fun plan(): List<Step> {
@@ -286,9 +418,7 @@ class Reconciler(
             state.collisions.save(collisions)
             val colliding = collisions.mapTo(HashSet()) { it.key }
 
-            val unresolved = listed.mapNotNullTo(HashSet()) { copy ->
-                ServerSyncScheme.parse(copy)?.baseName?.let(::nameKey)
-            }
+            val unresolved = conflictedKeys(listed)
             unresolved.mapTo(conflicts) { here[it] ?: it }
 
             val foldersHere = FolderNames(listed.map(::parentOf))
@@ -472,19 +602,8 @@ class Reconciler(
             }
 
             private suspend fun upload(expected: String?, isRetry: Boolean = false) {
-                // Gone since planning: the next pass sees a delete.
-                val size = copy.stat(path)?.size ?: return
-                val body = UploadBody(size) {
-                    try {
-                        copy.open(path)
-                    } catch (_: IOException) {
-                        throw LocalFileException("Couldn't read $path")
-                    }
-                }
-                val outcome = PerfTrace.asyncSection(PerfTrace.REMOTE_UPLOAD) {
-                    writer.upload(serverPath, expected, body)
-                }
-                when (outcome) {
+                when (val outcome = send(path, serverPath, expected)) {
+                    null -> Unit // Gone since planning: the next pass sees a delete.
                     is RemoteWriter.Outcome.Done -> {
                         agree(outcome.hash, outcome.revision)
                         changedOnServer += path
@@ -620,6 +739,9 @@ class Reconciler(
         }
     }
 
+    /** One file for [uploadChanges] to send. [expected] is the server's revision of it, null for a new file. */
+    private class Upload(val key: String, val path: String, val serverPath: String, val expected: String?)
+
     private companion object {
         /** Files between saves of the baselines; what a killed first sync has to compare again. */
         const val SAVE_EVERY = 50
@@ -658,11 +780,11 @@ internal suspend fun listServer(backend: RemoteBackend): ServerListing {
 }
 
 private fun pendingChanges(
-    copy: WorkingCopy, baselines: BaselineStore, hashes: LocalHashes,
+    listed: Set<String>, baselines: BaselineStore, hashes: LocalHashes,
 ): Map<String, PendingChange> {
     val pending = sortedMapOf<String, PendingChange>()
     val gone = baselines.paths.toMutableSet()
-    for (path in copy.list()) {
+    for (path in listed) {
         if (isOwnCopy(path)) continue
         val key = nameKey(path)
         val here = hashes.hashOf(path) ?: continue
@@ -694,5 +816,5 @@ internal fun storedPendingChanges(filesDir: File, vaultId: String): Map<String, 
     val copy = WorkingCopy(vaultWorkingCopy(filesDir, vaultId))
     if (!copy.exists()) return emptyMap()
     val state = vaultSyncState(filesDir, vaultId)
-    return pendingChanges(copy, BaselineStore(state), LocalHashes(state, copy, System::currentTimeMillis))
+    return pendingChanges(copy.list(), BaselineStore(state), LocalHashes(state, copy, System::currentTimeMillis))
 }

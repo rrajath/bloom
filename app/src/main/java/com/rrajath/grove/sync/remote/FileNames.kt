@@ -9,6 +9,9 @@ import java.text.Normalizer
  */
 internal fun nameKey(path: String): String = Normalizer.normalize(path, Normalizer.Form.NFC)
 
+/** Whether the name [key] is the same in every Unicode form, so no other file can share it. */
+internal fun hasOneSpelling(key: String): Boolean = Normalizer.isNormalized(key, Normalizer.Form.NFD)
+
 /**
  * Files whose names differ only in Unicode form, so nothing tells which of them the other side's
  * file is. None of them syncs until one is renamed. [files] has each path as it is really spelled,
@@ -51,6 +54,12 @@ internal class FolderNames(folders: Iterable<String>) {
             dir = parentOf(dir)
         }
         return key
+    }
+
+    /** [place], or null when the folder itself isn't one of these. */
+    fun placeInKnown(key: String): String? {
+        val dir = parentOf(key)
+        return if (dir.isEmpty()) key else byKey[dir]?.let { it + key.removePrefix(dir) }
     }
 }
 

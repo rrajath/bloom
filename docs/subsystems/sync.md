@@ -17,6 +17,7 @@ How Bloom notices that the vault changed and keeps its index current, and how it
   - [Single-file reindex and full rebuild](#single-file-reindex-and-full-rebuild)
 - [Remote vaults](#remote-vaults)
   - [How a file is decided](#how-a-file-is-decided)
+  - [Uploading after a save](#uploading-after-a-save)
   - [What syncs](#what-syncs)
   - [Names](#names)
   - [Renames](#renames)
@@ -90,7 +91,7 @@ For a remote vault, these also start a pass with the server:
 | App foreground and background, pull to refresh | `requestServerSync` | as above |
 | Periodic job | `syncNow`, which runs the server pass, then the index pass | periodic |
 | Retry job | `RemoteRetryWorker`, see [Trying again](#trying-again) | all except manual |
-| In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds | all except manual |
+| In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds. Uploads only, see [Uploading after a save](#uploading-after-a-save) | all except manual |
 
 The continuous poll doesn't ask the server. There is no network callback either: whether the server is reachable is known only from the last request, and the retry job is what notices a network coming back.
 
@@ -161,6 +162,21 @@ A file missing from the server's listing is deleted here only after three checks
 A file that is gone here too is asked for in the same way before its baseline is forgotten (`Pass.isGone`), and so is a conflicted note before it counts as gone on the server. Otherwise a listing that left the file out would bring a deleted note back, or raise a settled conflict again.
 
 Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay held across restarts and when the vault grows past the 25% line. While any are held, later deletes join them. `Reconciler.reconcile` takes the user's `HeldDeletesAnswer`: delete here, or restore to the server. It covers only the paths the user was shown. Restoring drops the baselines first, so a restore that is cut off continues as an upload and never as a delete. Notebooks shows a banner while files are held, and its sheet (`HeldDeletesSheet`) answers through `RemoteSync.answer` with exactly the paths it was drawn with. The answer runs in a pass of its own and isn't stored: if that pass can't reach the server, the question comes back.
+
+### Uploading after a save
+
+A whole pass lists every folder on the server, one request each. A save doesn't pay for that: `RemoteSync.requestUpload` ends in `Reconciler.uploadChanges`, which asks the server only about the files it sends. It doesn't look for changes made on the server, and doesn't move the last sync time. App open and close, pull to refresh, the periodic job and the retry job run whole passes. `RemoteSync` remembers that a whole pass was asked for when requests of both kinds share one.
+
+`RemoteWriter` still checks each file's revision before and after the write. `uploadChanges` turns into a whole pass, in the same go, as soon as something can't be decided without a listing:
+
+- No whole pass got through yet, the last one failed, or the working copy is gone.
+- A file was deleted here, which may be half of a rename.
+- A file isn't at its baseline's revision on the server, or a new file is already there.
+- A name collides, or a new file's name has more than one Unicode form.
+- A new file is in a folder that no synced file is in, so the server's spelling of the folder isn't known.
+- There are new files, and one synced file that is asked for as a sample is gone. The folder may be emptied or the wrong one. A new file in it would make the next listing look believable, and every other note would count as deleted.
+
+A note with an open conflict is skipped, as in a whole pass.
 
 ### What syncs
 

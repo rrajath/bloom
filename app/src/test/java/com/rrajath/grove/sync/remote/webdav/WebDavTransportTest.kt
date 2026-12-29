@@ -91,6 +91,7 @@ class WebDavTransportTest {
             web.enqueue(listing("/notes/", "a.org"))
             web.enqueue(answer(200, "a"))
 
+            backend.onPassStart()
             backend.listFolder("")
             backend.get("a.org") { it.readBytes() }
 

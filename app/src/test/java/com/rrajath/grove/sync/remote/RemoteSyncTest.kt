@@ -192,6 +192,54 @@ class RemoteSyncTest {
     }
 
     @Test
+    fun `a save after the first sync goes up without a listing`() = runTest {
+        server.put("n.org", "* Old\n")
+        start()
+        vault.save("n.org", "* Saved\n")
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals("* Saved\n", server.text("n.org"))
+        assertEquals(0, lists)
+    }
+
+    @Test
+    fun `a request for a whole pass isn't lost in a burst of saves`() = runTest {
+        server.put("n.org", "* Old\n")
+        val remote = start()
+        server.put("there.org", "* There\n")
+        // Both wait in the same queue, and the save's request is the later one.
+        val gate = CompletableDeferred<Unit>()
+        server.before = { op, path ->
+            if (op == Op.LIST && path.isEmpty()) lists++
+            if (op == Op.PUT) gate.await()
+        }
+        vault.save("n.org", "* One\n")
+        advanceTimeBy(3_000) // The upload is out on the network.
+        remote.request("manual")
+        vault.save("n.org", "* Two\n")
+        advanceTimeBy(3_000)
+        gate.complete(Unit)
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(1, lists)
+        assertEquals("* There\n", File(tree, "there.org").readText())
+        assertEquals("* Two\n", server.text("n.org"))
+    }
+
+    @Test
+    fun `a save after a failed pass runs a whole one, so the failure isn't hidden`() = runTest {
+        server.put("n.org", "* Old\n")
+        val remote = start()
+        server.before = { op, _ -> if (op == Op.LIST) throw java.io.IOException("bad listing") }
+        remote.syncNow("test")
+        assertEquals(SyncState.Error("bad listing"), remote.status.value?.failure)
+        vault.save("n.org", "* Saved\n")
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertEquals(SyncState.Error("bad listing"), remote.status.value?.failure)
+    }
+
+    @Test
     fun `a pulled file doesn't start another pass`() = runTest {
         start()
         server.put("a.org", "* A\n")

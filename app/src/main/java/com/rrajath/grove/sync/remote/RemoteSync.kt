@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -106,7 +107,9 @@ class RemoteSync(
     /** Tag of this vault's sync problem notification. Post it with [PROBLEM_NOTIFICATION_ID]. */
     val problemNotificationTag: String = "sync-problem-$vaultId"
 
-    private val passes = SyncCoalescer(scope) { pass(it) }
+    /** Whether the next pass has to be a whole one. Kept beside [passes], which merges requests of both kinds. */
+    private val wholePassAsked = AtomicBoolean()
+    private val passes = SyncCoalescer(scope) { pass(it, uploadsOnly = !wholePassAsked.getAndSet(false)) }
     private val uploads = SyncCoalescer(scope, debounce = UPLOAD_DELAY) { passes.request(it) }
     private val recounts = SyncCoalescer(scope, debounce = RECOUNT_DELAY) { readStatus() }
 
@@ -115,9 +118,15 @@ class RemoteSync(
     }
 
     /** Asks for a pass now. Requests made before it starts, or while one runs, share one pass. */
-    fun request(reason: String) = passes.request(reason)
+    fun request(reason: String) {
+        wholePassAsked.set(true) // First: the pass this request starts must see it.
+        passes.request(reason)
+    }
 
-    /** Asks for a pass shortly, so that a burst of saves goes up together. */
+    /**
+     * Asks for the changes made here to be uploaded shortly, so that a burst of saves goes up
+     * together. Doesn't look for changes on the server ([Reconciler.uploadChanges]).
+     */
     fun requestUpload(reason: String) = uploads.request(reason)
 
     /** [RemoteStatus.pending] read afresh, also after [close]. */
@@ -166,11 +175,14 @@ class RemoteSync(
         reason: String,
         answer: HeldDeletesAnswer? = null,
         byRetryJob: Boolean = false,
+        uploadsOnly: Boolean = false,
     ): Boolean = passMutex.withLock {
         _state.value = SyncState.Checking
+        // Only a whole pass can tell that what failed the last one is over.
+        val isWhole = !uploadsOnly || _status.value.let { it == null || it.failure != null }
         var waiting = emptySet<String>()
         val end = try {
-            val result = reconcile(answer)
+            val result = reconcile(answer, isWhole)
             waiting = result.conflicts + result.collisions.flatMap { it.files }
             _state.value = SyncState.Checking
             onPassDone(reason, result)
@@ -196,11 +208,11 @@ class RemoteSync(
         return filterNotTo(HashSet()) { nameKey(it) in keys }
     }
 
-    private suspend fun reconcile(answer: HeldDeletesAnswer?): ReconcileResult = coroutineScope {
+    private suspend fun reconcile(answer: HeldDeletesAnswer?, isWhole: Boolean): ReconcileResult = coroutineScope {
         var announced = 0
         var announcing: Job? = null
         try {
-            reconciler.reconcile(answer) { progress ->
+            val onProgress: (ReconcileProgress) -> Unit = { progress ->
                 _state.value = SyncState.Pulling(progress.path, progress.done, progress.total)
                 if (progress.changedHere > announced && announcing?.isActive != true) {
                     announced = progress.changedHere
@@ -210,6 +222,7 @@ class RemoteSync(
                     }
                 }
             }
+            if (isWhole) reconciler.reconcile(answer, onProgress) else reconciler.uploadChanges(onProgress)
         } finally {
             announcing?.cancel() // The end of the pass brings the index up to date anyway.
         }
