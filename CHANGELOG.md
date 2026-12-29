@@ -62,6 +62,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Fixed
 - Read mode tables now show text formatting and links inside cells.
+- Read mode tables no longer wrap the last character of a column's widest cell.
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.
 - Pull to refresh now works in Notebooks when the vault has no notes yet.
 

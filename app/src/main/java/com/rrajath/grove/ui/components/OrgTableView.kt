@@ -122,8 +122,14 @@ fun OrgTableView(
                     ?: 0
             val headerPx = widestPx(model.headerRows, headerStyle)
             val bodyPx = widestPx(model.bodyRows, bodyStyle)
-            with(density) { maxOf(headerPx, bodyPx).toDp() }
-                .coerceIn(MIN_COL_WIDTH, MAX_COL_WIDTH) + CELL_PAD_H * 2
+            // Summed in px: `width` and `padding` each round to whole pixels, so adding
+            // the padding in dp can leave the text 1px short (12dp is 31.5px at 420dpi,
+            // rounded up on both sides) and wrap its last character.
+            with(density) {
+                val textPx = maxOf(headerPx, bodyPx)
+                    .coerceIn(MIN_COL_WIDTH.roundToPx(), MAX_COL_WIDTH.roundToPx())
+                (textPx + CELL_PAD_H.roundToPx() * 2).toDp()
+            }
         }
     }
     // Grid content width: every column plus a 1dp separator between columns.
