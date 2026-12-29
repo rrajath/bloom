@@ -57,6 +57,16 @@ re-uploads the APKs to the existing release instead of failing.
 
 ## [Unreleased]
 
+### Added
+- Remote vaults (experimental): keep your notes on a WebDAV server such as Nextcloud, Seafile or rclone.
+- Server notes are copied to your device, so you can read and edit them offline and sync later.
+- Connect in Settings › Sync, with a connection test that says what's wrong. Passwords are stored encrypted.
+- Changes sync both ways, including renames, ignored files and attachments.
+- Server vaults show what's waiting to upload, explain failed syncs and retry when the network returns.
+- Notes edited both here and on the server are kept as conflicts for you to compare and resolve.
+- Bloom asks before a sync deletes many notes, and ignores incomplete server listings.
+- Change server or account, switch back to a local folder, or disconnect, without silently losing unsynced changes.
+
 ### Changed
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 
