@@ -50,6 +50,7 @@ import com.rrajath.grove.sync.SyncTrigger
 import com.rrajath.grove.ui.editor.AddedHeadingMarks
 import com.rrajath.grove.ui.editor.AutoLinkSuggestion
 import com.rrajath.grove.ui.editor.DiskHeadingMarks
+import com.rrajath.grove.ui.editor.LinkPickerController
 import com.rrajath.grove.ui.editor.autoLinkIndex
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.vault.sortedFolderDirs
@@ -106,10 +107,13 @@ class CaptureViewModel(
     /** The switch and resolve dialogs a clock-in from the draft waits on; shown by `ClockDialogsHost`. */
     val clockActions = ClockActions()
 
-    private val _clockMessages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+    private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
 
-    /** What to tell the user after a clock action on the draft, shown as a toast. */
-    val clockMessages: SharedFlow<UiText> = _clockMessages
+    /** What to tell the user after a clock action on the draft or a failed link pick, shown as a toast. */
+    val messages: SharedFlow<UiText> = _messages
+
+    /** The toolbar's `[[]]` long-press picker. */
+    val linkPicker = LinkPickerController(viewModelScope, vaultFlow, database) { _messages.tryEmit(it) }
 
     /** Whether Capture offers clock actions at all. */
     val clocking: Boolean get() = clockService != null
@@ -167,7 +171,7 @@ class CaptureViewModel(
         val buffer = (result as? ClockResult.Done)?.buffer
         val applied = buffer == null || buffer == from || replace(from, buffer)
         val message = if (applied) ClockActions.message(action, result, minutes) else ClockActions.message(action, ClockResult.NotFound)
-        message?.let { _clockMessages.tryEmit(it) }
+        message?.let { _messages.tryEmit(it) }
     }
 
     /**

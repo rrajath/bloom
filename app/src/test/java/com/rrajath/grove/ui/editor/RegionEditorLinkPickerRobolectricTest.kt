@@ -1,10 +1,13 @@
 package com.rrajath.grove.ui.editor
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInputSelection
@@ -14,11 +17,18 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.rrajath.grove.capture.CaptureTemplate
+import com.rrajath.grove.capture.TargetLocation
+import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.testing.localVaults
+import com.rrajath.grove.ui.capture.CaptureEditorScreen
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.support.waitUntilRealTime
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,7 +42,7 @@ import org.robolectric.annotation.Config
  * every editor [EditRegionScreen] hosts: the whole-file editor (where roam notes are
  * edited), the Intro, and the scoped preface editor. These editors used to leave
  * the long-press unwired, so it did nothing, while the heading editor and Dailies
- * opened the picker.
+ * opened the picker. The capture editor had the same gap (RR-333).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestGroveApplication::class, qualifiers = "w411dp-h891dp")
@@ -88,7 +98,7 @@ class RegionEditorLinkPickerRobolectricTest {
         composeRule.onNode(hasSetTextAction()).performTextInputSelection(TextRange(cursor))
         composeRule.onNodeWithText("[[]]").performTouchInput { longClick() }
         composeRule.waitForIdle()
-        assertNotNull("long-press on [[]] must open the link picker", vm.linkPicker.value)
+        assertNotNull("long-press on [[]] must open the link picker", vm.linkPicker.state.value)
         composeRule.waitUntilRealTime { composeRule.onAllNodesWithText("target").fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("target").performClick()
         composeRule.waitUntilRealTime { composeRule.onAllNodesWithText("Link to this file").fetchSemanticsNodes().isNotEmpty() }
@@ -122,4 +132,55 @@ class RegionEditorLinkPickerRobolectricTest {
         val after = linkTargetViaPicker(vm, before.length)
         assertTrue(after, after == before + "[[file:target.org][Target]]")
     }
+
+    /** Open the capture editor on [template], which targets `trips/`, and return its body text reader. */
+    private fun openCapture(template: CaptureTemplate): () -> String {
+        val env = RobolectricScreenTestEnv(vaultFiles = vault).also { this.env = it }
+        env.fakeSettings.update { it.copy(vaults = localVaults("content://grove-test-vault"), orgRoamFolder = "") }
+        runBlocking { env.templatesRepository.save(listOf(template)) }
+        val vm = env.captureViewModel()
+        composeRule.runOnUiThread { WindowCompat.setDecorFitsSystemWindows(composeRule.activity.window, false) }
+        composeRule.setGroveContent {
+            CaptureEditorScreen(templateId = template.id, onClose = {}, onSaved = {}, viewModel = vm)
+        }
+        composeRule.waitUntilRealTime { composeRule.onAllNodesWithTag("capture_body_field").fetchSemanticsNodes().isNotEmpty() }
+        showKeyboard()
+        composeRule.waitForIdle()
+        return {
+            composeRule.onNodeWithTag("capture_body_field").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        }
+    }
+
+    private fun captureInsertsPickedLink(template: CaptureTemplate, cursorAfter: String) {
+        val body = openCapture(template)
+        val before = body()
+        val cursor = before.indexOf(cursorAfter) + cursorAfter.length
+        composeRule.onNodeWithTag("capture_body_field").performTextInputSelection(TextRange(cursor))
+        composeRule.onNodeWithText("[[]]").performTouchInput { longClick() }
+        composeRule.waitUntilRealTime { composeRule.onAllNodesWithText("target").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("target").performClick()
+        composeRule.waitUntilRealTime { composeRule.onAllNodesWithText("Link to this file").fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithText("Link to this file").performClick()
+        composeRule.waitUntilRealTime { body() != before }
+        // Relative to the file the entry is saved in, not to the vault root.
+        assertEquals(before.substring(0, cursor) + "[[file:../target.org][Target]]" + before.substring(cursor), body())
+    }
+
+    @Test
+    fun captureEditorLongPressInsertsLinkRelativeToTheTargetFile() = captureInsertsPickedLink(
+        CaptureTemplate(
+            id = "plain", name = "Trip", targetFile = "trips/log.org", location = TargetLocation.TopOfFile,
+            template = "* See  today%?",
+        ),
+        cursorAfter = "See ",
+    )
+
+    @Test
+    fun roamCaptureLongPressInsertsLinkRelativeToTheNodeFolder() = captureInsertsPickedLink(
+        CaptureTemplate(
+            id = "node", name = "Node", targetFile = "", location = TargetLocation.TopOfFile, template = "",
+            kind = TemplateKind.ROAM_NODE, roamDirectory = "trips", newFileTemplate = "#+title: %?\n\nSee  today",
+        ),
+        cursorAfter = "See ",
+    )
 }

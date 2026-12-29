@@ -64,7 +64,6 @@ import com.rrajath.grove.ui.vault.LinkedReferencesLoader
 import com.rrajath.grove.ui.vault.LinkedReferencesResult
 import com.rrajath.grove.ui.vault.NoteRef
 import com.rrajath.grove.ui.vault.OutlineSnack
-import com.rrajath.grove.ui.vault.RefileNotebook
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.headlineAtLine
 import com.rrajath.grove.ui.vault.headlineFor
@@ -188,22 +187,6 @@ data class EditorUiState(
             else -> regionRange?.takeUnless { it.isEmpty() }?.first ?: 0
         }
 }
-
-/**
- * State for the toolbar's "insert a link" bottom sheet: a notebook drill-down
- * (browse mode) plus a vault-wide live search over [searchIndex].
- */
-data class LinkPickerUiState(
-    /** Null while the notebook list / search index is still loading. */
-    val notebooks: ImmutableList<RefileNotebook>? = null,
-    val pickedFile: String? = null,
-    val pickedDoc: OrgDocument? = null,
-    /** Drill-down trail of headline lineIndexes inside [pickedDoc]; empty = top level. */
-    val path: ImmutableList<Int> = persistentListOf(),
-    val query: String = "",
-    /** Vault-wide flat index for [query] to filter; null while still loading. */
-    val searchIndex: ImmutableList<LinkSearchItem>? = null,
-)
 
 class EditorViewModel(
     private val vaultFlow: StateFlow<Vault?>,
@@ -1458,16 +1441,8 @@ class EditorViewModel(
         }
     }
 
-    // --- link picker (toolbar link flyout: "File or heading") ---
-    // A drill-down over the vault (browse mode) plus a vault-wide live search.
-    // Always starts at the notebook list, never the file being edited: unlike
-    // refile/archive there is no "natural" source location to pre-pick here. At
-    // a file's top level the picker links to the whole file; drilled into a
-    // heading it links to that heading. EditNoteScreen decides between an id
-    // link and a plain one once a target is committed.
-
-    private val _linkPicker = MutableStateFlow<LinkPickerUiState?>(null)
-    val linkPicker: StateFlow<LinkPickerUiState?> = _linkPicker
+    /** The toolbar's `[[]]` long-press picker; its failures show as a snack. */
+    val linkPicker = LinkPickerController(viewModelScope, vaultFlow, database) { showSnack(it, undoable = false) }
 
     // --- inline auto-link suggester ---
     // Index of linked-notes nodes, loaded once when the editor opens (not lazily
@@ -1558,98 +1533,6 @@ class EditorViewModel(
             _autoLinkIndex.value = fetchAutoLinkIndex()
         }
         return result
-    }
-
-    fun startLinkPicker() {
-        _linkPicker.value = LinkPickerUiState()
-        viewModelScope.launch {
-            // File names + counts + heading titles come from the Room index; opening
-            // and re-parsing every .org file just to list/search them would be
-            // O(files) work on every picker open instead of two indexed queries.
-            // Cached across opens until the index changes (HeadingOutlineCache).
-            val snapshot = database.headingOutlines.snapshot()
-            val sortedNotebooks = snapshot.notebooks.sortedBy { it.fileName }
-                .map { RefileNotebook(it.fileName, it.noteCount) }
-                .toImmutableList()
-            val searchIndex = snapshot.linkSearchIndex()
-            _linkPicker.update { it?.copy(notebooks = sortedNotebooks, searchIndex = searchIndex) }
-        }
-    }
-
-    fun linkPickerQueryChange(query: String) {
-        _linkPicker.update { it?.copy(query = query) }
-    }
-
-    fun linkPickerPickNotebook(fileName: String) {
-        viewModelScope.launch {
-            val doc = vaultFlow.value?.open(fileName) ?: run {
-                showSnack(UiText.res(R.string.location_open_failed, fileName.removeSuffix(".org")), undoable = false)
-                return@launch
-            }
-            _linkPicker.update {
-                it?.copy(pickedFile = fileName, pickedDoc = doc, path = persistentListOf(), query = "")
-            }
-        }
-    }
-
-    fun linkPickerDrillInto(line: Int) {
-        _linkPicker.update { it?.copy(path = (it.path + line).toImmutableList()) }
-    }
-
-    /** Pop one drill level, or return to the notebook list from a file's top level. */
-    fun linkPickerBack() {
-        _linkPicker.update { r ->
-            r ?: return@update r
-            if (r.path.isNotEmpty()) r.copy(path = r.path.dropLast(1).toImmutableList())
-            else r.copy(pickedFile = null, pickedDoc = null)
-        }
-    }
-
-    fun linkPickerCancel() {
-        _linkPicker.value = null
-    }
-
-    /**
-     * A tap on a live-search result. A file drills into it, same as picking it
-     * from the notebook list; a heading with sub-headings drills into it too
-     * (jumping straight past whatever level the search skipped); a leaf heading
-     * (no sub-headings) comes back ready to confirm right away instead of
-     * drilling into an empty "no sub-headings" screen.
-     */
-    suspend fun linkPickerSelectSearchResult(item: LinkSearchItem): LinkPickerSearchOutcome {
-        val vault = vaultFlow.value ?: return LinkPickerSearchOutcome.Failed
-        val cur = _linkPicker.value
-        val doc = cur?.takeIf { it.pickedFile == item.fileName }?.pickedDoc ?: vault.open(item.fileName)
-        if (doc == null) {
-            showSnack(UiText.res(R.string.location_open_failed, item.fileName.removeSuffix(".org")), undoable = false)
-            return LinkPickerSearchOutcome.Failed
-        }
-        return when (item) {
-            is LinkFileHit -> {
-                _linkPicker.update {
-                    it?.copy(pickedFile = item.fileName, pickedDoc = doc, path = persistentListOf(), query = "")
-                }
-                LinkPickerSearchOutcome.Drilled
-            }
-            is LinkHeadingHit -> {
-                val heading = doc.headlineAtLine(item.lineIndex) ?: run {
-                    showSnack(UiText.res(R.string.editor_link_heading_gone), undoable = false)
-                    return LinkPickerSearchOutcome.Failed
-                }
-                if (doc.hasDescendants(heading)) {
-                    val ancestry = generateSequence(heading, doc::parent).toList().asReversed()
-                        .map { it.lineIndex }
-                        .toImmutableList()
-                    _linkPicker.update {
-                        it?.copy(pickedFile = item.fileName, pickedDoc = doc, path = ancestry, query = "")
-                    }
-                    LinkPickerSearchOutcome.Drilled
-                } else {
-                    _linkPicker.update { it?.copy(pickedFile = item.fileName, pickedDoc = doc, query = "") }
-                    LinkPickerSearchOutcome.ReadyToConfirm(doc, item.fileName, heading)
-                }
-            }
-        }
     }
 
     companion object {

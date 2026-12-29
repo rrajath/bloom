@@ -77,6 +77,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Pull to refresh now works in Notebooks when the vault has no notes yet.
 - macOS `._` metadata files no longer show up as notebooks.
 - Search results keep their scroll position, query and collapsed notebooks when you return from a note.
+- Long-pressing the `[[]]` toolbar button while capturing now opens the link picker, as in the note editor.
 
 ## [1.20.0] - 2026-12-21
 

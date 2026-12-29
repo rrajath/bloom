@@ -173,6 +173,7 @@ import com.rrajath.grove.ui.editor.OrgSyntaxHighlight
 import com.rrajath.grove.ui.editor.applyEdit
 import com.rrajath.grove.ui.editor.applyToolbarLink
 import com.rrajath.grove.ui.editor.insertAtCursor
+import com.rrajath.grove.ui.editor.toolbarLinkPicker
 import com.rrajath.grove.ui.editor.toolbarTimestampPicker
 import com.rrajath.grove.ui.editor.wrapSelection
 import com.rrajath.grove.ui.screens.IconGlyph
@@ -780,6 +781,12 @@ fun CaptureEditorScreen(
         RoamAppendState.New -> resolvedRoamPathFor(draftText)
     }
 
+    // Links are relative to the file Save writes; a Roam draft with no title yet has
+    // no file name, but attachTarget's folder is already the right one.
+    val openLinkPicker = toolbarLinkPicker(viewModel.linkPicker, textState) {
+        (if (template.isFilePerTarget) resolvedRoamPath() else null) ?: attachTarget
+    }
+
     /** Immediate autosave, used by the idle timer and by tapping the dirty save icon. */
     fun saveNow() = awaitIds {
         if (template.isFilePerTarget) {
@@ -1201,6 +1208,9 @@ fun CaptureEditorScreen(
                 AttachOverlays(attach, bottomInset = if (slotShown) SuggestionSlotHeight else 70.dp)
             }
             if (!readMode && imeVisible) EditorToolbar(
+                // Not while a Roam capture is still checking whether its file exists:
+                // the field is about to be replaced.
+                onLinkLongPress = if (roamAppendState is RoamAppendState.Checking) null else openLinkPicker,
                 onTimestampLongPress = openTimestampPicker,
                 onWrap = { marker -> textState.applyEdit { wrapSelection(it, marker) } },
                 onInsert = { snippet -> textState.applyEdit { insertAtCursor(it, snippet) } },
@@ -1217,8 +1227,7 @@ fun CaptureEditorScreen(
                             ?.let { edit -> TextFieldValue(edit.text, TextRange(edit.cursor)) }
                     }
                 },
-                // Not while a Roam capture is still checking whether its file exists:
-                // the field is about to be replaced.
+                // Not while checking, as for the link picker above.
                 onAttach = if (roamAppendState is RoamAppendState.Checking) null else {
                     {
                         keyboard?.hide()
@@ -1376,7 +1385,7 @@ fun CaptureEditorScreen(
 
     ClockDialogsHost(viewModel.clockActions)
     LaunchedEffect(viewModel) {
-        viewModel.clockMessages.collect { message ->
+        viewModel.messages.collect { message ->
             Toast.makeText(toastContext, message.resolve(toastContext), Toast.LENGTH_SHORT).show()
         }
     }

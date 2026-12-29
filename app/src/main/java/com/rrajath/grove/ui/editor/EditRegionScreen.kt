@@ -431,7 +431,7 @@ fun EditRegionScreen(
         }
     }
     val highlight = remember(c, state.keywords) { OrgSyntaxHighlight(c, state.keywords) }
-    val openLinkPicker = toolbarLinkPicker(viewModel, textState, fileName)
+    val openLinkPicker = toolbarLinkPicker(viewModel.linkPicker, textState) { fileName }
     val openTimestampPicker = toolbarTimestampPicker(textState) { wholeFileMeta?.second ?: fileName.removeSuffix(".org") }
 
     // Idle auto-save (Settings § Notes → Auto-save notes) runs inside

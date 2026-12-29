@@ -83,7 +83,7 @@ private object LinkSearchIndexKey
 fun HeadingOutlineCache.Snapshot.linkSearchIndex(): ImmutableList<LinkSearchItem> =
     derived(LinkSearchIndexKey) { buildLinkSearchIndex(it.notebooks, it.headings) }
 
-/** What happened after a tap on a live-search result (see `EditorViewModel.linkPickerSelectSearchResult`). */
+/** What happened after a tap on a live-search result (see [LinkPickerController.selectSearchResult]). */
 sealed interface LinkPickerSearchOutcome {
     /** The tapped file/heading drilled the browse position further in; nothing to confirm yet. */
     data object Drilled : LinkPickerSearchOutcome

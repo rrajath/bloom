@@ -547,7 +547,7 @@ fun DailyNoteScreen(
                     val textState = rememberTextFieldState()
                     val clipboard = androidx.compose.ui.platform.LocalClipboard.current
                     // Toolbar long-press link picker (sheet + ID dialog), shared with EditRegionScreen.
-                    val openLinkPicker = toolbarLinkPicker(editorViewModel, textState, n.fileName)
+                    val openLinkPicker = toolbarLinkPicker(editorViewModel.linkPicker, textState) { n.fileName }
                     val openTimestampPicker = toolbarTimestampPicker(textState) { LocalDates.format(date, "EEEMMMd", "EEE, MMM d") }
                     var fieldLoaded by remember(n.fileName) { mutableStateOf(false) }
                     var echoToSkip by remember { mutableStateOf<String?>(null) }

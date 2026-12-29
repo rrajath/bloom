@@ -200,7 +200,7 @@ fun EditNoteScreen(
     // Set when a picked file or heading carries an ID and the user must choose
     // between the resilient id link and the plain one. Holds both, pre-formatted.
     var linkIdChoice by remember { mutableStateOf<LinkIdChoice?>(null) }
-    val linkPicker by viewModel.linkPicker.collectAsStateWithLifecycle()
+    val linkPicker by viewModel.linkPicker.state.collectAsStateWithLifecycle()
     val autoLinkIndex by viewModel.autoLinkIndex.collectAsStateWithLifecycle()
     // The word currently being typed at the cursor, once it reaches the
     // 3-character trigger threshold; null hides the suggestion strip. Recomputed
@@ -247,7 +247,7 @@ fun EditNoteScreen(
 
     /** Turn the picked file (top level) or heading into a link, asking about an ID first when there is one. */
     fun confirmLinkPick(doc: OrgDocument, file: String, heading: OrgHeadline?) {
-        viewModel.linkPickerCancel()
+        viewModel.linkPicker.cancel()
         when (val pick = resolveLinkPick(state.fileName, doc, file, heading, pendingLinkDesc)) {
             is LinkPick.Direct -> spliceLink(pick.link)
             is LinkPick.AskId -> linkIdChoice = pick.choice
@@ -721,7 +721,7 @@ fun EditNoteScreen(
                 },
                 onLinkLongPress = {
                     captureLinkSelection()
-                    viewModel.startLinkPicker()
+                    viewModel.linkPicker.start()
                 },
                 onTimestampLongPress = openTimestampPicker,
                 onAttach = {
@@ -735,11 +735,11 @@ fun EditNoteScreen(
     linkPicker?.let { r ->
         LinkPickerSheet(
             state = r,
-            onQueryChange = viewModel::linkPickerQueryChange,
-            onPickNotebook = viewModel::linkPickerPickNotebook,
-            onDrillInto = viewModel::linkPickerDrillInto,
-            onBack = viewModel::linkPickerBack,
-            onCancel = viewModel::linkPickerCancel,
+            onQueryChange = viewModel.linkPicker::queryChange,
+            onPickNotebook = viewModel.linkPicker::pickNotebook,
+            onDrillInto = viewModel.linkPicker::drillInto,
+            onBack = viewModel.linkPicker::back,
+            onCancel = viewModel.linkPicker::cancel,
             onConfirmFileOrHeading = {
                 val doc = r.pickedDoc
                 val file = r.pickedFile
@@ -747,7 +747,7 @@ fun EditNoteScreen(
                     confirmLinkPick(doc, file, r.path.lastOrNull()?.let { doc.headlineAtLine(it) })
                 }
             },
-            onSelectSearchResult = viewModel::linkPickerSelectSearchResult,
+            onSelectSearchResult = viewModel.linkPicker::selectSearchResult,
             onConfirmHeading = { doc, file, heading -> confirmLinkPick(doc, file, heading) },
         )
     }
