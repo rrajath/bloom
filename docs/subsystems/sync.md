@@ -205,7 +205,7 @@ A rename here isn't recorded. `pairRenames` finds it: a baseline whose file is g
 
 ### Writing to the working copy
 
-Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hashed on the way, and are renamed into place. One that ends early, or whose length isn't the size the server gave, changes nothing and is tried again by the next pass. Uploads stream too, so no file has to fit in memory. `WorkingCopy.install` and `WorkingCopy.delete` run under `Vault.withWriteLock`, after checking that the file still has the hash the pass was planned with. If it doesn't, it is left for the next pass as a change made here.
+Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hashed on the way, and are renamed into place. One that ends early, or whose length isn't the size the server gave, changes nothing and is tried again by the next pass. Up to four plain downloads run ahead of the file being handled (`Reconciler.Pass.Downloads`), as long as they add up to no more than 32 MB; a larger file comes alone. Everything else, including installing what arrived, still happens one file after the other and in order, so a failed download counts only when its turn comes. A failure that ends the pass cancels the others and discards their temp files. Uploads stream too, so no file has to fit in memory. `WorkingCopy.install` and `WorkingCopy.delete` run under `Vault.withWriteLock`, after checking that the file still has the hash the pass was planned with. If it doesn't, it is left for the next pass as a change made here.
 
 ### Sync state
 

@@ -69,6 +69,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Changed
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
+- Server vaults download up to four files at once, so the first sync is faster.
 
 ### Fixed
 - Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.

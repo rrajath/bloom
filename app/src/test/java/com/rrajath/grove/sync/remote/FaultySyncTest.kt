@@ -194,8 +194,11 @@ class FaultySyncTest {
         while (remote.syncNow("retry job")) assertTrue("no progress", ++passes < 10)
 
         assertEquals(notes, here())
-        assertEquals("each note was downloaded once, or cut off", notes.keys, server.gets.toSet())
-        assertEquals(notes.size + connection.happened.size, server.gets.size)
+        assertEquals(notes.keys, server.gets.toSet())
+        val again = server.gets.size - notes.size
+        val breaks = connection.happened.size
+        // The one cut off, and up to three that were on their way beside it.
+        assertTrue("$again downloaded again after $breaks breaks", again in breaks..4 * breaks)
         assertEquals(notes.size, totals.first())
         assertTrue("later passes only count what is left: $totals", totals.last() < notes.size)
     }

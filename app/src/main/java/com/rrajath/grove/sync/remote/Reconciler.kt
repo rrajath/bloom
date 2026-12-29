@@ -10,7 +10,11 @@ import com.rrajath.grove.vault.vaultPath
 import com.rrajath.grove.vault.vaultSyncState
 import com.rrajath.grove.vault.vaultWorkingCopy
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +119,9 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * under the vault's write lock, after checking the file still holds what was planned against. A
  * file that moved on in the meantime is left for the next pass, where it counts as a change here.
  *
+ * Files are handled one after the other, in order. Only the transfer of a download runs ahead, a
+ * few at a time ([Pass.Downloads]): it touches nothing but its own temp file.
+ *
  * A file missing from the server's listing is deleted here only if the listing is believable, the
  * server confirms that the file is gone, and it isn't part of a mass delete the user hasn't
  * answered.
@@ -149,6 +156,8 @@ class Reconciler(
      * no lock held, so an open editor can follow while a long pass goes on.
      */
     private val onChangedHere: suspend (path: String) -> Unit = {},
+    /** How many files a pass downloads at once. With 1 it waits for each before asking for the next. */
+    private val downloadsAtOnce: Int = 4,
 ) {
     private class State(
         val baselines: BaselineStore,
@@ -255,24 +264,14 @@ class Reconciler(
             var gotThrough = false
             copy.clearTemps()
             try {
-                var sinceSave = 0
                 val steps = PerfTrace.asyncSection(PerfTrace.REMOTE_PLAN) { plan() }
-                PerfTrace.asyncSection(PerfTrace.REMOTE_STEPS) {
-                    for ((done, step) in steps.withIndex()) {
-                        currentCoroutineContext().ensureActive()
-                        onProgress(ReconcileProgress(step.path, done, steps.size, changedHere.size))
-                        try {
-                            step.run()
-                        } catch (e: RemoteFileException) {
-                            failed[step.path] = e
-                        } catch (e: LocalFileException) {
-                            failed[step.path] = e
-                        }
-                        if (++sinceSave == SAVE_EVERY) {
-                            baselines.save()
-                            sinceSave = 0
-                        }
+                try {
+                    PerfTrace.asyncSection(PerfTrace.REMOTE_STEPS) {
+                        // Leaving the scope early cancels the downloads still running, and waits for them.
+                        coroutineScope { runAll(steps, Downloads(this, steps)) }
                     }
+                } finally {
+                    copy.clearTemps() // Of downloads whose turn never came.
                 }
                 gotThrough = true
             } catch (e: IOException) {
@@ -287,6 +286,26 @@ class Reconciler(
                 }
             }
             return result(error)
+        }
+
+        private suspend fun runAll(steps: List<Step>, downloads: Downloads) {
+            var sinceSave = 0
+            for ((done, step) in steps.withIndex()) {
+                currentCoroutineContext().ensureActive()
+                onProgress(ReconcileProgress(step.path, done, steps.size, changedHere.size))
+                downloads.startMore()
+                try {
+                    step.run(downloads)
+                } catch (e: RemoteFileException) {
+                    failed[step.path] = e
+                } catch (e: LocalFileException) {
+                    failed[step.path] = e
+                }
+                if (++sinceSave == SAVE_EVERY) {
+                    baselines.save()
+                    sinceSave = 0
+                }
+            }
         }
 
         private fun result(error: IOException?) = ReconcileResult(
@@ -535,6 +554,54 @@ class Reconciler(
             return false
         }
 
+        /** Downloads [entry] to [temp] and returns its hash. Safe to run beside the rest of the pass. */
+        private suspend fun download(entry: RemoteEntry, temp: File): String {
+            val hash = PerfTrace.asyncSection(PerfTrace.REMOTE_DOWNLOAD) {
+                backend.get(entry.path) { stream -> temp.writeSynced { stream.sha256(it) } }
+            }
+            // Not every connection shows that it was cut short.
+            if (temp.length() != entry.size) {
+                throw RemoteFileException("Got ${temp.length()} of ${entry.size} bytes: ${entry.path}")
+            }
+            return hash
+        }
+
+        /** A file being downloaded to [temp]. A failure is kept in [hash] until the file's turn comes. */
+        private inner class Download(val step: Step, val temp: File, val hash: Deferred<Result<String>>)
+
+        /**
+         * Runs the downloads of [steps] in [scope], a few ahead of the step being handled. At most
+         * [downloadsAtOnce] files are on their way or waiting for their turn, and no more than
+         * [MAX_BYTES_AHEAD] in all, so that a pass that dies has few bytes to download again.
+         */
+        private inner class Downloads(private val scope: CoroutineScope, steps: List<Step>) {
+            private val waiting = ArrayDeque(steps.filter { it.action == SyncAction.DOWNLOAD })
+            private val ahead = ArrayDeque<Download>()
+
+            fun startMore() {
+                while (waiting.isNotEmpty() && ahead.size < downloadsAtOnce) {
+                    val step = waiting.first()
+                    val bytes = ahead.sumOf { it.step.remote!!.size } + step.remote!!.size
+                    if (ahead.isNotEmpty() && bytes > MAX_BYTES_AHEAD) return
+                    waiting.removeFirst()
+                    val temp = copy.newTemp()
+                    ahead += Download(
+                        step, temp,
+                        scope.async {
+                            try {
+                                Result.success(download(step.remote, temp))
+                            } catch (e: IOException) {
+                                Result.failure(e)
+                            }
+                        },
+                    )
+                }
+            }
+
+            /** The download of [step], the first one not taken yet. */
+            fun take(step: Step): Download = ahead.removeFirst().also { check(it.step === step) }
+        }
+
         private inner class Step(
             /** What the baseline is stored under. */
             val key: String,
@@ -553,13 +620,17 @@ class Reconciler(
             fun copy(action: SyncAction, base: Baseline? = this.base, from: Step? = this.from) =
                 Step(key, path, serverPath, action, base, local, remote, from)
 
-            suspend fun run() {
+            suspend fun run(downloads: Downloads) {
                 when (action) {
                     SyncAction.NOTHING -> Unit
                     // Forgetting a file the listing only left out would bring it back here.
                     SyncAction.FORGET -> if (isGone(serverPath, base)) baselines.remove(key)
                     SyncAction.UPLOAD -> upload(expected = remote?.revision)
-                    SyncAction.DOWNLOAD, SyncAction.COMPARE -> fetch(remote!!)
+                    SyncAction.DOWNLOAD -> {
+                        val download = downloads.take(this)
+                        settle(remote!!, download.temp) { download.hash.await().getOrThrow() }
+                    }
+                    SyncAction.COMPARE -> fetch(remote!!)
                     SyncAction.DELETE_ON_SERVER -> deleteOnServer(remote!!.revision)
                     SyncAction.DELETE_HERE -> deleteHere()
                     SyncAction.MOVE_ON_SERVER -> moveOnServer(from!!)
@@ -619,20 +690,24 @@ class Reconciler(
                 }
             }
 
-            /**
-             * Downloads [entry] and decides on its content, which can show that the server's new
-             * revision isn't a change after all, or that both sides made the same change.
-             */
             private suspend fun fetch(entry: RemoteEntry, isRetry: Boolean = false) {
                 val temp = copy.newTemp()
+                settle(entry, temp, isRetry) { download(entry, temp) }
+            }
+
+            /**
+             * Decides on the content of [entry], once [arrived] says that it is in [temp] and gives
+             * its hash. It can show that the server's new revision isn't a change after all, or
+             * that both sides made the same change.
+             */
+            private suspend fun settle(
+                entry: RemoteEntry,
+                temp: File,
+                isRetry: Boolean = false,
+                arrived: suspend () -> String,
+            ) {
                 try {
-                    val hash = PerfTrace.asyncSection(PerfTrace.REMOTE_DOWNLOAD) {
-                        backend.get(entry.path) { stream -> temp.writeSynced { stream.sha256(it) } }
-                    }
-                    // Not every connection shows that it was cut short.
-                    if (temp.length() != entry.size) {
-                        throw RemoteFileException("Got ${temp.length()} of ${entry.size} bytes: ${entry.path}")
-                    }
+                    val hash = arrived()
                     when {
                         hash == local -> agree(hash, entry.revision)
                         // Only the revision moved, so what happened here is the only change.
@@ -745,6 +820,9 @@ class Reconciler(
     private companion object {
         /** Files between saves of the baselines; what a killed first sync has to compare again. */
         const val SAVE_EVERY = 50
+
+        /** A larger file is downloaded alone. */
+        const val MAX_BYTES_AHEAD = 32L * 1024 * 1024
     }
 }
 

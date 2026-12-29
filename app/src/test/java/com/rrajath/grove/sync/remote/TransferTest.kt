@@ -12,6 +12,7 @@ import java.io.File
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /** Downloads are all or nothing, and no file has to fit in memory. */
@@ -125,9 +126,9 @@ internal object LargeTransfer {
     }
 
     private class Server : RemoteBackend {
-        private val files = mutableMapOf("down.bin" to "r1")
+        private val files = ConcurrentHashMap(mapOf("down.bin" to "r1"))
         var received: String? = null
-        private val brokeOff = mutableSetOf<String>()
+        private val brokeOff = ConcurrentHashMap.newKeySet<String>()
 
         /** The first transfer in each direction breaks off halfway. */
         private fun InputStream.breakOffOnce(what: String): InputStream {

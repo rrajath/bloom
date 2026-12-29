@@ -24,8 +24,11 @@ class ReconcilerRig(
         private set
 
     /** A second reconciler over the same vault and saved state, for a [backend] that misbehaves. */
-    fun newReconciler(backend: RemoteBackend = server, io: CoroutineDispatcher = Dispatchers.Unconfined) =
-        Reconciler(vaultId, filesDir, backend, { vault }, io)
+    fun newReconciler(
+        backend: RemoteBackend = server,
+        io: CoroutineDispatcher = Dispatchers.Unconfined,
+        downloadsAtOnce: Int = 4,
+    ) = Reconciler(vaultId, filesDir, backend, { vault }, io, downloadsAtOnce = downloadsAtOnce)
 
     /** The process died: everything held in memory is gone. */
     fun restart() {
