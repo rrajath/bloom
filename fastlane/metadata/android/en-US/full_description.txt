@@ -1,6 +1,6 @@
 Bloom is a native Android Org-mode note-taking app, built as a first-class mobile companion for Emacs org-mode users.
 
-Bloom edits plain .org files in a folder you choose. There is no account, no proprietary database, and no export step: the files on disk are your notes, byte-for-byte, and they sync to your other machines with whatever tool you already trust (Syncthing is the recommended pairing). If you stop using Bloom tomorrow, your notes are exactly where they always were.
+Bloom edits plain .org files in a folder you choose, or on your own WebDAV server. There is no account, no proprietary database, and no export step: the files on disk are your notes, byte-for-byte, and they sync to your other machines with whatever tool you already trust (Syncthing is the recommended pairing). If you stop using Bloom tomorrow, your notes are exactly where they always were.
 
 Features:
 
@@ -14,8 +14,9 @@ Features:
 * Outline operations: a collapsible heading tree with body previews, expand/collapse all, move/cut/copy/paste subtrees, cycle TODO state by swipe, and narrow to a subtree.
 * Search: Orgzly-compatible search syntax, saved searches, and an agenda view, backed by a SQLite FTS5 index so substring search stays fast as the vault grows.
 * Sync that respects your tools: change detection by file revision, Syncthing conflict-file detection with a keep-local, keep-remote, or keep-both picker, manual and continuous sync modes, and .orgzlyignore support.
+* Remote vaults (experimental): sync directly with a WebDAV server such as Nextcloud, Seafile or rclone, and keep editing offline.
 * A calm, deliberate design: IBM Plex Sans/Serif/Mono, 20 light and dark themes led by Bloom Light and Bloom Dark, and org syntax highlighting colored the way an Emacs theme would.
 
-Bloom has no server-side component. Its only network request is fetching a page title when you share a link into Bloom, to use as the note heading. Sites that hide the title behind a script are loaded in a hidden WebView with JavaScript enabled. Turn this off in Settings, Sharing, Fetch link titles, and Bloom makes no network request at all; a shared link is then labeled with the title the sharing app provided, if any, or the URL.
+Bloom has no server-side component. It connects to a WebDAV server only if you set one up. Its only other network request is fetching a page title when you share a link into Bloom, to use as the note heading. Sites that hide the title behind a script are loaded in a hidden WebView with JavaScript enabled. Turn this off in Settings, Sharing, Fetch link titles, and Bloom then talks to no server but your own; a shared link is then labeled with the title the sharing app provided, if any, or the URL.
 
 Bloom was formerly known as Grove.

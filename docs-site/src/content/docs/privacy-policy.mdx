@@ -3,9 +3,9 @@ title: Privacy Policy
 description: What Bloom collects, what it doesn't, and why.
 ---
 
-Last updated: 2026-08-24
+Last updated: 2026-12-28
 
-Bloom is a file-first Org-mode notes app. Your notes are plain `.org` files stored in a folder you choose on your own device; Bloom does not require an account, and it does not have a server that stores, reads, or backs up your notes.
+Bloom is a file-first Org-mode notes app. Your notes are plain `.org` files stored in a folder you choose on your own device, or on a WebDAV server you choose; Bloom does not require an account of its own, and its developer runs no server that stores, reads, or backs up your notes.
 
 ## What Bloom does not collect
 
@@ -13,13 +13,19 @@ Bloom has no user accounts, no analytics SDK, and no crash-reporting SDK. Nothin
 
 ## Your notes and sync
 
-Notes live as `.org` files in a folder you choose on your device (a local directory, typically kept in sync across your own devices with a tool like Syncthing that you control). Bloom reads and writes those files locally. No copy of your notes is ever sent to a server operated by Bloom or its developer.
+By default, notes live as `.org` files in a folder you choose on your device (a local directory, typically kept in sync across your own devices with a tool like Syncthing that you control). Bloom reads and writes those files locally.
+
+If you connect a WebDAV server, Bloom keeps a copy of your notes on your device and sends notes and attachments to and from that server. Your username and password are stored encrypted on your device, are not included in Bloom's backups, and are sent only to that server. An unencrypted `http://` address is allowed only on a private network, after a warning.
+
+No copy of your notes is ever sent to a server operated by Bloom or its developer.
 
 ## When Bloom uses the network
 
-Bloom requests the `INTERNET` permission for one purpose only, which happens only when you take a specific action:
+Bloom requests the `INTERNET` permission for two purposes:
 
 **Fetching a page title for a shared link.** When you share or capture a URL into Bloom, the app makes a standard web request to that page to read its `<title>` so the captured note gets a readable heading instead of a bare URL. No data about you or your notes is sent as part of that request beyond what any browser sends when loading a page.
+
+**Syncing with your WebDAV server (optional).** Once you connect a server, Bloom contacts it to sync your notes, including in the background.
 
 **Submitting a bug report (optional)** doesn't use the network at all. The Settings screen has a "Report a bug" flow you can choose to use; tapping Send Report opens your device's own mail app with a draft addressed to the developer, pre-filled with what you typed, plus (only if you check the "include device info" box) your Android version and device model. Nothing is sent until you send that email yourself, and it goes directly to the developer rather than anywhere public. The report screen itself lists what is never included: your name, email, account ID, location, contacts, or file contents.
 
@@ -27,14 +33,14 @@ Bloom requests the `INTERNET` permission for one purpose only, which happens onl
 
 | Permission | Why Bloom uses it |
 |---|---|
-| `INTERNET` | Page-title fetching for shared/captured links, described above. |
+| `INTERNET` | Page-title fetching for shared/captured links, and syncing with a WebDAV server you connect. |
 | `POST_NOTIFICATIONS` | Shows reminder notifications for notes with a scheduled or deadline date. |
 | `SCHEDULE_EXACT_ALARM` | Fires reminder notifications at the exact time you scheduled, rather than an approximate one. |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedules pending reminders after your device restarts. |
 
 ## Third parties
 
-Bloom does not contact any third-party service as part of normal note-taking, reading, syncing, or bug reporting. Submitting a bug report hands off to your own device's mail app, which is your choice of provider, not a service Bloom talks to directly.
+Bloom does not contact any third-party service as part of normal note-taking, reading, or bug reporting, and syncs only with a server you choose. Submitting a bug report hands off to your own device's mail app, which is your choice of provider, not a service Bloom talks to directly.
 
 ## Children's privacy
 

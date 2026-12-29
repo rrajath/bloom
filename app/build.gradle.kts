@@ -175,8 +175,7 @@ android {
         buildConfigField("boolean", "TEST_HOOKS", "false")
     }
 
-    // Vaults on a server (WebDAV), unfinished: on in debug, off in release. Overridable, so that a
-    // minified release build can be tested with it: -Pgrove.remoteVaults=true.
+    // Vaults on a server (WebDAV): on in every build. -Pgrove.remoteVaults=false builds without them.
     val remoteVaults = providers.gradleProperty("grove.remoteVaults").orNull?.toBooleanStrict()
 
     signingConfigs {
@@ -208,7 +207,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             buildConfigField("boolean", "TEST_HOOKS", "false")
-            buildConfigField("boolean", "REMOTE_VAULTS", "${remoteVaults ?: false}")
+            buildConfigField("boolean", "REMOTE_VAULTS", "${remoteVaults ?: true}")
             if (releaseSigning != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -384,13 +383,6 @@ androidComponents {
                 "TEST_HOOKS",
                 com.android.build.api.variant.BuildConfigField("boolean", "true", "test launch hooks"),
             )
-            // The baseline profile records the setup screen, which the gate hides in release.
-            if (!providers.gradleProperty("grove.remoteVaults").isPresent) {
-                variant.buildConfigFields?.put(
-                    "REMOTE_VAULTS",
-                    com.android.build.api.variant.BuildConfigField("boolean", "true", "vaults on a server"),
-                )
-            }
             val fixturesTask = tasks.register<CopyTestFixturesTask>("copy${variantName}TestFixtures") {
                 inputDir.set(layout.projectDirectory.dir("src/testFixtures/resources/fixtures"))
                 outputDir.set(layout.buildDirectory.dir("generated/assets/testfixtures/${variant.name}"))

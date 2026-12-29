@@ -7,7 +7,7 @@
 
 ## Status
 
-Accepted. Being built, and switched off in release builds (`BuildConfig.REMOTE_VAULTS`). Changes a consequence of [ADR 0004](0004-sync-is-reindex.md) and extends [ADR 0001](0001-files-first-database-never.md).
+Accepted. Shipped as experimental and on in every build (`BuildConfig.REMOTE_VAULTS`). Changes a consequence of [ADR 0004](0004-sync-is-reindex.md) and extends [ADR 0001](0001-files-first-database-never.md).
 
 ## Context
 
