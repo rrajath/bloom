@@ -1,6 +1,7 @@
 package com.rrajath.grove.ui.vault
 
 import android.app.Application
+import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.sync.ConflictResolution
 import com.rrajath.grove.sync.ConflictSource
@@ -14,6 +15,8 @@ import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestVaultSeeder
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -61,7 +64,8 @@ class ConflictViewModelIntegrationTest {
                 } else null
             },
         ),
-    ) = ConflictViewModel(database = db, sync = sync)
+        dispatchers: AppDispatchers = mainDispatcherRule.appDispatchers,
+    ) = ConflictViewModel(database = db, sync = sync, dispatchers = dispatchers)
 
     @After
     fun tearDown() {
@@ -83,6 +87,26 @@ class ConflictViewModelIntegrationTest {
         assertEquals(SyncConflicts.label(OrgFixtures.CONFLICT_SIBLING), state.copyLabel)
         assertEquals("2026-09-03 12:00", state.copyLabel)
         assertEquals(ConflictSource.SYNCTHING, state.source)
+    }
+
+    @Test
+    fun `the diff is worked out off Main and arrives with the texts`() = runTest {
+        seedConflictRow()
+        // Has a clock of its own, so nothing on it runs until it is told to.
+        val background = TestCoroutineScheduler()
+        val vm = conflictVm(
+            dispatchers = mainDispatcherRule.appDispatchers.copy(default = StandardTestDispatcher(background)),
+        )
+
+        vm.load(OrgFixtures.CONFLICT_FILE)
+        advanceUntilIdle()
+        assertEquals(ConflictUiState.Loading, vm.state.value)
+
+        background.advanceUntilIdle()
+        advanceUntilIdle()
+        val state = vm.state.value as ConflictUiState.Loaded
+        assertEquals(computeUnifiedDiff(state.currentText, state.copyText), state.diff)
+        assertTrue(state.diff.any { it is DiffRow.Line && it.prefix == '+' })
     }
 
     @Test

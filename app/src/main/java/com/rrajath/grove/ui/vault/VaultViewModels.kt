@@ -195,7 +195,6 @@ sealed class NotebooksUiState {
         val allFoldersCollapsed: Boolean = true,
         /** The vault folder's own display name — the breadcrumb root in the drill-down view (1b); "" = unknown. */
         val vaultDisplayName: String = "",
-        val syncState: SyncState = SyncState.Idle,
         val lastSyncAt: Long? = null,
         /** The vault is a remote one: its sync icon and banners come from [ServerSyncViewModel]. */
         val onServer: Boolean = false,
@@ -287,8 +286,14 @@ class NotebooksViewModel(
         val onServer: Boolean,
     ) : TreeSource
 
-    // Built separately from the sync banner inputs: syncManager.state ticks once
-    // per pulled file during a sync, and must not re-map/re-group the whole tree.
+    /**
+     * What a sync is doing. Not part of [state]: it changes once per file a pass handles, so only
+     * the small composables that show it may collect it.
+     */
+    val syncState: StateFlow<SyncState> = sync.state
+
+    // Built separately from the per-pass inputs combined below, which must not
+    // re-map/re-group the whole tree.
     private val treeInputs = combine(
         vaultFlow,
         database.indexDao().notebooksFlow(),
@@ -330,10 +335,8 @@ class NotebooksViewModel(
     }.distinctUntilChanged()
 
     // The built tree, rebuilt only when the tree inputs actually change — and on
-    // Dispatchers.Default, never the main thread. Keeping this out of the combine
-    // below matters: syncManager.state ticks once per pulled file, so folding the
-    // build into that combine re-grouped and re-sorted the whole vault once per
-    // file of every sync (and did it on viewModelScope's Main.immediate).
+    // Dispatchers.Default, never the main thread. The combine below runs on
+    // viewModelScope's Main.immediate, so the build must stay out of it.
     private val builtTree: Flow<NotebooksUiState> = treeInputs
         .map { inputs ->
             when (inputs) {
@@ -346,15 +349,13 @@ class NotebooksViewModel(
 
     val state: StateFlow<NotebooksUiState> = combine(
         builtTree,
-        sync.state,
         sync.lastResult,
         database.reminderDao().pendingCountFlow(System.currentTimeMillis()),
         folderDrillThresholdOverride,
-    ) { loaded, syncState, lastResult, remindersPending, drillThreshold ->
+    ) { loaded, lastResult, remindersPending, drillThreshold ->
         // Per-tick work is one shallow copy: the lists inside are shared, not rebuilt.
         if (loaded !is NotebooksUiState.Loaded) return@combine loaded
         loaded.copy(
-            syncState = syncState,
             lastSyncAt = lastResult?.completedAt,
             orphanedConflicts = lastResult?.orphanedConflicts?.keys?.sorted()?.toImmutableList()
                 ?: persistentListOf(),
@@ -372,9 +373,9 @@ class NotebooksViewModel(
 
     /**
      * Group, sort and flatten one [TreeInputs] snapshot into the screen's state.
-     * The sync-derived fields ([NotebooksUiState.Loaded.syncState],
-     * `lastSyncAt`, `remindersPendingPermission`) are left at their defaults and
-     * filled in by the combine above.
+     * The fields that don't come from the tree (`lastSyncAt`,
+     * `remindersPendingPermission`) are left at their defaults and filled in by
+     * the combine above.
      */
     private fun buildLoaded(inputs: TreeInputs): NotebooksUiState.Loaded {
         return if (inputs.flattenFolders) {

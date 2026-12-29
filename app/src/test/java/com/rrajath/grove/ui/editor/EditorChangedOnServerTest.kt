@@ -16,6 +16,7 @@ import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.vault.NoteRef
+import com.rrajath.grove.ui.vault.computeUnifiedDiff
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -200,6 +201,7 @@ class EditorChangedOnServerTest {
         val mine = pulled.replace("two, from the laptop", "typed")
         assertEquals(mine, state.compare?.mine)
         assertEquals(pulled, state.compare?.theirs)
+        assertEquals(computeUnifiedDiff(mine, pulled), state.compare?.diff)
 
         vm.resolveStale(ConflictResolution.KEEP_CURRENT)
         advanceUntilIdle()

@@ -87,8 +87,7 @@ internal fun StaleCompareScreen(
                 currentLabel = stringResource(R.string.conflict_this_device),
                 copyLabel = stringResource(R.string.conflict_server_version),
                 dateLabel = null,
-                current = compare.mine,
-                copy = compare.theirs,
+                diff = compare.diff,
                 footnote = null,
                 onResolve = onResolve,
             )

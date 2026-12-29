@@ -129,6 +129,21 @@ class NotebooksScreenRobolectricTest {
         composeRule.onAllNodesWithContentDescription("Synced").assertCountEquals(0)
     }
 
+    @Test
+    fun theSyncIconAndBarFollowAPassWhileTheListIsShown() {
+        content()
+        fun shows(description: String) =
+            composeRule.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 5_000) { shows("Synced") }
+
+        env.sync.emitState(SyncState.Pulling("a.org", 1, 2))
+        composeRule.waitUntil(timeoutMillis = 5_000) { shows("Syncing") }
+        composeRule.waitUntil(timeoutMillis = 5_000) { shows("Indexing notebooks") }
+
+        env.sync.emitState(SyncState.Idle)
+        composeRule.waitUntil(timeoutMillis = 5_000) { shows("Synced") && !shows("Indexing notebooks") }
+    }
+
     /** In Manual mode this pull is the only way to get the first files of a remote vault. */
     @Test
     fun pullingDownAnEmptyVaultSyncs() {

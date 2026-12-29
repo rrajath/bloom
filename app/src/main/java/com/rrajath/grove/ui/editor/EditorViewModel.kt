@@ -65,6 +65,7 @@ import com.rrajath.grove.ui.vault.LinkedReferencesLoader
 import com.rrajath.grove.ui.vault.LinkedReferencesResult
 import com.rrajath.grove.ui.vault.NoteRef
 import com.rrajath.grove.ui.vault.OutlineSnack
+import com.rrajath.grove.ui.vault.computeUnifiedDiff
 import com.rrajath.grove.ui.vault.factory
 import com.rrajath.grove.ui.vault.headlineAtLine
 import com.rrajath.grove.ui.vault.headlineFor
@@ -1329,7 +1330,13 @@ class EditorViewModel(
             val place = withContext(dispatchers.default) { anchorOf(s).find(doc) }
             StaleCompare(mine = doc.withBuffer(s.buffer, s.region, place), theirs = doc.text, revision = revision, place = place)
         }
+        // Opened before the diff is ready: a long file takes a while to compare, and whatever is
+        // typed into the editor until the comparison covers it would be missing from [compare].
         _state.update { it.copy(compare = compare) }
+        viewModelScope.launch {
+            val diff = withContext(dispatchers.default) { computeUnifiedDiff(compare.mine, compare.theirs) }
+            _state.update { if (it.compare === compare) it.copy(compare = compare.copy(diff = diff)) else it }
+        }
     }
 
     /** Leaves the comparison undecided: the edits stay unsaved and the banner stays up. */

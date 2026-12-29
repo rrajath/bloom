@@ -1,11 +1,17 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.OrphanedConflictCopy
 import com.rrajath.grove.testing.FakeSyncTrigger
@@ -13,9 +19,13 @@ import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
 import com.rrajath.grove.ui.vault.ConflictViewModel
+import com.rrajath.grove.ui.vault.DiffRow
+import com.rrajath.grove.ui.vault.computeUnifiedDiff
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,13 +47,27 @@ class ConflictScreenRobolectricTest {
     fun tearDown() = env.close()
 
     private fun open(sync: FakeSyncTrigger) {
-        val vm = ConflictViewModel(database = env.database, sync = sync)
+        val vm = ConflictViewModel(database = env.database, sync = sync, dispatchers = AppDispatchers())
         compose.setGroveContent { ConflictScreen(note, onBack = {}, viewModel = vm) }
     }
 
     private fun openConflict(copy: String) {
         runBlocking { env.database.indexDao().setConflict(note, copy) }
-        open(FakeSyncTrigger(onConflictTexts = { "mine\n" to "theirs\n" }))
+        openTexts("mine\n", "theirs\n")
+    }
+
+    private fun openTexts(current: String, copy: String) =
+        open(FakeSyncTrigger(onConflictTexts = { current to copy }))
+
+    private fun composedLines(text: String) =
+        compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().size
+
+    /** Few enough to be the rows in view, and the last one is still reachable. */
+    private fun assertLongTextIsLazy(line: String, last: String) {
+        val composed = composedLines(line)
+        assertTrue("$composed lines composed", composed in 1..60)
+        compose.onNodeWithTag("conflict_source_lines").performScrollToNode(hasText(last)).assertExists()
+        compose.onNodeWithText(last).assertExists()
     }
 
     private fun waitFor(text: String) = compose.waitUntil(5_000) {
@@ -62,6 +86,38 @@ class ConflictScreenRobolectricTest {
         // When sync noticed says nothing about when the server's text was written.
         compose.onAllNodesWithText("2026-12-22", substring = true).assertCountEquals(0)
         assertNoSyncthing()
+    }
+
+    @Test
+    fun `a long diff composes only the rows in view`() {
+        runBlocking { env.database.indexDao().setConflict(note, "projects.bloom-conflict-20261222-101500.org") }
+        openTexts("same\n", "same\n" + (1..5_000).joinToString("\n") { "added $it." })
+        waitFor("added 1.")
+        assertLongTextIsLazy("added", last = "added 5000.")
+    }
+
+    @Test
+    fun `a long orphaned copy composes only the lines in view`() {
+        val text = (1..5_000).joinToString("\n") { "kept $it." }
+        open(FakeSyncTrigger(onOrphanedConflict = { OrphanedConflictCopy("projects.bloom-conflict-20261222-101500.org", text) }))
+        waitFor("kept 1.")
+        assertLongTextIsLazy("kept", last = "kept 5000.")
+    }
+
+    /** They would move under the finger when the diff arrives, and there is nothing to choose by yet. */
+    @Test
+    fun `the choices wait for the diff`() {
+        val diff = mutableStateOf<ImmutableList<DiffRow>?>(null)
+        compose.setGroveContent {
+            Column {
+                ConflictChoices("Title", "Warning", "Mine", "Theirs", null, diff.value, null) {}
+            }
+        }
+        compose.onNodeWithText("Warning").assertExists()
+        compose.onAllNodesWithText("Keep both", substring = true).assertCountEquals(0)
+
+        diff.value = computeUnifiedDiff("mine", "theirs")
+        compose.onNodeWithText("Keep both", substring = true).assertExists()
     }
 
     @Test

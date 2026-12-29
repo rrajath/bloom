@@ -30,6 +30,7 @@ import com.rrajath.grove.ui.screens.SourcedConflictChoices
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.grove
 import com.rrajath.grove.ui.vault.ConflictUiState
+import com.rrajath.grove.ui.vault.computeUnifiedDiff
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,11 +83,14 @@ class ConflictSourcesScreenshotTest(private val variant: Variant) {
                 Column {
                     ConflictTopBar("journal.org") {}
                     Column(Modifier.padding(16.dp)) {
+                        val current = "* 2026-12-22 Tuesday\nWalked to the river.\n"
+                        val copy = "* 2026-12-22 Tuesday\nWalked to the lake.\n"
                         SourcedConflictChoices(
                             ConflictUiState.Loaded(
                                 fileName = "journal.org",
-                                currentText = "* 2026-12-22 Tuesday\nWalked to the river.\n",
-                                copyText = "* 2026-12-22 Tuesday\nWalked to the lake.\n",
+                                currentText = current,
+                                copyText = copy,
+                                diff = computeUnifiedDiff(current, copy),
                                 copyLabel = "2026-12-22 10:15",
                                 source = source,
                             ),

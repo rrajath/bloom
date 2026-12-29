@@ -73,8 +73,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -160,6 +158,7 @@ import com.rrajath.grove.ui.util.asString
 import com.rrajath.grove.ui.vault.ServerSyncViewModel
 import com.rrajath.grove.vault.vaultPath
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -241,13 +240,12 @@ fun NotebooksScreen(
     // The pull-to-refresh spinner shows only for a user pull; background syncs
     // show just the thin IndexingProgressBar under the top bar.
     var pullRefreshing by remember { mutableStateOf(false) }
-    val syncBusy = rememberUpdatedState((state as? NotebooksUiState.Loaded)?.syncState.isBusy())
     LaunchedEffect(pullRefreshing) {
         if (!pullRefreshing) return@LaunchedEffect
         // requestSync is debounced and may coalesce into a pass already running:
         // wait for a pass to start (or give up), then for it to finish.
-        withTimeoutOrNull(PULL_SYNC_START_TIMEOUT_MS) { snapshotFlow { syncBusy.value }.first { it } }
-        snapshotFlow { syncBusy.value }.first { !it }
+        withTimeoutOrNull(PULL_SYNC_START_TIMEOUT_MS) { viewModel.syncState.first { it.isBusy() } }
+        viewModel.syncState.first { !it.isBusy() }
         pullRefreshing = false
     }
 
@@ -353,7 +351,7 @@ fun NotebooksScreen(
                                     val conflicts = rememberConflictCount(loadedState)
                                     ServerSyncIconOf(serverSync, conflicts) { showServerSync = true }
                                 } else {
-                                    SyncStatusIcon(loadedState, context)
+                                    SyncStatusIcon(loadedState, viewModel.syncState, context)
                                 }
                             }
                         }
@@ -408,8 +406,8 @@ fun NotebooksScreen(
                     }
 
                     // Read once as primitives instead of inside the row closures below: `s` is
-                    // a fresh instance on every sync-pulling tick, and a composable lambda that
-                    // captures `s` directly can't be memoized across those ticks even when
+                    // a fresh instance on every state change, and a composable lambda that
+                    // captures `s` directly can't be memoized across those even when
                     // these two fields didn't change. Capturing the primitives instead lets the
                     // compiler's automatic per-lambda remember key off values that are actually
                     // stable across an unrelated field change.
@@ -717,12 +715,14 @@ fun NotebooksScreen(
             }
         }
         // Overlaid (not in the topBar slot) so showing/hiding it never shifts the list.
-        IndexingProgressBar(
-            syncState = (state as? NotebooksUiState.Loaded)?.syncState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = padding.calculateTopPadding()),
-        )
+        if (state is NotebooksUiState.Loaded) {
+            IndexingProgressBar(
+                syncStates = viewModel.syncState,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = padding.calculateTopPadding()),
+            )
+        }
         // Reachability dock: two configurable side buttons around Capture, all in
         // the thumb zone. Shown on the tree view and while drilling a folder;
         // "New notebook" targets the folder currently in view.
@@ -1019,15 +1019,22 @@ private fun rememberConflictCount(state: NotebooksUiState.Loaded): Int =
  * sync error or any notebook has an unresolved conflict (including one deleted here
  * whose conflict copy remains), or a spinner mid-sync.
  * Tapping any of them shows a toast with the sync status detail.
+ * Collects [syncStates] itself: it ticks once per synced file, and the screen
+ * around the icon must not recompose for that.
  */
 @Composable
-private fun SyncStatusIcon(state: NotebooksUiState.Loaded, context: android.content.Context) {
+private fun SyncStatusIcon(
+    state: NotebooksUiState.Loaded,
+    syncStates: StateFlow<SyncState>,
+    context: android.content.Context,
+) {
+    val syncState by syncStates.collectAsStateWithLifecycle()
     val c = MaterialTheme.grove
     // Only re-scan for conflicts when the notebooks list itself changes, not on every
     // sync-state tick (this icon is in the always-visible top bar).
     val conflictCount = rememberConflictCount(state)
     val resources = LocalResources.current
-    when (val sync = state.syncState) {
+    when (val sync = syncState) {
         is SyncState.Error, is SyncState.Problem -> {
             val message = (sync as? SyncState.Error)?.message
             IconButton(
@@ -1954,16 +1961,18 @@ private class LastFraction {
     var value: Float? = null
 }
 
-private fun SyncState?.isBusy(): Boolean = this is SyncState.Checking || this is SyncState.Pulling
+private fun SyncState.isBusy(): Boolean = this is SyncState.Checking || this is SyncState.Pulling
 
 /**
  * Thin 2dp bar pinned under the Notebooks top bar while a sync pass runs:
  * indeterminate while scanning for changes ([SyncState.Checking]), then filling
- * with files indexed so far ([SyncState.Pulling] index / total).
+ * with files indexed so far ([SyncState.Pulling] index / total). Collects
+ * [syncStates] itself, like [SyncStatusIcon].
  */
 @Composable
-private fun IndexingProgressBar(syncState: SyncState?, modifier: Modifier = Modifier) {
+private fun IndexingProgressBar(syncStates: StateFlow<SyncState>, modifier: Modifier = Modifier) {
     val c = MaterialTheme.grove
+    val syncState by syncStates.collectAsStateWithLifecycle()
     val busy = syncState.isBusy()
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(busy) {
@@ -1978,8 +1987,8 @@ private fun IndexingProgressBar(syncState: SyncState?, modifier: Modifier = Modi
     // A plain holder, not state: writing state read in this same composition would
     // invalidate it and run a second pass on every sync tick.
     val lastFraction = remember { LastFraction() }
-    val fraction: Float? = when (syncState) {
-        is SyncState.Pulling -> syncState.index.toFloat() / syncState.total.coerceAtLeast(1)
+    val fraction: Float? = when (val sync = syncState) {
+        is SyncState.Pulling -> sync.index.toFloat() / sync.total.coerceAtLeast(1)
         is SyncState.Checking -> null
         else -> lastFraction.value
     }

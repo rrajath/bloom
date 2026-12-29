@@ -23,6 +23,7 @@ import com.rrajath.grove.ui.editor.StaleCompare
 import com.rrajath.grove.ui.editor.StaleCompareScreen
 import com.rrajath.grove.ui.theme.GroveTheme
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.vault.computeUnifiedDiff
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,9 +76,10 @@ class ChangedOnServerScreenshotTest(private val variant: Variant) {
     @Test
     fun compare() = plate("changed_on_server_compare", 640.dp) {
         val theirs = "* TODO Plan the garden\nOrder seeds by Friday\n- tomatoes\n- basil\n"
+        val mine = theirs.replace("by Friday", "this week")
         StaleCompareScreen(
             "garden.org",
-            StaleCompare(theirs.replace("by Friday", "this week"), theirs, revision = "1"),
+            StaleCompare(mine, theirs, revision = "1", diff = computeUnifiedDiff(mine, theirs)),
             onResolve = {}, onClose = {},
         )
     }

@@ -9,6 +9,7 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.settings.PinKind
 import com.rrajath.grove.settings.PinnedItem
 import com.rrajath.grove.settings.SettingsRepository
+import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.InMemoryGroveDatabase
@@ -166,6 +167,24 @@ class NotebooksViewModelIntegrationTest {
         assertTrue(names.contains("work/notes/standup.org"))
         assertTrue("the nested files should produce folder rows", loaded.hasFolders)
         assertTrue(loaded.rows.any { it is NotebookTreeRow.Folder && it.node.dir == "work" })
+    }
+
+    /** The screen's root collects this state, so an emission per synced file recomposes all of it. */
+    @Test
+    fun `a pass stepping through its files changes only syncState`() = runTest {
+        val vm = seededVm()
+        settleUntil { vm.state.value is NotebooksUiState.Loaded }
+        val emitted = mutableListOf<NotebooksUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { emitted += it } }
+        assertEquals(1, emitted.size)
+
+        repeat(50) {
+            val step = SyncState.Pulling("file$it.org", it, 50)
+            sync.emitState(step)
+            advanceUntilIdle()
+            assertEquals(step, vm.syncState.value)
+        }
+        assertEquals("only the state from before the pass", 1, emitted.size)
     }
 
     @Test

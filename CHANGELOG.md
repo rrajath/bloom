@@ -72,6 +72,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Server vaults download up to four files at once, so the first sync is faster.
 - Continuous sync no longer rechecks a server vault's local copy every 10 seconds, which saves battery.
 - Large first syncs from a server write less to storage and finish without rereading every downloaded file.
+- Comparing long conflicting files no longer freezes the screen.
 
 ### Fixed
 - Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.

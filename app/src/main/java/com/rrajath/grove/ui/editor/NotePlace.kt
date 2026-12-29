@@ -5,7 +5,9 @@ import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.findLines
+import com.rrajath.grove.ui.vault.DiffRow
 import com.rrajath.grove.ui.vault.relocateHeadline
+import kotlinx.collections.immutable.ImmutableList
 
 /** Where an editor's note or region sits in one version of its file. */
 data class NotePlace internal constructor(
@@ -74,6 +76,8 @@ data class StaleCompare internal constructor(
     internal val revision: String?,
     /** Where the note sits in [theirs], and so in [mine]; null when it was added at the end. */
     internal val place: NotePlace? = null,
+    /** [mine] against [theirs]; null until it is worked out, after the comparison opened. */
+    val diff: ImmutableList<DiffRow>? = null,
 ) {
     /**
      * Where the note sits in [saved], which is [mine] or both texts merged: from its first line to

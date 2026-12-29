@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.vault
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rrajath.grove.AppDispatchers
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.SyncLogEntity
 import com.rrajath.grove.sync.ConflictResolution
@@ -9,12 +10,14 @@ import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.SyncTrigger
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed class ConflictUiState {
     data object Loading : ConflictUiState()
@@ -23,6 +26,8 @@ sealed class ConflictUiState {
         val fileName: String,
         val currentText: String,
         val copyText: String,
+        /** [currentText] against [copyText]; empty when they are the same. */
+        val diff: ImmutableList<DiffRow>,
         val copyLabel: String,
         /** What made the copy. */
         val source: ConflictSource,
@@ -46,6 +51,7 @@ sealed class ConflictUiState {
 class ConflictViewModel(
     private val database: GroveDatabase,
     private val sync: SyncTrigger,
+    private val dispatchers: AppDispatchers,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ConflictUiState>(ConflictUiState.Loading)
@@ -61,6 +67,7 @@ class ConflictViewModel(
                     fileName = fileName,
                     currentText = texts.first,
                     copyText = texts.second,
+                    diff = withContext(dispatchers.default) { computeUnifiedDiff(texts.first, texts.second) },
                     copyLabel = copy.label,
                     source = copy.source,
                 )
@@ -110,7 +117,7 @@ class ConflictViewModel(
     }
 
     companion object {
-        val Factory = factory { ConflictViewModel(it.database, it.syncManager) }
+        val Factory = factory { ConflictViewModel(it.database, it.syncManager, it.dispatchers) }
     }
 }
 
