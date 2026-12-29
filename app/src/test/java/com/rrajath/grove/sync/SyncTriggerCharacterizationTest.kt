@@ -13,6 +13,9 @@ import com.rrajath.grove.testing.FakeFileStore
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.support.MainDispatcherRule
+import com.rrajath.grove.vault.FileEntry
+import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -138,6 +141,78 @@ class SyncTriggerCharacterizationTest {
     @Test
     fun `continuous mode also syncs when a poll sees a change, until backgrounded`() = runTest {
         assertEquals(listOf(1, 0, 1, 1, 0), passesFor(SyncMode.CONTINUOUS))
+    }
+
+    /** [store], counting how often it is listed. */
+    private inner class CountingStore : FileStore by store {
+        var lists = 0
+
+        override suspend fun list(): List<FileEntry> {
+            lists++
+            return store.list()
+        }
+    }
+
+    /** Listings by the poll alone in a minute in the foreground; the passes before it aren't counted. */
+    private fun TestScope.pollsInAMinute(counting: CountingStore): Int {
+        settle()
+        counting.lists = 0
+        advanceTimeBy(60_000)
+        runCurrent()
+        return counting.lists
+    }
+
+    private fun serverVault(files: FileStore) = RemoteVaultStore("vault-1", files, onChange = {})
+
+    // These two stop the poll before they assert: a failed test that leaves it running never ends,
+    // because runTest then advances the clock from one poll to the next forever.
+
+    @Test
+    fun `continuous mode polls a local folder but not the working copy of a server vault`() = runTest {
+        val local = CountingStore()
+        manager.attach(local)
+        manager.onAppForeground(SyncMode.CONTINUOUS)
+        val localPolls = pollsInAMinute(local)
+        manager.onAppBackground(SyncMode.CONTINUOUS)
+
+        val workingCopy = CountingStore()
+        manager.attach(serverVault(workingCopy))
+        manager.onAppForeground(SyncMode.CONTINUOUS)
+        val serverPolls = pollsInAMinute(workingCopy)
+        manager.onAppBackground(SyncMode.CONTINUOUS)
+
+        assertEquals(6, localPolls)
+        assertEquals(0, serverPolls)
+    }
+
+    @Test
+    fun `polling follows the vault when it changes while the app is open`() = runTest {
+        manager.onAppForeground(SyncMode.CONTINUOUS)
+        val workingCopy = CountingStore()
+        val local = CountingStore()
+
+        manager.attach(serverVault(workingCopy))
+        val onServer = pollsInAMinute(workingCopy)
+
+        manager.attach(local)
+        val afterSwitchToFolder = pollsInAMinute(local)
+        passes = 0
+        store.write("reading-list.org", "* Changed outside the app\n")
+        pollTwice()
+        val passesForOutsideChange = passes
+
+        manager.attach(serverVault(workingCopy))
+        val oldFolder = pollsInAMinute(local)
+
+        manager.onAppBackground(SyncMode.CONTINUOUS)
+        manager.attach(local)
+        val inBackground = pollsInAMinute(local)
+
+        assertEquals("server vault", 0, onServer)
+        assertEquals("switched to a folder", 6, afterSwitchToFolder)
+        assertEquals("an outside change syncs", 1, passesForOutsideChange)
+        assertEquals("the old folder is left alone", 0, oldFolder)
+        assertEquals("in the background", 0, inBackground)
     }
 
     @Test

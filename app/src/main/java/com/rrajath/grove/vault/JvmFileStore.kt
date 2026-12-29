@@ -26,28 +26,32 @@ class JvmFileStore(
 ) : FileStore {
     private val skipRoots = attachRoots.takeIf { skipAttachShards }
 
-    override suspend fun list(): List<FileEntry> =
-        root.walkTopDown()
-            .onEnter {
-                it == root || (
-                    !isSkippedVaultDir(it.name, relativeParent(it), skipRoots) &&
-                        // walkTopDown only enters a folder after onEnter admitted its parent.
-                        !ignore.isIgnoredUnderAdmittedParent(it.relativeTo(root).invariantSeparatorsPath, isDir = true)
-                    )
+    override suspend fun list(): List<FileEntry> {
+        val files = mutableListOf<FileEntry>()
+        // Only enters folders that were admitted, so each entry's rules are checked once. The path
+        // is built on the way down: File.relativeTo splits and joins both paths on every call.
+        fun walk(dir: File, dirPath: String) {
+            val prefix = if (dirPath.isEmpty()) "" else "$dirPath/"
+            for (child in dir.listFiles().orEmpty()) {
+                val name = child.name
+                val path = prefix + name
+                when {
+                    child.isFile ->
+                        if (!isAppleDouble(name) && !ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) {
+                            files += FileEntry(path, child.lastModified(), child.length())
+                        }
+                    child.isDirectory ->
+                        if (!isSkippedVaultDir(name, dirPath, skipRoots) &&
+                            !ignore.isIgnoredUnderAdmittedParent(path, isDir = true)
+                        ) {
+                            walk(child, path)
+                        }
+                }
             }
-            .filter {
-                it.isFile && !isAppleDouble(it.name) &&
-                    !ignore.isIgnoredUnderAdmittedParent(it.relativeTo(root).invariantSeparatorsPath, isDir = false)
-            }
-            .map {
-                FileEntry(
-                    it.relativeTo(root).invariantSeparatorsPath,
-                    it.lastModified(),
-                    it.length(),
-                )
-            }
-            .sortedBy { it.name }
-            .toList()
+        }
+        walk(root, "")
+        return files.sortedBy { it.name }
+    }
 
     override fun isIgnored(path: String, isDir: Boolean): Boolean = ignore.isIgnored(path, isDir)
 
@@ -197,9 +201,6 @@ class JvmFileStore(
         val trimmed = dir.trim('/')
         return if (trimmed.isEmpty()) root else resolve(trimmed)
     }
-
-    private fun relativeParent(dir: File): String =
-        dir.parentFile?.relativeTo(root)?.invariantSeparatorsPath.orEmpty()
 
     private fun resolve(name: String): File {
         require(name.isNotBlank()) { "Empty vault path" }

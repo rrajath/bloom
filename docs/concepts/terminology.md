@@ -38,7 +38,7 @@ Terms used throughout the code, the UI, and these docs. Org-mode terms keep thei
 | **Revision** | A file's change marker: `"mtime:size"`. Sync compares revisions to find externally-changed files; the editor compares them to detect a stale buffer before saving. |
 | **Index** | The Room database: one row per notebook and per headline, used for search, tag autocomplete, and the home screen. A *rebuildable cache*: never the source of truth; it can be wiped and rebuilt from the files at any time. |
 | **Sync** | For the v1 local-folder backend: detecting changed files (by revision) and re-indexing them. The actual byte transport between devices is Syncthing's job. |
-| **Sync mode** | When sync runs: Manual, On open/close (default), Periodic (WorkManager, ≥15 min), or Continuous (10 s polling while the app is foregrounded). |
+| **Sync mode** | When sync runs: Manual, On open/close (default), Periodic (WorkManager, ≥15 min), or Continuous (10 s polling of a local folder while the app is foregrounded). |
 | **Conflict copy** | A second version of a notebook in a file next to it: a `*.sync-conflict-*` file from Syncthing or, in a remote vault, also a copy from Nextcloud, Seafile or Bloom itself. Bloom badges the notebook and offers the conflict picker. |
 | **Conflict picker** | The resolution UI: *keep current* / *keep conflict copy* / *keep both* (the copy's content is demoted under a `* CONFLICT` heading). No auto-merge in v1. |
 | **Delete** | Permanent. SAF exposes no OS-level trash, so deleting a notebook or folder removes the file(s) outright and prunes any directory left empty. Recovery relies on the sync backend's own history (Syncthing file versioning). A confirmation dialog guards both. |

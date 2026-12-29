@@ -77,7 +77,7 @@ Any exception ends the pass in `Error` with the failure's message; the next trig
 |---|---|---|
 | Folder attached | `SyncManager.attach` with a store | all |
 | App foreground and background | `GroveApplication` lifecycle callbacks call `onAppForeground` and `onAppBackground` | all except manual |
-| Continuous poll | every 10 s while the app is in the foreground | continuous |
+| Continuous poll | every 10 s while the app is in the foreground, local folders only | continuous |
 | Periodic job | `SyncWorker`, a unique periodic `WorkManager` job (floored at 15 minutes, battery not low) | periodic |
 | Manual | pull to refresh in Notebooks | all |
 | Follow-up | after a conflict resolution or a force reload | all |
@@ -93,7 +93,7 @@ For a remote vault, these also start a pass with the server:
 | Retry job | `RemoteRetryWorker`, see [Trying again](#trying-again) | all except manual |
 | In-app change | `RemoteVaultStore` calls `onLocalChange` after every write to the working copy; a burst goes up together, within 5 seconds. Uploads only, see [Uploading after a save](#uploading-after-a-save) | all except manual |
 
-The continuous poll doesn't ask the server. There is no network callback either: whether the server is reachable is known only from the last request, and the retry job is what notices a network coming back.
+The continuous poll doesn't run for a remote vault, and nothing polls the server. There is no network callback either: whether the server is reachable is known only from the last request, and the retry job is what notices a network coming back.
 
 There is no `FileObserver` and no foreground sync service. Outside changes are found only by listing the vault in a pass, so in manual mode an external edit stays invisible until the user syncs or an in-app write reindexes that file.
 
@@ -106,6 +106,8 @@ Every `requestSync` goes through `SyncCoalescer`: one `Channel(CONFLATED)` with 
 ### Continuous-poll change detection
 
 The 10 s poll lists the vault and hashes the listing (`directoryFingerprint`, FNV-1a over each file's name, mtime and size). It calls `requestSync` only when the fingerprint moves, so a quiet vault costs one SAF listing per tick and no index work. The first tick only seeds the fingerprint, because coming to the foreground already synced.
+
+A remote vault isn't polled: only the app and its sync write the working copy, and both index what they change. The poll follows the attached store, so it stops or starts when the vault changes while the app is open.
 
 ### Single-file reindex and full rebuild
 

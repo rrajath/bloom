@@ -36,11 +36,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -95,7 +95,8 @@ class SyncManager(
 ) : SyncTrigger {
     private val mutex = Mutex()
     private var engine: SyncEngine? = null
-    private var store: FileStore? = null
+    private val attachedStore = MutableStateFlow<FileStore?>(null)
+    private val store: FileStore? get() = attachedStore.value
 
     /** Syncs the vault with its server; null for a local folder. */
     private val remoteSync = MutableStateFlow<RemoteSync?>(null)
@@ -126,7 +127,7 @@ class SyncManager(
     private var stateJob: Job? = null
 
     fun attach(store: FileStore?) {
-        this.store = store
+        attachedStore.value = store
         engine = store?.let {
             SyncEngine(it, RoomNoteIndex(database, keywords, onNotebookIndexed)) { System.currentTimeMillis() }
         }
@@ -461,22 +462,31 @@ class SyncManager(
     private fun startPolling() {
         if (pollJob?.isActive == true) return
         pollJob = scope.launch {
-            // Fingerprint the directory each tick and only kick off a sync when
-            // a file was added, removed, renamed or changed size/mtime. The
-            // listing is one cheap SAF cursor query; this skips the Room diff,
-            // the SyncEngine pass and the sync-log writes on the common quiet
-            // tick. First tick just seeds the fingerprint (onAppForeground
-            // already synced). PERFORMANCE_AUDIT_2026-08-27 #2.
-            var lastFingerprint: Long? = null
-            while (isActive) {
-                delay(POLL_INTERVAL_MS)
-                val entries = runCatching { store?.list() }.getOrNull() ?: continue
-                val fingerprint = directoryFingerprint(entries)
-                if (lastFingerprint != null && fingerprint != lastFingerprint) {
-                    requestSync("change poll")
-                }
-                lastFingerprint = fingerprint
+            attachedStore.collectLatest { store ->
+                // Only the app and its sync write a remote vault's working copy, and both index
+                // what they change, so a poll could find nothing new there.
+                if (store != null && store !is RemoteVaultStore) poll(store)
             }
+        }
+    }
+
+    /**
+     * Fingerprints the vault each tick and only kicks off a sync when a file was added, removed,
+     * renamed or changed size/mtime. The listing is one cheap SAF cursor query; this skips the
+     * Room diff, the SyncEngine pass and the sync-log writes on the common quiet tick. The first
+     * tick just seeds the fingerprint, since [onAppForeground] and [attach] already synced.
+     * PERFORMANCE_AUDIT_2026-08-27 #2.
+     */
+    private suspend fun poll(store: FileStore) {
+        var lastFingerprint: Long? = null
+        while (true) {
+            delay(POLL_INTERVAL_MS)
+            val entries = runCatching { store.list() }.getOrNull() ?: continue
+            val fingerprint = directoryFingerprint(entries)
+            if (lastFingerprint != null && fingerprint != lastFingerprint) {
+                requestSync("change poll")
+            }
+            lastFingerprint = fingerprint
         }
     }
 

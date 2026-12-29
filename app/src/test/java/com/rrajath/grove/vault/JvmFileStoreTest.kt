@@ -31,6 +31,19 @@ class JvmFileStoreTest {
     }
 
     @Test
+    fun `every listed entry is the one its path stats to`() = runTest {
+        listOf("a.org", "b/a.org", "b/c/a.org", "b.org", "data/note.org").forEachIndexed { i, path ->
+            tmp.root.resolve(path).apply { parentFile!!.mkdirs() }.apply { writeText("x".repeat(i + 1)) }
+                .setLastModified(1_700_000_000_000 + i * 60_000L)
+        }
+
+        val listed = store().list()
+
+        assertEquals(5, listed.size)
+        assertEquals(listed, listed.map { store().stat(it.name) })
+    }
+
+    @Test
     fun `list skips dot-directories`() = runTest {
         tmp.newFile("keep.org").writeText("* K")
         tmp.newFolder(".stversions")
