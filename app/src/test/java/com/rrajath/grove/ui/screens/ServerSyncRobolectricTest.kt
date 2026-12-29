@@ -106,6 +106,39 @@ class ServerSyncRobolectricTest {
     }
 
     @Test
+    fun `the details sheet says how many files have conflicts, not that everything is synced`() {
+        val config = VaultConfig.webDav()
+        val rig = ReconcilerRig(tmp.root, vaultId = config.id)
+        val conflicts = MutableStateFlow(0)
+        val vm = runBlocking {
+            val accounts = RemoteAccounts(tmp.root) { SecretKeySpec(ByteArray(16), "AES") }
+            accounts.connect(config.id, RemoteAccount("https://one", "u", "p"))
+            rig.restart()
+            rig.agreeOn("inbox.org", "mine")
+            lateinit var sync: RemoteSync
+            val syncs = RemoteSyncs(accounts, Dispatchers.Unconfined) { vault, _ ->
+                RemoteSync(vault.id, scope, rig.newReconciler(), onPassDone = { _, _ -> }).also { sync = it }
+            }
+            syncs.open(config)
+            sync.syncNow("test")
+            ServerSyncViewModel(
+                syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS), conflicts = conflicts,
+            ) {}
+        }
+        compose.setContent {
+            GroveTheme {
+                ServerSyncSheets(vm, showDetails = true, onDetailsClosed = {}, onOpenLog = {}, onServerSignIn = {})
+            }
+        }
+        compose.onNodeWithText("Everything is synced").assertExists()
+
+        conflicts.value = 3
+        compose.waitForIdle()
+        compose.onNodeWithText("3 files have conflicts").assertExists()
+        compose.onNodeWithText("Everything is synced").assertDoesNotExist()
+    }
+
+    @Test
     fun `the banner's question restores the deleted files`() {
         val config = VaultConfig.webDav()
         val rig = ReconcilerRig(tmp.root, vaultId = config.id)

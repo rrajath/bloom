@@ -534,6 +534,13 @@ internal fun ServerSyncDetails(
                 modifier = Modifier.padding(bottom = 12.dp),
             )
         }
+        if (state.conflicts > 0) {
+            ConflictWarningBanner(
+                title = pluralStringResource(R.plurals.notebooks_conflict_files, state.conflicts, state.conflicts),
+                text = pluralStringResource(R.plurals.server_conflicts_body, state.conflicts),
+                modifier = Modifier.padding(bottom = 12.dp).testTag("server_conflicts_banner"),
+            )
+        }
         if (state.progress != null) {
             ProgressCard(
                 stringResource(if (state.lastSyncedAt == null) R.string.server_first_sync else R.string.server_syncing_files),
@@ -555,7 +562,7 @@ internal fun ServerSyncDetails(
                 )
             }
         } else if (!state.isPaused && state.problem == null && !state.hasFailed && state.lastSyncedAt != null &&
-            state.heldDeletes.isEmpty() && state.collisions.isEmpty()
+            state.heldDeletes.isEmpty() && state.collisions.isEmpty() && state.conflicts == 0
         ) {
             ConflictWarningBanner(
                 title = stringResource(R.string.server_all_synced),

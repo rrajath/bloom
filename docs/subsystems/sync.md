@@ -199,7 +199,7 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 `RemoteSync.status` is what the UI shows between passes: the pending files, the last successful sync, held deletes, colliding names, and why the last pass failed. All but the failure is read from disk, so it is the same after a restart. It is null until that read is done, and no screen may show "synced" before then. It is read at start, after a local change (also in manual mode) and after each pass. A failure stays in it while the next pass runs, so banners don't flicker.
 
-`ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync.
+`ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync. It also carries the number of conflicted notebooks (index markers plus orphaned ones), which the detail sheet names instead of saying everything is synced.
 
 A backend names what went wrong by throwing a `RemoteProblemException`. For WebDAV:
 

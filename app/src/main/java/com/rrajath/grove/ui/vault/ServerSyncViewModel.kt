@@ -64,6 +64,8 @@ data class ServerSyncState(
     val isPaused: Boolean = false,
     /** False in Manual mode, where Bloom must not promise to sync by itself. */
     val isAutomatic: Boolean = true,
+    /** Files with a conflict the user has to settle, deleted notebooks included. */
+    val conflicts: Int = 0,
 )
 
 enum class SignInResult { DONE, NOT_SAVED }
@@ -78,6 +80,7 @@ class ServerSyncViewModel(
     private val localChanges: SharedFlow<Unit> = MutableSharedFlow(),
     /** Reads what the disk says of the vault with this ID, for when its sync is paused. */
     private val storedStatus: suspend (vaultId: String) -> StoredStatus = { StoredStatus() },
+    conflicts: Flow<Int> = flowOf(0),
     private val requestSync: () -> Unit,
 ) : ViewModel() {
 
@@ -96,15 +99,18 @@ class ServerSyncViewModel(
         shown.map { Shown(it is SyncState.Checking || it is SyncState.Pulling, it is SyncState.Error) }
             .distinctUntilChanged(),
         syncMode.map { it != SyncMode.MANUAL }.distinctUntilChanged(),
-    ) { status, loginMissing, shown, automatic ->
+        conflicts.distinctUntilChanged(),
+    ) { status, loginMissing, shown, automatic, conflicted ->
         when {
             loginMissing -> ServerSyncState(
                 problem = SyncProblem.SIGN_IN_REJECTED, isLoginMissing = true, isAutomatic = automatic,
+                conflicts = conflicted,
             )
             else -> status?.copy(
                 isBusy = status.isBusy || shown.busy,
                 hasFailed = status.hasFailed || shown.failed,
                 isAutomatic = automatic,
+                conflicts = conflicted,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -191,6 +197,11 @@ class ServerSyncViewModel(
                 storedStatus = { vaultId ->
                     withContext(app.dispatchers.io) { storedStatus(app.filesDir, vaultId) }
                 },
+                conflicts = combine(
+                    app.database.indexDao().conflictCountFlow(),
+                    app.syncManager.lastResult.map { it?.orphanedConflicts?.size ?: 0 },
+                    Int::plus,
+                ),
                 requestSync = { app.syncManager.requestServerSync("manual") }, // i18n: sync log, stays English
             )
         }
