@@ -67,7 +67,7 @@ scripts/gen-roam-perf-vault.py --scale 10k --ignore-rules   # BloomPerf-10000-ig
 
 ### Trace sections
 
-`PerfTrace` names the sections the app marks, so a benchmark can time the app's own work with `TraceSectionMetric` instead of guessing from frames. Work that suspends and changes threads uses `PerfTrace.asyncSection` (for example `PerfTrace.LINKED_NOTES_BACKLINKS`, `PerfTrace.SEARCH_QUERY`, and the sync pass with its list, read, parse and commit steps); main-thread work uses `PerfTrace.section`. The sections also show up in any Perfetto trace of the app, which makes them the first place to look when profiling by hand.
+`PerfTrace` names the sections the app marks, so a benchmark can time the app's own work with `TraceSectionMetric` instead of guessing from frames. Work that suspends and changes threads uses `PerfTrace.asyncSection` (for example `PerfTrace.LINKED_NOTES_BACKLINKS`, `PerfTrace.SEARCH_QUERY`, and the sync pass with its list, read, parse and commit steps); main-thread work, and other work that stays on one thread, uses `PerfTrace.section`. The `RemoteSync:` sections split a WebDAV pass into listing, planning, steps, transfers, working-copy scans, hashing and state-file writes; count the slices as well as timing them, since one `RemoteSync:listFolder` is one request. The sections also show up in any Perfetto trace of the app, which makes them the first place to look when profiling by hand.
 
 ## Baseline profile
 

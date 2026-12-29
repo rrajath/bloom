@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.isAppleDouble
 import com.rrajath.grove.vault.vaultPath
@@ -40,7 +41,7 @@ internal class WorkingCopy(private val root: File) {
                 }
             }
         }
-        if (exists()) walk(root, "")
+        PerfTrace.section(PerfTrace.REMOTE_SCAN) { if (exists()) walk(root, "") }
         return files
     }
 

@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.ServerSyncScheme
@@ -163,7 +164,9 @@ class Reconciler(
 
     /** Files with a change here that hasn't reached the server. Never uses the network. */
     suspend fun pendingChanges(): Map<String, PendingChange> = withContext(io) {
-        pendingChanges(copy, knownBaselines(), state.hashes)
+        PerfTrace.asyncSection(PerfTrace.REMOTE_PENDING_CHANGES) {
+            pendingChanges(copy, knownBaselines(), state.hashes)
+        }
     }
 
     /** When the last pass that got through to its end did so, or null if none has yet. */
@@ -202,7 +205,11 @@ class Reconciler(
         answer: HeldDeletesAnswer? = null,
         onProgress: (ReconcileProgress) -> Unit = {},
     ): ReconcileResult = passMutex.withLock {
-        withContext(io) { Pass(knownBaselines(), state.hashes, answer, onProgress).run() }
+        withContext(io) {
+            PerfTrace.asyncSection(PerfTrace.REMOTE_PASS) {
+                Pass(knownBaselines(), state.hashes, answer, onProgress).run()
+            }
+        }
     }
 
     /**
@@ -232,20 +239,22 @@ class Reconciler(
             copy.clearTemps()
             try {
                 var sinceSave = 0
-                val steps = plan()
-                for ((done, step) in steps.withIndex()) {
-                    currentCoroutineContext().ensureActive()
-                    onProgress(ReconcileProgress(step.path, done, steps.size, changedHere.size))
-                    try {
-                        step.run()
-                    } catch (e: RemoteFileException) {
-                        failed[step.path] = e
-                    } catch (e: LocalFileException) {
-                        failed[step.path] = e
-                    }
-                    if (++sinceSave == SAVE_EVERY) {
-                        baselines.save()
-                        sinceSave = 0
+                val steps = PerfTrace.asyncSection(PerfTrace.REMOTE_PLAN) { plan() }
+                PerfTrace.asyncSection(PerfTrace.REMOTE_STEPS) {
+                    for ((done, step) in steps.withIndex()) {
+                        currentCoroutineContext().ensureActive()
+                        onProgress(ReconcileProgress(step.path, done, steps.size, changedHere.size))
+                        try {
+                            step.run()
+                        } catch (e: RemoteFileException) {
+                            failed[step.path] = e
+                        } catch (e: LocalFileException) {
+                            failed[step.path] = e
+                        }
+                        if (++sinceSave == SAVE_EVERY) {
+                            baselines.save()
+                            sinceSave = 0
+                        }
                     }
                 }
                 gotThrough = true
@@ -266,7 +275,7 @@ class Reconciler(
         }
 
         private suspend fun plan(): List<Step> {
-            val server = listServer(backend)
+            val server = PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_SERVER) { listServer(backend) }
             val remote = FilesByName(server.files.filterNot { isOwnCopy(it.path) }) { it.path }
             val listed = copy.list()
             val here = FilesByName(listed.filterNot(::isOwnCopy)) { it }
@@ -472,7 +481,10 @@ class Reconciler(
                         throw LocalFileException("Couldn't read $path")
                     }
                 }
-                when (val outcome = writer.upload(serverPath, expected, body)) {
+                val outcome = PerfTrace.asyncSection(PerfTrace.REMOTE_UPLOAD) {
+                    writer.upload(serverPath, expected, body)
+                }
+                when (outcome) {
                     is RemoteWriter.Outcome.Done -> {
                         agree(outcome.hash, outcome.revision)
                         changedOnServer += path
@@ -495,7 +507,9 @@ class Reconciler(
             private suspend fun fetch(entry: RemoteEntry, isRetry: Boolean = false) {
                 val temp = copy.newTemp()
                 try {
-                    val hash = backend.get(entry.path) { stream -> temp.writeSynced { stream.sha256(it) } }
+                    val hash = PerfTrace.asyncSection(PerfTrace.REMOTE_DOWNLOAD) {
+                        backend.get(entry.path) { stream -> temp.writeSynced { stream.sha256(it) } }
+                    }
                     // Not every connection shows that it was cut short.
                     if (temp.length() != entry.size) {
                         throw RemoteFileException("Got ${temp.length()} of ${entry.size} bytes: ${entry.path}")
@@ -626,7 +640,7 @@ internal suspend fun listServer(backend: RemoteBackend): ServerListing {
     val folders = ArrayDeque(listOf(""))
     while (folders.isNotEmpty()) {
         val dir = folders.removeFirst()
-        for (entry in backend.listFolder(dir)) {
+        for (entry in PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_FOLDER) { backend.listFolder(dir) }) {
             val leaf = entry.path.substringAfterLast('/')
             if (!isPlainName(leaf) || entry.path != vaultPath(dir, leaf)) {
                 throw IOException("The server listed a name outside the folder \"$dir\"")

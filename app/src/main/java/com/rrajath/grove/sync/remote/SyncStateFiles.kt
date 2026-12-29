@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.vault.isAppleDouble
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -68,7 +69,7 @@ internal class BaselineStore(stateDir: File) {
         if (!dirty) return
         dirty = false // First: a change made during the write needs another one.
         try {
-            file.write(byPath)
+            PerfTrace.section(PerfTrace.REMOTE_SAVE_BASELINES) { file.write(byPath) }
         } catch (e: IOException) {
             dirty = true
             throw e
@@ -101,7 +102,7 @@ internal class LocalHashes(
         val stamp = "${before.lastModified}:${before.size}"
         byPath[path]?.takeIf { it.stamp == stamp }?.let { return it.hash }
         val hash = try {
-            copy.open(path).use { it.sha256() }
+            PerfTrace.section(PerfTrace.REMOTE_HASH) { copy.open(path).use { it.sha256() } }
         } catch (e: FileNotFoundException) {
             if (copy.stat(path) == null) return null
             throw e
@@ -117,7 +118,7 @@ internal class LocalHashes(
     fun save(existing: Set<String>) {
         if (byPath.keys.retainAll(existing)) dirty = true
         if (!dirty) return
-        file.write(byPath)
+        PerfTrace.section(PerfTrace.REMOTE_SAVE_HASHES) { file.write(byPath) }
         dirty = false
     }
 

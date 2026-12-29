@@ -22,6 +22,10 @@ import kotlinx.coroutines.flow.onEach
  * steps, and the single-file reindex after an in-app save. They measure the
  * work inside the app, so a first index or a save can be timed without the
  * delay an adb-injected tap adds before the work starts.
+ *
+ * The `RemoteSync:` sections time syncing a remote vault's working copy with its
+ * server, which happens before indexing. Counting the slices matters as much as their length:
+ * one [REMOTE_LIST_FOLDER] is one request, one [REMOTE_HASH] one file read in full.
  */
 internal object PerfTrace {
     // i18n-begin: systrace section names, never shown
@@ -109,6 +113,42 @@ internal object PerfTrace {
 
     /** Reindexing the one file an in-app save just wrote ([com.rrajath.grove.sync.SyncEngine.reindexOne], async). */
     const val SYNC_REINDEX_ONE = "Sync:reindexOne"
+
+    /** One pass between a remote vault's working copy and its server, without the indexing after it (async). */
+    const val REMOTE_PASS = "RemoteSync:pass"
+
+    /** Inside [REMOTE_PASS]: listing both sides and deciding what to do per file; includes [REMOTE_LIST_SERVER] (async). */
+    const val REMOTE_PLAN = "RemoteSync:plan"
+
+    /** Inside [REMOTE_PLAN]: listing every folder on the server (async). */
+    const val REMOTE_LIST_SERVER = "RemoteSync:listServer"
+
+    /** Inside [REMOTE_LIST_SERVER]: listing one folder, a single request (async). */
+    const val REMOTE_LIST_FOLDER = "RemoteSync:listFolder"
+
+    /** Inside [REMOTE_PASS]: carrying out all planned steps, one file after another (async). */
+    const val REMOTE_STEPS = "RemoteSync:steps"
+
+    /** Inside [REMOTE_STEPS]: one file's request, transfer and write to a synced temp file (async). */
+    const val REMOTE_DOWNLOAD = "RemoteSync:download"
+
+    /** Inside [REMOTE_STEPS]: sending one file, with the checks before and after it (async). */
+    const val REMOTE_UPLOAD = "RemoteSync:upload"
+
+    /** Comparing the working copy with the baselines for the sync status, before and after a pass (async). */
+    const val REMOTE_PENDING_CHANGES = "RemoteSync:pendingChanges"
+
+    /** Walking the whole working copy once. */
+    const val REMOTE_SCAN = "RemoteSync:scan"
+
+    /** Reading and hashing one working-copy file whose hash wasn't remembered. */
+    const val REMOTE_HASH = "RemoteSync:hash"
+
+    /** Rewriting the baselines file in full. */
+    const val REMOTE_SAVE_BASELINES = "RemoteSync:saveBaselines"
+
+    /** Rewriting the remembered hashes file in full. */
+    const val REMOTE_SAVE_HASHES = "RemoteSync:saveHashes"
     // i18n-end
 
     private val asyncCookie = AtomicInteger()
