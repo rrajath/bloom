@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.ui.components.Pill
@@ -293,11 +294,15 @@ private fun SetupNoticeCard(notice: SetupNotice) {
             Modifier.size(20.dp).clip(CircleShape).background(if (works) c.green else c.red),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                if (works) "✓" else "!",
-                fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 12.sp,
-                color = c.bg,
-            )
+            if (works) {
+                SyncedCheckIcon(contentDescription = null, modifier = Modifier.size(14.dp), tint = c.bg)
+            } else {
+                Text(
+                    "!",
+                    fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 12.sp,
+                    color = c.bg,
+                )
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(

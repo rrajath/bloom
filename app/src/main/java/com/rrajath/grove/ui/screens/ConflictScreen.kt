@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
+import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.R
 import com.rrajath.grove.sync.ConflictResolution
 import com.rrajath.grove.sync.ConflictSource
@@ -276,7 +277,7 @@ internal fun ConflictChoices(
     Spacer(Modifier.height(24.dp))
 }
 
-/** [WARNING] is amber, [BAD] red, both with a "!"; [GOOD] is green with a "✓". */
+/** [WARNING] is amber, [BAD] red, both with a "!"; [GOOD] is green with the synced check. */
 internal enum class BannerTone { WARNING, BAD, GOOD }
 
 /** Banner explaining a conflict or a sync problem, with an optional bold [title] line and [actions] below. */
@@ -307,13 +308,17 @@ internal fun ConflictWarningBanner(
             Modifier.size(20.dp).clip(CircleShape).background(line),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                if (tone == BannerTone.GOOD) "✓" else "!",
-                fontFamily = PlexSans, fontWeight = FontWeight.Bold,
-                // The badge doesn't grow with the text size, so its glyph can't either.
-                fontSize = with(LocalDensity.current) { 13.dp.toSp() },
-                color = c.surface,
-            )
+            if (tone == BannerTone.GOOD) {
+                SyncedCheckIcon(contentDescription = null, modifier = Modifier.size(14.dp), tint = c.surface)
+            } else {
+                Text(
+                    "!",
+                    fontFamily = PlexSans, fontWeight = FontWeight.Bold,
+                    // The badge doesn't grow with the text size, so its glyph can't either.
+                    fontSize = with(LocalDensity.current) { 13.dp.toSp() },
+                    color = c.surface,
+                )
+            }
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
