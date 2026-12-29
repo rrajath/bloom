@@ -273,26 +273,6 @@ class LinkEditingTest {
         assertEquals("[[file:notes.org]]", formatFileLink("notes.org", ""))
     }
 
-    // --- insertHeadingLink ---
-
-    @Test
-    fun `insert heading link splices over the selection and moves the cursor after it`() {
-        val value = TextFieldValue("see here for details", TextRange(4, 8))
-        val result = insertHeadingLink(value, "[[*Design]]")
-
-        assertEquals("see [[*Design]] for details", result.text)
-        assertEquals(TextRange(15), result.selection)
-    }
-
-    @Test
-    fun `insert heading link at a collapsed cursor`() {
-        val value = TextFieldValue("prefix ", TextRange(7))
-        val result = insertHeadingLink(value, "[[id:x]]")
-
-        assertEquals("prefix [[id:x]]", result.text)
-        assertEquals(TextRange(15), result.selection)
-    }
-
     // --- round-trips through OrgLinkParser ---
 
     /** Pull the target part out of a `[[target]]` / `[[target][desc]]` string. */

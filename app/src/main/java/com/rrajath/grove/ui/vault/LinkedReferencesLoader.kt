@@ -31,7 +31,7 @@ private const val OUTLINE_QUERY_CHUNK = 500
  * Candidate notes whose heading title or body contains [text]
  * (case-insensitive), for the
  * Linked (`id:…`) and Unlinked (title) halves of Backlinks. A superset only:
- * [computeLinkedReferences] decides every hit.
+ * [linkedHits] and [unlinkedHits] decide every hit.
  *
  * Probes the [NotesFts] trigram index, so a note open costs about a
  * millisecond instead of a `LIKE` scan of every body in the vault. The index

@@ -26,11 +26,6 @@ object QuickStarts {
         TODAY(QuickStartOverrides.TODAY_ID, R.string.quick_start_today),
         OPEN_TASKS(QuickStartOverrides.OPEN_TASKS_ID, R.string.quick_start_open_tasks),
         UNSCHEDULED(QuickStartOverrides.UNSCHEDULED_ID, R.string.quick_start_unscheduled),
-        ;
-
-        companion object {
-            fun forId(id: String): Card? = entries.firstOrNull { it.id == id }
-        }
     }
 
     /** The override row's query for [card], or null when the card is not overridden. */

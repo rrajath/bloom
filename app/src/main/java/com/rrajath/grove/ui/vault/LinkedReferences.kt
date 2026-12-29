@@ -138,39 +138,6 @@ fun escapeLikeNeedle(s: String): String =
     s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 /**
- * Every `[[id:targetId]]` link elsewhere in the vault that actually resolves
- * to this note (heading or whole file), grouped by source file, plus every
- * other note whose heading title or body plainly mentions [title] without
- * linking to it. Both halves look at the title as well as the body, as
- * org-roam does (it scans the whole file). [selfKey] excludes the note itself
- * from both, and so does `ROAM_EXCLUDE` on a candidate. Not yet limited to the
- * linked notes folder: see [scopeLinkedReferences]. Pure over pre-fetched
- * data (see `IndexDao.notesWithTextContaining`) so it's JVM-testable without
- * a database.
- *
- * [linkCandidates] and [mentionCandidates] only need to contain the
- * substring -- this does the precise parse (via [OrgLinkParser]) that turns a
- * substring hit into a real backlink, filtering out coincidental matches
- * (e.g. an unrelated `id:` fragment that isn't actually inside `[[ ]]`).
- *
- * The same steps the loader runs, minus the concurrency: [splitMentionCandidates],
- * [linkedHits] and [unlinkedHits], joined by [mergeLinkedReferences].
- */
-fun computeLinkedReferences(
-    targetId: String?,
-    title: String,
-    selfKey: Pair<String, Int>,
-    linkCandidates: List<BacklinkRow>,
-    mentionCandidates: List<BacklinkRow>,
-    crumbs: Map<Pair<String, Int>, String>,
-): LinkedReferencesResult {
-    val split = splitMentionCandidates(targetId, mentionCandidates)
-    val linked = linkedHits(targetId, selfKey, linkCandidates, crumbs)
-    val plain = unlinkedHits(title, selfKey, split.plain, crumbs)
-    return mergeLinkedReferences(linked, plain, unlinkedHits(title, selfKey, split.maybeLinked, crumbs), mentionCandidates)
-}
-
-/**
  * [candidates] split by whether their raw text holds `id:<targetId>`: only
  * those ([maybeLinked]) can turn out to be linked, so the unlinked pass can
  * match the rest ([plain]) without waiting for the linked half.
@@ -186,7 +153,13 @@ fun splitMentionCandidates(targetId: String?, candidates: List<BacklinkRow>): Me
     return MentionCandidates(plain, maybe)
 }
 
-/** The linked half of [computeLinkedReferences]: rows of [candidates] holding a link that resolves to [targetId]. */
+/**
+ * The linked half of Backlinks: rows of [candidates] holding a link that resolves to [targetId], in
+ * the title or the body, as org-roam does (it scans the whole file). [candidates] only need to contain
+ * the substring: the precise parse here ([OrgLinkParser]) drops coincidental matches. Leaves out
+ * [selfKey], the note itself, and any row with `ROAM_EXCLUDE`. Not yet limited to the linked notes
+ * folder: see [scopeLinkedReferences].
+ */
 fun linkedHits(
     targetId: String?,
     selfKey: Pair<String, Int>,
@@ -224,8 +197,8 @@ fun linkedHits(
 }
 
 /**
- * The unlinked half of [computeLinkedReferences]: rows of [candidates] whose
- * plain text mentions [title]. Doesn't know the linked half: the caller
+ * The unlinked half of Backlinks: rows of [candidates] whose title or body
+ * mentions [title] in plain text, with the same rows left out as in [linkedHits]. Doesn't know the linked half: the caller
  * runs it on [splitMentionCandidates]'s plain rows beside the linked half,
  * then on the maybe-linked rest, and [mergeLinkedReferences] drops those that link.
  */

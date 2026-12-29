@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
  * `cornerRadius` does nothing and these drawables are the only rounding;
  * API 34 runs with native graphics so the drawn pixels can be checked.
  */
-private val PREVIEW_SIZE = DpSize(24.dp, 144.dp)
+private val PREVIEW_SIZE = DpSize(24.dp, 120.dp)
 private const val CELL = 24 // px per item at mdpi (1dp = 1px)
 
 /** Every calendar-widget drawable, one 24dp cell each, top to bottom, all tinted red. */
@@ -52,7 +52,7 @@ private class DrawablePreviewWidget : GlanceAppWidget() {
         Column {
             Image(ImageProvider(R.drawable.widget_arrow_prev), null, GlanceModifier.size(24.dp), colorFilter = red)
             Image(ImageProvider(R.drawable.widget_arrow_next), null, GlanceModifier.size(24.dp), colorFilter = red)
-            listOf(R.drawable.widget_circle, R.drawable.widget_fill_r8, R.drawable.widget_stroke_r8, R.drawable.widget_stroke_r11)
+            listOf(R.drawable.widget_circle, R.drawable.widget_fill_r8, R.drawable.widget_stroke_r8)
                 .forEach { res ->
                     Box(GlanceModifier.size(24.dp).background(ImageProvider(res), colorFilter = red)) {}
                 }
@@ -69,9 +69,9 @@ private fun renderPreview(rtl: Boolean): View {
     val view = remoteViews.apply(context, host)
     host.addView(view)
     val w = View.MeasureSpec.makeMeasureSpec(CELL, View.MeasureSpec.EXACTLY)
-    val h = View.MeasureSpec.makeMeasureSpec(CELL * 6, View.MeasureSpec.EXACTLY)
+    val h = View.MeasureSpec.makeMeasureSpec(CELL * 5, View.MeasureSpec.EXACTLY)
     host.measure(w, h)
-    host.layout(0, 0, CELL, CELL * 6)
+    host.layout(0, 0, CELL, CELL * 5)
     return host
 }
 
@@ -84,7 +84,7 @@ private fun View.imageViews(): List<ImageView> = when (this) {
 /** Each drawable reaches the RemoteViews as an inflated, tinted image. */
 private fun assertAllDrawablesInflated(root: View) {
     val images = root.imageViews().filter { it.drawable != null }
-    assertEquals("one image per drawable", 6, images.size)
+    assertEquals("one image per drawable", 5, images.size)
     images.forEach { assertTrue("tint applied to ${it.drawable}", it.colorFilter != null || it.imageTintList != null) }
 }
 
@@ -106,7 +106,7 @@ class CalendarWidgetDrawablesApi34Test {
     private fun pixels(rtl: Boolean): Bitmap {
         val root = renderPreview(rtl)
         assertAllDrawablesInflated(root)
-        return Bitmap.createBitmap(CELL, CELL * 6, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
+        return Bitmap.createBitmap(CELL, CELL * 5, Bitmap.Config.ARGB_8888).also { root.draw(Canvas(it)) }
     }
 
     private fun Bitmap.isRed(x: Int, y: Int): Boolean {
@@ -126,11 +126,9 @@ class CalendarWidgetDrawablesApi34Test {
         // widget_fill_r8, cell 3: filled center, the 8dp corner cut away.
         assertTrue(b.isRed(12, 3 * CELL + 12))
         assertTrue(b.isClear(0, 3 * CELL))
-        // widget_stroke_r8 / r11, cells 4 and 5: an outline with an empty middle.
-        for (cell in 4..5) {
-            assertTrue("stroke edge, cell $cell", b.isRed(12, cell * CELL))
-            assertTrue("stroke middle, cell $cell", b.isClear(12, cell * CELL + 12))
-        }
+        // widget_stroke_r8, cell 4: an outline with an empty middle.
+        assertTrue("stroke edge", b.isRed(12, 4 * CELL))
+        assertTrue("stroke middle", b.isClear(12, 4 * CELL + 12))
     }
 
     @Test

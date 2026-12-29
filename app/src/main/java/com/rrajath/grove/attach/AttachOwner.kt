@@ -98,13 +98,6 @@ internal fun lineOfOffset(text: String, offset: Int): Int {
 }
 
 /**
- * The owner for a cursor at character [offset] in this document's text; see
- * [resolveOwnerAtLine].
- */
-fun resolveOwner(doc: OrgDocument, offset: Int): AttachOwner =
-    resolveOwnerAtLine(doc, lineOfOffset(doc.text, offset))
-
-/**
  * The owner for line [lineIndex], following `org-attach-dir` with `:DIR:` and
  * `:ATTACH_DIR:` inherited and `:ID:` not (`org-attach-use-inheritance
  * 'selective`, `org-use-property-inheritance '("DIR" "ATTACH_DIR")`):

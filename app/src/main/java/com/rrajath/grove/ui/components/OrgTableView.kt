@@ -56,6 +56,27 @@ private val MAX_COL_WIDTH = 240.dp
 private const val MAX_BODY_HEIGHT_FRACTION = 0.55f
 
 /**
+ * The cell of [col] with the longest rendered text, the first one on a tie, or null without rows.
+ *
+ * Markup almost only shortens a cell, so one whose raw text can't beat the longest so far isn't
+ * tokenized. The exception is a phone number, which gains two characters for every twelve or more.
+ */
+internal fun widestCell(rows: List<List<String>>, col: Int): String? {
+    var widest: String? = null
+    var length = -1
+    for (row in rows) {
+        val cell = row[col]
+        if (cell.length + cell.length / 6 <= length) continue
+        val rendered = orgInlinePlainText(cell).length
+        if (rendered > length) {
+            widest = cell
+            length = rendered
+        }
+    }
+    return widest
+}
+
+/**
  * Renders an org table (Read mode) as a grid with a sticky, bolded header row.
  *
  * The whole grid shares one horizontal scroll, so a wide table pans sideways with
@@ -114,14 +135,16 @@ fun OrgTableView(
     // The cells are monospace (PlexMono), so the longest rendered string by character
     // count is the widest — measure only that one per column instead of every
     // cell of every row (`cols` layouts, not `rows × cols`).
-    val colWidths = remember(model, density) {
-        (0 until model.columnCount).map { col ->
-            fun widestPx(rows: List<List<String>>, style: TextStyle): Int =
-                rows.maxByOrNull { orgInlinePlainText(it[col]).length }
-                    ?.let { measurer.measure(annotateOrgInline(it[col], c, monoSize = TextUnit.Unspecified), style).size.width }
+    val widestCells = remember(model) {
+        (0 until model.columnCount).map { col -> widestCell(model.headerRows, col) to widestCell(model.bodyRows, col) }
+    }
+    val colWidths = remember(widestCells, density) {
+        widestCells.map { (header, body) ->
+            fun widthPx(cell: String?, style: TextStyle): Int =
+                cell?.let { measurer.measure(annotateOrgInline(it, c, monoSize = TextUnit.Unspecified), style).size.width }
                     ?: 0
-            val headerPx = widestPx(model.headerRows, headerStyle)
-            val bodyPx = widestPx(model.bodyRows, bodyStyle)
+            val headerPx = widthPx(header, headerStyle)
+            val bodyPx = widthPx(body, bodyStyle)
             // Summed in px: `width` and `padding` each round to whole pixels, so adding
             // the padding in dp can leave the text 1px short (12dp is 31.5px at 420dpi,
             // rounded up on both sides) and wrap its last character.

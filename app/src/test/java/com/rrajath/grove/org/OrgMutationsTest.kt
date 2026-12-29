@@ -1043,7 +1043,7 @@ class OrgMutationsTest {
         val cut = OrgMutations.subtreeText(doc, h("Child task"))
         val without = OrgParser.parse(OrgMutations.deleteSubtree(doc, h("Child task")))
         val pasted = OrgParser.parse(
-            OrgMutations.pasteUnder(without, without.findByTitle("Last")!!, cut)
+            OrgMutations.refileInsert(without, without.findByTitle("Last")!!, cut).first
         )
         val moved = pasted.findByTitle("Child task")!!
         assertEquals(2, moved.level)

@@ -1224,6 +1224,7 @@ class EditorViewModel(
 
     private suspend fun isRemoteVault(): Boolean = settings.settings.first().vault?.backend is VaultBackend.Remote
 
+    /** Parses the note, so call it off the main thread. */
     private fun anchorOf(s: EditorUiState): NoteAnchor {
         if (s.region != null) return NoteAnchor(s.region, regionHeading, regionLines, s.regionRange?.first ?: 0)
         val lines = s.ownedLines ?: s.buffer.split("\n")
@@ -1258,7 +1259,7 @@ class EditorViewModel(
     private suspend fun reread(
         s: EditorUiState,
         discard: Boolean,
-        find: (OrgDocument) -> NotePlace? = anchorOf(s)::find,
+        find: (OrgDocument) -> NotePlace? = { anchorOf(s).find(it) },
     ): Boolean {
         val vault = vaultFlow.value ?: return false
         val revision = vault.revision(s.fileName)

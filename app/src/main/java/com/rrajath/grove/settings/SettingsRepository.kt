@@ -1210,17 +1210,8 @@ class SettingsRepository(
         editSettings { it[Keys.ignoreListImportCheckDone] = true }
     }
 
-    /** Debug only (Settings › Developer): flip the one-time import-check flag back to re-trigger it. */
-    suspend fun setIgnoreListImportCheckDone(value: Boolean) {
-        editSettings { it[Keys.ignoreListImportCheckDone] = value }
-    }
-
     suspend fun setIgnoreListImportedFromFile(value: Boolean) {
         editSettings { it[Keys.ignoreListImportedFromFile] = value }
-    }
-
-    suspend fun setIgnoreListLegacyFileEmpty(value: Boolean) {
-        editSettings { it[Keys.ignoreListLegacyFileEmpty] = value }
     }
 
     /** Caches a sync's read of `.orgzlyignore`: its normalized [text], or null when the file is absent. */
@@ -1240,11 +1231,6 @@ class SettingsRepository(
             if (ignoreList != null) p[Keys.ignoreList] = ignoreList
             p[Keys.ignoreListLiveMigrationDone] = true
         }
-    }
-
-    /** Debug and tests: lets the live-`.orgzlyignore` migration run again. */
-    suspend fun setIgnoreListLiveMigrationDone(value: Boolean) {
-        editSettings { it[Keys.ignoreListLiveMigrationDone] = value }
     }
 
     suspend fun setDefaultPriority(priority: Char?) {

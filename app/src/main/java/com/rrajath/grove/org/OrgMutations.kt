@@ -1200,16 +1200,6 @@ object OrgMutations {
         return lines.joinToString("\n") to insertAt
     }
 
-    /** Paste a cut/copied subtree as the last child of [h], releveled. */
-    fun pasteUnder(doc: OrgDocument, h: OrgHeadline, subtree: String): String {
-        val releveled = relevelSubtree(subtree.trimEnd('\n').split("\n"), h.level + 1)
-        val lines = doc.lines.toMutableList()
-        var insertAt = doc.subtreeEndLine(h)
-        if (insertAt == lines.size && lines.isNotEmpty() && lines.last().isEmpty()) insertAt--
-        lines.addAll(insertAt, releveled)
-        return lines.joinToString("\n")
-    }
-
     // --- helpers ---
 
     fun headlineLine(

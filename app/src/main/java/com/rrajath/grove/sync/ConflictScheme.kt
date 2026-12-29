@@ -10,6 +10,9 @@ import java.util.Locale
  *
  * Patterns run under Android's ICU regex engine, which rejects an unescaped literal `}` or `]`
  * that the JVM accepts; JVM tests won't catch that.
+ *
+ * Every name in a listing goes through every scheme, and almost none is a copy, so each looks for its
+ * marker text before it runs a pattern.
  */
 interface ConflictScheme {
     /** Who made the copies this scheme recognizes. */
@@ -56,6 +59,7 @@ object SyncthingScheme : ConflictScheme {
         Regex("""^(.+)\.sync-conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-([A-Za-z0-9]+)(\.[^./]+)?$""")
 
     override fun parse(name: String): ConflictCopy? {
+        if (".sync-conflict-" !in name) return null
         val g = PATTERN.matchEntire(name)?.groupValues ?: return null
         return ConflictCopy(
             source = source,
@@ -78,7 +82,12 @@ object NextcloudScheme : ConflictScheme {
     private val LEGACY = Regex("""^(.+)_conflict-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(\.[^./]+)?$""")
 
     override fun parse(name: String): ConflictCopy? {
-        val g = (CURRENT.matchEntire(name) ?: LEGACY.matchEntire(name))?.groupValues ?: return null
+        val match = when {
+            " (conflicted copy " in name -> CURRENT.matchEntire(name) ?: LEGACY.matchEntire(name) // i18n: Nextcloud's file name
+            "_conflict-" in name -> LEGACY.matchEntire(name)
+            else -> null
+        }
+        val g = match?.groupValues ?: return null
         return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
     }
 }
@@ -95,6 +104,7 @@ object SeafileScheme : ConflictScheme {
     )
 
     override fun parse(name: String): ConflictCopy? {
+        if (" (SFConflict " !in name) return null
         val g = PATTERN.matchEntire(name)?.groupValues ?: return null
         return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
     }
@@ -113,6 +123,7 @@ object ServerSyncScheme : ConflictScheme {
     private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
 
     override fun parse(name: String): ConflictCopy? {
+        if (".bloom-conflict-" !in name) return null
         val g = PATTERN.matchEntire(name)?.groupValues ?: return null
         return ConflictCopy(source, g[1] + g[8], "${g[2]}-${g[3]}-${g[4]} ${g[5]}:${g[6]}:${g[7]}")
     }

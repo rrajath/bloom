@@ -192,13 +192,3 @@ fun formatHeadingLink(target: HeadingLinkTarget, description: String?): String {
  */
 fun formatFileLink(relPath: String, description: String?): String =
     if (description.isNullOrEmpty()) "[[file:$relPath]]" else "[[file:$relPath][$description]]"
-
-/** Splice a finished link string over the current selection, cursor after it. */
-internal fun insertHeadingLink(value: TextFieldValue, linkText: String): TextFieldValue {
-    val sel = value.selection
-    val text = value.text
-    return TextFieldValue(
-        text.substring(0, sel.min) + linkText + text.substring(sel.max),
-        TextRange(sel.min + linkText.length),
-    )
-}

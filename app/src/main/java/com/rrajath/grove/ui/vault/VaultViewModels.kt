@@ -1767,7 +1767,6 @@ class DocumentViewModel(
     fun moveDown(headline: OrgHeadline) = moveDown(setOf(headline.lineIndex))
     fun promote(headline: OrgHeadline) = promote(setOf(headline.lineIndex))
     fun demote(headline: OrgHeadline) = demote(setOf(headline.lineIndex))
-    fun deleteNote(headline: OrgHeadline) = deleteNotes(setOf(headline.lineIndex))
 
     /**
      * The messages of one [applyStructure] command: [single] when one heading

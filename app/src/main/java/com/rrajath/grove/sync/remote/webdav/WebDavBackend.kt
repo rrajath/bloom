@@ -31,6 +31,12 @@ import java.util.WeakHashMap
 import java.util.concurrent.TimeUnit
 
 /**
+ * What every [WebDavBackend] builds its client from, so they share one connection pool and its
+ * threads. Which connections may carry the password stays with each backend.
+ */
+private val sharedClient by lazy { OkHttpClient() }
+
+/**
  * A vault folder on a WebDAV server. Blocks the calling thread while a request runs, so call it on
  * an I/O dispatcher; cancelling the coroutine aborts the request.
  *
@@ -42,7 +48,7 @@ import java.util.concurrent.TimeUnit
  */
 class WebDavBackend(
     account: RemoteAccount,
-    client: OkHttpClient = OkHttpClient(),
+    client: OkHttpClient = sharedClient,
     dns: Dns = Dns.SYSTEM,
 ) : RemoteBackend {
     private val base: HttpUrl = requireNotNull(parseWebDavAddress(account.address)) { "Not a WebDAV address" }

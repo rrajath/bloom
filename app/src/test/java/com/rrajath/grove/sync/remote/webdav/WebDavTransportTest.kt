@@ -199,6 +199,23 @@ class WebDavTransportTest {
     }
 
     @Test
+    fun `backends sharing a connection each wait to be asked for the password`() = runBlocking {
+        useHttps()
+        val shared = trusting()
+        web.enqueue(CHALLENGE)
+        repeat(2) { web.enqueue(listing("/notes/")) }
+
+        backend(client = shared).listFolder("")
+        backend(client = shared).listFolder("")
+
+        web.next()
+        assertNotNull(web.next()!!.headers["Authorization"])
+        val second = web.next()!!
+        assertNull(second.headers["Authorization"])
+        assertEquals("the connection is reused", 0, second.connectionIndex)
+    }
+
+    @Test
     fun `a redirect from https to http is not followed`() {
         useHttps()
         web.enqueue(redirect(other.url("/notes/").toString()))

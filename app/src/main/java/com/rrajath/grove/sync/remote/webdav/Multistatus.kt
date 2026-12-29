@@ -81,7 +81,7 @@ private class MultistatusHandler : DefaultHandler2() {
             // A status on the resource itself, not on its properties, reports a failure.
             at("response", "status") -> if (!isOk(value)) throw SAXException("A resource couldn't be read")
             at("propstat", "status") -> propstatOk = isOk(value)
-            at("propstat", "prop", path.last()) && path.last() in WANTED -> propstat[path.last()] = value
+            path.last() in WANTED && at("prop", path.last()) && path.getOrNull(path.size - 3) == "propstat" -> propstat[path.last()] = value
             at("response", "propstat") -> if (propstatOk) found += propstat
             at("multistatus", "response") -> resources += resource()
         }
@@ -97,7 +97,9 @@ private class MultistatusHandler : DefaultHandler2() {
         size = found["getcontentlength"]?.toLongOrNull(),
     )
 
-    private fun at(vararg tail: String) = path.size >= tail.size && path.takeLast(tail.size) == tail.asList()
+    /** Whether the current element is a [name] directly in a [parent]. Runs several times per element. */
+    private fun at(parent: String, name: String) =
+        path.size >= 2 && path[path.size - 1] == name && path[path.size - 2] == parent
 
     /** `HTTP/1.1 200 OK` */
     private fun isOk(status: String) = status.split(' ').getOrNull(1)?.startsWith("2") == true

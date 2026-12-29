@@ -614,11 +614,11 @@ class DocumentViewModelIntegrationTest {
     }
 
     @Test
-    fun `deleteNote removes the subtree and undo restores the file`() = runTest {
+    fun `deleteNotes removes the subtree and undo restores the file`() = runTest {
         val vm = loaded("projects.org")
         val before = store.read("projects.org")
 
-        vm.deleteNote(headline(vm, "Backlog"))
+        vm.deleteNotes(setOf(headline(vm, "Backlog").lineIndex))
         advanceUntilIdle()
         val afterDelete = store.read("projects.org")
         assertFalse(afterDelete.contains("Backlog"))
