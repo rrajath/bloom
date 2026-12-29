@@ -51,6 +51,8 @@ fun SettingsSyncScreen(
     onOpenWebDav: () -> Unit = {},
     /** Host and username of a remote vault's server; null until known. */
     server: String? = null,
+    /** What the user calls that server; null for no name. */
+    serverName: String? = null,
     /** Pending changes and last sync of a remote vault, in one line; null hides the row. */
     serverStatus: String? = null,
     onOpenServerStatus: () -> Unit = {},
@@ -127,6 +129,19 @@ fun SettingsSyncScreen(
                     label = stringResource(R.string.remote_server_row),
                     // Isolated, so a right-to-left layout doesn't reorder "host · user".
                     description = server?.let { "\u2066$it\u2069" },
+                    descriptionContent = serverName?.let { name ->
+                        {
+                            Column {
+                                Text("\u2068$name\u2069", fontFamily = PlexSans, fontSize = 12.sp, color = c.ink)
+                                server?.let {
+                                    Text(
+                                        "\u2066$it\u2069", fontFamily = PlexSans, fontSize = 11.5.sp, color = c.ink3,
+                                        modifier = Modifier.padding(top = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                    },
                     onClick = onOpenWebDav,
                 ) {
                     Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)

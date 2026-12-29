@@ -97,6 +97,11 @@ class RemoteSyncs(
         }
     }
 
+    /** Changes the name of [vaultId]'s server. Sync goes on: nothing it uses changes. */
+    suspend fun rename(vaultId: String, name: String) = mutex.withLock {
+        withContext(io) { accounts.rename(vaultId, name) }
+    }
+
     /** Replaces only the password of the current vault's login, then syncs. False if there is no login. */
     suspend fun signIn(password: String): Boolean {
         val vaultId = _current.value?.vaultId ?: return false

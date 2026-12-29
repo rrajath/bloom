@@ -19,7 +19,13 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** How to reach one remote vault's folder. Never logged: [toString] hides all of it. */
 @Serializable
-data class RemoteAccount(val address: String, val username: String, val password: String) {
+data class RemoteAccount(
+    val address: String,
+    val username: String,
+    val password: String,
+    /** What the user calls this server; empty for none. */
+    val name: String = "",
+) {
     override fun toString(): String = "RemoteAccount(hidden)"
 
     /** Host and username, to show the user which server this is. */
@@ -84,6 +90,16 @@ class RemoteAccounts(
             throw IOException("Couldn't clear the old working copy")
         }
         if (!copy.isDirectory && !copy.mkdirs()) throw IOException("Couldn't create the working copy")
+        store(vaultId, secret)
+    }
+
+    /** Changes only what the user calls the server of [vaultId]. */
+    fun rename(vaultId: String, name: String) {
+        val account = load(vaultId) ?: throw IOException("No account to rename")
+        store(vaultId, encrypt(vaultId, account.copy(name = name)))
+    }
+
+    private fun store(vaultId: String, secret: ByteArray) {
         val target = file(vaultId)
         val temp = File(target.path + ".tmp")
         temp.writeBytes(secret)

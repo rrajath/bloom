@@ -70,6 +70,8 @@ import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
 
+internal const val WEBDAV_NAME_TAG = "webdav_name"
+internal const val WEBDAV_SAVE_TAG = "webdav_save"
 internal const val WEBDAV_ADDRESS_TAG = "webdav_address"
 internal const val WEBDAV_USERNAME_TAG = "webdav_username"
 internal const val WEBDAV_PASSWORD_TAG = "webdav_password"
@@ -89,6 +91,8 @@ fun SettingsWebDavScreen(
     WebDavSetupContent(
         state = state,
         onBack = onBack,
+        onName = viewModel::setName,
+        onRename = viewModel::rename,
         onAddress = viewModel::setAddress,
         onUsername = viewModel::setUsername,
         onPassword = viewModel::setPassword,
@@ -105,6 +109,8 @@ fun SettingsWebDavScreen(
 internal fun WebDavSetupContent(
     state: WebDavSetupState,
     onBack: () -> Unit,
+    onName: (String) -> Unit,
+    onRename: () -> Unit,
     onAddress: (String) -> Unit,
     onUsername: (String) -> Unit,
     onPassword: (String) -> Unit,
@@ -121,6 +127,14 @@ internal fun WebDavSetupContent(
         onBack = onBack,
         titleBadge = { ExperimentalPill() },
     ) {
+        SetupField(
+            label = stringResource(R.string.remote_name),
+            value = state.name,
+            onChange = onName,
+            placeholder = stringResource(R.string.remote_name_placeholder),
+            tag = WEBDAV_NAME_TAG,
+            isProse = true,
+        )
         SetupField(
             label = stringResource(R.string.remote_address),
             value = state.address,
@@ -158,12 +172,14 @@ internal fun WebDavSetupContent(
             tag = WEBDAV_TEST_TAG,
             onClick = onTest,
         )
+        // A new name alone needs no test, so Save stands where Connect would be.
+        val isRename = state.canRename && !state.canConnect
         SetupButton(
-            label = stringResource(R.string.remote_connect),
-            enabled = state.canConnect,
+            label = stringResource(if (isRename) R.string.action_save else R.string.remote_connect),
+            enabled = isRename || state.canConnect,
             primary = true,
-            tag = WEBDAV_CONNECT_TAG,
-            onClick = onConnect,
+            tag = if (isRename) WEBDAV_SAVE_TAG else WEBDAV_CONNECT_TAG,
+            onClick = if (isRename) onRename else onConnect,
         )
         Text(
             stringResource(R.string.remote_backup_note) + " " + stringResource(R.string.remote_password_note),
@@ -212,6 +228,8 @@ internal fun SetupField(
     keyboardType: KeyboardType = KeyboardType.Text,
     error: String? = null,
     isLast: Boolean = false,
+    /** Words in the user's own language, rather than an address or a login. */
+    isProse: Boolean = false,
 ) {
     val c = MaterialTheme.grove
     val shape = RoundedCornerShape(13.dp)
@@ -224,13 +242,17 @@ internal fun SetupField(
         )
         val textStyle = TextStyle(
             // Addresses and logins read left to right in every language, from the field's start edge.
-            fontFamily = PlexMono, fontSize = 13.5.sp, color = c.ink,
-            textDirection = TextDirection.Ltr,
-            textAlign = if (isRtl) TextAlign.Right else TextAlign.Left,
+            fontFamily = if (isProse) PlexSans else PlexMono, fontSize = 13.5.sp, color = c.ink,
+            textDirection = if (isProse) TextDirection.Content else TextDirection.Ltr,
+            textAlign = when {
+                isProse -> TextAlign.Start
+                isRtl -> TextAlign.Right
+                else -> TextAlign.Left
+            },
         )
         val keyboardOptions = KeyboardOptions(
-            capitalization = KeyboardCapitalization.None,
-            autoCorrectEnabled = false,
+            capitalization = if (isProse) KeyboardCapitalization.Sentences else KeyboardCapitalization.None,
+            autoCorrectEnabled = isProse,
             keyboardType = keyboardType,
             imeAction = if (isLast) ImeAction.Done else ImeAction.Next,
         )

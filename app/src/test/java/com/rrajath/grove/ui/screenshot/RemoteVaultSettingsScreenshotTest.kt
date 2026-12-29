@@ -19,6 +19,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.ThemePreference
 import com.rrajath.grove.sync.remote.CopyProgress
+import com.rrajath.grove.sync.remote.RemoteAccount
 import com.rrajath.grove.sync.remote.webdav.ConnectionFailure
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.screens.settings.AddressError
@@ -100,15 +101,17 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
     }
 
     @Composable
-    private fun Sync(vault: VaultConfig) = SettingsSyncScreen(
+    private fun Sync(vault: VaultConfig, serverName: String? = null) = SettingsSyncScreen(
         settings = GroveSettings(vaults = listOf(vault)),
         onBack = {}, onSetSyncMode = {}, onSetPeriodicMinutes = {}, onOpenSyncLog = {}, onSetVaultUri = {},
         server = "cloud.example.com · alex",
+        serverName = serverName,
         remoteVaults = true,
     )
 
     @Composable
-    private fun Setup(state: WebDavSetupState) = WebDavSetupContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    private fun Setup(state: WebDavSetupState) =
+        WebDavSetupContent(state, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
 
     @Test
     fun sync_local() = plate("sync_storage_local") {
@@ -117,6 +120,14 @@ class RemoteVaultSettingsScreenshotTest(private val variant: Variant) {
 
     @Test
     fun sync_webdav() = plate("sync_storage_webdav") { Sync(VaultConfig.webDav()) }
+
+    @Test
+    fun sync_webdav_named() = plate("sync_storage_webdav_named") { Sync(VaultConfig.webDav(), "Nextcloud") }
+
+    @Test
+    fun setup_renaming() = plate("webdav_setup_renaming") {
+        Setup(FORM.copy(name = "Nextcloud", stored = RemoteAccount(FORM.address, FORM.username, FORM.password)))
+    }
 
     @Test
     fun setup_empty() = plate("webdav_setup_empty") { Setup(WebDavSetupState()) }

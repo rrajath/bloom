@@ -11,9 +11,12 @@
     <!-- Badge on a feature that is still being tested. -->
     <string name="remote_badge_experimental">Experimental</string>
     <string name="remote_backup_note">Keep your own backup of your notes while remote sync is experimental.</string>
-    <!-- Row in Settings > Sync that opens the server's setup screen; its second line is the host and username. -->
+    <!-- Row in Settings > Sync that opens the server's setup screen; it shows the user's name for the server, if any, then the host and username. -->
     <string name="remote_server_row">Server</string>
 
+    <!-- Optional field for what the user calls the server, to tell it apart. -->
+    <string name="remote_name">Name</string>
+    <string name="remote_name_placeholder">Optional, for example Nextcloud</string>
     <string name="remote_address">Server address</string>
     <!-- Example in the empty address field. "server" and "path" stand for the user's own. -->
     <string name="remote_address_placeholder">https://server/path</string>

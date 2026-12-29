@@ -36,7 +36,14 @@ sealed interface SetupNotice {
     data object NotSaved : SetupNotice
 }
 
+/** Fits the Server row of Settings › Sync. */
+private const val MAX_NAME_LENGTH = 40
+
 data class WebDavSetupState(
+    /** What the user calls the server; optional. */
+    val name: String = "",
+    /** The login the vault has now, to tell a new name from a new login. */
+    val stored: RemoteAccount? = null,
     val address: String = "",
     val username: String = "",
     val password: String = "",
@@ -57,12 +64,21 @@ data class WebDavSetupState(
 
     /** Only what was tested can be saved: any edit clears [notice]. */
     val canConnect: Boolean get() = !testing && !isPreparing && notice is SetupNotice.Works
+
+    /**
+     * Only the name differs from [stored], which needs no test. An empty password counts as the
+     * stored one: it isn't kept over process death.
+     */
+    val canRename: Boolean
+        get() = !testing && !isPreparing && stored != null && name.trim() != stored.name &&
+            address == stored.address && username == stored.username &&
+            (password.isEmpty() || password == stored.password)
 }
 
 /** Settings › Sync › WebDAV: connects the vault to a server folder, after testing it. */
 class WebDavSetupViewModel(
     /**
-     * Keeps the address and username when the process dies while the user fetches an app password
+     * Keeps the name, address and username when the process dies while the user fetches an app password
      * from another app. Never the password: saved state is written to disk unencrypted.
      */
     private val handle: SavedStateHandle,
@@ -73,7 +89,9 @@ class WebDavSetupViewModel(
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
-        WebDavSetupState(address = handle[ADDRESS] ?: "", username = handle[USERNAME] ?: ""),
+        WebDavSetupState(
+            name = handle[NAME] ?: "", address = handle[ADDRESS] ?: "", username = handle[USERNAME] ?: "",
+        ),
     )
     val state: StateFlow<WebDavSetupState> = _state.asStateFlow()
 
@@ -86,15 +104,35 @@ class WebDavSetupViewModel(
     private var confirmedHttp: String? = null
 
     init {
-        if (_state.value.address.isEmpty() && _state.value.username.isEmpty()) {
-            viewModelScope.launch {
-                val stored = mover.account() ?: return@launch
-                _state.update {
-                    // Typing may have begun meanwhile.
-                    if (it != WebDavSetupState()) it
-                    else it.copy(address = stored.address, username = stored.username, password = stored.password)
+        viewModelScope.launch {
+            val stored = mover.account() ?: return@launch
+            _state.update {
+                // Typing may have begun meanwhile, or been restored.
+                val isUntouched = it.address.isEmpty() && it.username.isEmpty() && it.password.isEmpty()
+                val filled = if (isUntouched) {
+                    it.copy(address = stored.address, username = stored.username, password = stored.password)
+                } else {
+                    it
                 }
+                filled.copy(stored = stored, name = handle[NAME] ?: stored.name)
             }
+        }
+    }
+
+    /** Unlike the other fields, keeps a passed test: the server never sees the name. */
+    fun setName(value: String) {
+        val name = value.take(MAX_NAME_LENGTH)
+        handle[NAME] = name
+        _state.update { it.copy(name = name) }
+    }
+
+    /** Saves a new name for the server the vault is on. */
+    fun rename() {
+        val form = _state.value
+        if (!form.canRename) return
+        prepare {
+            mover.rename(form.name.trim())
+            _state.update { it.copy(connected = true) }
         }
     }
 
@@ -175,7 +213,8 @@ class WebDavSetupViewModel(
                     return@prepare showFailure(failure)
                 }
                 // An edit meanwhile asks for another test, and this answer is about the old address.
-                if (testedAccount(isPreparing = true) == account) _state.update { it.copy(confirmSwitch = files) }
+                // The name may have changed meanwhile; the test still holds for the rest.
+                if (testedAccount(isPreparing = true)?.copy(name = account.name) == account) _state.update { it.copy(confirmSwitch = files) }
                 return@prepare
             }
             val old = mover.account()
@@ -197,7 +236,7 @@ class WebDavSetupViewModel(
         val form = _state.value
         if (form.notice !is SetupNotice.Works || form.testing || form.isPreparing != isPreparing) return null
         val url = parseWebDavAddress(form.address) ?: return null
-        return RemoteAccount(url.toString(), form.username, form.password)
+        return RemoteAccount(url.toString(), form.username, form.password, form.name.trim())
     }
 
     /** False if there are changes besides [told] that would be lost. */
@@ -230,6 +269,7 @@ class WebDavSetupViewModel(
     }
 
     companion object {
+        private const val NAME = "name"
         private const val ADDRESS = "address"
         private const val USERNAME = "username"
 

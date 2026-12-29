@@ -47,6 +47,26 @@ class RemoteAccountsTest {
     }
 
     @Test
+    fun `renaming changes the name alone, and a new password keeps it`() {
+        accounts.connect("v1", account)
+        state().writeText("kept")
+
+        accounts.rename("v1", "Nextcloud")
+        assertEquals(account.copy(name = "Nextcloud"), accounts.load("v1"))
+        assertEquals("kept", state().readText())
+
+        accounts.connect("v1", accounts.load("v1")!!.copy(password = "new"))
+        assertEquals("Nextcloud", accounts.load("v1")!!.name)
+        assertEquals("kept", state().readText())
+    }
+
+    @Test
+    fun `a login stored before names existed still reads`() {
+        val old = """{"address":"https://cloud.example.com/dav/notes/","username":"alex","password":"correct horse"}"""
+        assertEquals(account, kotlinx.serialization.json.Json.decodeFromString(RemoteAccount.serializer(), old))
+    }
+
+    @Test
     fun `nothing on disk holds the address or the login in the clear`() {
         accounts.connect("v1", account)
         val files = tmp.root.walk().filter { it.isFile }.toList()

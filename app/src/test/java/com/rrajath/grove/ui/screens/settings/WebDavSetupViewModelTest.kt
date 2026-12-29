@@ -292,4 +292,74 @@ class WebDavSetupViewModelTest {
         assertEquals(rig.account, RemoteAccount(state.address, state.username, state.password))
         assertFalse(state.canConnect)
     }
+
+    @Test
+    fun `a name is saved without a new test, and only the name changes`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        rig.write(rig.tree, "a.org", "edited")
+        val vm = viewModel()
+        assertFalse(vm.now.canRename)
+
+        vm.setName("  Nextcloud  ")
+        assertTrue(vm.now.canRename)
+        vm.rename()
+
+        assertTrue(vm.now.connected)
+        assertNull(vm.prompt.state.value)
+        assertTrue(tested.isEmpty())
+        assertEquals(rig.account.copy(name = "Nextcloud"), rig.accounts.load("v1"))
+        assertEquals("edited", rig.contents(rig.tree)["a.org"])
+        assertEquals("the pending change is still pending", setOf("a.org"), rig.mover.unsyncedChanges().files.keys)
+    }
+
+    @Test
+    fun `a name can't be saved on its own once the login differs from the stored one`() = runBlocking {
+        rig.startOnServer()
+        val vm = viewModel()
+        vm.setName("Nextcloud")
+        vm.setUsername("sam")
+        assertFalse(vm.now.canRename)
+        vm.rename()
+        assertFalse(vm.now.connected)
+        assertEquals(rig.account, rig.accounts.load("v1"))
+    }
+
+    @Test
+    fun `typing a name keeps a passed test, and connecting saves it`() {
+        rig.config = null
+        val vm = tested()
+        vm.setName("Seafile")
+        assertTrue(vm.now.canConnect)
+        vm.connect()
+        assertEquals("Seafile", rig.accounts.load(rig.config!!.id)!!.name)
+    }
+
+    @Test
+    fun `a name is kept short`() {
+        val vm = viewModel()
+        vm.setName("x".repeat(60))
+        assertEquals(40, vm.now.name.length)
+    }
+
+    @Test
+    fun `the stored name is still there after process death`() = runBlocking {
+        rig.startOnServer()
+        rig.accounts.rename("v1", "Nextcloud")
+        val handle = SavedStateHandle()
+        viewModel(handle).setAddress("https://cloud.example.com/dav/")
+
+        val restored = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).now
+        assertEquals("Nextcloud", restored.name)
+    }
+
+    @Test
+    fun `a typed name survives process death`() = runBlocking {
+        rig.startOnServer()
+        val handle = SavedStateHandle()
+        viewModel(handle).setName("rclone")
+
+        val restored = viewModel(SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).now
+        assertEquals("rclone", restored.name)
+        assertEquals("the rest is filled in from the stored login", rig.account.address, restored.address)
+    }
 }

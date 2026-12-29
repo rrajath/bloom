@@ -1189,9 +1189,9 @@ private fun GroveNavigation(
                 val app = LocalContext.current.applicationContext as GroveApplication
                 val remoteVault = settings.vault?.takeIf { it.backend is VaultBackend.Remote }
                 // Read again each time the page opens: the setup screen may have changed it.
-                val server by produceState<String?>(null, remoteVault) {
+                val account by produceState<com.rrajath.grove.sync.remote.RemoteAccount?>(null, remoteVault) {
                     value = remoteVault?.let {
-                        withContext(app.dispatchers.io) { app.remoteAccounts.load(it.id)?.label() }
+                        withContext(app.dispatchers.io) { app.remoteAccounts.load(it.id) }
                     }
                 }
                 val serverSync = serverSyncViewModel(settings.vault)
@@ -1205,7 +1205,8 @@ private fun GroveNavigation(
                     onOpenSyncLog = { navController.navigate(Routes.SYNC_LOG) },
                     onSetVaultUri = viewModel::setVaultTreeUri,
                     onOpenWebDav = { navController.navigate(Routes.SETTINGS_WEBDAV) },
-                    server = server,
+                    server = account?.label(),
+                    serverName = account?.name?.ifBlank { null },
                     serverStatus = serverSync?.let { vm ->
                         vm.state.collectAsStateWithLifecycle().value?.let { serverStatusSummary(it) }
                     },

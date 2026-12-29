@@ -62,6 +62,11 @@ class VaultMover(
     suspend fun account(): RemoteAccount? =
         serverVault()?.let { vault -> withContext(io) { accounts.load(vault.id) } }
 
+    /** Changes what the user calls the current vault's server. */
+    suspend fun rename(name: String) {
+        serverVault()?.let { syncs.rename(it.id, name) }
+    }
+
     private suspend fun serverVault(): VaultConfig? = currentVault()?.takeIf { it.backend is VaultBackend.Remote }
 
     // --- What isn't on the server yet
