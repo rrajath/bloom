@@ -36,7 +36,7 @@ class JvmFileStore(
                     )
             }
             .filter {
-                it.isFile &&
+                it.isFile && !isAppleDouble(it.name) &&
                     !ignore.isIgnoredUnderAdmittedParent(it.relativeTo(root).invariantSeparatorsPath, isDir = false)
             }
             .map {

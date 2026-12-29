@@ -4,6 +4,7 @@ import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.ServerSyncScheme
 import com.rrajath.grove.vault.Vault
+import com.rrajath.grove.vault.isAppleDouble
 import com.rrajath.grove.vault.vaultPath
 import com.rrajath.grove.vault.vaultSyncState
 import com.rrajath.grove.vault.vaultWorkingCopy
@@ -614,7 +615,7 @@ class Reconciler(
 /** One of the conflict copies [Reconciler] makes. They never sync. */
 internal fun isOwnCopy(path: String): Boolean = ServerSyncScheme.parse(path) != null
 
-/** Everything on the server outside dot-folders, spelled as it is there. */
+/** Everything on the server outside dot-folders but macOS `._*` files, spelled as it is there. */
 internal class ServerListing {
     val files = mutableListOf<RemoteEntry>()
     val folders = mutableListOf<String>()
@@ -631,7 +632,7 @@ internal suspend fun listServer(backend: RemoteBackend): ServerListing {
                 throw IOException("The server listed a name outside the folder \"$dir\"")
             }
             when {
-                !entry.isDir -> listing.files += entry
+                !entry.isDir -> if (!isAppleDouble(leaf)) listing.files += entry
                 !isSystemFolder(leaf) -> {
                     listing.folders += entry.path
                     folders += entry.path

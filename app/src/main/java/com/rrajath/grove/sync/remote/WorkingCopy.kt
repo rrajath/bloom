@@ -1,6 +1,7 @@
 package com.rrajath.grove.sync.remote
 
 import com.rrajath.grove.vault.FileEntry
+import com.rrajath.grove.vault.isAppleDouble
 import com.rrajath.grove.vault.vaultPath
 import java.io.File
 import java.io.FileInputStream
@@ -12,7 +13,7 @@ internal class LocalFileException(message: String) : IOException(message)
 
 /**
  * A remote vault's working copy as sync sees it: every file outside dot-folders, whatever the
- * ignore rules and attachment skips hide from the rest of the app.
+ * ignore rules and attachment skips hide from the rest of the app. Only macOS `._*` files stay out.
  *
  * [install] and [delete] change notes, so they are called only under `Vault.withWriteLock`, after
  * checking that the file still holds what sync last read. `WritePathRegistryTest` tracks callers.
@@ -34,7 +35,7 @@ internal class WorkingCopy(private val root: File) {
             for (child in children) {
                 val childPath = vaultPath(path, child.name)
                 when {
-                    child.isFile -> files += childPath
+                    child.isFile -> if (!isAppleDouble(child.name)) files += childPath
                     child.isDirectory && !isSystemFolder(child.name) -> walk(child, childPath)
                 }
             }

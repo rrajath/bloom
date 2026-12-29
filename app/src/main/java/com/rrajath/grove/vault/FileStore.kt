@@ -213,3 +213,10 @@ internal fun isAttachShard(name: String): Boolean =
     name.length == 2 ||
         (name.length == 6 && name.all { it in '0'..'9' }) ||
         name == "__"
+
+/**
+ * A macOS AppleDouble file (`._inbox.org`): the metadata of the file beside it, written where the
+ * folder can't hold extended attributes. It keeps that file's extension but holds no note text, so
+ * it is never listed or synced. It is never deleted for that either.
+ */
+internal fun isAppleDouble(path: String): Boolean = path.substringAfterLast('/').startsWith("._")

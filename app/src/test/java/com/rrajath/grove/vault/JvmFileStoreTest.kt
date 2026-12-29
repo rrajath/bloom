@@ -42,6 +42,19 @@ class JvmFileStoreTest {
     }
 
     @Test
+    fun `list skips AppleDouble files but not dot-files`() = runTest {
+        tmp.newFile("inbox.org").writeText("* A")
+        tmp.newFile("._inbox.org").writeText("junk")
+        tmp.newFile(".orgzlyignore").writeText("drafts")
+        tmp.newFolder("sub")
+        tmp.root.resolve("sub/note.org").writeText("* B")
+        tmp.root.resolve("sub/._note.org").writeText("junk")
+
+        assertEquals(listOf(".orgzlyignore", "inbox.org", "sub/note.org"), store().list().map { it.name }.sorted())
+        assertEquals(listOf("sub/note.org"), store().listDir("sub").map { it.name })
+    }
+
+    @Test
     fun `create makes intermediate directories`() = runTest {
         assertTrue(store().create("a/b/c.org"))
         assertTrue(tmp.root.resolve("a/b/c.org").exists())

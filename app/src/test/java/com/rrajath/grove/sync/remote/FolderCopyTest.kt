@@ -72,6 +72,14 @@ class FolderCopyTest {
     }
 
     @Test
+    fun `AppleDouble files are not exported`() = runTest {
+        val vault = MemoryStore(false, "a.org" to "text", "._a.org" to "junk", "sub/._b.org" to "junk")
+        val folder = phone
+        assertEquals(1, copy(vault, folder).copy())
+        assertEquals(setOf("a.org"), folder.contents().keys)
+    }
+
+    @Test
     fun `only the asked files are exported, and files that are gone are left out`() = runTest {
         val vault = MemoryStore(false, "a.org" to "new", "b.org" to "b", "c.org" to "c")
         val folder = MemoryStore(true, "a.org" to "old")

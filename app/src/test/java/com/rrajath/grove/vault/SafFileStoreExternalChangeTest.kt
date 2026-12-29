@@ -60,4 +60,14 @@ class SafFileStoreExternalChangeTest {
         assertNull(saf.stat("inbox.org"))
         assertFalse(saf.exists("inbox.org"))
     }
+
+    @Test
+    fun `listings skip AppleDouble files`() = runTest {
+        File(tmp.root, "sub").mkdirs()
+        listOf("inbox.org", "._inbox.org", "sub/note.org", "sub/._note.org").forEach { File(tmp.root, it).writeText("x") }
+        val saf = store()
+
+        assertEquals(listOf("inbox.org", "sub/note.org"), saf.list().map { it.name }.sorted())
+        assertEquals(listOf("sub/note.org"), saf.listDir("sub").map { it.name })
+    }
 }

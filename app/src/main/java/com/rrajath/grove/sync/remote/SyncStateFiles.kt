@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.vault.isAppleDouble
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
@@ -39,7 +40,9 @@ internal enum class DeleteRefusal { UNTOLD, TOLD }
  */
 internal class BaselineStore(stateDir: File) {
     private val file = JsonMapFile(File(stateDir, "baselines.json"), Baseline.serializer())
-    private val byPath = ConcurrentHashMap(file.read())
+    // Earlier builds synced `._*` files. A baseline left for one would read as a delete on the
+    // server, so it is forgotten; the file itself stays on both sides.
+    private val byPath = ConcurrentHashMap(file.read().filterKeys { !isAppleDouble(it) })
 
     @Volatile
     private var dirty = false

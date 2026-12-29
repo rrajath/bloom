@@ -65,6 +65,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Read mode tables no longer wrap the last character of a column's widest cell.
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.
 - Pull to refresh now works in Notebooks when the vault has no notes yet.
+- macOS `._` metadata files no longer show up as notebooks.
 
 ## [1.20.0] - 2026-12-21
 

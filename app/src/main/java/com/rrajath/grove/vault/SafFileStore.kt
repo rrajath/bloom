@@ -135,7 +135,7 @@ class SafFileStore(
                         dirs[path] = childDocId
                         queue.add(path to childDocId)
                     } else {
-                        if (ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) continue
+                        if (isAppleDouble(name) || ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) continue
                         files[path] = childDocId
                         entries.add(FileEntry(path, cursor.getLong(2), cursor.getLong(3)))
                     }
@@ -194,7 +194,9 @@ class SafFileStore(
                     dirDocIds[path] = childDocId
                     seenDirs += path
                 } else {
-                    if (dirIgnored || ignore.isIgnoredUnderAdmittedParent(path, isDir = false)) continue
+                    if (dirIgnored || isAppleDouble(name) ||
+                        ignore.isIgnoredUnderAdmittedParent(path, isDir = false)
+                    ) continue
                     docIds[path] = childDocId
                     seenFiles += path
                     entries.add(FileEntry(path, it.getLong(2), it.getLong(3)))

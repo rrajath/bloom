@@ -164,7 +164,7 @@ Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay h
 
 ### What syncs
 
-Every file outside dot-folders syncs in both directions: notes, attachments, files the ignore rules hide, and `.orgzlyignore` itself. `WorkingCopy.list` walks the disk directly, below the skip and ignore rules of `FileStore`. The rules then decide what is listed and indexed, as in a local folder, so removing one needs no download. When a pass brings a new `.orgzlyignore`, the index pass after it applies the rules (see [One sync pass](#one-sync-pass)).
+Every file outside dot-folders syncs in both directions: notes, attachments, files the ignore rules hide, and `.orgzlyignore` itself. The one exception is a file whose name starts with `._` (macOS AppleDouble metadata): the server listing and `WorkingCopy.list` both leave it out, so it is never downloaded, uploaded or deleted. Those an earlier build synced stay where they are, and `BaselineStore` forgets their baselines. `WorkingCopy.list` walks the disk directly, below the skip and ignore rules of `FileStore`. The rules then decide what is listed and indexed, as in a local folder, so removing one needs no download. When a pass brings a new `.orgzlyignore`, the index pass after it applies the rules (see [One sync pass](#one-sync-pass)).
 
 ### Names
 

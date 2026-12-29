@@ -2,6 +2,7 @@ package com.rrajath.grove.sync.remote
 
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.isAppleDouble
 import com.rrajath.grove.vault.vaultPath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -19,7 +20,7 @@ class FolderCopyException(val path: String, cause: Throwable? = null) : IOExcept
 data class CopyProgress(val done: Int, val total: Int)
 
 /**
- * Exports a vault's files, all but dot-folders, from one store into another, byte for byte. Never
+ * Exports a vault's files, all but dot-folders and macOS `._*` files, from one store into another, byte for byte. Never
  * changes a file the target already has: a file whose name is taken there gets a new one, unless
  * the one there has the same content. Reads every copy back, because the originals may be deleted
  * afterwards.
@@ -36,7 +37,8 @@ internal class FolderCopy(
     /** Returns how many of the files are in the target now. Files that are gone meanwhile are left out. */
     suspend fun copy(onProgress: (CopyProgress) -> Unit = {}): Int {
         val there = Folder(to.listAllRaw())
-        val sources = from.listAllRaw().filter { only == null || it.name in only }
+        val sources = from.listAllRaw()
+            .filter { !isAppleDouble(it.name) && (only == null || it.name in only) }
         // No renamed file may take a name that another one still needs.
         val needed = sources.mapTo(HashSet()) { fold(it.name) }
         var copied = 0
