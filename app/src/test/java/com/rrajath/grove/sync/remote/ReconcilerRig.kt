@@ -13,7 +13,7 @@ import java.io.File
 
 /** One remote vault on disk with its server, driven through [Reconciler] as the app will. */
 class ReconcilerRig(
-    private val filesDir: File,
+    val filesDir: File,
     val server: FakeRemoteBackend = FakeRemoteBackend(),
     private val vaultId: String = "vault-a",
 ) {

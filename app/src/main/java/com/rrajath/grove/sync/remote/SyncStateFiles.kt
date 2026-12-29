@@ -1,6 +1,7 @@
 package com.rrajath.grove.sync.remote
 
 import com.rrajath.grove.PerfTrace
+import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.isAppleDouble
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -50,6 +51,8 @@ internal class BaselineStore(stateDir: File) {
 
     val paths: Set<String> get() = byPath.keys.toSet()
 
+    val size: Int get() = byPath.size
+
     operator fun get(path: String): Baseline? = byPath[path]
 
     operator fun set(path: String, baseline: Baseline) {
@@ -77,6 +80,9 @@ internal class BaselineStore(stateDir: File) {
     }
 }
 
+/** How old a file's time has to be before a later edit is sure to get another one. */
+internal const val SETTLE_MS = 2_000L
+
 /**
  * Content hashes of the working copy, remembered by `mtime:size` so a pass doesn't reread an
  * unchanged vault. A file modified within the last [SETTLE_MS] is hashed but not remembered: a
@@ -99,7 +105,7 @@ internal class LocalHashes(
     /** Hash of the file at [path] as it is now, or null when there is none. */
     fun hashOf(path: String): String? {
         val before = copy.stat(path) ?: return null
-        val stamp = "${before.lastModified}:${before.size}"
+        val stamp = stampOf(before)
         byPath[path]?.takeIf { it.stamp == stamp }?.let { return it.hash }
         val hash = try {
             PerfTrace.section(PerfTrace.REMOTE_HASH) { copy.open(path).use { it.sha256() } }
@@ -114,16 +120,20 @@ internal class LocalHashes(
         return hash
     }
 
+    /** Remembers [hash] for a file just written here, as [WorkingCopy.install] returned it. */
+    fun remember(installed: FileEntry, hash: String) {
+        byPath[installed.name] = Known(stampOf(installed), hash)
+        dirty = true
+    }
+
+    private fun stampOf(file: FileEntry) = "${file.lastModified}:${file.size}"
+
     /** Drops entries for files that are gone, then writes the rest. */
     fun save(existing: Set<String>) {
         if (byPath.keys.retainAll(existing)) dirty = true
         if (!dirty) return
         PerfTrace.section(PerfTrace.REMOTE_SAVE_HASHES) { file.write(byPath) }
         dirty = false
-    }
-
-    private companion object {
-        const val SETTLE_MS = 2_000L
     }
 }
 

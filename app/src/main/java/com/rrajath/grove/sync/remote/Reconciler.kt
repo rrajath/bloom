@@ -301,7 +301,8 @@ class Reconciler(
                 } catch (e: LocalFileException) {
                     failed[step.path] = e
                 }
-                if (++sinceSave == SAVE_EVERY) {
+                // Each save writes all baselines, so the more there are, the fewer saves.
+                if (++sinceSave >= maxOf(SAVE_EVERY, baselines.size / SAVE_SHARE)) {
                     baselines.save()
                     sinceSave = 0
                 }
@@ -755,7 +756,7 @@ class Reconciler(
             private suspend fun install(temp: File, hash: String, revision: String) {
                 val installed = vault().withWriteLock {
                     val unchanged = hashes.hashOf(path) == local
-                    if (unchanged) copy.install(temp, path)
+                    if (unchanged) copy.install(temp, path)?.let { hashes.remember(it, hash) }
                     unchanged
                 }
                 if (!installed) return // Saved here meanwhile; the next pass compares the two.
@@ -818,8 +819,12 @@ class Reconciler(
     private class Upload(val key: String, val path: String, val serverPath: String, val expected: String?)
 
     private companion object {
-        /** Files between saves of the baselines; what a killed first sync has to compare again. */
+        /**
+         * Files between saves of the baselines, and from 500 baselines on the share of them that
+         * may be unsaved. A killed first sync has to compare that many again.
+         */
         const val SAVE_EVERY = 50
+        const val SAVE_SHARE = 10
 
         /** A larger file is downloaded alone. */
         const val MAX_BYTES_AHEAD = 32L * 1024 * 1024

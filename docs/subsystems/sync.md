@@ -209,7 +209,7 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 ### Sync state
 
-`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). Both are replaced atomically. `last-sync` holds when a pass last got through, for display only. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. `name-collisions.json` lists the files left alone because of their [names](#names). A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
+`filesDir/vaults/<id>/state/` holds `baselines.json` and `local-hashes.json` (hashes by `mtime:size`, so an unchanged file isn't reread). A download's hash is remembered as it is installed, without rereading the file. To make that safe, `WorkingCopy.install` dates the file back by 2 s, so an edit in the same clock tick still gets another time. Both files are replaced atomically and written whole. During a pass the baselines are saved every 50 files, or every tenth of them once there are more than 500; a killed first sync compares the unsaved ones again. `last-sync` holds when a pass last got through, for display only. Pending changes are derived from the baselines (`Reconciler.pendingChanges`), never queued. `name-collisions.json` lists the files left alone because of their [names](#names). A missing or unreadable baseline file means a first sync, which overwrites nothing. If the working copy itself is missing, the baselines are dropped too, because every file would otherwise read as deleted here.
 
 ### Status and problems
 

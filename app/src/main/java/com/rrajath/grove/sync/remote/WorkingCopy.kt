@@ -60,14 +60,26 @@ internal class WorkingCopy(private val root: File) {
         tempDir.deleteRecursively()
     }
 
-    /** Puts the finished download [temp] at [path] in one step, replacing what is there. */
-    fun install(temp: File, path: String) {
+    /**
+     * Puts the finished download [temp] at [path] in one step, replacing what is there.
+     *
+     * Returns the file with a time and size that no other content of it has, so that its hash can
+     * be remembered without reading it again. For that the file is dated back by [SETTLE_MS]: an
+     * edit right after this would otherwise fall in the same clock tick. Null when that can't be
+     * had, because the replaced file is about as new or the time can't be set.
+     */
+    fun install(temp: File, path: String): FileEntry? {
         val target = resolve(path)
+        val datedBack = temp.lastModified() - SETTLE_MS
+        val isDatedBack = datedBack > target.lastModified() && temp.setLastModified(datedBack)
+        // Read before the rename: afterwards it could already be an edit's.
+        val installed = FileEntry(path, temp.lastModified(), temp.length())
         val parent = target.parentFile
         if (parent != null && !parent.isDirectory && !parent.mkdirs()) {
             throw LocalFileException("Couldn't create the folder for $path")
         }
         if (!temp.renameTo(target)) throw LocalFileException("Couldn't replace $path")
+        return installed.takeIf { isDatedBack }
     }
 
     /** Deletes [path], and the folders this leaves empty. */
