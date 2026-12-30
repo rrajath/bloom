@@ -99,6 +99,40 @@ class VaultMoverAppTest {
     }
 
     @Test
+    fun `a new address keeps the pins and brings back the reminders of notes that exist there`() = runBlocking {
+        val text = "* TODO A\nSCHEDULED: <2099-01-01 Thu 10:00>\n"
+        app.settingsRepository.setRemindersEnabled(true)
+        FakeAndroidKeyStore.use {
+            withTimeout(20_000) {
+                val account = RemoteAccount("https://cloud.example.com/dav/", "alex", "secret")
+                assertTrue(app.vaultMover.connect(account))
+                app.fileStore.filterNotNull().first() // No vault was replaced, so nothing waited for it.
+                val id = app.settingsRepository.current().vault!!.id
+                fun download(path: String) = File(vaultWorkingCopy(app.filesDir, id), path).writeText(text)
+                for (path in listOf("a.org", "gone.org")) {
+                    download(path)
+                    app.reindexNow(path, text)
+                    app.settingsRepository.pinNotebook(path)
+                }
+                val old = app.database.reminderDao().all().associateBy { it.fileName }
+                assertEquals(setOf("a.org", "gone.org"), old.keys)
+
+                assertTrue(app.vaultMover.connect(account.copy(address = "https://new.example.com/dav/"), app.vaultMover.unsyncedChanges()))
+                assertEquals(id, app.settingsRepository.current().vault!!.id)
+                assertEquals(emptyList<Any>(), app.database.reminderDao().all())
+
+                download("a.org")
+                app.reindexNow("a.org", text)
+                val now = app.database.reminderDao().all().single()
+                assertEquals(old.getValue("a.org").key, now.key)
+                assertEquals(old.getValue("a.org").triggerAtMillis, now.triggerAtMillis)
+                assertEquals(listOf("a.org"), notebooks())
+                assertTrue("a.org" in app.settingsRepository.current().pinnedNotebooks)
+            }
+        }
+    }
+
+    @Test
     fun `disconnecting leaves no vault, no files and no index`() = runBlocking {
         write("a.org", "* TODO A\n")
         open()

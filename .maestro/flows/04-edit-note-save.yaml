@@ -30,12 +30,11 @@ tags:
     id: "edit_note_save"
 
 # Save keeps you in the editor. One `back` returns to the Search screen with the
-# "photosynthesis" query and its result still in place (that screen re-focuses
-# the field, so drop the IME before tapping the row). Re-opening the row is the
-# "leave and re-enter" that proves the marker was written to the file, not just
-# held in the editor's buffer.
+# "photosynthesis" query and its result still in place, keyboard down (so no
+# `hideKeyboard` here: it would press Back again and clear the query). Re-opening
+# the row is the "leave and re-enter" that proves the marker was written to the
+# file, not just held in the editor's buffer.
 - back
-- hideKeyboard
 - extendedWaitUntil:
     visible:
       id: "search_result_row"

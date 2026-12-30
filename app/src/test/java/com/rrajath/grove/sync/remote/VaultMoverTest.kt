@@ -4,6 +4,7 @@ import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
 import com.rrajath.grove.vault.vaultDir
+import com.rrajath.grove.vault.vaultSyncState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -206,6 +208,102 @@ class VaultMoverTest {
         assertEquals(mapOf("c.org" to "c"), rig.otherServer.contents())
         assertEquals(mapOf("c.org" to "c"), rig.contents(rig.tree))
         assertEquals(mapOf("a.org" to "a", "b.org" to "b"), rig.server.contents())
+    }
+
+    @Test
+    fun `a kill between any two steps of a new address deletes nothing on the old server and sends nothing to the new one`() {
+        val steps = listOf<Pair<String, (MoverRig) -> Unit>>(
+            "before the sync state is cleared" to { it.failsToConnectWhileLocked(vaultSyncState(it.filesDir, "v1")) },
+            "before the notes are cleared" to { it.failsToConnectWhileLocked(it.tree) },
+            "with some of the notes cleared" to { it.failsToConnectWhileLocked(File(it.tree, "work")) },
+            "before the login is stored" to { it.failsToStoreLogin() },
+            "with the working copy gone" to {
+                it.failsToStoreLogin()
+                assertTrue(it.tree.delete())
+            },
+            "after the login is stored" to { it.accounts.connect("v1", it.newAccount) },
+        )
+        steps.forEachIndexed { i, (step, runUntilKilled) ->
+            val ownScope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+            val killed = MoverRig(File(tmp.root, "$i"), ownScope, Dispatchers.Unconfined)
+            runBlocking {
+                killed.startOnServer("a.org" to "a", "b.org" to "b", "work/c.org" to "c")
+                killed.write(killed.tree, "a.org", "edited offline")
+                killed.otherServer.put("a.org", "someone else's")
+                killed.server.writes.clear()
+                ownScope.cancel()
+                runUntilKilled(killed)
+
+                val rig = MoverRig(File(tmp.root, "$i"), scope, Dispatchers.Unconfined, killed = killed)
+                rig.settle()
+                repeat(2) { rig.sync() }
+
+                assertEquals(step, emptyList<Any>(), rig.otherServer.writes)
+                assertEquals(step, mapOf("a.org" to "someone else's"), rig.otherServer.contents())
+                assertEquals(step, emptyList<Any>(), rig.server.writes.filter { it.first != FakeRemoteBackend.Op.PUT })
+                assertEquals(step, setOf("a.org", "b.org", "work/c.org"), rig.server.contents().keys)
+                assertEquals(step, "b" to "c", rig.server.contents().let { it["b.org"] to it["work/c.org"] })
+            }
+        }
+    }
+
+    private val MoverRig.newAccount get() = account.copy(address = "https://new.example.com/dav/")
+
+    /** Stops the change at [dir], whose entries can't be deleted. What comes before it is done. */
+    private fun MoverRig.failsToConnectWhileLocked(dir: File) {
+        assertTrue(dir.setWritable(false))
+        try {
+            assertThrows(IOException::class.java) { accounts.connect("v1", newAccount) }
+        } finally {
+            dir.setWritable(true)
+        }
+    }
+
+    /** Stops the change after everything but the login, whose temporary file can't be written. */
+    private fun MoverRig.failsToStoreLogin() {
+        val inTheWay = File(vaultData, "account.tmp").apply { assertTrue(mkdir()) }
+        assertThrows(IOException::class.java) { accounts.connect("v1", newAccount) }
+        assertTrue(inTheWay.delete())
+        assertEquals(emptyList<File>(), tree.listFiles()!!.toList())
+    }
+
+    @Test
+    fun `a save that waited for the lock during a new address reaches neither server`() = runBlocking {
+        rig.startOnServer("a.org" to "a")
+        rig.otherServer.put("c.org", "c")
+        val old = rig.vaultOf(rig.config!!)
+        val hold = CompletableDeferred<Unit>()
+        launch(Dispatchers.Unconfined) { old.withWriteLock { hold.await() } }
+        val change = async(Dispatchers.Unconfined) { mover.connect(rig.newAccount, mover.unsyncedChanges()) }
+        var save: Result<Unit>? = null
+        val saving = launch(Dispatchers.Unconfined) {
+            old.withWriteLock { save = runCatching { old.fileStore().write("a.org", "late save") } }
+        }
+        assertNull("the save has to wait", save)
+        hold.complete(Unit)
+        saving.join()
+        assertTrue(change.await())
+        assertTrue("$save", save!!.isFailure)
+        rig.settle()
+        rig.sync()
+
+        assertEquals(mapOf("c.org" to "c"), rig.otherServer.contents())
+        assertEquals(mapOf("c.org" to "c"), rig.contents(rig.tree))
+        assertEquals(mapOf("a.org" to "a"), rig.server.contents())
+    }
+
+    @Test
+    fun `an export holds the pending files alone, a conflicted note with the device's text`() = runBlocking {
+        rig.startOnServer("inbox.org" to "old", "same.org" to "same")
+        rig.write(rig.tree, "inbox.org", "typed here")
+        rig.write(rig.tree, "new.org", "new")
+        rig.server.put("inbox.org", "typed there")
+        rig.server.before = { op, path -> if (op == FakeRemoteBackend.Op.PUT && path == "new.org") throw IOException("full") }
+        assertEquals(setOf("inbox.org"), rig.sync().conflicts)
+
+        mover.export(mover.unsyncedChanges().files.keys, rig.otherFolder.path)
+
+        assertEquals(mapOf("inbox.org" to "typed here", "new.org" to "new"), rig.contents(rig.otherFolder))
     }
 
     @Test

@@ -20,17 +20,19 @@ import java.io.File
 class MoverRig(
     private val root: File, private val scope: CoroutineScope, private val io: CoroutineDispatcher,
     remoteVaults: Boolean = true,
+    /** The rig whose process was killed: this one has its disk, servers and settings, and no memory of it. */
+    killed: MoverRig? = null,
 ) {
     val filesDir = File(root, "app").apply { mkdirs() }
     val folder = File(root, "folder").apply { mkdirs() }
     val otherFolder = File(root, "other").apply { mkdirs() }
 
     val account = RemoteAccount("https://cloud.example.com/dav/", "alex", "secret")
-    val server = FakeRemoteBackend()
-    val otherServer = FakeRemoteBackend()
+    val server: FakeRemoteBackend = killed?.server ?: FakeRemoteBackend()
+    val otherServer: FakeRemoteBackend = killed?.otherServer ?: FakeRemoteBackend()
     private fun serverOf(account: RemoteAccount) = if (account.isSameFolder(this.account)) server else otherServer
 
-    var config: VaultConfig? = VaultConfig("v1", "folder", VaultBackend.Local(folder.path))
+    var config: VaultConfig? = if (killed != null) killed.config else VaultConfig("v1", "folder", VaultBackend.Local(folder.path))
     private val vaults = HashMap<VaultConfig, Vault>()
 
     val localChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -44,14 +46,14 @@ class MoverRig(
     }
 
     /** The vault that is on a server, or was last. */
-    var serverVaultId = "v1"
+    var serverVaultId: String = killed?.serverVaultId ?: "v1"
         private set
     val tree: File get() = vaultWorkingCopy(filesDir, serverVaultId)
     val vaultData: File get() = vaultDir(filesDir, serverVaultId)
 
     /** Fails every use of the login's key. */
     var keysFail = false
-    private val keys = FakeKeys()
+    private val keys: FakeKeys = killed?.keys ?: FakeKeys()
     val accounts = RemoteAccounts(
         filesDir, key = { if (keysFail) throw java.security.GeneralSecurityException() else keys(it) }, deleteKey = {},
     )
