@@ -63,3 +63,4 @@ TransactionTooLargeException
 TranslationContext
 WebView
 WorkManager
+UncaughtExceptionsBeforeTest

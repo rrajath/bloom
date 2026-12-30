@@ -102,6 +102,8 @@ Flows tagged `smoke` form the release gate (see [Release](release.md)).
 
 In `app/src/test/java/com/rrajath/grove/testing/support/`: `MainDispatcherRule` (swaps `Dispatchers.Main` for one `StandardTestDispatcher` and hands the ViewModel matching `AppDispatchers`), `IsolatedPreferencesDataStore`, `GatedFileStore` (holds a write mid-flight for race tests) and `FakeSyncTrigger` (records the sync side effects a ViewModel requests).
 
+Robolectric boots `GroveTestApplication` (set in `robolectric.properties`), the real app plus a WorkManager configuration. `LeakedCoroutineExceptionLogger` prints every uncaught coroutine exception to the test's stderr.
+
 ## Write safety
 
 Silent damage to a user's `.org` file is the top risk, so vault writes have three layers of tests:
@@ -184,6 +186,7 @@ On demand, not a CI gate. `:app:pitestOrg` runs PITest against the compiled debu
 
 ## Pitfalls
 
+- **`UncaughtExceptionsBeforeTest`** blames the next `runTest`, not the test that leaked. Search the test output and the XML results for `LEAKED COROUTINE EXCEPTION`.
 - **`Dispatchers.Main is used concurrently with setting it`, or a random 60 s hang,** comes from a leftover coroutine racing `MainDispatcherRule`'s swap, not from the failing test. Look at `MainDispatcherRule.swapMain` first, which retries the swap.
 - **Don't share the app's DataStore singleton in tests.** See [Settings](../subsystems/settings.md#pitfalls): inject `IsolatedPreferencesDataStore` and cancel ViewModel scopes in `@After`.
 - **The `ui-tests` emulator is short.** A screen that fits a local emulator can overflow on CI, and `performClick()` doesn't scroll. Call `performScrollTo()` before asserting on or clicking a node on a scrollable screen. To reproduce locally: `adb shell wm size 320x640 && adb shell wm density 160` (undo with `wm size reset` and `wm density reset`).
