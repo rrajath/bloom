@@ -167,7 +167,7 @@ Held files are marked in their baselines (`Baseline.deleteHeld`), so they stay h
 
 ### Uploading after a save
 
-A whole pass lists every folder on the server, one request each. A save doesn't pay for that: `RemoteSync.requestUpload` ends in `Reconciler.uploadChanges`, which asks the server only about the files it sends. It doesn't look for changes made on the server, and doesn't move the last sync time. App open and close, pull to refresh, the periodic job and the retry job run whole passes. `RemoteSync` remembers that a whole pass was asked for when requests of both kinds share one.
+A whole pass lists every folder on the server, one request each and up to four at a time (`listServer`). A save doesn't pay for that: `RemoteSync.requestUpload` ends in `Reconciler.uploadChanges`, which asks the server only about the files it sends. It doesn't look for changes made on the server, and doesn't move the last sync time. App open and close, pull to refresh, the periodic job and the retry job run whole passes. `RemoteSync` remembers that a whole pass was asked for when requests of both kinds share one.
 
 `RemoteWriter` still checks each file's revision before and after the write. `uploadChanges` turns into a whole pass, in the same go, as soon as something can't be decided without a listing:
 

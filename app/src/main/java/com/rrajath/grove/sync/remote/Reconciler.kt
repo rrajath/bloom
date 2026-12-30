@@ -156,8 +156,8 @@ class Reconciler(
      * no lock held, so an open editor can follow while a long pass goes on.
      */
     private val onChangedHere: suspend (path: String) -> Unit = {},
-    /** How many files a pass downloads at once. With 1 it waits for each before asking for the next. */
-    private val downloadsAtOnce: Int = 4,
+    /** How many folders a pass lists, or files it downloads, at once. With 1 it waits for each before asking for the next. */
+    private val requestsAtOnce: Int = REQUESTS_AT_ONCE,
 ) {
     private class State(
         val baselines: BaselineStore,
@@ -427,7 +427,7 @@ class Reconciler(
         }
 
         private suspend fun plan(): List<Step> {
-            val server = PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_SERVER) { listServer(backend) }
+            val server = PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_SERVER) { listServer(backend, requestsAtOnce) }
             val remote = FilesByName(server.files.filterNot { isOwnCopy(it.path) }) { it.path }
             val listed = copy.list()
             val here = FilesByName(listed.filterNot(::isOwnCopy)) { it }
@@ -572,7 +572,7 @@ class Reconciler(
 
         /**
          * Runs the downloads of [steps] in [scope], a few ahead of the step being handled. At most
-         * [downloadsAtOnce] files are on their way or waiting for their turn, and no more than
+         * [requestsAtOnce] files are on their way or waiting for their turn, and no more than
          * [MAX_BYTES_AHEAD] in all, so that a pass that dies has few bytes to download again.
          */
         private inner class Downloads(private val scope: CoroutineScope, steps: List<Step>) {
@@ -580,7 +580,7 @@ class Reconciler(
             private val ahead = ArrayDeque<Download>()
 
             fun startMore() {
-                while (waiting.isNotEmpty() && ahead.size < downloadsAtOnce) {
+                while (waiting.isNotEmpty() && ahead.size < requestsAtOnce) {
                     val step = waiting.first()
                     val bytes = ahead.sumOf { it.step.remote!!.size } + step.remote!!.size
                     if (ahead.isNotEmpty() && bytes > MAX_BYTES_AHEAD) return
@@ -840,12 +840,25 @@ internal class ServerListing {
     val folders = mutableListOf<String>()
 }
 
-internal suspend fun listServer(backend: RemoteBackend): ServerListing {
+/** Enough to hide most of the round trips, and few enough not to look like abuse to a server. */
+private const val REQUESTS_AT_ONCE = 4
+
+/**
+ * Lists every folder, up to [atOnce] at a time. The answers are read in the order the folders were
+ * found, whichever arrives first, so the listing is the same for any [atOnce]. One folder that can't
+ * be listed fails the whole: its files would look deleted.
+ */
+internal suspend fun listServer(backend: RemoteBackend, atOnce: Int = REQUESTS_AT_ONCE): ServerListing = coroutineScope {
     val listing = ServerListing()
-    val folders = ArrayDeque(listOf(""))
-    while (folders.isNotEmpty()) {
-        val dir = folders.removeFirst()
-        for (entry in PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_FOLDER) { backend.listFolder(dir) }) {
+    val waiting = ArrayDeque(listOf(""))
+    val asked = ArrayDeque<Pair<String, Deferred<List<RemoteEntry>>>>()
+    while (true) {
+        while (waiting.isNotEmpty() && asked.size < atOnce) {
+            val dir = waiting.removeFirst()
+            asked += dir to async { PerfTrace.asyncSection(PerfTrace.REMOTE_LIST_FOLDER) { backend.listFolder(dir) } }
+        }
+        val (dir, answer) = asked.removeFirstOrNull() ?: break
+        for (entry in answer.await()) {
             val leaf = entry.path.substringAfterLast('/')
             if (!isPlainName(leaf) || entry.path != vaultPath(dir, leaf)) {
                 throw IOException("The server listed a name outside the folder \"$dir\"")
@@ -854,12 +867,12 @@ internal suspend fun listServer(backend: RemoteBackend): ServerListing {
                 !entry.isDir -> if (!isAppleDouble(leaf)) listing.files += entry
                 !isSystemFolder(leaf) -> {
                     listing.folders += entry.path
-                    folders += entry.path
+                    waiting += entry.path
                 }
             }
         }
     }
-    return listing
+    listing
 }
 
 private fun pendingChanges(

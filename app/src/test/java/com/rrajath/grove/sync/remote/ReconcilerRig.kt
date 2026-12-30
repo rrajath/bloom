@@ -27,8 +27,8 @@ class ReconcilerRig(
     fun newReconciler(
         backend: RemoteBackend = server,
         io: CoroutineDispatcher = Dispatchers.Unconfined,
-        downloadsAtOnce: Int = 4,
-    ) = Reconciler(vaultId, filesDir, backend, { vault }, io, downloadsAtOnce = downloadsAtOnce)
+        requestsAtOnce: Int = 4,
+    ) = Reconciler(vaultId, filesDir, backend, { vault }, io, requestsAtOnce = requestsAtOnce)
 
     /** The process died: everything held in memory is gone. */
     fun restart() {

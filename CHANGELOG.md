@@ -70,6 +70,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Changed
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 - Server vaults download up to four files at once, so the first sync is faster.
+- Server vaults check up to four folders at once, so syncing many folders is faster.
 - Continuous sync no longer rechecks a server vault's local copy every 10 seconds, which saves battery.
 - Large first syncs from a server write less to storage and finish without rereading every downloaded file.
 - Comparing long conflicting files no longer freezes the screen.
