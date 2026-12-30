@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
  * Run: `./gradlew :app:generateBaselineProfile` (needs a connected API 33+
  * device or emulator). Output lands in `app/src/release/generated/baselineProfiles/`:
  * commit it, and regenerate before each release (`scripts/release.sh` refuses to tag without it).
- * All five tests' rules are merged into one profile.
+ * All six tests' rules are merged into one profile.
  *
  * The clock journeys use the clocked synthetic vault (`grove_test_clock`), as
  * `ClockScrollBenchmark` does. The Roam journeys turn Linked Notes on
