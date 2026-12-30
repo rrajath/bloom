@@ -4,7 +4,6 @@ package com.rrajath.grove.org
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import kotlin.math.roundToInt
 
 /** Where a new note lands among its siblings: first child or last child. */
 enum class NotePlacement(val storageKey: String) {
@@ -537,7 +536,7 @@ object OrgMutations {
         val text = parentMatch.groupValues[3]
         val newText = FRACTION_COOKIE.find(text)?.let { text.replaceRange(it.range, "[$done/$total]") }
             ?: PERCENT_COOKIE.find(text)?.let {
-                val pct = (done * 100.0 / total).roundToInt()
+                val pct = done * 100 / total
                 text.replaceRange(it.range, "[$pct%]")
             }
         if (newText != null) {

@@ -402,4 +402,68 @@ class ReminderReconcilerTest {
         assertEquals(listOf("gone"), rec.cancelled)
         assertTrue(rec.notified.isEmpty())
     }
+
+    private val time = LocalTime.of(9, 0)
+
+    private fun stamped(parent: String, date: String = "2030-01-01 Tue 09:00") =
+        OrgParser.parse("* $parent\n** TODO Ship [%]\nSCHEDULED: <$date>\n")
+
+    private suspend fun ReminderReconciler.reconcile(text: com.rrajath.grove.org.OrgDocument) =
+        reconcileFile("a.org", text, time, remindersEnabled = true)
+
+    /** The row an older version stored for [stamped]: cookies in the path and key. */
+    private suspend fun legacyRow(dao: FakeReminderDao): ReminderEntity {
+        reconciler(dao, Recorder()).reconcile(stamped("Work [0/1]"))
+        val row = dao.rows.values.single()
+        val path = "Work [0/1]/Ship [%]"
+        val old = row.copy(key = ReminderKeys.reminderKey("a.org", path, 2, PlanningType.SCHEDULED), headingPath = path)
+        dao.rows.clear()
+        dao.rows[old.key] = old
+        return old
+    }
+
+    @Test
+    fun `a cookie change above a reminder neither re-arms nor duplicates it`() = runTest {
+        val dao = FakeReminderDao()
+        reconciler(dao, Recorder()).reconcile(stamped("Work [0/1]"))
+        val rec = Recorder()
+
+        reconciler(dao, rec).reconcile(stamped("Work [1/1]"))
+
+        assertEquals(1, dao.rows.size)
+        assertTrue(rec.scheduled.isEmpty() && rec.cancelled.isEmpty() && rec.notified.isEmpty())
+    }
+
+    @Test
+    fun `a fired row stored with cookies is kept, not fired again or duplicated`() = runTest {
+        val dao = FakeReminderDao()
+        val old = legacyRow(dao).copy(firedAt = 1L)
+        dao.rows[old.key] = old
+        val rec = Recorder()
+
+        reconciler(dao, rec).reconcile(stamped("Work [1/1]"))
+
+        assertEquals(listOf(old), dao.rows.values.toList())
+        assertTrue(rec.scheduled.isEmpty() && rec.cancelled.isEmpty() && rec.notified.isEmpty())
+    }
+
+    @Test
+    fun `a row stored with cookies whose time changed is replaced`() = runTest {
+        val dao = FakeReminderDao()
+        val old = legacyRow(dao)
+        val rec = Recorder()
+
+        reconciler(dao, rec).reconcile(stamped("Work [0/1]", "2030-02-01 Fri 09:00"))
+
+        assertEquals(listOf(old.key), rec.cancelled)
+        assertEquals(1, dao.rows.size)
+        assertEquals("Work/Ship", dao.rows.values.single().headingPath)
+        assertEquals("Ship", dao.rows.values.single().headingTitle)
+    }
+
+    @Test
+    fun `an action on a row stored with cookies finds the heading`() {
+        val doc = stamped("Work [1/1]")
+        assertEquals(1, ReminderKeys.findHeadline(doc, "Work [0/1]/Ship [%]", 2)?.lineIndex)
+    }
 }

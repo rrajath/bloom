@@ -7,6 +7,7 @@ import com.rrajath.grove.org.OrgKeywords
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.findLines
 import com.rrajath.grove.org.orgLocale
+import com.rrajath.grove.org.sameTitle
 import com.rrajath.grove.ui.util.UiText
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -147,7 +148,7 @@ object CaptureInserter {
         for (title in path) {
             val siblings = target?.let { doc.directChildren(it) }
                 ?: doc.headlines.filter { doc.parent(it) == null }
-            target = siblings.firstOrNull { it.title == title } ?: return null
+            target = siblings.firstOrNull { sameTitle(it.title, title) } ?: return null
         }
         return target
     }

@@ -3,6 +3,7 @@ package com.rrajath.grove.ui.vault
 import com.rrajath.grove.data.HeadingOutlineCache
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
+import com.rrajath.grove.org.sameTitle
 import com.rrajath.grove.ui.editor.LinkFileHit
 import com.rrajath.grove.ui.editor.LinkHeadingHit
 import com.rrajath.grove.ui.editor.LinkSearchItem
@@ -71,7 +72,7 @@ fun RefileUiState.withSearchHit(item: LinkSearchItem, doc: OrgDocument, excluded
         is LinkFileHit -> copy(pickedFile = item.fileName, pickedDoc = doc, path = persistentListOf())
         is LinkHeadingHit -> {
             val heading = doc.headlineAtLine(item.lineIndex)
-            if (heading == null || heading.title != item.title || excluded.any { heading.lineIndex in it }) null
+            if (heading == null || !sameTitle(heading.title, item.title) || excluded.any { heading.lineIndex in it }) null
             else copy(
                 pickedFile = item.fileName,
                 pickedDoc = doc,

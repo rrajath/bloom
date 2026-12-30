@@ -1,8 +1,10 @@
 package com.rrajath.grove.reminders
 
+import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.PlanningKind
+import com.rrajath.grove.org.StatisticsCookies
 
 /** Which planning timestamp a reminder tracks. */
 enum class PlanningType(val storageKey: String) {
@@ -53,11 +55,11 @@ object ReminderKeys {
         val ancestors = mutableListOf<String>()
         var p = doc.parent(h)
         while (p != null) {
-            ancestors.add(p.title)
+            ancestors.add(StatisticsCookies.strip(p.title))
             p = doc.parent(p)
         }
         ancestors.reverse()
-        ancestors.add(h.title)
+        ancestors.add(StatisticsCookies.strip(h.title))
         return ancestors.joinToString("/")
     }
 
@@ -92,7 +94,18 @@ object ReminderKeys {
         return (crc.value and 0x7fffffff).toInt()
     }
 
+    /**
+     * [row]'s key as this version would build it. Older versions kept statistics
+     * cookies in the heading path, and so in the key.
+     */
+    fun currentKey(row: ReminderEntity): String {
+        val path = StatisticsCookies.stripPath(row.headingPath)
+        return if (path == row.headingPath) row.key else row.key.replace("$SEP${row.headingPath}$SEP", "$SEP$path$SEP")
+    }
+
     /** Re-locate a heading in a freshly parsed [doc] by its stored [headingPath]/[level]. */
-    fun findHeadline(doc: OrgDocument, headingPath: String, level: Int): OrgHeadline? =
-        doc.headlines.firstOrNull { it.level == level && headingPath(doc, it) == headingPath }
+    fun findHeadline(doc: OrgDocument, headingPath: String, level: Int): OrgHeadline? {
+        val wanted = StatisticsCookies.stripPath(headingPath)
+        return doc.headlines.firstOrNull { it.level == level && headingPath(doc, it) == wanted }
+    }
 }

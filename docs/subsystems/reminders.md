@@ -75,7 +75,7 @@ The Android-facing layer is thin:
 
 ## Identity without writing to the file
 
-A reminder tracks its heading by a best-effort composite key (file name, ancestor-title path, own title and level) rather than an injected `:CUSTOM_ID:`. Renaming or moving a heading can drop tracking for that one reminder. That is an accepted trade-off for never writing a property the user didn't ask for.
+A reminder tracks its heading by a best-effort composite key (file name, ancestor-title path, own title and level) rather than an injected `:CUSTOM_ID:`. Renaming or moving a heading can drop tracking for that one reminder. That is an accepted trade-off for never writing a property the user didn't ask for. Statistics cookies are left out of the path, so a recount is not a rename; rows stored by older versions, cookies included, are matched by `ReminderKeys.currentKey` and keep their alarm.
 
 ## Reconciliation
 

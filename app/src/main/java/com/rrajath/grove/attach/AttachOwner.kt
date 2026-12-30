@@ -2,6 +2,7 @@ package com.rrajath.grove.attach
 
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
+import com.rrajath.grove.org.StatisticsCookies
 
 /**
  * The org entry whose attachment directory a link or an attach action refers
@@ -58,7 +59,7 @@ fun OrgDocument.titlePath(h: OrgHeadline): List<String> {
     val path = ArrayDeque<String>()
     var cur: OrgHeadline? = h
     while (cur != null) {
-        path.addFirst(cur.title)
+        path.addFirst(StatisticsCookies.strip(cur.title))
         cur = parent(cur)
     }
     return path.toList()
@@ -168,7 +169,7 @@ internal fun OrgDocument.headingOwners(): HeadingOwners {
         val attachDirProp = h.properties.prop("ATTACH_DIR")
         val owner = AttachOwner.Heading(
             h.lineIndex,
-            parent?.owner?.titlePath.orEmpty() + h.title,
+            parent?.owner?.titlePath.orEmpty() + StatisticsCookies.strip(h.title),
             h.properties.prop("ID"),
             dirProp ?: attachDirProp,
         )

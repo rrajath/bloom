@@ -3,6 +3,7 @@ package com.rrajath.grove.reminders
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgTimestamp
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.org.cookieDays
 import com.rrajath.grove.org.cookieFirstOnly
 import com.rrajath.grove.org.cookieHours
@@ -240,7 +241,7 @@ object ReminderPlanning {
             key = key,
             fileName = fileName,
             headingPath = headingPath,
-            headingTitle = headingTitle,
+            headingTitle = StatisticsCookies.strip(headingTitle),
             headingLevel = level,
             planningType = type.storageKey,
             triggerAtMillis = nextTriggerMillis(

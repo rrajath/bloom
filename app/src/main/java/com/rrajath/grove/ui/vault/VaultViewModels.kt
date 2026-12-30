@@ -30,6 +30,8 @@ import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.org.StatisticsCookies
+import com.rrajath.grove.org.sameTitle
 import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.ui.clock.ClockAction
@@ -1333,12 +1335,6 @@ class DocumentViewModel(
         }
     }
 
-    private fun findHeadlineByTitle(doc: OrgDocument, text: String): OrgHeadline? {
-        val wanted = text.trim()
-        return doc.findByTitle(wanted)
-            ?: doc.headlines.firstOrNull { it.title.equals(wanted, ignoreCase = true) }
-    }
-
     /** Match a link's file path to an indexed notebook (exact path, then basename). */
     private suspend fun resolveNotebook(path: String, dao: com.rrajath.grove.data.IndexDao): String? {
         val known = dao.notebooks().map { Notebook(it.fileName, it.noteCount, it.lastModified) }
@@ -2214,7 +2210,7 @@ class DocumentViewModel(
         val p = pending?.takeIf { it.fileName == loaded.fileName } ?: return null
         val doc = withContext(dispatchers.default) { OrgParser.parse(p.text, loaded.document.keywords) }
         val offset = if (p.wholeFile) 0 else p.lineIndex
-        val inBuffer = doc.headlines.any { it.lineIndex == h.lineIndex - offset && it.title == h.title }
+        val inBuffer = doc.headlines.any { it.lineIndex == h.lineIndex - offset && sameTitle(it.title, h.title) }
         return if (inBuffer) PendingRegion(p, doc, offset) else null
     }
 
@@ -2893,6 +2889,15 @@ data class NoteRef(val fileName: String, val lineIndex: Int, val customId: Strin
 fun OrgDocument.headlineAtLine(lineIndex: Int): OrgHeadline? =
     headlines.firstOrNull { it.lineIndex == lineIndex }
 
+/** The heading a title link names: an exact match first, then one differing only in case. */
+internal fun findHeadlineByTitle(doc: OrgDocument, text: String): OrgHeadline? {
+    val wanted = text.trim()
+    return doc.findByTitle(wanted) ?: run {
+        val plain = StatisticsCookies.strip(wanted)
+        doc.headlines.firstOrNull { StatisticsCookies.strip(it.title).equals(plain, ignoreCase = true) }
+    }
+}
+
 /**
  * The heading a row read from the index at [lineIndex] with [title] means, in
  * this freshly read document. The index can lag the file (a sync or another
@@ -2902,8 +2907,8 @@ fun OrgDocument.headlineAtLine(lineIndex: Int): OrgHeadline? =
  * must not write.
  */
 fun OrgDocument.relocateHeadline(lineIndex: Int, title: String): OrgHeadline? =
-    headlineAtLine(lineIndex)?.takeIf { it.title == title }
-        ?: headlines.filter { it.title == title }.singleOrNull()
+    headlineAtLine(lineIndex)?.takeIf { sameTitle(it.title, title) }
+        ?: headlines.filter { sameTitle(it.title, title) }.singleOrNull()
 
 /**
  * Resolves a [NoteRef] to its headline. Tries [NoteRef.customId] first (via `:CUSTOM_ID:` then

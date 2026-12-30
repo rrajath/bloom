@@ -15,6 +15,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.rrajath.grove.org.ClockOutPolicy
 import com.rrajath.grove.org.DateLocales
 import com.rrajath.grove.org.NotePlacement
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.vault.VaultBackend
 import com.rrajath.grove.vault.VaultConfig
 import com.rrajath.grove.vault.VaultConfigCodec
@@ -737,7 +738,7 @@ class SettingsRepository(
             folderColors = decodeModes(prefs[Keys.folderColors]),
             captureNotification = prefs[Keys.captureNotification] ?: false,
             shareTargetFile = prefs[Keys.shareTargetFile] ?: GroveSettings.DEFAULT_SHARE_TARGET,
-            shareTargetHeadingPath = prefs[Keys.shareTargetHeadingPath] ?: "",
+            shareTargetHeadingPath = StatisticsCookies.stripPath(prefs[Keys.shareTargetHeadingPath] ?: ""),
             shareInsertPlacement = NotePlacement.fromStorage(prefs[Keys.shareInsertPlacement]),
             fetchSharedLinkTitles = prefs[Keys.fetchSharedLinkTitles] ?: true,
             showTagsInOutline = prefs[Keys.showTagsInOutline] ?: true,
@@ -754,10 +755,10 @@ class SettingsRepository(
             notebooksDockLeft = DockAction.fromStorage(prefs[Keys.notebooksDockLeft], DockAction.DEFAULT_LEFT),
             notebooksDockRight = DockAction.fromStorage(prefs[Keys.notebooksDockRight], DockAction.DEFAULT_RIGHT),
             lastRefileFile = prefs[Keys.lastRefileFile],
-            lastRefileHeadingPath = prefs[Keys.lastRefileHeadingPath] ?: "",
+            lastRefileHeadingPath = StatisticsCookies.stripPath(prefs[Keys.lastRefileHeadingPath] ?: ""),
             autoArchiveDoneItems = prefs[Keys.autoArchiveDoneItems] ?: false,
             autoArchiveFile = prefs[Keys.autoArchiveFile],
-            autoArchiveHeadingPath = prefs[Keys.autoArchiveHeadingPath] ?: "",
+            autoArchiveHeadingPath = StatisticsCookies.stripPath(prefs[Keys.autoArchiveHeadingPath] ?: ""),
             clockOutWhenDone = prefs[Keys.clockOutWhenDone] ?: true,
             discardZeroClocks = prefs[Keys.discardZeroClocks] ?: true,
             clockNotification = prefs[Keys.clockNotification] ?: true,
@@ -797,7 +798,7 @@ class SettingsRepository(
             agendaWidgetShowPriority = prefs[Keys.agendaWidgetShowPriority] ?: true,
             agendaWidgetFontSize = FontSizePreference.fromStorage(prefs[Keys.agendaWidgetFontSize]),
             quickAddTargetFile = prefs[Keys.quickAddTargetFile],
-            quickAddHeadingPath = prefs[Keys.quickAddHeadingPath] ?: "",
+            quickAddHeadingPath = StatisticsCookies.stripPath(prefs[Keys.quickAddHeadingPath] ?: ""),
             expandedFolders = decodeFolderSet(prefs[Keys.expandedFolders]),
             notebooksTreeDefaultsApplied = prefs[Keys.notebooksTreeDefaultsApplied] ?: false,
             orgRoamFolder = prefs[Keys.orgRoamFolder],

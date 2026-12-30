@@ -356,7 +356,7 @@ class OrgDocument(
     fun findByCustomId(customId: String): OrgHeadline? =
         headlines.firstOrNull { it.customId == customId }
     fun findByTitle(title: String): OrgHeadline? =
-        headlines.firstOrNull { it.title == title }
+        headlines.firstOrNull { sameTitle(it.title, title) }
 }
 
 object OrgParser {

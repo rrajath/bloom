@@ -87,7 +87,7 @@ object ArchiveLocation {
         for (title in path) {
             val siblings = parent?.let { currentDoc.directChildren(it) }
                 ?: currentDoc.headlines.filter { currentDoc.parent(it) == null }
-            val existing = siblings.firstOrNull { it.title == title }
+            val existing = siblings.firstOrNull { sameTitle(it.title, title) }
             parent = if (existing != null) {
                 existing
             } else {

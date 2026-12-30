@@ -2,6 +2,7 @@ package com.rrajath.grove.attach
 
 import com.rrajath.grove.data.IndexedAttachOwner
 import com.rrajath.grove.org.OrgDocument
+import com.rrajath.grove.org.StatisticsCookies
 
 /**
  * Lists attachments for the attach sheet's This file and Vault scopes: resolves
@@ -36,7 +37,7 @@ class AttachmentScopeScanner(
             val owner = if (it.title == null) {
                 AttachOwner.File(it.orgId, it.dirProperty)
             } else {
-                AttachOwner.Heading(-1, listOf(it.title), it.orgId, it.dirProperty)
+                AttachOwner.Heading(-1, listOf(StatisticsCookies.strip(it.title)), it.orgId, it.dirProperty)
             }
             Owner(it.fileName, owner, it.title, vaultSource(it.fileName, it.title))
         }

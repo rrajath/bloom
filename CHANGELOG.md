@@ -73,6 +73,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Server vaults began with a WebDAV pull request (#123) from @windsoul. Thank you!
 
 ### Changed
+- Percent cookies on checklist items now round down, as in Emacs.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 - Server vaults download up to four files at once, so the first sync is faster.
 - Server vaults check up to four folders at once, so syncing many folders is faster.

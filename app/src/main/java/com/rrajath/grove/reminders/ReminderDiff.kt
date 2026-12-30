@@ -20,9 +20,15 @@ object ReminderDiff {
 
     fun diff(existing: List<ReminderEntity>, desired: List<ReminderEntity>): ReminderPlan {
         val desiredByKey = desired.associateBy { it.key }
-        val existingByKey = existing.associateBy { it.key }
+        // A row stored with cookies keeps its own key (and so its alarm and
+        // notification) as long as nothing about it changed.
+        val existingByKey = existing.associateBy { ReminderKeys.currentKey(it) } +
+            existing.filter { it.key in desiredByKey }.associateBy { it.key }
 
-        val toCancel = existing.filter { it.key !in desiredByKey }
+        val toCancel = existing.filter { row ->
+            val current = ReminderKeys.currentKey(row)
+            current !in desiredByKey || existingByKey[current] !== row
+        }.toMutableList()
         val toSchedule = mutableListOf<ReminderEntity>()
         val unchanged = mutableListOf<ReminderEntity>()
         desired.forEach { d ->
@@ -41,6 +47,8 @@ object ReminderDiff {
                 e.defaultTime != d.defaultTime
             ) {
                 toSchedule.add(d)
+                // Replaced under a new key: the old row and its alarm go.
+                if (e != null && e.key != d.key) toCancel.add(e)
             } else {
                 unchanged.add(e)
             }

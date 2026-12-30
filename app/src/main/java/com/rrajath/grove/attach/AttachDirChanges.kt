@@ -4,7 +4,9 @@ import com.rrajath.grove.data.IndexedAttachOwner
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.org.newOrgId
+import com.rrajath.grove.org.sameTitle
 
 /**
  * A heading's or file's attach dir changed because its `:DIR:` (or `:ID:`)
@@ -273,7 +275,7 @@ class AttachDirChangeDetector(
     }
 
     private fun IndexedAttachOwner.asOwner(): AttachOwner =
-        if (title == null) AttachOwner.File(orgId, dirProperty) else AttachOwner.Heading(-1, listOf(title), orgId, dirProperty)
+        if (title == null) AttachOwner.File(orgId, dirProperty) else AttachOwner.Heading(-1, listOf(StatisticsCookies.strip(title)), orgId, dirProperty)
 
     companion object {
         /**
@@ -348,7 +350,7 @@ fun renameAttachmentLinks(doc: OrgDocument, renames: List<Pair<AttachOwner, Map<
         val current = locator.relocate(owner)
             // A capture's owner came from the snippet, so its title path may lack the target's ancestors.
             ?: (owner as? AttachOwner.Heading)?.let { o ->
-                doc.headlines.singleOrNull { it.title == o.title && doc.ownerOf(it).dirProperty == o.dirProperty }
+                doc.headlines.singleOrNull { sameTitle(it.title, o.title) && doc.ownerOf(it).dirProperty == o.dirProperty }
                     ?.let { doc.ownerOf(it) }
             }
             ?: continue

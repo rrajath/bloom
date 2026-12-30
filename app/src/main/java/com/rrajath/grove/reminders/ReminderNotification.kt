@@ -14,6 +14,7 @@ import com.rrajath.grove.R
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.icon.NotificationAppearance
+import com.rrajath.grove.org.sameTitle
 import com.rrajath.grove.org.warningCookieDays
 import com.rrajath.grove.org.warningCookieHours
 import com.rrajath.grove.settings.ReminderLeadTime
@@ -44,7 +45,7 @@ internal enum class ReminderClockIn {
  */
 internal fun reminderClockIn(reminder: ReminderEntity, running: List<RunningClock>): ReminderClockIn = when {
     !reminder.isTask -> ReminderClockIn.HIDDEN
-    running.any { it.fileName == reminder.fileName && it.title == reminder.headingTitle } -> ReminderClockIn.HIDDEN
+    running.any { it.fileName == reminder.fileName && sameTitle(it.title, reminder.headingTitle) } -> ReminderClockIn.HIDDEN
     running.isEmpty() -> ReminderClockIn.DIRECT
     else -> ReminderClockIn.OPEN
 }

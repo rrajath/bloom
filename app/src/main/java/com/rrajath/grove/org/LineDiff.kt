@@ -32,7 +32,7 @@ class LineDiff(private val before: OrgDocument, private val after: OrgDocument) 
         val was = before.headlines.filter { it.lineIndex in lead until beforeRunEnd }
         val now = after.headlines.filter { it.lineIndex in lead until afterRunEnd }
         val i = was.indexOfFirst { it.lineIndex == line }
-        val same = was.size == now.size && was.zip(now).all { (w, n) -> w.level == n.level && w.title == n.title }
+        val same = was.size == now.size && was.zip(now).all { (w, n) -> w.level == n.level && sameTitle(w.title, n.title) }
         if (i < 0 || !same) null else now[i].lineIndex
     }
 
@@ -68,7 +68,7 @@ class LineDiff(private val before: OrgDocument, private val after: OrgDocument) 
 fun headingRemap(before: OrgDocument, after: OrgDocument): (Int) -> Int? {
     val was = before.headlines
     val now = after.headlines
-    if (was.size == now.size && was.zip(now).all { (w, n) -> w.level == n.level && w.title == n.title }) {
+    if (was.size == now.size && was.zip(now).all { (w, n) -> w.level == n.level && sameTitle(w.title, n.title) }) {
         val map = HashMap<Int, Int>(was.size * 2)
         was.indices.forEach { map[was[it].lineIndex] = now[it].lineIndex }
         return { map[it] }

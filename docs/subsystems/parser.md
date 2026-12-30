@@ -12,6 +12,7 @@ The hand-written org-mode engine in `org/`: how a file becomes an `OrgDocument`,
 - [The document model](#the-document-model)
   - [The preamble: properties, preface and intro](#the-preamble-properties-preface-and-intro)
 - [Mutations](#mutations)
+- [Statistics cookies and title identity](#statistics-cookies-and-title-identity)
 - [Supporting pieces](#supporting-pieces)
 - [Locale](#locale)
 - [Org IDs](#org-ids)
@@ -50,6 +51,14 @@ Don't call the intro a preface. The intro is addressed as a note at `INTRO_LINE_
 All edits go through `OrgMutations` (move, cut, paste and delete subtrees; set keyword, priority, tags and planning; mark done with repeater advance; clock in and out; refile) or `CaptureInserter` (capture). Both work the same way: compute a line range from the parsed view, splice new lines into the raw text, and re-parse. Lines outside the splice are preserved byte for byte.
 
 Mutations are pure functions from text (or a document) to text. They never read or write the vault; the caller does that under `Vault.withWriteLock` (see [Write lock](../concepts/write-lock.md)).
+
+## Statistics cookies and title identity
+
+`[/]`, `[x/y]` and `[%]` on a heading are statistics cookies (`StatisticsCookies`). `CookieRecount.recount(before, afterText)` compares what each cookie heading counts before and after an action and rewrites only the cookies whose counts changed, so an already stale one is left alone and line numbers stay valid. It counts direct children with a TODO keyword, else the top-level checkboxes in the heading's own body; `:COOKIE_DATA:` can force `checkbox` or `todo`, and a `recursive` heading is skipped. It is not yet called by any write path.
+
+A recount changes a title, so a title is never compared with `==` to find a heading: use `sameTitle`, or `StatisticsCookies.strip` / `stripPath` when building a key. Display and the index keep the cookie.
+
+The list-item cookie on a checklist parent (`OrgMutations`, refreshed on a checkbox toggle) is separate. Both round percentages down, as Emacs does.
 
 ## Supporting pieces
 

@@ -3,6 +3,7 @@ package com.rrajath.grove.attach
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.sameTitle
 
 /**
  * Where a part-of-file editor buffer sits in its org file. By default
@@ -41,7 +42,7 @@ class BufferInFile private constructor(
         val file = file ?: return local
         val h = buffer.headingAtLine(line) ?: return local
         val inFile = file.headlines.firstOrNull { it.lineIndex == h.lineIndex + offset }
-            ?.takeIf { it.title == h.title && (!matchLevel || it.level == h.level) }
+            ?.takeIf { sameTitle(it.title, h.title) && (!matchLevel || it.level == h.level) }
             ?: return local
         val whole = resolveOwnerAtLine(file, inFile.lineIndex) as AttachOwner.Heading
         return buffer.ownerOf(h).copy(dirProperty = whole.dirProperty, dirFrom = whole.dirFrom)

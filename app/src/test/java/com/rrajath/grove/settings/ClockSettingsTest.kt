@@ -94,4 +94,10 @@ class ClockSettingsTest {
         repo.setClockInState(null)
         assertNull(after { it.clockInState == null }.clockInState)
     }
+
+    @Test
+    fun `a heading path stored with cookies is read without them, keeping its levels`() = runBlocking {
+        repo.setShareTarget("a.org", listOf("Work [1/2]", "Ship [%]"))
+        assertEquals("Work/Ship", after { it.shareTargetHeadingPath.isNotEmpty() }.shareTargetHeadingPath)
+    }
 }

@@ -1275,10 +1275,17 @@ class OrgMutationsTest {
     }
 
     @Test
-    fun `parent percent cookie recalculates as a rounded percentage`() {
+    fun `parent percent cookie recalculates as a percentage`() {
         val line = cookieDoc.lines.indexOf("  - [ ] dishes")
         val result = OrgMutations.toggleCheckboxDone(cookieDoc, line)!!
         assertEquals("- Chores [50%]", result.lines()[cookieDoc.lines.indexOf("- Chores [%]")])
+    }
+
+    @Test
+    fun `parent percent cookie rounds down, as in Emacs`() {
+        val doc = OrgParser.parse("- Chores [%]\n  - [X] dishes\n  - [ ] floors\n  - [ ] bins\n")
+        val result = OrgMutations.toggleCheckboxDone(doc, 2)!!
+        assertEquals("- Chores [66%]", result.lines().first())
     }
 
     @Test
