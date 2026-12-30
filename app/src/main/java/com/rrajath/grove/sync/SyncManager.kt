@@ -23,11 +23,14 @@ import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.remote.ReconcileResult
 import com.rrajath.grove.sync.remote.RemoteSync
+import com.rrajath.grove.sync.remote.freeName
+import com.rrajath.grove.sync.remote.parentOf
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultBackend
+import com.rrajath.grove.vault.vaultPath
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -58,6 +61,12 @@ enum class OrphanResolution { RESTORE, DISCARD }
 
 /** An orphaned conflict copy: its vault-relative [copyName] and its [text]. */
 data class OrphanedConflictCopy(val copyName: String, val text: String)
+
+/** A conflicted file by what tells its versions apart without opening them. [here] is null once it is deleted here. */
+data class FileConflict(val here: FileVersion?, val server: FileVersion)
+
+/** [modifiedAt] is null when the server gave no date. */
+data class FileVersion(val size: Long, val modifiedAt: Long?)
 
 /**
  * Android-side orchestration around [SyncEngine]: triggers (manual, lifecycle,
@@ -263,8 +272,8 @@ class SyncManager(
         val result = engine.sync(log = { msg -> messages.add(msg) })
         if (result != null) {
             _lastResult.value = result
-            messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size} conflicts")  // i18n: sync log, stays English
-            notifyConflicts(result.conflicts.keys + result.orphanedConflicts.keys)
+            messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size + result.fileConflicts.size} conflicts")  // i18n: sync log, stays English
+            notifyConflicts(result)
         }
         logBatch(messages.toList())
         database.syncLogDao().trim()
@@ -326,8 +335,8 @@ class SyncManager(
                 val result = engine.sync(log = { msg -> messages.add(msg) })
                 if (result != null) {
                     _lastResult.value = result
-                    messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size} conflicts")  // i18n: sync log, stays English
-                    notifyConflicts(result.conflicts.keys + result.orphanedConflicts.keys)
+                    messages.add("sync done: ${result.pulled.size} pulled, ${result.conflicts.size + result.fileConflicts.size} conflicts")  // i18n: sync log, stays English
+                    notifyConflicts(result)
                 }
                 logBatch(messages.toList())
                 database.syncLogDao().trim()
@@ -340,14 +349,37 @@ class SyncManager(
 
     override suspend fun conflictTexts(baseName: String): Pair<String, String>? {
         val store = store ?: return null
-        val copy = database.indexDao().conflictFileNameFor(baseName) ?: return null
+        if (!isOrgText(baseName)) return null
+        val copy = conflictCopyFor(store, baseName) ?: return null
+        if (!store.exists(baseName)) return null
         return store.read(baseName) to store.read(copy)
+    }
+
+    override suspend fun fileConflict(baseName: String): FileConflict? {
+        val store = store ?: return null
+        if (isOrgText(baseName)) return null
+        val copy = ownCopyFor(store, baseName)?.let { store.statRaw(it) } ?: return null
+        return FileConflict(here = store.statRaw(baseName)?.toVersion(), server = copy.toVersion())
+    }
+
+    override suspend fun ownCopyName(baseName: String): String? = store?.let { ownCopyFor(it, baseName) }
+
+    private fun FileEntry.toVersion() = FileVersion(size, lastModified.takeIf { it > 0 })
+
+    /** The conflict copy of [baseName]: the index knows a notebook's, the disk that of any other file. */
+    private suspend fun conflictCopyFor(store: FileStore, baseName: String): String? =
+        database.indexDao().conflictFileNameFor(baseName) ?: ownCopyFor(store, baseName)
+
+    /** The server's version that sync put beside [baseName], in a remote vault. */
+    private suspend fun ownCopyFor(store: FileStore, baseName: String): String? {
+        if (store !is RemoteVaultStore) return null
+        return OwnConflicts.detect(store.listDirRaw(parentOf(baseName)).map { it.name })[baseName]
     }
 
     /**
      * Applies [resolution] to [baseName]'s pending conflict copy. Returns false
      * (and touches nothing) if there is no store attached or the conflict copy
-     * has already disappeared from the index by the time this runs (e.g. a
+     * or [baseName] itself has already disappeared by the time this runs (e.g. a
      * background sync or another client cleared it while the picker was open).
      * Callers MUST check this rather than assume the resolution was applied,
      * otherwise a no-op reads to the user as "Keep both" silently doing nothing
@@ -355,16 +387,20 @@ class SyncManager(
      */
     override suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean {
         val store = store ?: return false
-        val copyName = database.indexDao().conflictFileNameFor(baseName) ?: return false
+        val copyName = conflictCopyFor(store, baseName) ?: return false
         var applied = false
         withVaultWriteLock {
-            // A server pass can delete the copy after the index was read.
-            if (!store.exists(copyName)) return@withVaultWriteLock
+            // A server pass can delete the copy after it was looked up.
+            if (!store.exists(copyName) || !store.exists(baseName)) return@withVaultWriteLock
             when (resolution) {
                 ConflictResolution.KEEP_CURRENT -> Unit
                 ConflictResolution.KEEP_CONFLICT_COPY -> takeOver(store, copyName, baseName)
 
-                ConflictResolution.KEEP_BOTH ->
+                ConflictResolution.KEEP_BOTH -> if (!isOrgText(baseName)) {
+                    // A rename, so the copy is gone and the second file complete at the same moment.
+                    applied = store.renameRaw(copyName, serverVersionLeaf(store, baseName))
+                    return@withVaultWriteLock
+                } else {
                     store.write(
                         baseName,
                         ConflictResolver.keepBoth(
@@ -372,6 +408,7 @@ class SyncManager(
                             conflictText = store.read(copyName),
                         ),
                     )
+                }
             }
             store.delete(copyName)
             applied = true
@@ -382,6 +419,15 @@ class SyncManager(
         return true
     }
 
+    /** What "Keep both" calls the server's version of the attachment [baseName]: `photo (server version).jpg`. */
+    private suspend fun serverVersionLeaf(store: FileStore, baseName: String): String {
+        val dir = parentOf(baseName)
+        val leaf = baseName.substringAfterLast('/')
+        val dot = leaf.lastIndexOf('.').takeIf { it > 0 } ?: leaf.length
+        val wanted = context.getString(R.string.conflict_server_version_file, leaf.substring(0, dot), leaf.substring(dot))
+        return freeName(vaultPath(dir, wanted), store.listDirRaw(dir).map { it.name }).substringAfterLast('/')
+    }
+
     /**
      * The conflict copy on disk for [baseName] when [baseName] itself is gone,
      * else null. Reads the store, not [lastResult], so a copy Syncthing removed
@@ -390,11 +436,12 @@ class SyncManager(
     private suspend fun orphanCopyFor(store: FileStore, baseName: String): String? {
         val names = store.list().map { it.name }
         if (baseName in names || store.exists(baseName)) return null
-        return conflictSchemesOf(store).detect(names)[baseName]
+        return conflictSchemesOf(store).detect(names)[baseName] ?: ownCopyFor(store, baseName)
     }
 
     override suspend fun orphanedConflict(baseName: String): OrphanedConflictCopy? {
         val store = store ?: return null
+        if (store is RemoteVaultStore && !isOrgText(baseName)) return null // [fileConflict] has it.
         val copy = orphanCopyFor(store, baseName) ?: return null
         return OrphanedConflictCopy(copy, store.read(copy))
     }
@@ -530,8 +577,7 @@ class SyncManager(
     }
 
     /**
-     * [names] is the full current set of notebooks with an unresolved conflict
-     * (already .org-only — see [SyncEngine.sync]). Edge-triggered: only the
+     * [result] has the full current set of files with an unresolved conflict. Edge-triggered: only the
      * 0 -> 1+ transition posts a notification. While the set stays nonzero
      * (growing, shrinking, or unchanged) nothing is posted or updated, even if
      * the user dismissed it — it stays suppressed for the rest of this
@@ -541,7 +587,9 @@ class SyncManager(
      * source of truth for which case applies, so this survives the process
      * dying between sync passes (e.g. periodic WorkManager runs).
      */
-    private fun notifyConflicts(names: Set<String>) {
+    private fun notifyConflicts(result: SyncResult) {
+        val names = result.conflicts.keys + result.orphanedConflicts.keys + result.fileConflicts.keys
+        val onlyNotebooks = result.fileConflicts.isEmpty()
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (names.isEmpty()) {
             nm.cancel(NOTIFICATION_ID)
@@ -565,9 +613,12 @@ class SyncManager(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = names.size
-        val text = context.resources.getQuantityString(R.plurals.sync_conflict_notification_text, n, n)
+        val text = context.resources.getQuantityString(
+            if (onlyNotebooks) R.plurals.sync_conflict_notification_text else R.plurals.sync_conflict_notification_files, n, n,
+        )
         val details = context.resources.getQuantityString(
-            R.plurals.sync_conflict_notification_details, n, n, context.getString(R.string.app_name),
+            if (onlyNotebooks) R.plurals.sync_conflict_notification_details else R.plurals.sync_conflict_notification_files_details,
+            n, n, context.getString(R.string.app_name),
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)

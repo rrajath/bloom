@@ -3,6 +3,7 @@ package com.rrajath.grove.sync
 import com.rrajath.grove.PerfTrace
 import com.rrajath.grove.vault.FileEntry
 import com.rrajath.grove.vault.FileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
@@ -63,6 +64,12 @@ data class SyncResult(
      * there is no notebook row to mark, so the UI lists these on their own.
      */
     val orphanedConflicts: ImmutableMap<String, String> = persistentMapOf(),
+    /**
+     * File → the server's version of it, for the files of a remote vault that changed on both sides
+     * and aren't listed notebooks: attachments, archives, ignored notes, other clients' copies.
+     * Includes files deleted here since.
+     */
+    val fileConflicts: ImmutableMap<String, String> = persistentMapOf(),
 )
 
 /**
@@ -183,8 +190,16 @@ class SyncEngine(
             // image, a stray file a sync tool touched) are dropped here so they
             // never reach the notification/UI layer, which only understands
             // notebooks.
-            val allConflicts = schemes.detect(entries.map { it.name })
-                .filterKeys { it.endsWith(".org") }
+            val onServer = store is RemoteVaultStore
+            val allConflicts = schemes.detect(entries.map { it.name }).filterKeys {
+                // In a remote vault an ignored note or another client's copy can have a copy too.
+                it.endsWith(".org") && !(onServer && (store.isIgnored(it) || schemes.isConflictFile(it)))
+            }
+            val fileConflicts = if (onServer) {
+                OwnConflicts.detect(store.listAllRaw().map { it.name }).filterKeys { it !in allConflicts }
+            } else {
+                emptyMap()
+            }
             val notebooks = entries.filter {
                 it.name.endsWith(".org") && !schemes.isConflictFile(it.name)
             }
@@ -286,12 +301,14 @@ class SyncEngine(
             }
             conflicts.forEach { (base, copy) -> log("conflict: $base vs $copy") }
             orphanedConflicts.forEach { (base, copy) -> log("conflict: $base deleted, $copy remains") }
+            fileConflicts.forEach { (base, copy) -> log("conflict: $base vs $copy") }
 
             val result = SyncResult(
                 pulled = changed.map { it.name }.toImmutableList(),
                 removed = removed.toImmutableList(),
                 conflicts = conflicts.toImmutableMap(),
                 orphanedConflicts = orphanedConflicts.toImmutableMap(),
+                fileConflicts = fileConflicts.toImmutableMap(),
                 completedAt = clock(),
             )
             _state.value = SyncState.Done(result)

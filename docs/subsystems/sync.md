@@ -52,7 +52,7 @@ Idle → Checking → Pulling(file, index, total)* → Done(SyncResult) | Error(
 
 `Problem` names why a remote provider can't be synced with (`SyncProblem`: offline, unreachable, sign-in rejected, storage full, rate limited; see [Status and problems](#status-and-problems)). A local-folder vault never emits it.
 
-There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts` and `orphanedConflicts`), not as a state of their own. `SyncManager` shows the engine's state as its own `state` flow for the UI, merged with a remote vault's (transfers first, then indexing, then a server pass that looks for changes or failed), and keeps the last `SyncResult` in `lastResult`.
+There are no Merging, Pushing or Conflict states. Conflicts are reported inside `Done`'s `SyncResult` (`conflicts`, `orphanedConflicts` and `fileConflicts`), not as a state of their own. `SyncManager` shows the engine's state as its own `state` flow for the UI, merged with a remote vault's (transfers first, then indexing, then a server pass that looks for changes or failed), and keeps the last `SyncResult` in `lastResult`.
 
 ## One sync pass
 
@@ -61,7 +61,7 @@ Before the engine runs, `SyncManager.runSyncPass` calls its `beforeSyncPass` hoo
 `SyncEngine.sync`:
 
 1. Lists the whole vault once (`FileStore.list`). The store already skips dot-directories, Syncthing's own folders and attachment shards (see [Storage](storage.md#what-a-walk-skips)).
-2. Splits the listing into notebooks (`.org` files that aren't conflict copies) and conflict copies (`conflictSchemesOf(store)`, through `ConflictSchemes.detect`). Conflict copies of non-`.org` files are dropped here, because the UI only understands notebooks.
+2. Splits the listing into notebooks (`.org` files that aren't conflict copies) and conflict copies (`conflictSchemesOf(store)`, through `ConflictSchemes.detect`). In a local folder, conflict copies of non-`.org` files are dropped here. In a remote vault a second, unfiltered listing finds the copies Bloom made of any other file (`SyncResult.fileConflicts`).
 3. Diffs each notebook's revision (`"mtime:size"`) against `NoteIndex.knownNotebooks`. A file is re-read when it is new, its revision moved, or its row is only a stub (`KnownNotebook.isIndexed` is false, e.g. after a pass interrupted mid-parse). Files in the index but no longer on disk are removed.
 4. Writes a stub row for every newly seen file in one batch, so the notebook list shows the whole vault at once and fills in titles and counts as parsing lands.
 5. Reads and parses changed files with bounded concurrency, and hands the parsed files to a committer that writes them in batches (`sync/IndexBatcher.kt`). Removals are batched the same way.
@@ -147,7 +147,7 @@ Every `SyncManager` path ends in `onSyncCompleted`, which the app uses for catch
 | **Here changed** | upload | compare | upload |
 | **Not here** | delete on the server | download | forget the baseline |
 
-With no baseline (a first sync, or lost state) a file on one side is copied and a file on both is compared. Comparing downloads the server's text: equal content just records a baseline, different content is a conflict: neither side is touched, and for a note the server's text is stored beside it as a conflict copy (see [Raising a conflict](#raising-a-conflict)). A delete never wins against an edit. A new server revision with the baseline's content is not a change.
+With no baseline (a first sync, or lost state) a file on one side is copied and a file on both is compared. Comparing downloads the server's text: equal content just records a baseline, different content is a conflict: neither side is touched, and the server's version is stored beside the file as a conflict copy (see [Raising a conflict](#raising-a-conflict)). A delete never wins against an edit. A new server revision with the baseline's content is not a change.
 
 A `RemoteFileException` or `LocalFileException` skips one file. Any other `IOException`, including a failed listing, ends the pass, and what was finished stays recorded.
 
@@ -178,7 +178,7 @@ A whole pass lists every folder on the server, one request each and up to four a
 - A new file is in a folder that no synced file is in, so the server's spelling of the folder isn't known.
 - There are new files, and one synced file that is asked for as a sample is gone. The folder may be emptied or the wrong one. A new file in it would make the next listing look believable, and every other note would count as deleted.
 
-A note with an open conflict is skipped, as in a whole pass.
+A file with an open conflict is skipped, as in a whole pass.
 
 ### What syncs
 
@@ -217,7 +217,7 @@ Downloads stream to a temp file in the working copy's `.bloom-sync` folder, hash
 
 `RemoteSync.status` is what the UI shows between passes: the pending files, the last successful sync, held deletes, colliding names, and why the last pass failed. All but the failure is read from disk, so it is the same after a restart. It is null until that read is done, and no screen may show "synced" before then. It is read at start, after a local change (also in manual mode) and after each pass. A failure stays in it while the next pass runs, so banners don't flicker.
 
-`ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync. It also carries the number of conflicted notebooks (index markers plus orphaned ones), which the detail sheet names instead of saying everything is synced.
+`ServerSyncViewModel` turns it into `ServerSyncState` for `ui/screens/ServerSync.kt`: the Notebooks icon with its count, the banners, the detail sheet and Settings › Sync. It also carries every conflicted file (`conflictedFiles`: the index markers plus what only the last `SyncResult` names). The detail sheet lists them, each leading to the conflict screen, instead of saying everything is synced.
 
 A backend names what went wrong by throwing a `RemoteProblemException`. For WebDAV:
 
@@ -270,7 +270,7 @@ The answers of real servers are recorded in `app/src/test/resources/webdav/` by 
 
 ### Schemes
 
-A conflict is always a copy file next to its note, and a `ConflictScheme` (`sync/ConflictScheme.kt`) is one tool's way of naming that copy. It parses a vault-relative name into a `ConflictCopy`: the base file, a sortable time stamp, and the `ConflictSource` that made it, whose `label` names the tool. `ConflictSchemes` runs a list of schemes over a listing.
+A conflict is always a copy file next to its base file, and a `ConflictScheme` (`sync/ConflictScheme.kt`) is one tool's way of naming that copy. It parses a vault-relative name into a `ConflictCopy`: the base file, a sortable time stamp, and the `ConflictSource` that made it, whose `label` names the tool. `ConflictSchemes` runs a list of schemes over a listing.
 
 `conflictSchemesOf(store)` picks the list for a vault:
 
@@ -292,19 +292,24 @@ When two devices change the same file, Syncthing (or another client, in a remote
 
 - A copy whose notebook exists is a regular **conflict**: the notebook's index row carries the copy's name as its conflict marker.
 - A copy whose notebook is gone (deleted here while another device changed it) is an **orphaned conflict**: there is no row to mark, so it goes into `SyncResult.orphanedConflicts` and the UI lists it on its own.
+- In a remote vault, a file that is no listed notebook (an attachment, an archive, an ignored note, another client's copy) can have a copy that Bloom made. It is a **file conflict**, whether or not the file still exists here, and goes into `SyncResult.fileConflicts`. The index has no row for it, so `SyncManager` looks for the copy in the file's folder. Another client's copy of such a file is an ordinary file.
+
+`ServerSyncScheme` runs first in `RemoteConflicts`: Bloom's copy of a client's copy without an extension would otherwise look like the client's.
 
 `Vault` hides conflict copies from the notebook list, so a copy is only ever reached through the conflict UI.
 
 ### Raising a conflict
 
-When a note changed both here and on a server, `Reconciler.raiseConflict` leaves the note alone and writes the server's text beside it as a Bloom copy, under the vault write lock. The note's baseline becomes the server's version. From there it is a conflict like any other, found by the index pass and kept across restarts because it is a file.
+When a file changed both here and on a server, `Reconciler.raiseConflict` leaves the file alone and writes the server's version beside it as a Bloom copy, under the vault write lock. The copy is dated as on the server (1970 when the server gave no date). The file's baseline becomes the server's version. From there it is a conflict like any other, found by the index pass and kept across restarts because it is a file.
 
 - **A Bloom copy never leaves the device.** `Reconciler` skips names of `ServerSyncScheme` on both sides.
-- **While the copy exists, nothing about its note syncs**, deletes included. The note stays in `ReconcileResult.conflicts` and in the pending changes.
+- **While the copy exists, nothing about its file syncs**, deletes included. The file stays in `ReconcileResult.conflicts` and in the pending changes.
 - **Resolving deletes the copy**, and the next pass compares with the new baseline. The server's text kept is no change, so nothing is sent. Anything else is uploaded over exactly the version that was shown; if the server moved on meanwhile, that is a new conflict.
-- A note that also disappears from the server during the conflict loses its baseline, so the text the user picks goes up as a new file.
+- A file that also disappears from the server during the conflict loses its baseline, so what the user picks goes up as a new file.
 
-Only listed notes get a copy. For any other file (archives, ignored notes, attachments, another client's copy) both versions stay as they are, the file stops syncing, and the sync log names it.
+This holds for every file, not only notes. The one exception is a name the copy couldn't be recognized by again (one with a line break): both versions stay as they are, and the sync log names the file.
+
+A copy is not an attachment: `FileStore.isOwnCopy` keeps it out of `AttachmentFiles.list`, and out of a copied attachment folder.
 
 ### Resolution
 
@@ -313,6 +318,8 @@ Regular conflicts (`SyncManager.resolveConflict`) offer three choices (`Conflict
 - **Keep current**: delete the copy.
 - **Keep conflict copy**: overwrite the notebook with the copy, then delete the copy.
 - **Keep both**: `ConflictResolver.keepBoth` line-diffs the two texts and, at each place they diverge, keeps the current lines followed by the copy's lines, in place. Lines they share are kept once. There is no automatic merge beyond that.
+
+Only org text (`isOrgText`: `.org` and `.org_archive`) is compared and merged by line. For any other file, `SyncManager.fileConflict` gives the size and date of each version, the conflict screen shows those instead of a diff, and "Keep both" renames the copy to a second file, `photo (server version).jpg`. The file on the device keeps its name, so links still open it.
 
 Orphaned conflicts (`SyncManager.resolveOrphanedConflict`, `OrphanResolution`) offer **restore** (recreate the notebook from the copy) or **discard** (delete the copy). Restore is refused when the notebook exists again: `FileStore.create` won't overwrite an existing file, and the pair is then a regular conflict.
 
@@ -324,14 +331,14 @@ A server may refuse to delete another client's copy. The conflict is resolved al
 
 ### Notification
 
-After each full pass `SyncManager` posts one notification for the set of conflicted notebooks (regular and orphaned, from every source). It is edge-triggered: posted when the set goes from empty to non-empty, not re-posted while it stays non-empty (even if the user dismissed it), and cancelled when it empties. `SyncConflictAlertState` keeps that "already alerted" flag in its own `SharedPreferences` file, so it survives the process dying between periodic passes and never appears in settings import or export.
+After each full pass `SyncManager` posts one notification for the set of conflicted files (regular, orphaned and file conflicts, from every source). It is edge-triggered: posted when the set goes from empty to non-empty, not re-posted while it stays non-empty (even if the user dismissed it), and cancelled when it empties. `SyncConflictAlertState` keeps that "already alerted" flag in its own `SharedPreferences` file, so it survives the process dying between periodic passes and never appears in settings import or export.
 
 ## Invariants
 
 - **The index is never the source of truth.** A pass only reads the vault and rewrites the index from it. Losing the index, or a pass, costs a rebuild and nothing else.
 - **One index path at a time.** Full passes, single-file reindexes and rebuilds all hold `SyncManager`'s mutex. The one exception, `GroveApplication.reindexNow`, writes one file's rows in a single transaction.
 - **Conflict resolution writes the vault, so it takes the vault write lock** and re-reads under it, like every other vault writer (see [Write lock](../concepts/write-lock.md)).
-- **A conflict Bloom raised is invisible to the server** until it is resolved: no copy goes up and the note is held back.
+- **A conflict Bloom raised is invisible to the server** until it is resolved: no copy goes up and the file is held back.
 - **Change detection is by revision, not by watching.** A revision is `"mtime:size"` from the listing: cheap to compute and enough to notice an external edit.
 
 ## Pitfalls

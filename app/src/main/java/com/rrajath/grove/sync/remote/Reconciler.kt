@@ -26,6 +26,9 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 /** What one pass did, by vault-relative path. */
 data class ReconcileResult(
@@ -35,7 +38,7 @@ data class ReconcileResult(
     val changedOnServer: Set<String>,
     /**
      * Files that differ on both sides and wait for the user, from this pass or an earlier one.
-     * Neither version was touched. A listed note has the server's text in a copy beside it.
+     * Neither version was touched. The server's is in a copy beside the file.
      */
     val conflicts: Set<String>,
     /** Files another client wrote at the same moment as this pass; one write may have hidden the other. */
@@ -132,8 +135,8 @@ internal fun decide(base: Baseline?, local: String?, remote: String?): SyncActio
  * A rename here isn't recorded anywhere. It shows as a file that is gone and a new one with the
  * content both sides last agreed on, and is sent as a move. A rename on the server is downloaded.
  *
- * A note that changed on both sides keeps its text, and the server's goes into a conflict copy
- * beside it ([ServerSyncScheme]). While the copy is there the note doesn't sync in any direction,
+ * A file that changed on both sides stays as it is here, and the server's version goes into a
+ * conflict copy beside it ([ServerSyncScheme]). While the copy is there the file doesn't sync in any direction,
  * deletes included. The copies themselves never sync either.
  *
  * A baseline is recorded only after both sides are known to hold the same content, or after the
@@ -421,7 +424,7 @@ class Reconciler(
             return PerfTrace.asyncSection(PerfTrace.REMOTE_UPLOAD) { writer.upload(serverPath, expected, body) }
         }
 
-        /** The notes in [listed] that have a conflict copy beside them. */
+        /** The files in [listed] that have a conflict copy beside them. */
         private fun conflictedKeys(listed: Set<String>): Set<String> = listed.mapNotNullTo(HashSet()) { copy ->
             ServerSyncScheme.parse(copy)?.baseName?.let(::nameKey)
         }
@@ -718,7 +721,7 @@ class Reconciler(
                             else -> upload(entry.revision, isRetry = true)
                         }
                         local == null || local == base?.hash -> install(temp, hash, entry.revision)
-                        else -> raiseConflict(temp, hash, entry.revision)
+                        else -> raiseConflict(entry, temp, hash)
                     }
                 } finally {
                     temp.delete()
@@ -726,32 +729,29 @@ class Reconciler(
             }
 
             /**
-             * Keeps the server's text, in [temp], beside the note. From here on the baseline is
-             * the server's version, so the user's choice goes up as an edit of exactly that one.
-             *
-             * Only for notes the app lists. A conflict on any other file has nowhere to be
-             * resolved, so it is only reported.
+             * Keeps the server's version, in [temp], beside the file, dated as on the server. From
+             * here on the baseline is that version, so the user's choice goes up as an edit of
+             * exactly that one.
              */
-            private suspend fun raiseConflict(temp: File, hash: String, revision: String) {
+            private suspend fun raiseConflict(entry: RemoteEntry, temp: File, hash: String) {
                 conflicts += path
-                val vault = vault()
-                if (!isListedNote(vault)) return
                 val time = LocalDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneId.systemDefault())
                 val copyPath = ServerSyncScheme.copyName(path, time)
-                val kept = vault.withWriteLock {
+                // A name the copy can't be recognized by would make it a file of the user's.
+                if (ServerSyncScheme.parse(copyPath)?.baseName != path) throw LocalFileException("Can't keep both versions of $path")
+                val kept = vault().withWriteLock {
                     val unchanged = hashes.hashOf(path) == local
-                    if (unchanged) copy.install(temp, copyPath)
+                    if (unchanged) {
+                        copy.install(temp, copyPath)
+                        copy.setModified(copyPath, httpDate(entry.modified) ?: 0)
+                    }
                     unchanged
                 }
                 if (!kept) return // Saved here meanwhile; the next pass compares again.
-                agree(hash, revision)
+                agree(hash, entry.revision)
                 changedHere += copyPath
                 onChangedHere(copyPath)
             }
-
-            private suspend fun isListedNote(vault: Vault): Boolean =
-                path.endsWith(".org") && !RemoteConflicts.isConflictFile(path) &&
-                    !vault.isIgnored(path) && vault.fileStore().stat(path) != null
 
             private suspend fun install(temp: File, hash: String, revision: String) {
                 val installed = vault().withWriteLock {
@@ -829,6 +829,13 @@ class Reconciler(
         /** A larger file is downloaded alone. */
         const val MAX_BYTES_AHEAD = 32L * 1024 * 1024
     }
+}
+
+/** An HTTP date such as `Wed, 23 Dec 2026 08:44:48 GMT` in milliseconds, or null if it isn't one. */
+private fun httpDate(text: String?): Long? = try {
+    text?.let { ZonedDateTime.parse(it, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }
+} catch (_: DateTimeParseException) {
+    null
 }
 
 /** One of the conflict copies [Reconciler] makes. They never sync. */

@@ -12,6 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import com.rrajath.grove.AppDispatchers
+import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.FileConflict
+import com.rrajath.grove.sync.FileVersion
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.OrphanedConflictCopy
 import com.rrajath.grove.testing.FakeSyncTrigger
@@ -146,5 +149,40 @@ class ConflictScreenRobolectricTest {
         compose.onAllNodesWithText("Discard")[1].performClick()
         compose.waitUntil(5_000) { chosen.isNotEmpty() }
         assertEquals(listOf(OrphanResolution.DISCARD), chosen)
+    }
+
+    private val server = FileVersion(size = 2_516_582, modifiedAt = null)
+
+    @Test
+    fun `an attachment shows size and date of both versions, and keeping both says files`() {
+        val chosen = mutableListOf<ConflictResolution>()
+        open(
+            FakeSyncTrigger(
+                onFileConflict = { FileConflict(here = FileVersion(186_368, 1_798_015_488_000), server = server) },
+                onResolveConflict = { _, choice -> chosen += choice; true },
+            ),
+        )
+        waitFor("Changed here and on the server")
+        compose.onNodeWithText("182 KB").assertExists()
+        compose.onNodeWithText("Dec 23, 2026", substring = true).assertExists()
+        compose.onNodeWithText("2.4 MB").assertExists()
+        compose.onNodeWithText("Keep both files").performScrollTo().performClick()
+        compose.waitUntil(5_000) { chosen.isNotEmpty() }
+        assertEquals(listOf(ConflictResolution.KEEP_BOTH), chosen)
+    }
+
+    @Test
+    fun `an attachment deleted here is restored`() {
+        val chosen = mutableListOf<OrphanResolution>()
+        open(
+            FakeSyncTrigger(
+                onFileConflict = { FileConflict(here = null, server = server) },
+                onResolveOrphanedConflict = { _, choice -> chosen += choice; true },
+            ),
+        )
+        waitFor("This file was deleted on this device")
+        compose.onNodeWithText("Restore file").performScrollTo().performClick()
+        compose.waitUntil(5_000) { chosen.isNotEmpty() }
+        assertEquals(listOf(OrphanResolution.RESTORE), chosen)
     }
 }

@@ -7,6 +7,9 @@ import android.app.NotificationManager
 import androidx.test.core.app.ApplicationProvider
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.FileConflict
+import com.rrajath.grove.sync.FileVersion
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.SyncManager
@@ -14,16 +17,20 @@ import com.rrajath.grove.sync.conflictSchemesOf
 import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
+import com.rrajath.grove.ui.vault.conflictedFiles
+import com.rrajath.grove.vault.IgnorePatterns
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
 import com.rrajath.grove.vault.RemoteVaultStore
 import com.rrajath.grove.vault.Vault
 import com.rrajath.grove.vault.VaultConfig
+import com.rrajath.grove.vault.vaultSyncState
 import com.rrajath.grove.vault.vaultWorkingCopy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -72,7 +79,7 @@ class RemoteConflictFlowTest {
         syncMode = { SyncMode.CONTINUOUS },
     )
     private val store by lazy {
-        RemoteVaultStore(config.id, LineEndingFileStore(JvmFileStore(tree)), manager::onLocalChange)
+        RemoteVaultStore(config.id, LineEndingFileStore(JvmFileStore(tree, IgnorePatterns("private.org\nhidden/"))), ::isOwnCopy, manager::onLocalChange)
     }
     private val vault: Vault by lazy {
         Vault(store, parseDispatcher = main.dispatcher, isConflictCopy = conflictSchemesOf(store)::isConflictFile)
@@ -228,6 +235,175 @@ class RemoteConflictFlowTest {
         assertEquals(setOf("inbox.org"), here().keys)
         assertEquals(emptyMap<String, String>(), manager.lastResult.value!!.conflicts)
         assertNull(db.indexDao().conflictFileNameFor("inbox.org"))
+    }
+
+    // --- Files that aren't listed notes ---
+
+    private val photo = "data/3f/2504e0/photo.jpg"
+
+    /** Not valid UTF-8, so any detour through text shows. */
+    private val myPhoto = byteArrayOf(-1, -40, 0, 13, 10, 1)
+    private val theirPhoto = byteArrayOf(-1, -40, 0, 13, 10, -128, 2)
+
+    /** [path] edited here and on the server, next to a note that both agree on. */
+    private suspend fun TestScope.fileConflict(path: String, here: ByteArray, there: ByteArray) {
+        server.put("other.org", "* Other\n")
+        server.put(path, "old")
+        start()
+        file(path).writeBytes(here)
+        server.put(path, there)
+        manager.syncNow("test")
+        advanceUntilIdle()
+        val result = manager.lastResult.value!!
+        assertEquals(setOf(path), result.fileConflicts.keys)
+        assertEquals("$path is not said to be deleted", emptySet<String>(), result.orphanedConflicts.keys)
+        assertEquals(listOf(path), conflicted())
+        assertEquals("no copy is listed", setOf("other.org"), vault.notebooks().map { it.fileName }.toSet())
+    }
+
+    /** What the sync details list. */
+    private suspend fun conflicted() =
+        conflictedFiles(db.indexDao().conflictedNotebooksFlow(), manager.lastResult).first()
+
+    /** Both sides hold exactly [files] and the note, and nothing is left to decide. */
+    private suspend fun assertSettled(name: String, files: Map<String, ByteArray>) {
+        fun hex(bytes: ByteArray?) = bytes?.joinToString(" ")
+        val all = files.mapValues { hex(it.value) } + ("other.org" to hex("* Other\n".toByteArray()))
+        assertEquals("$name, here", all, here().keys.associateWith { hex(file(it).readBytes()) })
+        assertEquals("$name, server", all, server.contents().keys.associateWith { hex(server.bytes(it)) })
+        assertEquals(name, emptyList<String>(), conflicted())
+    }
+
+    private fun wipe() {
+        tree.listFiles()!!.forEach { it.deleteRecursively() }
+        vaultSyncState(tmp.root, config.id).deleteRecursively()
+        server.contents().keys.forEach(server::remove)
+    }
+
+    @Test
+    fun `each choice for an archive and an ignored note leaves the same text on both sides`() = runTest {
+        val expected = mapOf(
+            ConflictResolution.KEEP_CURRENT to mine,
+            ConflictResolution.KEEP_CONFLICT_COPY to theirs,
+            ConflictResolution.KEEP_BOTH to "* Shared\nmine\ntheirs\n",
+        )
+        for (path in listOf("work/agenda.org_archive", "private.org", "hidden/deep/note.org")) for ((choice, text) in expected) {
+            fileConflict(path, mine.toByteArray(), theirs.toByteArray())
+            assertEquals(mine to theirs, manager.conflictTexts(path))
+            assertEquals(ConflictSource.SERVER_SYNC, RemoteConflicts.source(manager.ownCopyName(path)!!))
+            assertTrue(manager.resolveConflict(path, choice))
+            advanceUntilIdle()
+            assertSettled("$path, $choice", mapOf(path to text.toByteArray()))
+            wipe()
+        }
+    }
+
+    /** A copy of a copy: the client's own is settled as a conflict of its note, and Bloom's of the client's. */
+    @Test
+    fun `each choice for another client's copy leaves the same text on both sides`() = runTest {
+        for ((choice, text) in mapOf(
+            ConflictResolution.KEEP_CURRENT to mine,
+            ConflictResolution.KEEP_CONFLICT_COPY to theirs,
+            ConflictResolution.KEEP_BOTH to "* Shared\nmine\ntheirs\n",
+        )) {
+            server.put("inbox.org", mine)
+            server.put(nextcloudCopy, "* Shared\n")
+            start()
+            file(nextcloudCopy).writeText(mine)
+            server.put(nextcloudCopy, theirs)
+            manager.syncNow("test")
+            advanceUntilIdle()
+            val result = manager.lastResult.value!!
+            assertEquals(setOf("inbox.org"), result.conflicts.keys)
+            assertEquals(setOf(nextcloudCopy), result.fileConflicts.keys)
+            assertEquals(emptySet<String>(), result.orphanedConflicts.keys)
+
+            assertTrue(manager.resolveConflict(nextcloudCopy, choice))
+            advanceUntilIdle()
+            val expected = mapOf("inbox.org" to mine, nextcloudCopy to text)
+            assertEquals("$choice", expected, here())
+            assertEquals("$choice", expected, server.contents())
+            assertEquals("the note's own conflict is still open", listOf("inbox.org"), conflicted())
+            wipe()
+        }
+    }
+
+    @Test
+    fun `each choice for an attachment keeps its bytes, and keeping both adds the server's as a second file`() = runTest {
+        val expected = mapOf(
+            ConflictResolution.KEEP_CURRENT to mapOf(photo to myPhoto),
+            ConflictResolution.KEEP_CONFLICT_COPY to mapOf(photo to theirPhoto),
+            ConflictResolution.KEEP_BOTH to
+                mapOf(photo to myPhoto, "data/3f/2504e0/photo (server version).jpg" to theirPhoto),
+        )
+        server.modified = "Wed, 23 Dec 2026 08:44:48 GMT"
+        for ((choice, files) in expected) {
+            fileConflict(photo, myPhoto, theirPhoto)
+            assertNull("an attachment is never read as text", manager.conflictTexts(photo))
+            assertEquals(
+                FileConflict(FileVersion(6, file(photo).lastModified()), FileVersion(7, 1_798_015_488_000)),
+                manager.fileConflict(photo),
+            )
+            assertTrue(manager.resolveConflict(photo, choice))
+            advanceUntilIdle()
+            assertSettled("$choice", files)
+            wipe()
+        }
+    }
+
+    @Test
+    fun `keeping both never takes a name that is in use`() = runTest {
+        file("data/3f/2504e0").mkdirs()
+        val taken = "data/3f/2504e0/Photo (Server version).jpg"
+        file(taken).writeText("another")
+        fileConflict(photo, myPhoto, theirPhoto)
+        assertTrue(manager.resolveConflict(photo, ConflictResolution.KEEP_BOTH))
+        advanceUntilIdle()
+        val second = "data/3f/2504e0/photo (server version) (1).jpg"
+        assertSettled("taken", mapOf(taken to "another".toByteArray(), photo to myPhoto, second to theirPhoto))
+    }
+
+    @Test
+    fun `a conflicted file deleted here is restored, or deleted on the server too`() = runTest {
+        for ((path, there) in mapOf(photo to theirPhoto, "agenda.org_archive" to theirs.toByteArray(), "private.org" to theirs.toByteArray())) {
+            for (choice in OrphanResolution.entries) {
+                fileConflict(path, myPhoto, there)
+                store.delete(path)
+                assertFalse("the screen still showed both", manager.resolveConflict(path, ConflictResolution.KEEP_CURRENT))
+                advanceUntilIdle()
+                manager.syncNow("test")
+                advanceUntilIdle()
+                assertEquals("$path still waits", listOf(path), conflicted())
+                if (path == photo) {
+                    assertNull(manager.fileConflict(path)!!.here)
+                } else {
+                    assertEquals(theirs, manager.orphanedConflict(path)!!.text)
+                }
+
+                assertTrue(manager.resolveOrphanedConflict(path, choice))
+                advanceUntilIdle()
+                assertSettled("$path, $choice", if (choice == OrphanResolution.RESTORE) mapOf(path to there) else emptyMap())
+                wipe()
+            }
+        }
+    }
+
+    @Test
+    fun `keeping both files waits for the vault write lock`() = runTest {
+        fileConflict(photo, myPhoto, theirPhoto)
+        assertWaitsForVaultLock(vault, { here() }) {
+            launch { manager.resolveConflict(photo, ConflictResolution.KEEP_BOTH) }
+        }
+    }
+
+    @Test
+    fun `the notification covers a file that is no notebook, and goes with it`() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        fileConflict(photo, myPhoto, theirPhoto)
+        assertEquals("1 file needs attention", notifications.allNotifications.single().extras.getString(Notification.EXTRA_TEXT))
+        manager.resolveConflict(photo, ConflictResolution.KEEP_CURRENT)
+        advanceUntilIdle()
+        assertEquals(0, notifications.size())
     }
 
     // --- The notification ---

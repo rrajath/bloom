@@ -90,7 +90,8 @@ class ConflictSchemeTest {
     @Test
     fun `a copy this app names is read back as the same file and time`() {
         val time = LocalDateTime.of(2026, 1, 2, 3, 4, 5)
-        for (base in listOf("inbox.org", "work/v1.2 plan.org", "v1.2/README", ".orgzlyignore", "a/b (draft).org")) {
+        for (base in listOf("inbox.org", "work/v1.2 plan.org", "v1.2/README", ".orgzlyignore", "a/b (draft).org", "photo.jpg", "a.org_archive", "odd.", "...",
+            "inbox (conflicted copy 2026-12-20 101500).org", "README (conflicted copy 2026-12-20 101500)", "a_conflict-20261220-101500")) {
             assertEquals(
                 ConflictCopy(ConflictSource.SERVER_SYNC, base, "2026-01-02 03:04:05"),
                 RemoteConflicts.parse(ServerSyncScheme.copyName(base, time)),

@@ -82,6 +82,11 @@ internal class WorkingCopy(private val root: File) {
         return installed.takeIf { isDatedBack }
     }
 
+    /** Dates [path] [millis]. Best effort: nothing but what the user is shown depends on it. */
+    fun setModified(path: String, millis: Long) {
+        resolve(path).setLastModified(millis)
+    }
+
     /** Deletes [path], and the folders this leaves empty. */
     fun delete(path: String) {
         val target = resolve(path)

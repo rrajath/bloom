@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.screens
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -62,14 +64,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.ui.components.SyncedCheckIcon
 import com.rrajath.grove.R
+import com.rrajath.grove.attach.formatAttachmentSize
+import com.rrajath.grove.org.LocalDates
 import com.rrajath.grove.sync.ConflictResolution
 import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.FileVersion
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.editor.BannerAction
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
+import com.rrajath.grove.ui.util.asString
 import com.rrajath.grove.ui.util.backArrowGlyph
 import com.rrajath.grove.ui.util.forwardArrowGlyph
 import com.rrajath.grove.ui.util.uppercaseForUi
@@ -78,6 +84,8 @@ import com.rrajath.grove.ui.vault.ConflictViewModel
 import com.rrajath.grove.ui.vault.DiffRow
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.time.Instant
+import java.time.ZoneId
 
 /** Conflict picker (design spec §10) over a conflict copy, whichever tool made it. */
 @Composable
@@ -90,7 +98,6 @@ fun ConflictScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(notebookId) { viewModel.load(notebookId) }
     LaunchedEffect(state) { if (state is ConflictUiState.Resolved) onBack() }
-    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         containerColor = c.bg,
@@ -125,53 +132,143 @@ fun ConflictScreen(
                     .padding(16.dp),
             ) {
                 val maker = s.source.label
-                ConflictWarningBanner(
-                    text = if (maker == null) {
-                        stringResource(R.string.conflict_orphaned_server)
-                    } else {
-                        stringResource(R.string.conflict_orphaned_explanation, maker)
+                val isNotebook = s.fileName.endsWith(".org")
+                OrphanChoices(
+                    warning = when {
+                        maker != null -> stringResource(R.string.conflict_orphaned_explanation, maker)
+                        isNotebook -> stringResource(R.string.conflict_orphaned_server)
+                        else -> stringResource(R.string.conflict_orphaned_file)
                     },
-                )
-                Spacer(Modifier.height(16.dp))
-
-                CopyTextCard(
-                    label = stringResource(
-                        if (maker == null) R.string.conflict_server_version else R.string.conflict_other_device_version,
-                    ),
-                    dateLabel = s.copyLabel.takeIf { maker != null },
-                    text = s.copyText,
-                )
-                Spacer(Modifier.height(18.dp))
-
-                PrimaryButton(stringResource(R.string.conflict_restore)) {
-                    viewModel.resolveOrphan(s.fileName, OrphanResolution.RESTORE)
-                }
-                Spacer(Modifier.height(10.dp))
-                SecondaryButton(
-                    stringResource(R.string.conflict_discard),
-                    Modifier.fillMaxWidth(),
-                    labelColor = c.red,
-                ) { confirmDiscard = true }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    stringResource(R.string.conflict_copy_removed),
-                    fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(24.dp))
-
-                if (confirmDiscard) {
-                    DiscardConfirmDialog(
-                        fileName = s.fileName,
-                        isServerVersion = maker == null,
-                        onConfirm = {
-                            confirmDiscard = false
-                            viewModel.resolveOrphan(s.fileName, OrphanResolution.DISCARD)
-                        },
-                        onDismiss = { confirmDiscard = false },
+                    restoreLabel = stringResource(if (isNotebook) R.string.conflict_restore else R.string.conflict_restore_file),
+                    fileName = s.fileName,
+                    isServerVersion = maker == null,
+                    onResolve = { viewModel.resolveOrphan(s.fileName, it) },
+                ) {
+                    CopyTextCard(
+                        label = stringResource(
+                            if (maker == null) R.string.conflict_server_version else R.string.conflict_other_device_version,
+                        ),
+                        dateLabel = s.copyLabel.takeIf { maker != null },
+                        text = s.copyText,
                     )
                 }
+            }
+
+            is ConflictUiState.File -> Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+            ) {
+                FileConflictChoices(
+                    s,
+                    onResolve = { viewModel.resolve(s.fileName, it) },
+                    onResolveOrphan = { viewModel.resolveOrphan(s.fileName, it) },
+                )
+            }
+        }
+    }
+}
+
+/** For a file deleted here whose other version, shown by [version], is left to restore or discard. */
+@Composable
+private fun OrphanChoices(
+    warning: String,
+    restoreLabel: String,
+    fileName: String,
+    isServerVersion: Boolean,
+    onResolve: (OrphanResolution) -> Unit,
+    version: @Composable () -> Unit,
+) {
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    ConflictWarningBanner(text = warning)
+    Spacer(Modifier.height(16.dp))
+    version()
+    Spacer(Modifier.height(18.dp))
+
+    PrimaryButton(restoreLabel) { onResolve(OrphanResolution.RESTORE) }
+    Spacer(Modifier.height(10.dp))
+    SecondaryButton(
+        stringResource(R.string.conflict_discard),
+        Modifier.fillMaxWidth(),
+        labelColor = MaterialTheme.grove.red,
+    ) { confirmDiscard = true }
+    ConflictFootnote(stringResource(R.string.conflict_copy_removed))
+    Spacer(Modifier.height(24.dp))
+
+    if (confirmDiscard) {
+        DiscardConfirmDialog(
+            fileName = fileName,
+            isServerVersion = isServerVersion,
+            onConfirm = {
+                confirmDiscard = false
+                onResolve(OrphanResolution.DISCARD)
+            },
+            onDismiss = { confirmDiscard = false },
+        )
+    }
+}
+
+/** The choices for a file that can't be compared line by line: size and date stand in for the diff. */
+@Composable
+internal fun FileConflictChoices(
+    state: ConflictUiState.File,
+    onResolve: (ConflictResolution) -> Unit,
+    onResolveOrphan: (OrphanResolution) -> Unit,
+) {
+    val c = MaterialTheme.grove
+    val here = state.conflict.here
+    if (here == null) {
+        OrphanChoices(
+            warning = stringResource(R.string.conflict_orphaned_file),
+            restoreLabel = stringResource(R.string.conflict_restore_file),
+            fileName = state.fileName,
+            isServerVersion = true,
+            onResolve = onResolveOrphan,
+        ) { FileVersionCard(stringResource(R.string.conflict_server_version), c.green, state.conflict.server) }
+        return
+    }
+    ConflictWarningBanner(
+        title = stringResource(R.string.conflict_both_changed),
+        text = stringResource(R.string.conflict_file_text),
+    )
+    Spacer(Modifier.height(16.dp))
+    FileVersionCard(stringResource(R.string.conflict_this_device), c.red, here)
+    Spacer(Modifier.height(12.dp))
+    FileVersionCard(stringResource(R.string.conflict_server_version), c.green, state.conflict.server)
+    Spacer(Modifier.height(18.dp))
+    ConflictButtons(stringResource(R.string.conflict_keep_both_files), onResolve)
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun FileVersionCard(label: String, labelColor: Color, version: FileVersion) {
+    val c = MaterialTheme.grove
+    val caption = label.uppercaseForUi()
+    Column {
+        DiffCaption { withStyle(SpanStyle(color = labelColor)) { append(caption) } }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(13.dp))
+                .background(c.surface)
+                .border(1.dp, c.line, RoundedCornerShape(13.dp))
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+        ) {
+            Text(
+                formatAttachmentSize(version.size).asString(),
+                fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = c.ink,
+            )
+            if (version.modifiedAt != null) {
+                val at = Instant.ofEpochMilli(version.modifiedAt).atZone(ZoneId.systemDefault())
+                val day = LocalDates.format(at.toLocalDate(), "yMMMd", "MMM d, yyyy")
+                val time = at.toLocalTime().format(LocalDates.clock(DateFormat.is24HourFormat(LocalContext.current)))
+                Text(
+                    listOf(day, time).joinToString(" · "),
+                    fontFamily = PlexSans, fontSize = 12.sp, color = c.ink2,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }
@@ -260,7 +357,14 @@ internal fun ConflictChoices(
     DiffCards(currentLabel, copyLabel, dateLabel, diff)
     Spacer(Modifier.height(18.dp))
 
-    PrimaryButton(stringResource(R.string.conflict_keep_both)) { onResolve(ConflictResolution.KEEP_BOTH) }
+    ConflictButtons(stringResource(R.string.conflict_keep_both), onResolve)
+    if (footnote != null) ConflictFootnote(footnote)
+    Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun ConflictButtons(keepBothLabel: String, onResolve: (ConflictResolution) -> Unit) {
+    PrimaryButton(keepBothLabel) { onResolve(ConflictResolution.KEEP_BOTH) }
     Spacer(Modifier.height(10.dp))
     Row {
         SecondaryButton(stringResource(R.string.conflict_keep_current), Modifier.weight(1f)) {
@@ -271,17 +375,15 @@ internal fun ConflictChoices(
             onResolve(ConflictResolution.KEEP_CONFLICT_COPY)
         }
     }
-    if (footnote != null) {
-        Spacer(Modifier.height(14.dp))
-        Text(
-            footnote,
-            fontFamily = PlexMono, fontSize = 11.5.sp, color = MaterialTheme.grove.ink3,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    Spacer(Modifier.height(24.dp))
 }
+
+@Composable
+private fun ConflictFootnote(text: String) = Text(
+    text,
+    fontFamily = PlexMono, fontSize = 11.5.sp, color = MaterialTheme.grove.ink3,
+    textAlign = TextAlign.Center,
+    modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+)
 
 /** [WARNING] is amber, [BAD] red, both with a "!"; [GOOD] is green with the synced check. */
 internal enum class BannerTone { WARNING, BAD, GOOD }

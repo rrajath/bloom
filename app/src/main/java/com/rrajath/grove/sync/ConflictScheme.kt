@@ -111,8 +111,8 @@ object SeafileScheme : ConflictScheme {
 }
 
 /**
- * This app's own copies: `name.bloom-conflict-YYYYMMDD-HHMMSS.org`, the server's text beside a note
- * that changed on both sides. They exist only in a remote vault's working copy: sync never sends
+ * This app's own copies: `name.bloom-conflict-YYYYMMDD-HHMMSS.org`, the server's version beside a
+ * file that changed on both sides. They exist only in a remote vault's working copy: sync never sends
  * one to the server or fetches one from it.
  */
 object ServerSyncScheme : ConflictScheme {
@@ -131,7 +131,7 @@ object ServerSyncScheme : ConflictScheme {
     /** The name of a copy of [baseName] made at [time]. */
     fun copyName(baseName: String, time: LocalDateTime): String {
         val leaf = baseName.substringAfterLast('/')
-        val extension = leaf.lastIndexOf('.').takeIf { it > 0 }?.let(leaf::substring).orEmpty()
+        val extension = leaf.lastIndexOf('.').takeIf { it in 1 until leaf.lastIndex }?.let(leaf::substring).orEmpty()
         return "${baseName.removeSuffix(extension)}.bloom-conflict-${STAMP.format(time)}$extension"
     }
 }

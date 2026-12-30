@@ -1221,6 +1221,7 @@ private fun GroveNavigation(
                         showDetails = showServerSync,
                         onDetailsClosed = { showServerSync = false },
                         onOpenLog = { navController.navigate(Routes.SYNC_LOG) },
+                        onOpenConflict = { navController.navigate(Routes.conflict(it)) },
                         onServerSignIn = { loginMissing -> navController.navigate(serverSignInRoute(loginMissing)) },
                         onSwitchToFolder = { leaveServer?.switchToFolder() },
                     )

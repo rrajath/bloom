@@ -132,6 +132,12 @@ internal class FolderCopy(
     }
 }
 
+/** [wanted], or the first free name after it, where names that differ only in case count as the same one. */
+internal fun freeName(wanted: String, taken: Collection<String>): String {
+    val folded = taken.mapTo(HashSet(), ::fold)
+    return (sequenceOf(wanted) + freeNames(wanted)).first { fold(it) !in folded }
+}
+
 private fun fold(path: String): String = nameKey(path).lowercase()
 
 /** `notes/inbox (1).org`, `notes/inbox (2).org`, and so on for `notes/inbox.org`. */

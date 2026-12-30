@@ -42,6 +42,7 @@ import com.rrajath.grove.ui.util.UiText
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.sync.SyncManager
 import com.rrajath.grove.sync.conflictSchemesOf
+import com.rrajath.grove.sync.remote.isOwnCopy
 import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.OrgzlyIgnoreFile
 import com.rrajath.grove.vault.OrgzlyIgnoreReloader
@@ -391,7 +392,7 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
                 else -> null
             }?.let(::LineEndingFileStore)?.let { store ->
                 if (testRoot == null && vaultConfig?.backend is VaultBackend.Remote) {
-                    RemoteVaultStore(vaultConfig.id, store, onChange = { syncManager.onLocalChange() })
+                    RemoteVaultStore(vaultConfig.id, store, ::isOwnCopy, onChange = { syncManager.onLocalChange() })
                 } else {
                     store
                 }

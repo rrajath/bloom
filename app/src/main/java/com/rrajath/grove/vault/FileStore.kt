@@ -99,6 +99,12 @@ interface FileStore {
     fun isIgnored(path: String, isDir: Boolean = false): Boolean = false
 
     /**
+     * Whether the file [path] is the app's own bookkeeping, a version kept until the user settles
+     * a conflict, and not one of the user's files.
+     */
+    fun isOwnCopy(path: String): Boolean = false
+
+    /**
      * Remove [dir] (a vault-relative directory) and any now-empty ancestor
      * directories, stopping at the first one that still holds files or
      * subdirectories, and never touching the vault root. Called after a

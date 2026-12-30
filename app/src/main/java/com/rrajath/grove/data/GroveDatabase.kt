@@ -454,8 +454,8 @@ abstract class IndexDao {
     @Query("SELECT fileName FROM notebooks") // i18n: SQL
     abstract fun notebookFileNamesFlow(): Flow<List<String>>
 
-    @Query("SELECT COUNT(*) FROM notebooks WHERE conflictFileName IS NOT NULL") // i18n: SQL
-    abstract fun conflictCountFlow(): Flow<Int>
+    @Query("SELECT fileName FROM notebooks WHERE conflictFileName IS NOT NULL") // i18n: SQL
+    abstract fun conflictedNotebooksFlow(): Flow<List<String>>
 
     @Query("SELECT fileName, revision, conflictFileName, isIndexed FROM notebooks")
     abstract suspend fun notebookSyncStates(): List<NotebookSyncState>

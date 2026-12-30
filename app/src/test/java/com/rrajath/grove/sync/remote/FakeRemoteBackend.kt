@@ -20,6 +20,8 @@ class FakeRemoteBackend(
     var ignoresCase: Boolean = false,
     /** Set for a server with no ETags: revisions are then `mtime:size` by this clock. */
     var clock: (() -> Long)? = null,
+    /** When every file was changed, as an HTTP date. */
+    var modified: String? = null,
 ) : RemoteBackend {
 
     enum class Op { LIST, STAT, GET, PUT, DELETE, MOVE }
@@ -37,8 +39,9 @@ class FakeRemoteBackend(
     val gets = mutableListOf<String>()
 
     // The other client's side.
-    fun put(path: String, text: String) {
-        val bytes = text.toByteArray()
+    fun put(path: String, text: String) = put(path, text.toByteArray())
+
+    fun put(path: String, bytes: ByteArray) {
         files[path] = Stored(bytes, clock?.let { "${it()}:${bytes.size}" } ?: "r${++counter}")
     }
 
@@ -54,6 +57,7 @@ class FakeRemoteBackend(
     fun touch(path: String) = put(path, text(path)!!)
 
     fun text(path: String): String? = files[path]?.bytes?.decodeToString()
+    fun bytes(path: String): ByteArray? = files[path]?.bytes
     fun revision(path: String): String? = files[stored(path)]?.revision
     fun contents(): Map<String, String> = files.mapValues { it.value.bytes.decodeToString() }
 
@@ -81,7 +85,7 @@ class FakeRemoteBackend(
     override suspend fun put(path: String, expected: String?, body: UploadBody): String? = request(Op.PUT, path) {
         writes += Op.PUT to path
         check(path, expected)
-        put(stored(path), body.open().use { it.readBytes() }.decodeToString())
+        put(stored(path), body.open().use { it.readBytes() })
         revision(path).takeIf { namesRevisionOnPut }
     }
 
@@ -105,6 +109,6 @@ class FakeRemoteBackend(
     }
 
     private fun entry(path: String): RemoteEntry? =
-        files[stored(path)]?.let { RemoteEntry(path, isDir = false, it.revision, it.bytes.size.toLong()) }
+        files[stored(path)]?.let { RemoteEntry(path, isDir = false, it.revision, it.bytes.size.toLong(), modified) }
             ?: RemoteEntry(path, isDir = true, "", 0).takeIf { files.keys.any { f -> f.startsWith("$path/") } }
 }

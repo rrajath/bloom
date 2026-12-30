@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.sync.SyncProblem
+import com.rrajath.grove.sync.SyncResult
 import com.rrajath.grove.sync.SyncState
 import com.rrajath.grove.sync.remote.HeldDeletesAnswer
 import com.rrajath.grove.sync.remote.NameCollision
@@ -64,11 +65,17 @@ data class ServerSyncState(
     val isPaused: Boolean = false,
     /** False in Manual mode, where Bloom must not promise to sync by itself. */
     val isAutomatic: Boolean = true,
-    /** Files with a conflict the user has to settle, deleted notebooks included. */
-    val conflicts: Int = 0,
+    /** Files with a conflict the user has to settle, deleted ones included. */
+    val conflicts: ImmutableList<String> = persistentListOf(),
 )
 
 enum class SignInResult { DONE, NOT_SAVED }
+
+/** Every file with a conflict: the [notebooks] the index marks, and those only the [lastResult] of a sync names. */
+internal fun conflictedFiles(notebooks: Flow<List<String>>, lastResult: Flow<SyncResult?>): Flow<List<String>> =
+    combine(notebooks, lastResult) { marked, last ->
+        (marked + last?.orphanedConflicts?.keys.orEmpty() + last?.fileConflicts?.keys.orEmpty()).distinct().sorted()
+    }
 
 /** The server side of the vault: sync status, the mass-delete question, and signing in again. */
 class ServerSyncViewModel(
@@ -80,7 +87,7 @@ class ServerSyncViewModel(
     private val localChanges: SharedFlow<Unit> = MutableSharedFlow(),
     /** Reads what the disk says of the vault with this ID, for when its sync is paused. */
     private val storedStatus: suspend (vaultId: String) -> StoredStatus = { StoredStatus() },
-    conflicts: Flow<Int> = flowOf(0),
+    conflicts: Flow<List<String>> = flowOf(emptyList()),
     private val requestSync: () -> Unit,
 ) : ViewModel() {
 
@@ -99,7 +106,7 @@ class ServerSyncViewModel(
         shown.map { Shown(it is SyncState.Checking || it is SyncState.Pulling, it is SyncState.Error) }
             .distinctUntilChanged(),
         syncMode.map { it != SyncMode.MANUAL }.distinctUntilChanged(),
-        conflicts.distinctUntilChanged(),
+        conflicts.distinctUntilChanged().map { it.toImmutableList() },
     ) { status, loginMissing, shown, automatic, conflicted ->
         when {
             loginMissing -> ServerSyncState(
@@ -197,10 +204,8 @@ class ServerSyncViewModel(
                 storedStatus = { vaultId ->
                     withContext(app.dispatchers.io) { storedStatus(app.filesDir, vaultId) }
                 },
-                conflicts = combine(
-                    app.database.indexDao().conflictCountFlow(),
-                    app.syncManager.lastResult.map { it?.orphanedConflicts?.size ?: 0 },
-                    Int::plus,
+                conflicts = conflictedFiles(
+                    app.database.indexDao().conflictedNotebooksFlow(), app.syncManager.lastResult,
                 ),
                 requestSync = { app.syncManager.requestServerSync("manual") }, // i18n: sync log, stays English
             )

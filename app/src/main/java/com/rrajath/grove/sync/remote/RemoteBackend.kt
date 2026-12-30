@@ -11,12 +11,16 @@ import java.io.InputStream
  * [revision] changes whenever the file's content does: the server's ETag, else `mtime:size` as
  * the server reports them. It is only ever compared for equality, never ordered, and never
  * compared with anything from the device. Meaningless for a folder.
+ *
+ * [modified] is when the file was last changed as the server puts it, an HTTP date. Only ever shown
+ * to the user, so nobody parses it for a whole listing.
  */
 data class RemoteEntry(
     val path: String,
     val isDir: Boolean,
     val revision: String,
     val size: Long,
+    val modified: String? = null,
 )
 
 /**

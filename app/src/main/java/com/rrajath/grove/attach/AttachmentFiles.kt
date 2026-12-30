@@ -20,9 +20,9 @@ class AttachmentFiles(private val store: FileStore) : DirExists {
     /** Metadata for one attachment file, or null when it's missing. */
     suspend fun stat(path: String): FileEntry? = store.statRaw(path)
 
-    /** The attachments in [dir], without in-flight `.part` partials. */
+    /** The attachments in [dir], without in-flight `.part` partials and the app's own conflict copies. */
     suspend fun list(dir: String): List<FileEntry> =
-        store.listDirRaw(dir).filterNot { it.name.endsWith(PART_SUFFIX) }
+        store.listDirRaw(dir).filterNot { it.name.endsWith(PART_SUFFIX) || store.isOwnCopy(it.name) }
 
     /**
      * [wanted] (sanitized), made unique in [dir] case-insensitively. Names
@@ -50,11 +50,12 @@ class AttachmentFiles(private val store: FileStore) : DirExists {
 
     /**
      * Copies the tree at [src] to [dst] (created when missing), renaming a file
-     * that collides with an existing one. True when every file was copied.
+     * that collides with an existing one. True when every file was copied. A conflict stays
+     * with the original: its copy isn't duplicated.
      */
     suspend fun copyDir(src: String, dst: String): Boolean {
         var ok = true
-        val files = store.listDirRaw(src)
+        val files = store.listDirRaw(src).filterNot { store.isOwnCopy(it.name) }
         if (files.isNotEmpty()) {
             val taken = takenNames(dst)
             for (file in files) {

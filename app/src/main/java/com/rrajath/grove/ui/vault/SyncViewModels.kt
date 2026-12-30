@@ -7,6 +7,7 @@ import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.SyncLogEntity
 import com.rrajath.grove.sync.ConflictResolution
 import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.FileConflict
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.sync.SyncTrigger
@@ -34,7 +35,7 @@ sealed class ConflictUiState {
     ) : ConflictUiState()
 
     /**
-     * The notebook was deleted here while another device changed it: only the
+     * The note or archive was deleted here while another device changed it: only the
      * other device's version (the conflict copy) is left to restore or discard.
      */
     data class Orphaned(
@@ -44,6 +45,9 @@ sealed class ConflictUiState {
         /** What made the copy. */
         val source: ConflictSource,
     ) : ConflictUiState()
+
+    /** A file whose versions can't be compared line by line, such as an attachment. */
+    data class File(val fileName: String, val conflict: FileConflict) : ConflictUiState()
 
     data object Resolved : ConflictUiState()
 }
@@ -59,9 +63,11 @@ class ConflictViewModel(
 
     fun load(fileName: String) {
         viewModelScope.launch {
+            val copyName = database.indexDao().conflictFileNameFor(fileName) ?: sync.ownCopyName(fileName)
             // Runs every scheme: whatever this vault's own schemes found is among them.
-            val copy = database.indexDao().conflictFileNameFor(fileName)?.let(RemoteConflicts::parse)
+            val copy = copyName?.let(RemoteConflicts::parse)
             val texts = sync.conflictTexts(fileName)
+            val file = if (texts == null) sync.fileConflict(fileName) else null
             _state.value = if (texts != null && copy != null) {
                 ConflictUiState.Loaded(
                     fileName = fileName,
@@ -71,6 +77,8 @@ class ConflictViewModel(
                     copyLabel = copy.label,
                     source = copy.source,
                 )
+            } else if (file != null) {
+                ConflictUiState.File(fileName, file)
             } else {
                 val orphan = sync.orphanedConflict(fileName)
                 val orphanCopy = orphan?.let { RemoteConflicts.parse(it.copyName) }

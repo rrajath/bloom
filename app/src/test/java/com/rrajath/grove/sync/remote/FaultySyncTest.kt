@@ -67,7 +67,7 @@ class FaultySyncTest {
         syncMode = { SyncMode.CONTINUOUS },
     )
     private val tree by lazy { vaultWorkingCopy(tmp.root, config.id).apply { mkdirs() } }
-    private val store by lazy { RemoteVaultStore(config.id, JvmFileStore(tree), manager::onLocalChange) }
+    private val store by lazy { RemoteVaultStore(config.id, JvmFileStore(tree), onChange = manager::onLocalChange) }
     private val vault by lazy { Vault(store, parseDispatcher = main.dispatcher) }
     private val remote by lazy {
         RemoteSync(

@@ -128,11 +128,21 @@
         <item quantity="one">%1$d notebook needs attention. Open %2$s to choose which version to keep.</item>
         <item quantity="other">%1$d notebooks need attention. Open %2$s to choose which versions to keep.</item>
     </plurals>
+    <!-- The same two for a vault on a server, when files that aren\'t notebooks are among them. -->
+    <plurals name="sync_conflict_notification_files">
+        <item quantity="one">%1$d file needs attention</item>
+        <item quantity="other">%1$d files need attention</item>
+    </plurals>
+    <plurals name="sync_conflict_notification_files_details">
+        <item quantity="one">%1$d file needs attention. Open %2$s to choose which version to keep.</item>
+        <item quantity="other">%1$d files need attention. Open %2$s to choose which versions to keep.</item>
+    </plurals>
+
     <!-- Sync error with no details from the system; shown by the Notebooks sync warning icon. -->
     <string name="sync_failed">Sync failed</string>
     <!-- Resolve conflict screen (ui/screens/ConflictScreen.kt). The top bar title reuses
          notebooks_menu_resolve_conflict. -->
-    <string name="conflict_none">No conflict on this notebook</string>
+    <string name="conflict_none">This file has no conflict</string>
     <!-- Banner title and diff caption (there in capitals). %1$s is the sync app that made the copy:
          Syncthing, Nextcloud or Seafile. -->
     <string name="conflict_client_copy">%1$s copy</string>
@@ -174,6 +184,16 @@
     <string name="conflict_both_changed_text">Your version is current. The server version is shown below it. Pick what to keep.</string>
     <string name="conflict_this_device">This device</string>
     <string name="conflict_server_version">Server version</string>
+    <!-- The same screen for a file that can\'t be compared line by line, such as a photo: it shows
+         the size and date of each version instead. -->
+    <string name="conflict_file_text">Pick what to keep. Keep both saves the server version as a second file. Links keep opening the file on this device.</string>
+    <string name="conflict_keep_both_files">Keep both files</string>
+    <!-- Name of that second file. %1$s = the name ("photo"), %2$s = the extension with its dot (".jpg"),
+         which may be empty. Only characters that are allowed in a file name. -->
+    <string name="conflict_server_version_file">%1$s (server version)%2$s</string>
+    <!-- For a file that isn\'t a notebook, deleted here but changed on the server. -->
+    <string name="conflict_orphaned_file">This file was deleted on this device, but it also changed on the server. Restore the server version, or discard it to delete the file on the server too.</string>
+    <string name="conflict_restore_file">Restore file</string>
     <!-- Banner above the outline of a notebook with a conflict, in a vault kept on a server. -->
     <string name="outline_conflict_title">This notebook has a conflict</string>
     <string name="outline_conflict_server">Changed here and on the server.</string>

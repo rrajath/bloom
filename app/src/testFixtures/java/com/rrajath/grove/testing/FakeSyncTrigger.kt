@@ -1,6 +1,7 @@
 package com.rrajath.grove.testing
 
 import com.rrajath.grove.sync.ConflictResolution
+import com.rrajath.grove.sync.FileConflict
 import com.rrajath.grove.sync.OrphanResolution
 import com.rrajath.grove.sync.OrphanedConflictCopy
 import com.rrajath.grove.sync.SyncResult
@@ -23,6 +24,7 @@ class FakeSyncTrigger(
     private val onResolveConflict: suspend (String, ConflictResolution) -> Boolean = { _, _ -> false },
     private val onOrphanedConflict: suspend (String) -> OrphanedConflictCopy? = { null },
     private val onResolveOrphanedConflict: suspend (String, OrphanResolution) -> Boolean = { _, _ -> false },
+    private val onFileConflict: suspend (String) -> FileConflict? = { null },
 ) : SyncTrigger {
 
     data class ReindexCall(val fileName: String, val text: String, val reason: String)
@@ -63,6 +65,8 @@ class FakeSyncTrigger(
 
     override suspend fun conflictTexts(baseName: String): Pair<String, String>? =
         onConflictTexts(baseName)
+
+    override suspend fun fileConflict(baseName: String): FileConflict? = onFileConflict(baseName)
 
     override suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean =
         onResolveConflict(baseName, resolution)

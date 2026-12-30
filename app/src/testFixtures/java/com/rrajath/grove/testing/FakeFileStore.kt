@@ -131,6 +131,8 @@ class FakeFileStore(
     // The fake has no ignore rules: nothing is hidden from list().
     override fun isIgnored(path: String, isDir: Boolean): Boolean = false
 
+    override fun isOwnCopy(path: String): Boolean = false
+
     /** Directories aren't real entities in this fake. */
     override suspend fun pruneEmptyDirs(dir: String) {}
 

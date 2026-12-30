@@ -23,8 +23,11 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.rrajath.grove.settings.ThemePreference
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.sync.ConflictSource
+import com.rrajath.grove.sync.FileConflict
+import com.rrajath.grove.sync.FileVersion
 import com.rrajath.grove.ui.screens.ConflictMarkerBanner
 import com.rrajath.grove.ui.screens.ConflictTopBar
+import com.rrajath.grove.ui.screens.FileConflictChoices
 import com.rrajath.grove.ui.screens.RefusedDeleteNotice
 import com.rrajath.grove.ui.screens.SourcedConflictChoices
 import com.rrajath.grove.ui.theme.GroveTheme
@@ -37,6 +40,8 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** The conflict screen per source, stacked for large text, and the outline banner and dialog around it. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -114,6 +119,27 @@ class ConflictSourcesScreenshotTest(private val variant: Variant) {
 
     @Test
     fun stacked() = screen("conflict_stacked", ConflictSource.SERVER_SYNC, height = 860.dp, fontScale = 1.5f)
+
+    private fun file(name: String, here: FileVersion?) = plate(name, 560.dp) {
+        Column {
+            ConflictTopBar("data/3f/2504e0/harbour photo.jpg") {}
+            Column(Modifier.padding(16.dp)) {
+                FileConflictChoices(
+                    ConflictUiState.File("data/3f/2504e0/harbour photo.jpg", FileConflict(here, version(2_516_582, 9))), {}, {},
+                )
+            }
+        }
+    }
+
+    private fun version(size: Long, hour: Int) = FileVersion(
+        size, LocalDateTime.of(2026, 12, 22, hour, 15).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+    )
+
+    @Test
+    fun attachment() = file("conflict_attachment", version(1_887_437, 14))
+
+    @Test
+    fun attachmentDeleted() = file("conflict_attachment_deleted", null)
 
     @Test
     fun outlineBanner() = plate("conflict_outline_banner", 130.dp) {

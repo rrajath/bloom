@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -88,10 +90,11 @@ import java.time.ZoneId
 /** Files a sheet lists before it says "and N more". */
 private const val PENDING_SHOWN = 20
 private const val DELETES_SHOWN = 3
+private const val CONFLICTS_SHOWN = 5
 
 /** The Notebooks sync icon of a remote vault, with the number of pending files on it. Opens the details. */
 @Composable
-internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: () -> Unit) {
+internal fun ServerSyncIcon(state: ServerSyncState?, onClick: () -> Unit) {
     val c = MaterialTheme.grove
     val pending = state?.pending?.size ?: 0
     val waiting = if (pending > 0) pluralStringResource(R.plurals.server_changes_waiting, pending, pending) else null
@@ -105,7 +108,7 @@ internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: ()
                 state.isPaused -> Icon(Icons.Default.Warning, describe(stringResource(R.string.server_paused_title)), tint = c.amber)
                 state.problem != null || state.hasFailed || state.heldDeletes.isNotEmpty() || state.collisions.isNotEmpty() ->
                     Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_issue)), tint = c.amber)
-                conflicts > 0 ->
+                state.conflicts.isNotEmpty() ->
                     Icon(Icons.Default.Warning, describe(stringResource(R.string.notebooks_sync_conflicts)), tint = c.amber)
                 waiting != null -> Icon(Icons.Default.Sync, waiting, tint = c.ink)
                 else -> SyncedCheckIcon(contentDescription = stringResource(R.string.notebooks_synced))
@@ -137,9 +140,9 @@ internal fun ServerSyncIcon(state: ServerSyncState?, conflicts: Int, onClick: ()
 // around them must not recompose for that.
 
 @Composable
-internal fun ServerSyncIconOf(viewModel: ServerSyncViewModel, conflicts: Int, onClick: () -> Unit) {
+internal fun ServerSyncIconOf(viewModel: ServerSyncViewModel, onClick: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ServerSyncIcon(state, conflicts, onClick)
+    ServerSyncIcon(state, onClick)
 }
 
 @Composable
@@ -200,6 +203,7 @@ internal fun ServerSyncSheets(
     showDetails: Boolean,
     onDetailsClosed: () -> Unit,
     onOpenLog: () -> Unit,
+    onOpenConflict: (path: String) -> Unit,
     onServerSignIn: (loginMissing: Boolean) -> Unit,
     onSwitchToFolder: () -> Unit = {},
     showDeletes: Boolean = false,
@@ -214,6 +218,10 @@ internal fun ServerSyncSheets(
             onOpenLog = {
                 onDetailsClosed()
                 onOpenLog()
+            },
+            onOpenConflict = {
+                onDetailsClosed()
+                onOpenConflict(it)
             },
             onReenterPassword = {
                 onDetailsClosed()
@@ -491,11 +499,12 @@ internal fun ServerSyncSheet(
     state: ServerSyncState,
     onSyncNow: () -> Unit,
     onOpenLog: () -> Unit,
+    onOpenConflict: (path: String) -> Unit,
     onReenterPassword: () -> Unit,
     onSwitchToFolder: () -> Unit,
     onDismiss: () -> Unit,
 ) = ServerSheet("server_sync_sheet", onDismiss) {
-    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword, onSwitchToFolder)
+    ServerSyncDetails(state, onSyncNow, onOpenLog, onReenterPassword, onSwitchToFolder, onOpenConflict)
 }
 
 @Composable
@@ -505,8 +514,14 @@ internal fun ServerSyncDetails(
     onOpenLog: () -> Unit,
     onReenterPassword: () -> Unit,
     onSwitchToFolder: () -> Unit = {},
+    onOpenConflict: (path: String) -> Unit = {},
 ) {
     val c = MaterialTheme.grove
+    // A file with a conflict waits for the user, not for the next upload.
+    val waiting = remember(state.pending, state.conflicts) {
+        val conflicted = state.conflicts.toSet()
+        state.pending.filterNot { it.path in conflicted }
+    }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
         Row(
             Modifier.padding(horizontal = 4.dp),
@@ -534,12 +549,14 @@ internal fun ServerSyncDetails(
                 modifier = Modifier.padding(bottom = 12.dp),
             )
         }
-        if (state.conflicts > 0) {
+        if (state.conflicts.isNotEmpty()) {
+            val count = state.conflicts.size
             ConflictWarningBanner(
-                title = pluralStringResource(R.plurals.notebooks_conflict_files, state.conflicts, state.conflicts),
-                text = pluralStringResource(R.plurals.server_conflicts_body, state.conflicts),
+                title = pluralStringResource(R.plurals.notebooks_conflict_files, count, count),
+                text = pluralStringResource(R.plurals.server_conflicts_body, count),
                 modifier = Modifier.padding(bottom = 12.dp).testTag("server_conflicts_banner"),
             )
+            FileList(count, CONFLICTS_SHOWN) { i -> ConflictRow(state.conflicts[i], onOpenConflict) }
         }
         if (state.progress != null) {
             ProgressCard(
@@ -547,9 +564,9 @@ internal fun ServerSyncDetails(
                 state.progress,
                 Modifier.padding(bottom = 12.dp),
             )
-        } else if (state.pending.isNotEmpty()) {
-            FileList(state.pending.size, PENDING_SHOWN) { i ->
-                val file = state.pending[i]
+        } else if (waiting.isNotEmpty()) {
+            FileList(waiting.size, PENDING_SHOWN) { i ->
+                val file = waiting[i]
                 FileRow(
                     file.path,
                     stringResource(
@@ -562,7 +579,7 @@ internal fun ServerSyncDetails(
                 )
             }
         } else if (!state.isPaused && state.problem == null && !state.hasFailed && state.lastSyncedAt != null &&
-            state.heldDeletes.isEmpty() && state.collisions.isEmpty() && state.conflicts == 0
+            state.heldDeletes.isEmpty() && state.collisions.isEmpty() && state.conflicts.isEmpty()
         ) {
             ConflictWarningBanner(
                 title = stringResource(R.string.server_all_synced),
@@ -651,6 +668,31 @@ internal fun FileList(count: Int, limit: Int, row: @Composable (Int) -> Unit) {
                 FileRowText(pluralStringResource(R.plurals.server_more_files, count - shown, count - shown), null)
             }
         }
+    }
+}
+
+/** A file with a conflict. The whole row opens it; "Resolve" says so. */
+@Composable
+private fun ConflictRow(path: String, onOpen: (String) -> Unit) {
+    val c = MaterialTheme.grove
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag("server_conflict_row")
+            .clickable(role = Role.Button) { onOpen(path) }
+            .padding(horizontal = 15.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            isolated(path),
+            fontFamily = PlexSans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, color = c.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            stringResource(R.string.outline_conflict_resolve),
+            fontFamily = PlexSans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = c.accent,
+        )
     }
 }
 

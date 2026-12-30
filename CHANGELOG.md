@@ -63,7 +63,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Connect in Settings › Sync, with a connection test that says what's wrong. Passwords are stored encrypted.
 - Changes sync both ways, including renames, ignored files and attachments.
 - Server vaults show what's waiting to upload, explain failed syncs and retry when the network returns.
-- Notes edited both here and on the server are kept as conflicts for you to compare and resolve.
+- Files edited both here and on the server are kept as conflicts for you to compare and resolve.
 - Bloom asks before a sync deletes many notes, and ignores incomplete server listings.
 - Change server or account, switch back to a local folder, or disconnect, without silently losing unsynced changes.
 

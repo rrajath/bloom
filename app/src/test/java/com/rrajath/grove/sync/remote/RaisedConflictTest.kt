@@ -2,10 +2,10 @@ package com.rrajath.grove.sync.remote
 
 import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.RemoteConflicts
+import com.rrajath.grove.sync.ServerSyncScheme
 import com.rrajath.grove.sync.remote.FakeRemoteBackend.Op
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -194,18 +194,50 @@ class RaisedConflictTest {
     }
 
     @Test
-    fun `a file that is no listed note is reported and left as it is on both sides`() = runTest {
-        for (path in listOf("agenda.org_archive", "photo.jpg", "a (conflicted copy 2026-12-20 101500).org")) {
-            rig.agreeOn(path, "old")
+    fun `a file that is no listed note keeps both versions the same way`() = runTest {
+        val paths = listOf(
+            "agenda.org_archive", "data/3f/2504e0/photo.jpg", "README", ".orgzlyignore",
+            "a (conflicted copy 2026-12-20 101500).org", "b (conflicted copy 2026-12-20 101500)",
+        )
+        for (path in paths) rig.agreeOn(path, "old")
+        for (path in paths) {
             rig.write(path, "here")
             server.put(path, "there")
-            assertEquals(setOf(path), rig.sync().conflicts)
-            assertEquals("here", rig.text(path))
-            assertEquals("there", server.text(path))
-            rig.write(path, "there")
-            rig.sync()
         }
-        assertFalse(rig.contents().keys.any { "bloom-conflict" in it })
+        repeat(2) {
+            assertEquals(paths.toSet(), rig.sync().conflicts)
+            for (path in paths) {
+                val copy = rig.contents().keys.single { ServerSyncScheme.parse(it)?.baseName == path }
+                assertEquals(path, listOf("here", "there", "there"), listOf(rig.text(path), rig.text(copy), server.text(path)))
+            }
+            rig.restart()
+        }
+        assertEquals("nothing goes up while the user decides", emptyList<Any>(), server.writes)
+        assertEquals("downloaded once", paths.size, server.gets.size)
+    }
+
+    @Test
+    fun `the copy has the server's date, or none`() = runTest {
+        for ((modified, expected) in mapOf("Wed, 23 Dec 2026 08:44:48 GMT" to 1_798_015_488_000, null to 0L, "soon" to 0L)) {
+            val rig = ReconcilerRig(tmp.newFolder())
+            rig.server.modified = modified
+            rig.agreeOn("photo.jpg", "old")
+            rig.write("photo.jpg", "here")
+            rig.server.put("photo.jpg", "there")
+            rig.sync()
+            assertEquals(modified, expected, rig.tree.listFiles()!!.single { isOwnCopy(it.name) }.lastModified())
+        }
+    }
+
+    @Test
+    fun `a file whose copy couldn't be told from the user's files is left as it is`() = runTest {
+        rig.agreeOn("two\nlines.jpg", "old")
+        rig.write("two\nlines.jpg", "here")
+        server.put("two\nlines.jpg", "there")
+        val result = rig.reconciler.reconcile()
+        assertEquals(setOf("two\nlines.jpg"), result.failed.keys)
+        assertEquals(mapOf("two\nlines.jpg" to "here"), rig.contents())
+        assertEquals(mapOf("two\nlines.jpg" to "there"), server.contents())
     }
 
     // --- Other clients' copies ---

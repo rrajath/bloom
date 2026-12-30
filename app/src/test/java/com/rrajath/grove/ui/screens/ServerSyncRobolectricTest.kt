@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,7 +78,7 @@ class ServerSyncRobolectricTest {
         compose.setContent {
             GroveTheme {
                 Column {
-                    ServerSyncIconOf(vm, 0) { details = true }
+                    ServerSyncIconOf(vm) { details = true }
                     ServerSyncBannersOf(vm, {}, {}, onSwitchToFolder = { moves++ }) {}
                     SettingsSyncScreen(
                         GroveSettings(vaults = listOf(config)), {}, {}, {}, {}, { error("would leave the notes behind") },
@@ -85,7 +86,7 @@ class ServerSyncRobolectricTest {
                     )
                 }
                 ServerSyncSheets(
-                    vm, showDetails = details, onDetailsClosed = { details = false }, onOpenLog = {},
+                    vm, showDetails = details, onDetailsClosed = { details = false }, onOpenLog = {}, onOpenConflict = {},
                     onServerSignIn = {}, onSwitchToFolder = { moves++ },
                 )
             }
@@ -106,10 +107,10 @@ class ServerSyncRobolectricTest {
     }
 
     @Test
-    fun `the details sheet says how many files have conflicts, not that everything is synced`() {
+    fun `the details sheet lists the files with conflicts, and each leads to its conflict`() {
         val config = VaultConfig.webDav()
         val rig = ReconcilerRig(tmp.root, vaultId = config.id)
-        val conflicts = MutableStateFlow(0)
+        val conflicts = MutableStateFlow(emptyList<String>())
         val vm = runBlocking {
             val accounts = RemoteAccounts(tmp.root) { SecretKeySpec(ByteArray(16), "AES") }
             accounts.connect(config.id, RemoteAccount("https://one", "u", "p"))
@@ -125,17 +126,31 @@ class ServerSyncRobolectricTest {
                 syncs, MutableStateFlow(SyncState.Idle), MutableStateFlow(SyncMode.CONTINUOUS), conflicts = conflicts,
             ) {}
         }
+        val opened = mutableListOf<String>()
+        var details by mutableStateOf(true)
         compose.setContent {
             GroveTheme {
-                ServerSyncSheets(vm, showDetails = true, onDetailsClosed = {}, onOpenLog = {}, onServerSignIn = {})
+                ServerSyncIconOf(vm) {}
+                if (details) {
+                    ServerSyncSheets(
+                        vm, showDetails = true, onDetailsClosed = { details = false }, onOpenLog = {},
+                        onOpenConflict = { opened += it }, onServerSignIn = {},
+                    )
+                }
             }
         }
         compose.onNodeWithText("Everything is synced").assertExists()
 
-        conflicts.value = 3
+        conflicts.value = listOf("agenda.org_archive", "data/3f/2504e0/photo.jpg", "inbox.org")
         compose.waitForIdle()
         compose.onNodeWithText("3 files have conflicts").assertExists()
         compose.onNodeWithText("Everything is synced").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sync conflicts").assertExists()
+
+        compose.onNodeWithText("photo.jpg", substring = true).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("data/3f/2504e0/photo.jpg"), opened)
+        compose.onNodeWithTag("server_sync_sheet").assertDoesNotExist()
     }
 
     @Test
@@ -163,7 +178,7 @@ class ServerSyncRobolectricTest {
                 var review by remember { mutableStateOf(false) }
                 Column { ServerSyncBannersOf(vm, onServerSignIn = {}, onSeeSkippedFiles = {}) { review = true } }
                 ServerSyncSheets(
-                    vm, showDetails = false, onDetailsClosed = {}, onOpenLog = {}, onServerSignIn = {},
+                    vm, showDetails = false, onDetailsClosed = {}, onOpenLog = {}, onOpenConflict = {}, onServerSignIn = {},
                     showDeletes = review, onDeletesClosed = { review = false },
                 )
             }

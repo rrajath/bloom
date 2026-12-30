@@ -33,8 +33,20 @@ interface SyncTrigger {
     /** Force Load: drop this notebook's cached index and re-pull it from disk. */
     suspend fun forceReload(fileName: String)
 
-    /** The base file's text paired with its pending conflict copy's text, or null if no conflict. */
+    /** The base file's text paired with its pending conflict copy's text, or null if no conflict of texts. */
     suspend fun conflictTexts(baseName: String): Pair<String, String>?
+
+    /**
+     * The server's version that sync put beside [baseName], as a file name, or null. The only
+     * conflict copy that a file the index doesn't know can have.
+     */
+    suspend fun ownCopyName(baseName: String): String? = null
+
+    /**
+     * Both versions of [baseName] when it is a conflicted file with no org text to compare, such as
+     * an attachment, whether or not it still exists here. Else null.
+     */
+    suspend fun fileConflict(baseName: String): FileConflict?
 
     /** Apply [resolution] to [baseName]'s conflict copy; false if nothing was written. */
     suspend fun resolveConflict(baseName: String, resolution: ConflictResolution): Boolean

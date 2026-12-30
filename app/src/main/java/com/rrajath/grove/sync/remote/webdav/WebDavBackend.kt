@@ -276,7 +276,7 @@ class WebDavBackend(
         val revision = resource.etag?.let(::normalizedEtag)
             ?: resource.lastModified?.let { "$it:$size" }
             ?: throw NotWebDavException("a file without an ETag or a modification time")
-        return RemoteEntry(path, isDir = false, revision, size)
+        return RemoteEntry(path, isDir = false, revision, size, resource.lastModified)
     }
 
     private fun url(path: String, folder: Boolean = false): HttpUrl = base.newBuilder().apply {

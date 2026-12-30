@@ -15,6 +15,7 @@ import java.io.OutputStream
 class RemoteVaultStore(
     val vaultId: String,
     private val delegate: FileStore,
+    private val isOwnCopy: (path: String) -> Boolean = { false },
     private val onChange: () -> Unit,
 ) : FileStore by delegate {
 
@@ -26,6 +27,8 @@ class RemoteVaultStore(
     fun close() {
         isClosed = true
     }
+
+    override fun isOwnCopy(path: String) = isOwnCopy.invoke(path)
 
     override suspend fun stat(name: String) = if (isClosed) null else delegate.stat(name)
 

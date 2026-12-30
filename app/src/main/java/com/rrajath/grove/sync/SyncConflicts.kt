@@ -10,9 +10,21 @@ import com.rrajath.grove.vault.RemoteVaultStore
  */
 object SyncConflicts : ConflictSchemes(listOf(SyncthingScheme))
 
-/** The schemes a remote vault runs: any client can leave its copies on the server. */
+/**
+ * The schemes a remote vault runs: any client can leave its copies on the server. This app's own
+ * goes first: its copy of another client's copy without an extension looks like the client's.
+ */
 object RemoteConflicts :
-    ConflictSchemes(listOf(SyncthingScheme, NextcloudScheme, SeafileScheme, ServerSyncScheme))
+    ConflictSchemes(listOf(ServerSyncScheme, SyncthingScheme, NextcloudScheme, SeafileScheme))
+
+/** Only the copies this app makes itself, which any file of a remote vault can have. */
+internal object OwnConflicts : ConflictSchemes(listOf(ServerSyncScheme))
+
+/**
+ * Whether two versions of [path] can be compared and merged line by line: notes and their archives.
+ * Merging the lines of any other text file could break it.
+ */
+internal fun isOrgText(path: String): Boolean = path.endsWith(".org") || path.endsWith(".org_archive")
 
 /** The schemes for the vault that [store] holds. */
 fun conflictSchemesOf(store: FileStore): ConflictSchemes =

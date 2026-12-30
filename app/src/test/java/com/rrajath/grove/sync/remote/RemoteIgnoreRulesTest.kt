@@ -76,7 +76,7 @@ class RemoteIgnoreRulesTest {
 
     private fun openStore() {
         val files = JvmFileStore(tree, OrgzlyIgnoreFile.rulesFor(rules.first, ""))
-        val store = RemoteVaultStore(config.id, LineEndingFileStore(files), manager::onLocalChange)
+        val store = RemoteVaultStore(config.id, LineEndingFileStore(files), onChange = manager::onLocalChange)
         vault = Vault(store, parseDispatcher = main.dispatcher)
         manager.attach(store)
     }

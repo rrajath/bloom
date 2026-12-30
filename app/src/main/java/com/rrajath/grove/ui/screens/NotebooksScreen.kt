@@ -348,8 +348,7 @@ fun NotebooksScreen(
                                     )
                                 }
                                 if (serverSync != null && loadedState.onServer) {
-                                    val conflicts = rememberConflictCount(loadedState)
-                                    ServerSyncIconOf(serverSync, conflicts) { showServerSync = true }
+                                    ServerSyncIconOf(serverSync) { showServerSync = true }
                                 } else {
                                     SyncStatusIcon(loadedState, viewModel.syncState, context)
                                 }
@@ -755,6 +754,7 @@ fun NotebooksScreen(
             onDetailsClosed = { showServerSync = false },
             onDeletesClosed = { showServerDeletes = false },
             onOpenLog = onOpenSyncLog,
+            onOpenConflict = onOpenConflict,
             onServerSignIn = onServerSignIn,
             onSwitchToFolder = onSwitchToFolder,
         )

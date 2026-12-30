@@ -14,10 +14,10 @@
     <!-- Under "Sync failed". -->
     <string name="server_failed_body">Your changes are kept on this device. The sync log has the details.</string>
     <string name="server_no_changes_waiting">No changes are waiting.</string>
-    <!-- Under "3 files have conflicts" in the sync details. "Notebooks" is the screen's name. -->
+    <!-- Under "3 files have conflicts" in the sync details. Below it, the files are listed. -->
     <plurals name="server_conflicts_body">
-        <item quantity="one">Resolve it in Notebooks.</item>
-        <item quantity="other">Resolve them in Notebooks.</item>
+        <item quantity="one">It won\'t sync until you pick which version to keep.</item>
+        <item quantity="other">They won\'t sync until you pick which versions to keep.</item>
     </plurals>
     <!-- Second line under a file name in the list of files not yet on the server. -->
     <string name="server_pending_new">New, waiting to upload</string>

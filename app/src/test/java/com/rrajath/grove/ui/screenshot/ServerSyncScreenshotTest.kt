@@ -112,11 +112,11 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
     @Test
     fun icons() = plate("server_sync_icons") {
         Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ServerSyncIcon(OK, 0) {}
-            ServerSyncIcon(OK.copy(pending = PENDING), 0) {}
-            ServerSyncIcon(OK.copy(pending = PENDING, problem = SyncProblem.UNREACHABLE), 0) {}
-            ServerSyncIcon(OK.copy(heldDeletes = DELETED), 0) {}
-            ServerSyncIcon(OK.copy(pending = List(120) { PENDING[0] }.toImmutableList()), 0) {}
+            ServerSyncIcon(OK) {}
+            ServerSyncIcon(OK.copy(pending = PENDING)) {}
+            ServerSyncIcon(OK.copy(pending = PENDING, problem = SyncProblem.UNREACHABLE)) {}
+            ServerSyncIcon(OK.copy(heldDeletes = DELETED)) {}
+            ServerSyncIcon(OK.copy(pending = List(120) { PENDING[0] }.toImmutableList())) {}
         }
     }
 
@@ -133,7 +133,7 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
     @Test
     fun paused() = plate("server_sync_paused") {
         Column(Modifier.padding(horizontal = 16.dp)) {
-            ServerSyncIcon(PAUSED, 0) {}
+            ServerSyncIcon(PAUSED) {}
             Banners(PAUSED)
         }
     }
@@ -158,6 +158,12 @@ class ServerSyncScreenshotTest(private val variant: Variant) {
     @Test
     fun details_pending() = plate("server_sync_details_pending", { MaterialTheme.grove.surface }) {
         ServerSyncDetails(OK.copy(pending = PENDING), {}, {}, {})
+    }
+
+    @Test
+    fun details_conflicts() = plate("server_sync_details_conflicts", { MaterialTheme.grove.surface }) {
+        val conflicts = persistentListOf("agenda.org_archive", "data/3f/2504e0-4f89-11d3-9a0c-0305e82c3301/harbour photo.jpg", "inbox.org")
+        ServerSyncDetails(OK.copy(pending = PENDING, conflicts = conflicts), {}, {}, {})
     }
 
     @Test

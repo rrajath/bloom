@@ -1,6 +1,8 @@
 package com.rrajath.grove.attach
 
+import com.rrajath.grove.sync.remote.isOwnCopy
 import com.rrajath.grove.vault.JvmFileStore
+import com.rrajath.grove.vault.RemoteVaultStore
 import java.io.File
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -35,6 +37,18 @@ class AttachmentFilesTest {
         put("data/3F/X/a.jpg")
         put("data/3F/X/b.jpg.part")
         assertEquals(listOf("data/3F/X/a.jpg"), files.list("data/3F/X").map { it.name })
+    }
+
+    @Test
+    fun `the server's version of a conflicted file is not an attachment, and stays behind when a dir is copied`() = runTest {
+        val copy = "a.bloom-conflict-20261220-101500.jpg"
+        put("data/3F/X/a.jpg")
+        put("data/3F/X/$copy")
+        val files = AttachmentFiles(RemoteVaultStore("v", JvmFileStore(tmp.root), ::isOwnCopy) {})
+        assertEquals(listOf("data/3F/X/a.jpg"), files.list("data/3F/X").map { it.name })
+        assertTrue(files.copyDir("data/3F/X", "data/3F/Y"))
+        assertEquals(listOf("a.jpg"), File(tmp.root, "data/3F/Y").list()!!.toList())
+        assertEquals("in a local folder it is just a file", 2, this@AttachmentFilesTest.files.list("data/3F/X").size)
     }
 
     @Test
