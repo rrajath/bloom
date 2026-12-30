@@ -14,16 +14,23 @@ object CookieRecount {
     /** [afterText] with its cookies recounted against [before], the file as the action found it. */
     fun recount(before: OrgDocument, afterText: String): String {
         if (StatisticsCookies.ranges(afterText).isEmpty()) return afterText
-        val after = OrgParser.parse(afterText, before.keywords)
+        return recountedText(before, OrgParser.parse(afterText, before.keywords)) ?: afterText
+    }
+
+    /** [recount] for an [after] that is already parsed; returned as it is when no cookie changes. */
+    fun recount(before: OrgDocument, after: OrgDocument): OrgDocument =
+        recountedText(before, after)?.let { OrgParser.parse(it, after.keywords) } ?: after
+
+    private fun recountedText(before: OrgDocument, after: OrgDocument): String? {
         val current = tallies(after)
-        if (current.isEmpty()) return afterText
+        if (current.isEmpty()) return null
 
         val changed = changedTallies(tallies(before), current)
-        if (changed.isEmpty()) return afterText
+        if (changed.isEmpty()) return null
 
         val lines = after.lines.toMutableList()
         for (tally in changed) lines[tally.lineIndex] = rewrite(lines[tally.lineIndex], tally)
-        return lines.joinToString("\n")
+        return lines.joinToString("\n").takeIf { it != after.text }
     }
 
     private data class Item(val text: String, val done: Boolean)

@@ -10,6 +10,8 @@ import com.rrajath.grove.capture.ShareIntake
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.org.ArchiveTarget
+import com.rrajath.grove.org.StatisticsCookies
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.NotePlacement
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
@@ -183,17 +185,24 @@ object WritePaths {
     /** Run AutoArchive.apply as Search, the Ledger widget and Outline do, saving source then destination. */
     private suspend fun PathRun.stateChange(keyword: String?, settings: GroveSettings) {
         when (val r = AutoArchive.apply(vault, settings, doc, PathRun.FILE, heading, keyword, PathRun.NOW)) {
-            is StateChangeResult.Plain -> saveWithin(r.text, section())
+            is StateChangeResult.Plain -> saveWithin(r.text, withCounted(section()))
             is StateChangeResult.Archived -> {
                 // A same-file archive moves the subtree within the file; its
                 // range isn't a contiguous span, so it is left to the refile tests.
                 if (r.destFile == r.sourceFile) return skip()
                 vault.save(r.sourceFile, r.sourceText)
                 vault.save(r.destFile, r.destText)
-                expect(PathRun.FILE, Expect.Within(subtree()))
+                expect(PathRun.FILE, Expect.Within(withCounted(subtree())))
                 if (r.destFile == PathRun.DEST) expect(PathRun.DEST, Expect.Insertion())
             }
         }
+    }
+
+    /** [range] widened up to the outermost ancestor whose statistics cookie a recount may rewrite. */
+    private fun PathRun.withCounted(range: IntRange): IntRange {
+        val counted = generateSequence(parentOf(heading)) { parentOf(it) }
+            .lastOrNull { StatisticsCookies.ranges(it.title).isNotEmpty() }
+        return (counted?.lineIndex ?: range.first) until range.last + 1
     }
 
     private fun PathRun.captureTarget(location: TargetLocation.UnderHeading): OrgHeadline? =
@@ -235,6 +244,20 @@ object WritePaths {
         WritePath("repeater: advance active timestamp", perHeading = true) {
             val stamp = heading.activeTimestamps.firstOrNull { it.repeater != null } ?: return@WritePath skip()
             saveWithin(OrgMutations.advanceActiveTimestamp(doc, heading, stamp.date, PathRun.NOW), section())
+        },
+
+        // ---- Statistics cookies (every user-action writer recounts before saving)
+        WritePath("cookies: delete a task", perHeading = true) {
+            val text = CookieRecount.recount(doc, OrgMutations.deleteSubtree(doc, heading))
+            saveWithin(text, withCounted(subtree()))
+        },
+        WritePath("cookies: add a captured task", perHeading = true) {
+            val loc = underHeading(appendLast = true)
+            val target = captureTarget(loc) ?: return@WritePath skip()
+            val ins = CaptureInserter.insert(doc.text, loc, "* TODO Captured", PathRun.TODAY, doc.keywords)
+            val end = subtree(target).last + 1
+            val top = generateSequence(target) { parentOf(it) }.last()
+            saveWithin(CaptureInserter.recounted(doc, ins).newText, top.lineIndex until end)
         },
 
         // ---- Headline fields
@@ -342,7 +365,7 @@ object WritePaths {
                 ?: return@WritePath skip()
             vault.save(w.sourceFile, w.sourceText)
             vault.save(w.destFile, w.destText)
-            expect(PathRun.FILE, Expect.Within(subtree()))
+            expect(PathRun.FILE, Expect.Within(withCounted(subtree())))
             expect(PathRun.DEST, Expect.Insertion())
         },
 

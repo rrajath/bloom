@@ -75,6 +75,7 @@ import com.rrajath.grove.capture.formatLink
 import com.rrajath.grove.org.INTRO_LINE_INDEX
 import com.rrajath.grove.org.LineEditing
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.cursorAfterLineEdits
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
 import com.rrajath.grove.ui.components.GroveUndoSnackbar
@@ -415,7 +416,8 @@ fun EditRegionScreen(
         if (!fieldLoaded || state.bufferRevision == 0L) return@LaunchedEffect
         val buffer = state.buffer
         if (buffer != textState.text.toString()) {
-            setText(buffer, TextRange(textState.selection.start.coerceAtMost(buffer.length)))
+            val cursor = cursorAfterLineEdits(textState.text.toString(), buffer, textState.selection.start)
+            setText(buffer, TextRange(cursor))
         }
     }
     // Report the user's own edits back to the view model. The programmatic writes

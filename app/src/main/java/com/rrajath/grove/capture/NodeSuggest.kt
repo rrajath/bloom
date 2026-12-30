@@ -1,6 +1,7 @@
 package com.rrajath.grove.capture
 
 import com.rrajath.grove.linkednotes.LinkedNotesScope
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.newOrgId
@@ -81,8 +82,9 @@ object RoamNodeCreator {
 
         val newText = vault.withWriteLock { if (vault.open(resolvedPath) == null) {
             vault.createNotebook(resolvedPath)
-            vault.save(resolvedPath, fullText)
-            fullText
+            val text = CookieRecount.recount(OrgParser.parse(""), fullText)
+            vault.save(resolvedPath, text)
+            text
         } else {
             // Defensive fallback: resolvedPath already exists on disk (e.g. a
             // customized filenamePattern with no timestamp component, so no
@@ -90,7 +92,10 @@ object RoamNodeCreator {
             // don't clobber it. Append just the body, same as
             // CaptureViewModel.upsertRoamEntry's ExistingFile branch.
             val currentText = RoamFileId.ensureFileId(vault.open(resolvedPath)?.text.orEmpty(), id)
-            val insertion = CaptureInserter.appendVerbatim(currentText, roamBody(fullText))
+            val insertion = CaptureInserter.recounted(
+                OrgParser.parse(currentText),
+                CaptureInserter.appendVerbatim(currentText, roamBody(fullText)),
+            )
             vault.save(resolvedPath, insertion.newText)
             insertion.newText
         } }

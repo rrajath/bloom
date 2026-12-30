@@ -3,6 +3,7 @@ package com.rrajath.grove.capture
 import android.content.Context
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.R
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.NotePlacement
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgMutations
@@ -269,7 +270,8 @@ object ShareIntake {
                     createdAt = if (settings.addCreatedToNewNotes) deps.now() else null,
                     body = note.body,
                 ),
-            ).also { vault.save(fileName, it.text) }
+            ).let { it.copy(text = CookieRecount.recount(doc, it.text)) }
+                .also { vault.save(fileName, it.text) }
         }
         deps.sync.requestReindex(fileName, placed.text, "shared note")
         val fileLabel = fileName.removeSuffix(".org")

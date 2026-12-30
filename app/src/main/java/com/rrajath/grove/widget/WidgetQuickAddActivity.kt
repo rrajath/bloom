@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.ui.components.GroveDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -454,18 +455,20 @@ internal suspend fun quickAddToFile(
     val s = settings.settings.first()
     val newId = if (s.addIdToNewNotes) nextId() else null
     val baseText = vault.open(notebook)?.text ?: ""
-    val (text, headingFound) = withContext(composeDispatcher) {
+    val keywords = OrgKeywords.parse(s.todoKeywords)
+    val (composed, headingFound) = withContext(composeDispatcher) {
         composeQuickAdd(
             baseText = baseText,
             headingPath = target.headingPath,
             entry = entry,
-            keywords = OrgKeywords.parse(s.todoKeywords),
+            keywords = keywords,
             priority = priority,
             dates = dates,
             id = newId,
             createdAt = if (s.addCreatedToNewNotes) now() else null,
         )
     }
+    val text = CookieRecount.recount(OrgParser.parse(baseText, keywords), composed)
     vault.save(notebook, text)
     onSaved(text)
     headingFound

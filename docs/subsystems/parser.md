@@ -54,7 +54,7 @@ Mutations are pure functions from text (or a document) to text. They never read 
 
 ## Statistics cookies and title identity
 
-`[/]`, `[x/y]` and `[%]` on a heading are statistics cookies (`StatisticsCookies`). `CookieRecount.recount(before, afterText)` compares what each cookie heading counts before and after an action and rewrites only the cookies whose counts changed, so an already stale one is left alone and line numbers stay valid. It counts direct children with a TODO keyword, else the top-level checkboxes in the heading's own body; `:COOKIE_DATA:` can force `checkbox` or `todo`, and a `recursive` heading is skipped. It is not yet called by any write path.
+`[/]`, `[x/y]` and `[%]` on a heading are statistics cookies (`StatisticsCookies`). `CookieRecount.recount(before, afterText)` compares what each cookie heading counts before and after an action and rewrites only the cookies whose counts changed, so an already stale one is left alone and line numbers stay valid. It counts direct children with a TODO keyword, else the top-level checkboxes in the heading's own body; `:COOKIE_DATA:` can force `checkbox` or `todo`, and a `recursive` heading is skipped. Every write made for a user action calls it before saving; sync and undo restore do not. `WritePathRegistry` records the count per writer. An open editor takes over rewritten lines with `withChanges` (`org/LineChanges.kt`).
 
 A recount changes a title, so a title is never compared with `==` to find a heading: use `sameTitle`, or `StatisticsCookies.strip` / `stripPath` when building a key. Display and the index keep the cookie.
 

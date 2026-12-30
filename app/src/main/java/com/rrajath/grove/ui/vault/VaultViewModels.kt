@@ -30,6 +30,7 @@ import com.rrajath.grove.attach.notebookMoveMessage
 import com.rrajath.grove.attach.orgIdsIn
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.clock.ClockFix
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.org.sameTitle
 import com.rrajath.grove.sync.ConflictSource
@@ -1076,6 +1077,8 @@ class DocumentViewModel(
     private suspend fun saveDoc(fileName: String, newText: String, syncReason: String, newDoc: OrgDocument? = null) {
         val vault = vaultFlow.value ?: return
         val p = pending?.takeIf { it.fileName == fileName }
+        var text = newText
+        var doc = newDoc
         if (p != null && p.wholeFile) {
             // The whole file is the buffer, so every mutation folds back into it.
             pending = p.copy(text = newText)
@@ -1095,9 +1098,14 @@ class DocumentViewModel(
             }
             pending = null
             onPendingPersisted()
+            // This write also saves the editor's typed edits, so count against the file.
+            vault.open(fileName)?.let { disk ->
+                text = withContext(dispatchers.default) { CookieRecount.recount(disk, newText) }
+                if (text != newText) doc = null
+            }
         }
-        vault.save(fileName, newText, newDoc)
-        sync.requestReindex(fileName, newText, syncReason)
+        vault.save(fileName, text, doc)
+        sync.requestReindex(fileName, text, syncReason)
     }
 
     /** Show an already-parsed [document] immediately, with no disk round-trip; a
@@ -1691,7 +1699,7 @@ class DocumentViewModel(
         vaultFlow.value ?: return
         this.mutate {
             if (!loaded.document.hasIntro) return@mutate
-            val (finalText, newLine, finalDoc) = withContext(dispatchers.default) {
+            val (_, newLine, finalDoc) = withContext(dispatchers.default) {
                 val (wrapped, line) = OrgMutations.wrapIntroInHeading(loaded.document)
                 val wrappedDoc = OrgParser.parse(wrapped, loaded.document.keywords)
                 val h = wrappedDoc.headlineAtLine(line)
@@ -1699,9 +1707,10 @@ class DocumentViewModel(
                 val text = mutate(wrappedDoc, h)
                 Triple(text, line, OrgParser.parse(text, loaded.document.keywords))
             }
+            val recounted = withContext(dispatchers.default) { CookieRecount.recount(loaded.document, finalDoc) }
             undoSnapshot = UndoSnapshot(listOf(loaded.fileName to loaded.document.text))
-            publish(loaded.fileName, loaded.document, finalDoc)
-            saveDoc(loaded.fileName, finalText, "intro promoted to heading", finalDoc)
+            publish(loaded.fileName, loaded.document, recounted)
+            saveDoc(loaded.fileName, recounted.text, "intro promoted to heading", recounted)
             showSnack(UiText.res(R.string.outline_intro_heading_added))
             if (describe.isNotEmpty()) showToast(describe)
             _introPromotedLine.value = newLine
@@ -1746,9 +1755,10 @@ class DocumentViewModel(
                 }
             }
             undoSnapshot = UndoSnapshot(listOf(loaded.fileName to loaded.document.text), deferred)
+            val newDoc = withContext(dispatchers.default) { CookieRecount.recount(loaded.document, result.doc) }
             _selectedLines.value = _selectedLines.value.mapNotNull(result.remap).toSet()
-            publish(loaded.fileName, loaded.document, result.doc, result.remap)
-            saveDoc(loaded.fileName, result.text, "outline edit", result.doc)
+            publish(loaded.fileName, loaded.document, newDoc, result.remap)
+            saveDoc(loaded.fileName, newDoc.text, "outline edit", newDoc)
             showSnack(
                 when {
                     result.attempted == 1 -> UiText.res(text.single)
@@ -1916,10 +1926,10 @@ class DocumentViewModel(
                 ),
             ) ?: return@mutate
             val newDoc = withContext(dispatchers.default) {
-                OrgParser.parse(newText, loaded.document.keywords)
+                CookieRecount.recount(loaded.document, OrgParser.parse(newText, loaded.document.keywords))
             }
             publish(loaded.fileName, loaded.document, newDoc)
-            saveDoc(loaded.fileName, newText, "note added", newDoc)
+            saveDoc(loaded.fileName, newDoc.text, "note added", newDoc)
             onCreated(lineIndex)
         }
     }
@@ -2009,10 +2019,10 @@ class DocumentViewModel(
                 mutate(loaded.document, lineIndex)
             } ?: return@mutate
             val newDoc = withContext(dispatchers.default) {
-                OrgParser.parse(newText, loaded.document.keywords)
+                CookieRecount.recount(loaded.document, OrgParser.parse(newText, loaded.document.keywords))
             }
             publish(loaded.fileName, loaded.document, newDoc)
-            saveDoc(loaded.fileName, newText, "checklist toggled", newDoc)
+            saveDoc(loaded.fileName, newDoc.text, "checklist toggled", newDoc)
         }
     }
 
@@ -2694,8 +2704,9 @@ class DocumentViewModel(
                     showToast(UiText.res(R.string.refile_into_own_subtree))
                     return@mutate
                 }
+                val recounted = withContext(dispatchers.default) { CookieRecount.recount(loaded.document, newDoc) }
                 commitBulkRefile(
-                    loaded, vault, roots.map { it.lineIndex }, newDoc.text, newDoc, emptyList(), "refile",
+                    loaded, vault, roots.map { it.lineIndex }, recounted.text, recounted, emptyList(), "refile",
                     refiledUnder(roots.size, destLabel, targetTitle),
                 )
             } else {
@@ -2709,7 +2720,9 @@ class DocumentViewModel(
                 val result = withContext(dispatchers.default) {
                     val lifted = OrgMutations.liftSubtrees(loaded.document, lines)
                     val subtrees = lifted.subtrees.mapIndexed { i, st -> pins[i]?.apply(st, destDoc, destFile, target) ?: st }
-                    OrgMutations.insertEach(destDoc, targetLine, subtrees)?.let { lifted.doc to it }
+                    OrgMutations.insertEach(destDoc, targetLine, subtrees)?.let {
+                        CookieRecount.recount(loaded.document, lifted.doc) to CookieRecount.recount(destDoc, it)
+                    }
                 }
                 if (result == null) {
                     showToast(UiText.res(R.string.refile_dest_heading_missing))
@@ -2789,7 +2802,9 @@ class DocumentViewModel(
                     val pin = DirPin.of(loaded.document, loaded.fileName, source)
                     OrgMutations.refileWithinFile(loaded.document, source, targetLine) { st, into, t ->
                         pin?.apply(st, into, loaded.fileName, t) ?: st
-                    }?.let { (text, _) -> text to OrgParser.parse(text, loaded.document.keywords) }
+                    }?.let { (text, _) ->
+                        CookieRecount.recount(loaded.document, OrgParser.parse(text, loaded.document.keywords))
+                    }
                 }
                 if (result == null) {
                     showToast(UiText.res(R.string.refile_into_own_subtree))
@@ -2797,8 +2812,8 @@ class DocumentViewModel(
                 }
                 undoSnapshot = UndoSnapshot(listOf(loaded.fileName to loaded.document.text))
                 _selectedLines.value = emptySet()
-                publish(loaded.fileName, loaded.document, result.second)
-                saveDoc(loaded.fileName, result.first, "refile", result.second)
+                publish(loaded.fileName, loaded.document, result)
+                saveDoc(loaded.fileName, result.text, "refile", result)
                 showSnack(refiledUnder(1, destLabel, targetTitle))
                 rememberRefileTarget(destFile, headingPath)
             } else {
@@ -2815,7 +2830,10 @@ class DocumentViewModel(
                     }
                     val srcText = OrgMutations.deleteSubtree(loaded.document, source)
                     val (dstText, _) = OrgMutations.refileInsert(destDoc, target, subtree)
-                    Triple(srcText, dstText, OrgParser.parse(srcText, loaded.document.keywords))
+                    val source = CookieRecount.recount(
+                        loaded.document, OrgParser.parse(srcText, loaded.document.keywords),
+                    )
+                    Triple(source.text, CookieRecount.recount(destDoc, dstText), source)
                 }
                 undoSnapshot = UndoSnapshot(
                     listOf(loaded.fileName to loaded.document.text, destFile to destDoc.text)

@@ -30,6 +30,23 @@ A heading marked DONE renders with strikethrough and dims slightly, but stays in
 
 A heading whose title is in a right-to-left language (Persian, Arabic, Hebrew) mirrors its row: the caret, stars and keyword move to the right, nesting indents from the right, and the title and preview read right-to-left. Each row follows its own title, so a file that mixes languages shows each heading in its own direction. Swipe actions keep their usual sides.
 
+## Statistics cookies
+
+Put `[/]` or `[%]` on a heading to see progress under it:
+
+```org
+* Project [1/3]
+** DONE Book flights
+** TODO Reserve a room
+** TODO Pack
+```
+
+Bloom updates the cookie when you change what it counts: completing or reopening a task, ticking a checkbox, adding, deleting, moving or refiling a heading, capturing, sharing, or saving your own edits.
+
+- It counts the direct subheadings that have a TODO keyword. With none, it counts the top-level checkboxes in the heading's own text.
+- The `:COOKIE_DATA:` property can force `checkbox` or `todo`. A `recursive` cookie is left unchanged.
+- Changes that arrive by sync are never recounted, so your files are not rewritten behind your back.
+
 ## Preface and property drawers
 
 If the file has file-level `#+KEYWORDS:` (like `#+FILETAGS:`) or a heading has a `:PROPERTIES:` drawer, they render as collapsible, monospace blocks: tap the disclosure triangle to expand, double-tap to edit that block's raw text on its own. These are controlled by the **Show preface** / **Show property drawers** toggles in Settings → Notes; turn them off if you don't want the visual noise.

@@ -1,6 +1,7 @@
 package com.rrajath.grove.reminders
 
 import com.rrajath.grove.data.ReminderEntity
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.settings.SettingsSource
 import com.rrajath.grove.vault.Vault
@@ -45,7 +46,9 @@ internal suspend fun completeReminderInFile(
         }
     }
     if (newText != null) {
-        vault.save(reminder.fileName, newText)
+        val recounted = CookieRecount.recount(doc!!, newText)
+        vault.save(reminder.fileName, recounted)
+        return@withWriteLock recounted
     }
-    newText
+    null
 }

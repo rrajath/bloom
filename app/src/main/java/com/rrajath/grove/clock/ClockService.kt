@@ -2,6 +2,7 @@ package com.rrajath.grove.clock
 
 import com.rrajath.grove.data.RunningClockRow
 import com.rrajath.grove.org.ClockOutPolicy
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
@@ -444,11 +445,14 @@ class ClockService(
     private class Batch(val vault: Vault, private val base: Pair<String, OrgDocument>?) {
         val docs = LinkedHashMap<String, OrgDocument>()
         private val before = HashMap<String, String>()
+        // What cookies are counted against: the file itself, even when [base] carries typed edits.
+        private val onDisk = HashMap<String, OrgDocument>()
 
         suspend fun doc(fileName: String): OrgDocument? = docs[fileName]
             ?: (base?.takeIf { it.first == fileName }?.second ?: vault.open(fileName))?.also {
                 docs[fileName] = it
                 before[fileName] = it.text
+                onDisk[fileName] = if (base?.first == fileName) vault.open(fileName) ?: it else it
             }
 
         /**
@@ -462,7 +466,10 @@ class ClockService(
             before: String? = null,
             keywords: OrgKeywords = docs.getValue(fileName).keywords,
         ): OrgDocument {
-            if (before != null) this.before.putIfAbsent(fileName, before)
+            if (before != null) {
+                this.before.putIfAbsent(fileName, before)
+                onDisk.getOrPut(fileName) { OrgParser.parse(before, keywords) }
+            }
             return OrgParser.parse(text, keywords).also { docs[fileName] = it }
         }
 
@@ -480,7 +487,10 @@ class ClockService(
         }
 
         fun writes(): List<FileWrite> = docs.mapNotNull { (name, doc) ->
-            before[name]?.takeIf { it != doc.text }?.let { FileWrite(name, it, doc.text, doc) }
+            before[name]?.takeIf { it != doc.text }?.let {
+                val counted = CookieRecount.recount(onDisk.getValue(name), doc)
+                FileWrite(name, it, counted.text, counted)
+            }
         }
     }
 

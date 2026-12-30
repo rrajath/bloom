@@ -1,6 +1,7 @@
 package com.rrajath.grove.capture
 
 import com.rrajath.grove.R
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgKeywords
@@ -247,6 +248,24 @@ object CaptureInserter {
         if (emptyLinesBefore > 0) lines = lines.dropWhile { it.isBlank() }.ifEmpty { lines }
         val at = if (top) OrgParser.parse(docText, keywords).preambleEnd else endOfFileLine(docText)
         return spliceSpaced(docText, at, lines, emptyLinesBefore, emptyLinesAfter)
+    }
+
+    /**
+     * [insertion] with the statistics cookies it changed recounted against
+     * [before], the file it was made into. The remembered entry lines follow,
+     * so [removeInsertion] still finds them.
+     */
+    fun recounted(before: OrgDocument, insertion: Insertion): Insertion {
+        val text = CookieRecount.recount(before, insertion.newText)
+        if (text == insertion.newText) return insertion
+        val old = insertion.newText.split("\n")
+        val new = text.split("\n")
+        val from = insertion.insertedAtLine.coerceIn(0, new.size)
+        return insertion.copy(
+            newText = text,
+            entryLines = new.subList(from, (from + insertion.entryLines.size).coerceAtMost(new.size)),
+            createdHeadings = insertion.createdHeadings.map { line -> old.indexOf(line).let { if (it < 0) line else new[it] } },
+        )
     }
 
     /**

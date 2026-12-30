@@ -67,6 +67,45 @@ class WritePathRegistryTest {
     }
 
     @Test
+    fun `every writer recounts statistics cookies or says why not`() {
+        val actual = scanRecounts()
+        val problems = buildList {
+            for (e in WritePathRegistry.entries) {
+                val found = actual[e.file] ?: 0
+                if (found != e.recounts) add("${e.file}: registry says ${e.recounts} cookie recount(s), found $found")
+                if ((e.recounts == 0) == e.noRecount.isNullOrBlank()) {
+                    add("${e.file}: needs exactly one of `recounts` or a `noRecount` reason")
+                }
+            }
+            (actual.keys - WritePathRegistry.entries.map { it.file }.toSet())
+                .forEach { add("$it recounts cookies but is not in WritePathRegistry") }
+        }
+        assertTrue(
+            "A write made for a user action recounts statistics cookies (CookieRecount.recount) before saving; " +
+                "sync and undo must not.\n" + problems.joinToString("\n"),
+            problems.isEmpty(),
+        )
+    }
+
+    /** Calls to the recount by source file; its own overloads and helper don't count. */
+    private fun scanRecounts(): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        for (c in loadClasses()) {
+            if (c.name.substringBefore('$') == RECOUNT) continue
+            val source = c.sourceFile ?: continue
+            val calls = c.calls.count {
+                (it.owner == RECOUNT && it.name == "recount") ||
+                    (it.owner == CAPTURE_INSERTER && it.name == "recounted")
+            }
+            // CaptureInserter.recounted is how writers holding an Insertion recount; it writes nothing.
+            if (calls == 0 || c.name.substringBefore('$') == CAPTURE_INSERTER) continue
+            val file = "${c.name.substringBeforeLast('/', "").removePrefix(ROOT_PKG)}/$source"
+            out.merge(file, calls, Int::plus)
+        }
+        return out
+    }
+
+    @Test
     fun `every registry entry names real coverage`() {
         val harnessNames = WritePaths.all.map { it.name }.toSet()
         val testClasses = File(appModuleDir, "src/test/java").walkTopDown()
@@ -215,6 +254,8 @@ class WritePathRegistryTest {
     private companion object {
         const val ROOT_PKG = "com/rrajath/grove/"
         const val VAULT = "com/rrajath/grove/vault/Vault"
+        const val RECOUNT = "com/rrajath/grove/org/CookieRecount"
+        const val CAPTURE_INSERTER = "com/rrajath/grove/capture/CaptureInserter"
         const val FILE_STORE = "com/rrajath/grove/vault/FileStore"
         const val WORKING_COPY = "com/rrajath/grove/sync/remote/WorkingCopy"
         const val FOLDER_COPY = "com/rrajath/grove/sync/remote/FolderCopy"

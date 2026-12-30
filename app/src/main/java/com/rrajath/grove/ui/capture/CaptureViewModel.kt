@@ -5,6 +5,7 @@ import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.runningClock
 import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
@@ -393,7 +394,8 @@ class CaptureViewModel(
                 val newText = vault.withWriteLock {
                     val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
                         ?: return@withLock
-                    CaptureInserter.removeInsertion(text, prev).also { vault.save(template.targetFile, it) }
+                    CookieRecount.recount(OrgParser.parse(text), CaptureInserter.removeInsertion(text, prev))
+                        .also { vault.save(template.targetFile, it) }
                 }
                 sync.requestReindex(template.targetFile, newText, "capture discarded")
             }
@@ -667,7 +669,8 @@ class CaptureViewModel(
                     val newText = vault.withWriteLock {
                         val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
                             ?: return@withLock
-                        CaptureInserter.removeInsertion(text, insertion).also { vault.save(resolvedPath, it) }
+                        CookieRecount.recount(OrgParser.parse(text), CaptureInserter.removeInsertion(text, insertion))
+                            .also { vault.save(resolvedPath, it) }
                     }
                     sync.requestReindex(resolvedPath, newText, "capture discarded")
                 }
@@ -694,12 +697,15 @@ class CaptureViewModel(
             if (prev != null && prev.path == resolvedPath && prev.ownedNewFile) {
                 // Still the same file this session created; it's ours alone,
                 // so the freshest draft simply replaces its whole content.
-                vault.save(resolvedPath, RoamFileId.withFileId(fullDraftText, context.id))
-                RoamDraft(resolvedPath, null, ownedNewFile = true)
+                val before = vault.open(resolvedPath) ?: OrgParser.parse("")
+                val text = CookieRecount.recount(before, RoamFileId.withFileId(fullDraftText, context.id))
+                vault.save(resolvedPath, text)
+                RoamDraft(resolvedPath, null, ownedNewFile = true) to text
             } else if (vault.open(resolvedPath) == null) {
                 vault.createNotebook(resolvedPath)
-                vault.save(resolvedPath, RoamFileId.withFileId(fullDraftText, context.id))
-                RoamDraft(resolvedPath, null, ownedNewFile = true)
+                val text = CookieRecount.recount(OrgParser.parse(""), RoamFileId.withFileId(fullDraftText, context.id))
+                vault.save(resolvedPath, text)
+                RoamDraft(resolvedPath, null, ownedNewFile = true) to text
             } else {
                 val currentText = vault.open(resolvedPath)?.text ?: ""
                 val baseText = RoamFileId.ensureFileId(
@@ -723,12 +729,13 @@ class CaptureViewModel(
                 } else {
                     CaptureInserter.appendVerbatim(baseText, body)
                 }
-                vault.save(resolvedPath, insertion.newText)
-                RoamDraft(resolvedPath, insertion, ownedNewFile = false)
+                val counted = CaptureInserter.recounted(OrgParser.parse(currentText), insertion)
+                vault.save(resolvedPath, counted.newText)
+                RoamDraft(resolvedPath, counted, ownedNewFile = false) to counted.newText
             }
         } }
-        roamDraft = result
-        val savedText = result.insertion?.newText ?: RoamFileId.withFileId(fullDraftText, context.id)
+        val (draft, savedText) = result
+        roamDraft = draft
         return resolvedPath to savedText
     }
 

@@ -1,5 +1,6 @@
 package com.rrajath.grove.capture
 
+import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -36,7 +37,8 @@ object CaptureWriter {
             if (vault.open(template.targetFile) == null) {
                 vault.createNotebook(template.targetFile)
             }
-            val currentText = vault.open(template.targetFile)?.text ?: ""
+            val current = vault.open(template.targetFile)
+            val currentText = current?.text ?: ""
             val baseText = previous?.let { CaptureInserter.removeInsertion(currentText, it) } ?: currentText
             CaptureInserter.insert(
                 docText = baseText,
@@ -46,7 +48,8 @@ object CaptureWriter {
                 bodyOnly = bodyOnly,
                 emptyLinesBefore = template.emptyLinesBefore,
                 emptyLinesAfter = template.emptyLinesAfter,
-            ).also { vault.save(template.targetFile, it.newText) }
+            ).let { CaptureInserter.recounted(current ?: OrgParser.parse(""), it) }
+                .also { vault.save(template.targetFile, it.newText) }
         }
     }
 }

@@ -1,0 +1,13 @@
+#+TITLE: Statistics cookies
+
+* Project [1/3] [33%]
+** TODO Alpha [/]
+- [X] one
+- [ ] two
+** DONE Beta
+** TODO Gamma [%]
+*** TODO Delta
+* Shopping [0/2]
+- [ ] milk
+- [ ] eggs
+* Stale [7/9]

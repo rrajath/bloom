@@ -54,6 +54,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rrajath.grove.R
 import com.rrajath.grove.linkednotes.LinkedNotesScope
 import com.rrajath.grove.org.LocalDates
+import com.rrajath.grove.org.cursorAfterLineEdits
 import com.rrajath.grove.settings.FontSizePreference
 import com.rrajath.grove.ui.attach.AttachDirNoticeDialog
 import com.rrajath.grove.ui.editor.StaleCompareScreen
@@ -598,7 +599,11 @@ fun DailyNoteScreen(
                     }
                     LaunchedEffect(editState.loading, editState.bufferRevision) {
                         if (!editState.loading && editState.error == null && editState.fileName == n.fileName) {
-                            val cursor = if (!fieldLoaded) (editState.cursor ?: editState.buffer.length) else textState.selection.start
+                            val cursor = if (!fieldLoaded) {
+                                editState.cursor ?: editState.buffer.length
+                            } else {
+                                cursorAfterLineEdits(textState.text.toString(), editState.buffer, textState.selection.start)
+                            }
                             echoToSkip = editState.buffer
                             textState.edit {
                                 replace(0, length, editState.buffer)

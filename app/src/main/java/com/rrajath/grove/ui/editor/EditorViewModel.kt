@@ -10,7 +10,11 @@ import com.rrajath.grove.clock.ClockId
 import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.clock.FileWrite
+import com.rrajath.grove.org.CookieRecount
+import com.rrajath.grove.org.LineChange
+import com.rrajath.grove.org.lineChanges
 import com.rrajath.grove.org.runningClock
+import com.rrajath.grove.org.withChanges
 import com.rrajath.grove.ui.clock.ClockAction
 import com.rrajath.grove.ui.clock.ClockActions
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1055,6 +1059,8 @@ class EditorViewModel(
         val savedBuffer = s.buffer
         // Subtree editor: the file lines this save wrote, which become the next ownedSpan.
         var writtenSpan: IntRange? = null
+        // Cookie lines the recount rewrote in what was just typed, for the field.
+        var recounts = emptyList<LineChange>()
         val saved: Pair<String, String?>? = vault.withWriteLock {
             val currentRevision = vault.revision(s.fileName)
             if (!force && currentRevision != s.loadedRevision) {
@@ -1064,13 +1070,14 @@ class EditorViewModel(
             // Parsing and the subtree splice are pure CPU on a whole file; keep them
             // off the main thread so a large notebook can't stall the keyboard
             // mid-keystroke while an auto-save runs.
-            val newText = if (s.region == EditRegion.WHOLE_FILE) {
+            val before = withContext(dispatchers.default) { vault.open(s.fileName) }
+            val spliced = if (s.region == EditRegion.WHOLE_FILE) {
                 // The buffer *is* the file: nothing to open, nothing to splice —
                 // and, for a brand-new file (see loadNewWholeFile), there is
                 // nothing to open yet either.
                 savedBuffer
             } else withContext(dispatchers.default) {
-                val doc = vault.open(s.fileName) ?: return@withContext null
+                val doc = before ?: return@withContext null
                 // Extreme edge case for every branch below: the region/note vanished
                 // from the file (heavy external edit) and no stored range survives;
                 // append the buffer at the end rather than lose the user's work.
@@ -1119,20 +1126,29 @@ class EditorViewModel(
                     EditRegion.WHOLE_FILE -> error("WHOLE_FILE is handled before this withContext block")
                 }
             } ?: return@withWriteLock null
+            val newText = withContext(dispatchers.default) {
+                CookieRecount.recount(before ?: OrgParser.parse("", keywords.value), spliced)
+            }
+            val start = writtenSpan?.first ?: if (s.region == EditRegion.WHOLE_FILE) 0 else null
+            if (start != null) recounts = lineChanges(spliced, newText, start)
             vault.save(s.fileName, newText)
             newText to vault.revision(s.fileName)
         }
         val (newText, newRevision) = saved ?: return false
-        regionLines = savedBuffer.split("\n")
+        val writtenBuffer = savedBuffer.withChanges(recounts)
+        regionLines = writtenBuffer.split("\n")
         // Only this one file changed and we hold its new text: reindex it
         // directly instead of a full-vault list+diff (PERFORMANCE_AUDIT #1).
         sync.requestReindex(s.fileName, newText, "note saved")
         _state.update { current ->
+            val buffer = current.buffer.withChanges(recounts)
             current.copy(
+                buffer = buffer,
+                bufferRevision = current.bufferRevision + if (buffer != current.buffer) 1 else 0,
                 // Still dirty if the user typed while the write was in flight:
                 // those characters are only in memory, and the idle timer (keyed
                 // on the buffer) will have already re-armed for them.
-                dirty = current.buffer != savedBuffer,
+                dirty = buffer != writtenBuffer,
                 lineIndex = writtenSpan?.first ?: current.lineIndex,
                 ownedSpan = writtenSpan ?: current.ownedSpan,
                 ownedLines = writtenSpan?.let { linesIn(newText.split("\n"), it) } ?: current.ownedLines,
@@ -1142,7 +1158,7 @@ class EditorViewModel(
             )
         }
         if (explicit) {
-            lastExplicitBuffer = savedBuffer
+            lastExplicitBuffer = writtenBuffer
             explicitlySaved = true
             autoSavedSinceExplicit = false
         } else {
@@ -1361,9 +1377,14 @@ class EditorViewModel(
                         ConflictResolver.keepBoth(mainText = compare.mine, conflictText = compare.theirs)
                     }
                 }
+                var written = text
                 val current = vault.withWriteLock {
                     val unchanged = vault.revision(s.fileName) == compare.revision
-                    if (unchanged && text != null) vault.save(s.fileName, text)
+                    if (unchanged && text != null) {
+                        val counted = vault.open(s.fileName)?.let { CookieRecount.recount(it, text) } ?: text
+                        written = counted
+                        vault.save(s.fileName, counted)
+                    }
                     unchanged
                 }
                 if (!current) return@withLock showCompare()
@@ -1371,10 +1392,11 @@ class EditorViewModel(
                     reread(s, discard = true)
                     return@withLock
                 }
-                sync.requestReindex(s.fileName, text, "note compared and saved")
+                val saved = written ?: text
+                sync.requestReindex(s.fileName, saved, "note compared and saved")
                 explicitlySaved = true
                 reread(s, discard = true) { doc ->
-                    if (doc.text == text) compare.placeIn(text) else anchorOf(s).find(doc)
+                    if (doc.text == saved) compare.placeIn(saved) else anchorOf(s).find(doc)
                 }
                 _state.update { it.copy(lastSavedAt = LocalDateTime.now()) }
             }
@@ -1422,7 +1444,8 @@ class EditorViewModel(
                 val doc = vault.open(s.fileName) ?: return@withWriteLock null
                 val span = ownedSpanNow(doc, s, vault.revision(s.fileName))
                     ?: run { refused = true; return@withWriteLock null }
-                doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n").also { vault.save(s.fileName, it) }
+                CookieRecount.recount(doc, doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n"))
+                    .also { vault.save(s.fileName, it) }
             }
             if (refused) {
                 showSnack(UiText.res(R.string.editor_delete_note_changed), undoable = false)

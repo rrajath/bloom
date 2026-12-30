@@ -71,6 +71,8 @@ Tap a number to select that whole line, ready to cut, copy or type over. Drag up
 
 **Auto-archive done items** automatically [refiles](/features/refile) headings to a configured archive location once they're marked DONE, keeping active notebooks from accumulating completed clutter. The archive destination is chosen the same way as a manual Refile target.
 
+A done subtask stays where it is when its direct parent has a [statistics cookie](/features/outline-view#statistics-cookies) that counts subheadings (`[/]` or `[%]`), so the count keeps its meaning. It is archived along with the parent once the parent is completed and archived. The manual **Archive** action and Refile still move it.
+
 The destination is looked up in this order, first match wins:
 
 1. An `:ARCHIVE:` property on the heading itself, or on its nearest ancestor

@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.editor
 
+import com.rrajath.grove.org.cursorAfterLineEdits
 import com.rrajath.grove.ui.components.clock.ClockControl
 import com.rrajath.grove.ui.util.resolve
 import com.rrajath.grove.ui.clock.ClockDialogsHost
@@ -373,7 +374,8 @@ fun EditNoteScreen(
         if (!fieldLoaded || state.bufferRevision == 0L) return@LaunchedEffect
         val buffer = state.buffer
         if (buffer != textState.text.toString()) {
-            setText(buffer, TextRange(textState.selection.start.coerceAtMost(buffer.length)))
+            val cursor = cursorAfterLineEdits(textState.text.toString(), buffer, textState.selection.start)
+            setText(buffer, TextRange(cursor))
         }
     }
     // Report the user's own edits back to the view model. Programmatic writes

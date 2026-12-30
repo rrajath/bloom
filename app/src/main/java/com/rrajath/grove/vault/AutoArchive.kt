@@ -4,10 +4,12 @@ import com.rrajath.grove.attach.DirPin
 import com.rrajath.grove.org.ArchiveLocation
 import com.rrajath.grove.org.ArchiveProperties
 import com.rrajath.grove.org.ArchiveTarget
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
 import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.settings.GroveSettings
 import java.time.LocalDateTime
 
@@ -95,7 +97,8 @@ object AutoArchive {
         newKeyword: String?,
         now: LocalDateTime,
     ): StateChangeResult {
-        val plainText = OrgMutations.changeKeyword(doc, headline, newKeyword, doc.keywords, now, settings.clockOutPolicy)
+        val changedText = OrgMutations.changeKeyword(doc, headline, newKeyword, doc.keywords, now, settings.clockOutPolicy)
+        val plainText = CookieRecount.recount(doc, changedText)
         val plainDoc = OrgParser.parse(plainText, doc.keywords)
         fun plain() = StateChangeResult.Plain(fileName, plainText, plainDoc)
 
@@ -107,7 +110,7 @@ object AutoArchive {
         // here based on the requested newKeyword would refile a still-active recurring task.
         val shouldArchive = settings.autoArchiveDoneItems &&
             movedHeadline.keyword != null && doc.keywords.isDone(movedHeadline.keyword)
-        if (!shouldArchive) return plain()
+        if (!shouldArchive || countedByParent(plainDoc, movedHeadline)) return plain()
 
         val target = ArchiveLocation.resolve(plainDoc, movedHeadline, settingsFallback(settings), fileName) ?: return plain()
         val write = refileSubtree(vault, plainDoc, fileName, movedHeadline, target, archivedAt = now) ?: return plain()
@@ -152,7 +155,8 @@ object AutoArchive {
             val afterDelete = OrgParser.parse(OrgMutations.deleteSubtree(sourceDoc, source), sourceDoc.keywords)
             val (docAfterPath, destHeadline) = ArchiveLocation.findOrCreateHeadingPath(afterDelete, target.headingPath)
             val pinned = pin?.apply(subtree, docAfterPath, sourceFile, destHeadline) ?: subtree
-            val (finalText, insertAt) = OrgMutations.refileInsert(docAfterPath, destHeadline, pinned)
+            val (inserted, insertAt) = OrgMutations.refileInsert(docAfterPath, destHeadline, pinned)
+            val finalText = CookieRecount.recount(sourceDoc, inserted)
             return RefileWrite(sourceFile, finalText, sourceFile, finalText, sourceDoc.text, insertAt, label)
         }
 
@@ -163,10 +167,11 @@ object AutoArchive {
             destDoc = vault.open(target.fileName) ?: return null
         }
         val destTextBefore = destDoc.text
-        val srcText = OrgMutations.deleteSubtree(sourceDoc, source)
+        val srcText = CookieRecount.recount(sourceDoc, OrgMutations.deleteSubtree(sourceDoc, source))
         val (docAfterPath, destHeadline) = ArchiveLocation.findOrCreateHeadingPath(destDoc, target.headingPath)
         val pinned = pin?.apply(subtree, docAfterPath, target.fileName, destHeadline) ?: subtree
-        val (dstText, insertAt) = OrgMutations.refileInsert(docAfterPath, destHeadline, pinned)
+        val (inserted, insertAt) = OrgMutations.refileInsert(docAfterPath, destHeadline, pinned)
+        val dstText = CookieRecount.recount(destDoc, inserted)
         return RefileWrite(sourceFile, srcText, target.fileName, dstText, destTextBefore, insertAt, label)
     }
 
@@ -195,13 +200,15 @@ object AutoArchive {
         val edit = OrgMutations.editEach(doc, lines) { d, h ->
             if (h.keyword == newKeyword) null else OrgMutations.changeKeyword(d, h, newKeyword, d.keywords, now, settings.clockOutPolicy)
         } ?: return null
-        val cur = edit.doc
+        val cur = CookieRecount.recount(doc, edit.doc)
 
         val sources = if (!settings.autoArchiveDoneItems) emptyList() else {
             val fallback = settingsFallback(settings)
             // As in [apply]: a repeating task keeps an active keyword, so it never archives.
             val archiving = changedIndices.mapNotNull { index ->
-                cur.headlines.getOrNull(index)?.takeIf { h -> h.keyword != null && doc.keywords.isDone(h.keyword) }
+                cur.headlines.getOrNull(index)?.takeIf { h ->
+                    h.keyword != null && doc.keywords.isDone(h.keyword) && !countedByParent(cur, h)
+                }
             }
             // A done heading inside another archiving heading's subtree goes along
             // with it, exactly as archiving that ancestor alone would, instead of
@@ -247,8 +254,8 @@ object AutoArchive {
     ): BulkRefile {
         var cur = doc
         val pending = mutableListOf<Triple<ArchiveTarget, String, DirPin?>>()
-        // Other destination files: text before, document with the inserts so far.
-        val dests = linkedMapOf<String, Pair<String, OrgDocument>>()
+        // Other destination files: document before, document with the inserts so far.
+        val dests = linkedMapOf<String, Pair<OrgDocument, OrgDocument>>()
         // Descending: removing a subtree only renumbers the lines after it.
         for ((line, target) in sources.sortedByDescending { it.first }) {
             val h = cur.headlines.firstOrNull { it.lineIndex == line } ?: continue
@@ -257,7 +264,7 @@ object AutoArchive {
             if (target.fileName != fileName && target.fileName !in dests) {
                 val destDoc = (if (createFileIfMissing) openOrCreate(vault, target.fileName) else vault.open(target.fileName))
                     ?: continue
-                dests[target.fileName] = destDoc.text to destDoc
+                dests[target.fileName] = destDoc to destDoc
             }
             val subtree = OrgMutations.subtreeText(cur, h).let { text ->
                 if (archivedAt == null) text else stamp(vault, cur, fileName, h, text, archivedAt)
@@ -273,12 +280,27 @@ object AutoArchive {
                 dests[target.fileName] = before to insertAtPath(destDoc, target.fileName, target.headingPath, subtree, pin)
             }
         }
+        val source = CookieRecount.recount(doc, cur)
         return BulkRefile(
-            sourceText = cur.text,
-            sourceDoc = cur,
-            destWrites = dests.map { (file, texts) -> Triple(file, texts.first, texts.second.text) },
+            sourceText = source.text,
+            sourceDoc = source,
+            destWrites = dests.map { (file, docs) ->
+                Triple(file, docs.first.text, CookieRecount.recount(docs.first, docs.second).text)
+            },
             labels = pending.asReversed().map { label(it.first) },
         )
+    }
+
+    /**
+     * Whether [headline]'s direct parent has a statistics cookie that counts subheadings:
+     * auto-archive then leaves the done task where it is, so the count keeps its meaning.
+     */
+    private fun countedByParent(doc: OrgDocument, headline: OrgHeadline): Boolean {
+        val parent = doc.headlines.lastOrNull { it.lineIndex < headline.lineIndex && it.level < headline.level }
+            ?: return false
+        if (StatisticsCookies.ranges(parent.title).isEmpty()) return false
+        val data = parent.properties.entries.firstOrNull { it.key.equals("COOKIE_DATA", ignoreCase = true) }?.value
+        return data?.split(' ', '\t')?.none { it.equals("checkbox", ignoreCase = true) } ?: true
     }
 
     private fun label(target: ArchiveTarget): String =

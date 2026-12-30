@@ -22,6 +22,7 @@ import com.rrajath.grove.clock.ClockResult
 import com.rrajath.grove.clock.ClockService
 import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.data.NoteKey
+import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.traceEmissions
 import com.rrajath.grove.ui.agenda.calendar.CalendarEntry
 import com.rrajath.grove.ui.agenda.calendar.CalendarKind
@@ -856,7 +857,7 @@ class AgendaViewModel(
                 if (headline.keyword == null) return@launch
                 if (headline.keyword in doc.keywords.done) {
                     val newText = withContext(dispatchers.default) {
-                        OrgMutations.reopen(doc, headline, doc.keywords.active.firstOrNull())
+                        CookieRecount.recount(doc, OrgMutations.reopen(doc, headline, doc.keywords.active.firstOrNull()))
                     }
                     undoSnapshot = listOf(UndoFile(fileName, doc.text, newText))
                     vault.save(fileName, newText)

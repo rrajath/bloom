@@ -36,7 +36,8 @@ object ArchiveLocation {
         val hasExtension = '.' in filePart.substringAfterLast('/').drop(1)
         val fileName = if (hasExtension) filePart else "$filePart.org"
         val headingPath = if (parts.size > 1) {
-            parts[1].trim().removePrefix("*").trim()
+            // A cookie's own "/" is not a level break.
+            StatisticsCookies.stripPath(parts[1].trim().removePrefix("*").trim())
                 .split("/").map { it.trim() }.filter { it.isNotEmpty() }
         } else {
             emptyList()

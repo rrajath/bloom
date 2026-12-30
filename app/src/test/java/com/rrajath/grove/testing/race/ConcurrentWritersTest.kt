@@ -320,6 +320,35 @@ class ConcurrentWritersTest {
         assertBothShares(disk())
     }
 
+    // ---- Two completions that rewrite the same parent cookie ---------------------
+
+    private val cookieFile = "* Project [0/2]\n** TODO Alpha\n** TODO Beta\nSCHEDULED: <2026-12-01 Tue 09:00>\n"
+
+    private val nestedBetaReminder = betaReminder.copy(headingPath = "Project/Beta", headingLevel = 2)
+
+    private suspend fun completeNestedBeta() {
+        completeReminderInFile(vault, nestedBetaReminder, keywords.done.first(), settings, now)
+    }
+
+    private fun assertBothCounted(text: String) {
+        assertTrue("a completion or its count was lost:\n$text", text.startsWith("* Project [2/2]\n** DONE Alpha\n"))
+        assertTrue("reminder Complete lost:\n$text", text.contains("** DONE Beta\n"))
+    }
+
+    @Test
+    fun `a reminder Complete that arrives during a widget done keeps both in the parent count`() = runTest {
+        fake.write("work.org", cookieFile)
+        raceWrites(store, "work.org", first = { ledgerDoneAlpha() }, second = { completeNestedBeta() })
+        assertBothCounted(disk())
+    }
+
+    @Test
+    fun `a widget done that arrives during a reminder Complete keeps both in the parent count`() = runTest {
+        fake.write("work.org", cookieFile)
+        raceWrites(store, "work.org", first = { completeNestedBeta() }, second = { ledgerDoneAlpha() })
+        assertBothCounted(disk())
+    }
+
     // ---- Ledger widget mark-done vs Outline edit ---------------------------------
 
     private suspend fun ledgerDoneAlpha() {

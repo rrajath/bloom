@@ -305,7 +305,7 @@
     <string name="settings_notes_line_numbers_hint">Shows each line\'s number in the file beside the editor. Tap a number to select its line, or drag across numbers to select several</string>
     <string name="settings_notes_auto_archive">Auto-archive done items?</string>
     <!-- ARCHIVE is an org-mode property and keyword name; keep it as is. -->
-    <string name="settings_notes_auto_archive_hint">Refiles a task the moment it\'s marked done, to its ARCHIVE property/keyword if it has one, otherwise the location below</string>
+    <string name="settings_notes_auto_archive_hint" formatted="false">Refiles a task the moment it\'s marked done, to its ARCHIVE property/keyword if it has one, otherwise the location below. Subtasks counted by a parent\'s [/] or [%] cookie stay put</string>
     <string name="settings_notes_archive_location">Archive location</string>
     <string name="settings_notes_archive_location_hint">Fallback when a task has no ARCHIVE property/keyword of its own</string>
     <!-- Shown instead of a location when none is picked yet. -->
