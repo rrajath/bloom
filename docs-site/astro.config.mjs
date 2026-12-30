@@ -114,6 +114,7 @@ export default defineConfig({
           collapsed: true,
           items: [
             { label: 'Sync', link: '/features/sync' },
+            { label: 'Remote Vaults (WebDAV)', link: '/features/remote-vaults' },
             { label: 'Conflict Resolution', link: '/features/conflict-resolution' },
           ],
         },

@@ -1,0 +1,95 @@
+---
+title: 'Bloom 1.21.0: Your notes on your own WebDAV server'
+# Noon UTC: a bare date is UTC midnight and renders as the previous day when built west of UTC.
+# Before publishing: set the date to the release day, remove `draft`, and check the text against the final changelog.
+date: 2026-12-29T12:00:00Z
+draft: true
+authors: rrajath
+tags:
+  - release
+excerpt: "Version 1.21.0 can keep your notes on a WebDAV server such as Nextcloud, Seafile or rclone, with full offline editing. It's experimental, and local folders work as before."
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import setupLight from '../assets/light/remote-vault-setup.png';
+import setupDark from '../assets/dark/remote-vault-setup.png';
+import settingsLight from '../assets/light/remote-vault-settings.png';
+import settingsDark from '../assets/dark/remote-vault-settings.png';
+
+Until now, Bloom left moving your files between devices to another app, usually Syncthing. 1.21.0 adds a second way: Bloom can sync directly with a WebDAV server, keep a full copy of your notes on the device, and let you edit them with no connection. If you use a local folder, nothing changes. The release also speeds up long conflicts and fixes a widget bug that dropped deadlines.
+
+## Remote vaults
+
+### Notes on a WebDAV server
+
+A vault can now live on a WebDAV server, such as Nextcloud, Seafile or `rclone serve webdav`. Your notes stay plain `.org` files there, so Emacs and everything else that reads them keeps working. The feature is experimental, so keep your own backup of your notes while you try it.
+
+This work started with a WebDAV pull request from [@windsoul](https://github.com/windsoul) ([#123](https://github.com/rrajath/bloom/pull/123)). The version in this release was built separately, but that pull request is what got it going. Thank you!
+
+### Connecting
+
+<ThemeShot
+  light={setupLight}
+  dark={setupDark}
+  alt="The WebDAV setup screen after a successful connection test."
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+Open **Settings › Sync**, choose **WebDAV**, and enter the address of your notes folder, your username and your password. **Test connection** says what is wrong when something is: a rejected password, a missing folder, an untrusted certificate, or an address that isn't WebDAV. The password is stored encrypted on the device and left out of backups and settings exports. Unencrypted `http://` works only for a server on your own network, and Bloom warns you first.
+
+Connecting never merges your local notes into the server. Bloom shows the notes that are on the server, and your local folder stays as it is.
+
+### Working offline
+
+Bloom keeps a full copy of the vault on the device, so reading, editing, searching and capturing all work without a connection. Your changes wait, and Bloom tries again by itself when the network is back. Tap the sync icon in Notebooks to see what is waiting to upload, when the last sync finished, and why a sync failed. Renames, ignored files and attachments sync too.
+
+### When both sides changed
+
+If a file changed both on your device and on the server, Bloom keeps both versions and stops syncing that file until you choose. Notes get the same line-by-line comparison as Syncthing conflicts. Photos and other attachments show the size and date of each version, and you can keep both.
+
+If the server's version of a note changes while you're editing it, a banner offers to compare the two instead of overwriting either one.
+
+### Careful with deletions
+
+A sync that would delete many notes from your device asks you first. A listing that fails, or comes back unexpectedly empty, deletes nothing. Before Bloom removes a file from your device, the server has to confirm that the file is really gone.
+
+### Changing your mind
+
+<ThemeShot
+  light={settingsLight}
+  dark={settingsDark}
+  alt="Settings › Sync for a remote vault, with the server, Disconnect and sync options."
+  widths={[340, 680]}
+  sizes="340px"
+/>
+
+You can change the server or account, switch back to a local folder, or disconnect from **Settings › Sync**. If some changes haven't reached the server, Bloom says how many and lets you sync or export them first. The [Remote vaults](/features/remote-vaults) page covers each case.
+
+## Conflicts
+
+### A clearer conflict screen
+
+The conflict screen now names the app that saved the other copy. When your text size is large, the two versions are stacked instead of squeezed side by side.
+
+## Performance improvements
+
+- Server vaults download up to four files and check up to four folders at once, so first syncs and vaults with many folders finish sooner.
+- Continuous sync doesn't recheck a server vault's local copy every 10 seconds, which saves battery.
+- Large first syncs from a server write less to storage and don't reread every downloaded file.
+- Comparing long conflicting files no longer freezes the screen.
+
+## Fixes
+
+- Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.
+- Read mode tables show text formatting and links inside cells.
+- Read mode tables no longer wrap the last character of a column's widest cell.
+- The keyboard opens for the Dailies field after you change the linked notes folder on older Android versions.
+- Pull to refresh works in Notebooks when the vault has no notes yet.
+- macOS `._` metadata files no longer show up as notebooks.
+- Search results keep their scroll position, query and collapsed notebooks when you return from a note.
+- Long-pressing the `[[]]` toolbar button while capturing opens the link picker, as it does in the note editor.
+
+## Full changelog
+
+The complete list of changes is in the [1.21.0 release on GitHub](https://github.com/rrajath/bloom/releases/tag/v1.21.0).

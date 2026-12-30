@@ -1,6 +1,6 @@
 ---
 title: Sync
-description: How Bloom keeps its index in step with your .org files on disk, and why it pairs with an external tool like Syncthing.
+description: How Bloom keeps its index in step with your .org files, and how those files get onto your device, with Syncthing or a WebDAV server.
 ---
 
 import ThemeShot from '../../../components/ThemeShot.astro';
@@ -9,15 +9,17 @@ import settingsSyncDark from '../assets/dark/settings-sync.png';
 import settingsSyncLogLight from '../assets/light/settings-sync-log.png';
 import settingsSyncLogDark from '../assets/dark/settings-sync-log.png';
 
-Bloom's "sync" is really two separate things: getting `.org` files onto your device in the first place (which Bloom doesn't do itself), and keeping Bloom's in-app index in step with whatever's currently on disk (which Bloom does continuously).
+Bloom's "sync" is really two separate things: getting `.org` files onto your device in the first place (which another app such as Syncthing does, unless you connect a [WebDAV server](/features/remote-vaults)), and keeping Bloom's in-app index in step with whatever's currently on disk (which Bloom does continuously).
 
 ## The file-first model
 
-Your `.org` files are the single source of truth, always. Bloom points at one folder on the device (chosen via the Android system folder picker, SAF) and treats everything in it as the vault. There's no proprietary format and no database you could lose data by deleting: the SQLite index (Room + FTS5) is entirely rebuildable from the files themselves.
+Your `.org` files are the single source of truth, always. Bloom points at one folder on the device (chosen via the Android system folder picker, SAF) and treats everything in it as the vault. With a [remote vault](/features/remote-vaults), the files on your server are the source of truth, and Bloom keeps a full copy on the device. There's no proprietary format and no database you could lose data by deleting: the SQLite index (Room + FTS5) is entirely rebuildable from the files themselves.
 
 ## Getting files onto the device
 
-Bloom does not implement its own cloud sync. The recommended approach is **Syncthing** paired with **Local Directory** mode: Syncthing keeps the folder in sync across your devices peer-to-peer (no account limits, no vendor lock-in), and Bloom just watches whatever ends up in that folder.
+The recommended approach is **Syncthing** paired with **Local Directory** mode: Syncthing keeps the folder in sync across your devices peer-to-peer (no account limits, no vendor lock-in), and Bloom just watches whatever ends up in that folder.
+
+If your notes already live on a WebDAV server such as Nextcloud, Seafile or `rclone serve webdav`, Bloom can sync with it directly instead. This is experimental; see [Remote vaults](/features/remote-vaults).
 
 ## Folders from cloud apps
 
@@ -29,11 +31,11 @@ The Android folder picker also lists folders that other apps serve, such as Seaf
 
 When you pick such a folder, or already use one, Bloom asks once whether to choose another folder or use it anyway. Settings › Sync shows a note under the folder, and the Notebooks screen shows a banner until you dismiss it.
 
-If you use a cloud app's folder anyway, keep version history turned on in that app so you can get back earlier versions of a file. For the most reliable setup, keep the vault in a folder on the device's own storage and sync it with Syncthing.
+If you use a cloud app's folder anyway, keep version history turned on in that app so you can get back earlier versions of a file. For the most reliable setup, keep the vault in a folder on the device's own storage and sync it with Syncthing. If your cloud service offers WebDAV, you can also connect Bloom to it as a [remote vault](/features/remote-vaults) (experimental).
 
 ## What Bloom's sync engine actually does
 
-Given a folder, Bloom:
+Given a folder on the device, Bloom:
 
 1. Diffs file revisions (`mtime:size`) against its last known state
 2. Re-reads and re-indexes anything changed
@@ -65,7 +67,7 @@ Settings → Sync → **Sync log** shows a history of past sync runs: when they 
 
 ## Settings
 
-Settings → Sync covers: the folder picker, auto-sync mode (manual / periodic / continuous), the periodic interval, and the link to the sync log.
+Settings → Sync covers: where your notes are stored (a local folder or a WebDAV server), the folder picker, auto-sync mode (manual / periodic / continuous), the periodic interval, and the link to the sync log.
 
 <ThemeShot
   light={settingsSyncLight}
@@ -77,5 +79,6 @@ Settings → Sync covers: the folder picker, auto-sync mode (manual / periodic /
 
 ## Related
 
+- [Remote vaults](/features/remote-vaults): syncing directly with a WebDAV server
 - [Conflict Resolution](/features/conflict-resolution): resolving a detected `.sync-conflict-*` copy
 - [Notebooks](/features/notebooks): where sync status pills appear
