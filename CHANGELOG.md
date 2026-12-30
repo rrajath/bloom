@@ -70,6 +70,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Files edited both here and on the server are kept as conflicts for you to compare and resolve.
 - Bloom asks before a sync deletes many notes, and ignores incomplete server listings.
 - Change server or account, switch back to a local folder, or disconnect, without silently losing unsynced changes.
+- Server vaults began with a WebDAV pull request (#123) from @windsoul. Thank you!
 
 ### Changed
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
