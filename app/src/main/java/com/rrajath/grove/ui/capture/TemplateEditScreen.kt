@@ -87,6 +87,7 @@ import com.rrajath.grove.capture.dailiesPatternMismatch
 import com.rrajath.grove.capture.orgCaptureTarget
 import com.rrajath.grove.capture.templateSlug
 import com.rrajath.grove.org.OrgDocument
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.ui.components.ChangeIconColorDialog
 import com.rrajath.grove.ui.components.DirectoryField
 import com.rrajath.grove.ui.components.GroveTopBar
@@ -400,7 +401,7 @@ fun TemplateEditScreen(
                         SubOptionPanel(gap = 8.dp) {
                             SubOptionLabel(stringResource(R.string.template_heading_label))
                             HeadingPickerField(
-                                text = resolved?.title ?: underHeading?.headingLabel,
+                                text = resolved?.title?.let(StatisticsCookies::strip) ?: underHeading?.headingLabel,
                                 placeholder = stringResource(R.string.template_choose_heading),
                                 tag = idTag.takeIf {
                                     resolved?.let { it.id != null || it.customId != null }
@@ -425,7 +426,8 @@ fun TemplateEditScreen(
                                 SubOptionLabel(stringResource(R.string.template_inside_heading))
                                 HeadingPickerField(
                                     text = if (datetree.hasHeading) {
-                                        resolved?.title ?: datetree.path.lastOrNull() ?: datetree.id?.let { "#$it" }
+                                        (resolved?.title ?: datetree.path.lastOrNull())?.let(StatisticsCookies::strip)
+                                            ?: datetree.id?.let { "#$it" }
                                     } else null,
                                     placeholder = stringResource(R.string.template_none_top_level),
                                     tag = idTag.takeIf {
@@ -984,7 +986,7 @@ private fun GroupBySegments(options: List<String>, selectedIndex: Int, onSelect:
 @Composable
 private fun DatetreeOutlinePreview(path: List<String>, type: DatetreeType, today: LocalDate) {
     val c = MaterialTheme.grove
-    val nodes = path + CaptureInserter.datetreeTitles(today, type)
+    val nodes = path.map(StatisticsCookies::strip) + CaptureInserter.datetreeTitles(today, type)
     val entry = stringResource(R.string.template_datetree_preview_entry)
     val shape = RoundedCornerShape(12.dp)
     Column(

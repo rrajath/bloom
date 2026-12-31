@@ -55,6 +55,10 @@ build); otherwise it just builds and tests.
 Re-running against the same commit/tag re-uses the same tag and just
 re-uploads the APKs to the existing release instead of failing.
 
+### Fixed
+
+- Capture template heading picker and breadcrumbs no longer show statistics cookies like [/] or [50%].
+
 ## [Unreleased]
 
 ### Added

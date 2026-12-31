@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.capture
 
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.ui.components.clock.ClockControl
 import androidx.compose.runtime.rememberUpdatedState
 import com.rrajath.grove.ui.util.resolve
@@ -1610,7 +1611,7 @@ private fun CaptureTargetBar(
                         listOf(location.headingLabel.orEmpty())
                     else -> emptyList()
                 }
-                headings.forEach { append(" › "); append(it) }
+                headings.forEach { append(" › "); append(StatisticsCookies.strip(it)) }
             }
         }
     }
@@ -1696,7 +1697,7 @@ private fun DatetreeBreadcrumb(
             )
             if (headings.isNotEmpty()) {
                 Text(
-                    headings.joinToString(separator = " › ", prefix = " › "),
+                    headings.joinToString(separator = " › ", prefix = " › ", transform = StatisticsCookies::strip),
                     fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink2,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

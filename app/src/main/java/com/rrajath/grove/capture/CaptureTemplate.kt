@@ -3,6 +3,7 @@ package com.rrajath.grove.capture
 import android.content.Context
 import com.rrajath.grove.R
 import com.rrajath.grove.linkednotes.LinkedNotesFeatures
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.ui.util.UiText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -52,7 +53,8 @@ sealed class TargetLocation {
         val headingKey: String? get() = id ?: customId
 
         /** The heading's name for labels: its title, else `#id`; null when nothing is set. */
-        val headingLabel: String? get() = path.lastOrNull() ?: title ?: headingKey?.let { "#$it" }
+        val headingLabel: String? get() =
+            (path.lastOrNull() ?: title)?.let(StatisticsCookies::strip) ?: headingKey?.let { "#$it" }
     }
 
     /**
@@ -82,7 +84,7 @@ sealed class TargetLocation {
         is BottomOfFile -> UiText.res(R.string.capture_location_bottom)
         is UnderHeading -> headingLabel?.let { UiText.res(R.string.capture_location_under, it) }
             ?: UiText.res(R.string.capture_location_under_heading)
-        is Datetree -> path.lastOrNull()?.let { UiText.res(R.string.capture_location_datetree_in, it) }
+        is Datetree -> path.lastOrNull()?.let { UiText.res(R.string.capture_location_datetree_in, StatisticsCookies.strip(it)) }
             ?: UiText.res(R.string.capture_location_datetree)
     }
 }

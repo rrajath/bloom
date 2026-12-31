@@ -133,6 +133,8 @@ fun LazyListScope.pickerSearchResults(
     results: List<LinkSearchItem>,
     onClick: (LinkSearchItem) -> Unit,
     headingTag: (LinkHeadingHit) -> String? = { null },
+    /** How a heading hit's title and crumb are shown; matching still uses the raw text. */
+    headingText: (String) -> String = { it },
 ) {
     if (results.isEmpty()) {
         item(key = "picker-search-empty") {
@@ -163,9 +165,9 @@ fun LazyListScope.pickerSearchResults(
             )
             is LinkHeadingHit -> PickerRow(
                 asterisk = true,
-                title = hit.title,
+                title = headingText(hit.title),
                 titleTag = headingTag(hit),
-                crumb = hit.crumb,
+                crumb = headingText(hit.crumb),
                 meta = stringResource(R.string.picker_search_heading_meta),
                 onClick = { onClick(hit) },
             )

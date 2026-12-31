@@ -46,6 +46,7 @@ import com.rrajath.grove.capture.FilenameValidation
 import com.rrajath.grove.org.ArchiveTarget
 import com.rrajath.grove.org.OrgDocument
 import com.rrajath.grove.org.OrgHeadline
+import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.ui.components.BrandMarkGlyph
 import com.rrajath.grove.ui.components.HeadingTag
 import com.rrajath.grove.ui.components.NameDialog
@@ -151,7 +152,7 @@ fun RefileSheet(
         doc == null -> stringResource(R.string.refile_choose_notebook)
         state.path.isEmpty() -> "${state.pickedFile?.removeSuffix(".org")} › $topLevelCrumbHint"
         else -> (listOf(state.pickedFile?.removeSuffix(".org")) +
-                state.path.map { doc.headlineAtLine(it)?.title ?: "?" })
+                state.path.map { line -> doc.headlineAtLine(line)?.title?.let(StatisticsCookies::strip) ?: "?" })
             .joinToString(" › ")
     }
 
@@ -205,6 +206,7 @@ fun RefileSheet(
                 if (searching) {
                     pickerSearchResults(
                         results,
+                        headingText = StatisticsCookies::strip,
                         onClick = ::selectSearchResult,
                         headingTag = { hit ->
                             state.pickedDoc?.takeIf { hit.fileName == state.pickedFile }
@@ -240,7 +242,7 @@ fun RefileSheet(
                     items(rows, key = { it.lineIndex }) { h ->
                         RefileRow(
                             brandMark = true,
-                            label = h.title,
+                            label = StatisticsCookies.strip(h.title),
                             labelTag = headingTag(h),
                             sub = headingCountLabel(doc, h),
                             onClick = { onDrillInto(h.lineIndex) },
@@ -322,7 +324,7 @@ private fun headingCountLabel(doc: OrgDocument, h: OrgHeadline): String? {
 private fun archiveCrumb(target: ArchiveTarget, topLevel: String): String {
     val fileLabel = target.fileName.removeSuffix(".org")
     return if (target.headingPath.isEmpty()) "$fileLabel › $topLevel"
-    else (listOf(fileLabel) + target.headingPath).joinToString(" › ")
+    else (listOf(fileLabel) + target.headingPath.map(StatisticsCookies::strip)).joinToString(" › ")
 }
 
 /** Pinned quick action (design language of [RefileRow], filled with accentSoft to stand out). */
