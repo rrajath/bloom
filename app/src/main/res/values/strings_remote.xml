@@ -29,7 +29,7 @@
     <string name="remote_test">Test connection</string>
     <string name="remote_testing">Testing…</string>
     <string name="remote_connect">Connect</string>
-    <string name="remote_password_note">The password is stored encrypted on this device and is not included in backups.</string>
+    <string name="remote_password_note">Your notes and login go only to this server. The password is stored encrypted on this device and is not included in backups.</string>
 
     <string name="remote_error_address">Enter the full address of your WebDAV folder, without a username or password in it.</string>
     <string name="remote_error_public_http">Use https://. Unencrypted http:// is only allowed on a private network.</string>

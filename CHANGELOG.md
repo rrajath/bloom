@@ -75,6 +75,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Server vaults began with a WebDAV pull request (#123) from @windsoul. Thank you!
 
 ### Changed
+- The WebDAV setup screen now says your notes and login go only to that server.
 - Percent cookies on checklist items now round down, as in Emacs.
 - Read mode: tap anywhere on a checklist line to toggle its checkbox.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
