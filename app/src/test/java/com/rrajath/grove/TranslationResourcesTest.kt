@@ -50,6 +50,21 @@ class TranslationResourcesTest {
     }
 
     @Test
+    fun `a bare percent sign or url scheme in prose is not flagged`() {
+        val res = res(
+            base = """
+                <string name="charset">Use letters, numbers, _ @ # % or -.</string>
+                <string name="scaffold">A https:// scaffold, https:// and all</string>
+            """,
+            "values-ru" to """
+                <string name="charset">Используйте буквы, цифры, _ @ # % или -.</string>
+                <string name="scaffold">Заготовку https://, вместе с https://</string>
+            """,
+        )
+        assertEquals(emptyList<String>(), TranslationChecker(res).problems())
+    }
+
+    @Test
     fun `each check fires`() {
         val res = res(
             base = """
@@ -203,8 +218,9 @@ class TranslationChecker(private val resDir: File) {
     private fun urls(text: String): List<String> = URL.findAll(text).map { it.value.trimEnd('.', ',', ')') }.toList()
 
     companion object {
-        private val PLACEHOLDER = Regex("""%(?:(\d+)\$)?[-#+ 0,(]*\d*(?:\.\d+)?([a-zA-Z%])""")
-        private val URL = Regex("""(?i)\b(?:https?://|www\.)\S+""")
+        // No space flag and a host after the scheme: "# % or -" and "https://," are prose.
+        private val PLACEHOLDER = Regex("""%(?:(\d+)\$)?[-#+0,(]*\d*(?:\.\d+)?([a-zA-Z%])""")
+        private val URL = Regex("""(?i)\b(?:https?://|www\.)[A-Za-z0-9]\S*""")
 
         /** `values-de`, `values-pt-rBR`, `values-b+sr+Latn`, optionally followed by more qualifiers. */
         private val LOCALE_DIR = Regex("""^values-(?:[a-z]{2,3}(?:-r[A-Z]{2})?|b\+[A-Za-z0-9+]+)(?:-.+)?$""")
