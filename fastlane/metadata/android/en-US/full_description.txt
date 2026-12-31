@@ -19,4 +19,6 @@ Features:
 
 Bloom has no server-side component. It connects to a WebDAV server only if you set one up. Its only other network request is fetching a page title when you share a link into Bloom, to use as the note heading. Sites that hide the title behind a script are loaded in a hidden WebView with JavaScript enabled. Turn this off in Settings, Sharing, Fetch link titles, and Bloom then talks to no server but your own; a shared link is then labeled with the title the sharing app provided, if any, or the URL.
 
+Bloom's developer receives none of your notes or your server login. If you connect a WebDAV server, they go only to that server. Google Play lists this as data collection because it counts anything sent off your device, even to your own server.
+
 Bloom was formerly known as Grove.
