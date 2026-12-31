@@ -51,6 +51,7 @@ import com.rrajath.grove.ui.theme.grove
 /** Where the Settings hub's Website and Connect links go (About links prototype, option A2). */
 internal object BloomLinks {
     const val WEBSITE = "https://bloom.rrajath.com"
+    const val PRIVACY_POLICY = "https://bloom.rrajath.com/privacy-policy"
     const val REPOSITORY = "https://github.com/rrajath/bloom"
     const val GITHUB_PROFILE = "https://github.com/rrajath"
     const val MASTODON_PROFILE = "https://social.lol/@rrajath"
@@ -95,6 +96,18 @@ internal fun WebsiteRow() {
         labelBadge = { NewDot(NewAnchors.SETTINGS_ABOUT_WEBSITE) },
         onClick = { openWebLink(context, BloomLinks.WEBSITE) },
         modifier = Modifier.testTag("settings_website_row"),
+    ) {
+        ExternalLinkArrow()
+    }
+}
+
+/** The ABOUT section's Privacy policy row, which Google Play requires inside the app. */
+@Composable
+internal fun PrivacyPolicyRow() {
+    val context = LocalContext.current
+    SettingsRow(
+        spec = SettingSpecs.AboutPrivacyPolicy,
+        onClick = { openWebLink(context, BloomLinks.PRIVACY_POLICY) },
     ) {
         ExternalLinkArrow()
     }

@@ -76,6 +76,7 @@ class SettingsConnectRobolectricTest {
             composeRule.onNodeWithContentDescription("Follow rrajath on GitHub") to "https://github.com/rrajath",
             composeRule.onNodeWithContentDescription("Follow @rrajath@social.lol on Mastodon") to "https://social.lol/@rrajath",
             composeRule.onNodeWithTag("settings_website_row") to "https://bloom.rrajath.com",
+            composeRule.onNodeWithTag("setting:about.privacyPolicy") to "https://bloom.rrajath.com/privacy-policy",
         )
         cases.forEach { (node, url) ->
             node.performScrollTo().performClick()

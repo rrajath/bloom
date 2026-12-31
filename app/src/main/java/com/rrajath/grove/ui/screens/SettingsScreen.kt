@@ -28,6 +28,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.R
+import com.rrajath.grove.ui.screens.settings.rememberSettingsReveal
+import com.rrajath.grove.ui.screens.settings.SettingsRevealEffect
+import com.rrajath.grove.ui.screens.settings.SettingsPageId
+import com.rrajath.grove.ui.screens.settings.ProvideSettingsReveal
+import com.rrajath.grove.ui.screens.settings.PrivacyPolicyRow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import com.rrajath.grove.ui.components.GroveTopBar
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.newbadge.NewAnchors
@@ -178,6 +188,14 @@ fun SettingsScreen(
         ),
     )
 
+    // A result for a row of the hub itself clears the query and reveals the row here. Counted,
+    // so that opening the same result again replays the reveal.
+    var revealId by remember { mutableStateOf<String?>(null) }
+    var revealCount by remember { mutableIntStateOf(0) }
+    val scrollState = rememberScrollState()
+    val reveal = rememberSettingsReveal(revealId)
+    key(revealCount) { SettingsRevealEffect(reveal, scrollState) }
+
     Scaffold(
         containerColor = c.bg,
         topBar = {
@@ -198,7 +216,9 @@ fun SettingsScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
+                .onSizeChanged { reveal.viewportHeight = it.height }
+                .verticalScroll(scrollState)
+                .onGloballyPositioned { reveal.content = it }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             PickerSearchField(
@@ -217,7 +237,13 @@ fun SettingsScreen(
                     onOpen = { spec ->
                         // The field's cursor handle lives in a Popup outside the exit transition.
                         focusManager.clearFocus(force = true)
-                        onOpenSetting(spec)
+                        if (spec.page == SettingsPageId.ABOUT) {
+                            query = ""
+                            revealId = spec.id
+                            revealCount++
+                        } else {
+                            onOpenSetting(spec)
+                        }
                     },
                 )
             } else {
@@ -270,26 +296,30 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(10.dp))
                 SectionLabel(stringResource(R.string.settings_section_about))
-                SettingsGroup {
-                    WebsiteRow()
-                    RowDivider()
-                    SettingsRow(
-                        label = stringResource(R.string.settings_page_whats_new_title),
-                        description = stringResource(R.string.settings_page_whats_new_summary),
-                        labelBadge = if (whatsNewHasUnseen) ({ UnseenDot() }) else null,
-                        onClick = onOpenWhatsNew,
-                    ) {
-                        Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
-                    }
-                    RowDivider()
-                    SettingsRow(
-                        label = stringResource(R.string.app_name),
-                        description = stringResource(R.string.settings_about_version, com.rrajath.grove.BuildConfig.VERSION_NAME),
-                    ) {
-                        Text(
-                            com.rrajath.grove.BuildConfig.APPLICATION_ID,
-                            fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3,
-                        )
+                ProvideSettingsReveal(reveal) {
+                    SettingsGroup {
+                        WebsiteRow()
+                        RowDivider()
+                        PrivacyPolicyRow()
+                        RowDivider()
+                        SettingsRow(
+                            label = stringResource(R.string.settings_page_whats_new_title),
+                            description = stringResource(R.string.settings_page_whats_new_summary),
+                            labelBadge = if (whatsNewHasUnseen) ({ UnseenDot() }) else null,
+                            onClick = onOpenWhatsNew,
+                        ) {
+                            Text("›", fontFamily = PlexMono, fontSize = 14.sp, color = c.ink2)
+                        }
+                        RowDivider()
+                        SettingsRow(
+                            label = stringResource(R.string.app_name),
+                            description = stringResource(R.string.settings_about_version, com.rrajath.grove.BuildConfig.VERSION_NAME),
+                        ) {
+                            Text(
+                                com.rrajath.grove.BuildConfig.APPLICATION_ID,
+                                fontFamily = PlexMono, fontSize = 11.5.sp, color = c.ink3,
+                            )
+                        }
                     }
                 }
 

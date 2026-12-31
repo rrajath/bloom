@@ -129,6 +129,11 @@ class SettingSpecCoverageRobolectricTest {
         SettingsBackupScreen(onBack = {}, onExportSettings = {}, onImportSettings = {}, pendingImport = null, onConfirmImport = {}, onCancelImport = {})
     }
 
+    @Test
+    fun about() = assertPageTagsItsSpecs(SettingsPageId.ABOUT) {
+        com.rrajath.grove.ui.screens.SettingsScreen({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
     /** Pages with anchored specs are exactly the ones this test renders above. */
     @Test
     fun everyAnchoredPageIsCovered() {
@@ -136,6 +141,7 @@ class SettingSpecCoverageRobolectricTest {
             SettingsPageId.APPEARANCE, SettingsPageId.NOTEBOOKS, SettingsPageId.CAPTURE_TEMPLATES, SettingsPageId.SYNC,
             SettingsPageId.NOTES, SettingsPageId.AGENDA, SettingsPageId.CLOCKING, SettingsPageId.WIDGET, SettingsPageId.REMINDERS,
             SettingsPageId.LINKED_NOTES, SettingsPageId.ATTACHMENTS, SettingsPageId.SHARING, SettingsPageId.BACKUP,
+            SettingsPageId.ABOUT,
         )
         val anchored = SettingSpecs.all.filter { it.kind != SettingKind.PAGE }.map { it.page }.toSet()
         assertTrue("add a coverage test for ${anchored - covered}", (anchored - covered).isEmpty())

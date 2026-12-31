@@ -132,6 +132,20 @@ class SettingsSearchRobolectricTest {
         assertEquals(SettingSpecs.NotebooksDockRight, opened)
     }
 
+    /** A hub row has no page to open: the result goes back to the hub and reveals it there. */
+    @Test
+    fun privacyResultReturnsToTheHubRowEveryTime() {
+        showHub()
+        repeat(2) {
+            search("privacy")
+            composeRule.onNodeWithTag("settings_search_result:about.privacyPolicy").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("settings_search_result:about.privacyPolicy").assertDoesNotExist()
+            composeRule.onNodeWithTag("setting:about.privacyPolicy").assertIsDisplayed()
+        }
+        assertEquals(null, opened)
+    }
+
     @Test
     fun plannedDatesFindsTheCalendarDoneToggle() {
         showHub()

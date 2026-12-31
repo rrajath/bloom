@@ -12,7 +12,10 @@ import com.rrajath.grove.R
 import com.rrajath.grove.ui.nav.Routes
 import com.rrajath.grove.ui.vault.WHOLE_FILE_LINE_LIMIT
 
-/** A Settings sub-page a search result can open. [visible] mirrors the hub's own build gate. */
+/**
+ * A Settings page a search result can open. [visible] mirrors the hub's own build gate.
+ * [ABOUT] is a section of the hub itself, so its results are revealed there.
+ */
 enum class SettingsPageId(val route: String, @StringRes val title: Int, val visible: Boolean = true) {
     APPEARANCE(Routes.SETTINGS_APPEARANCE, R.string.settings_page_appearance_title),
     NOTEBOOKS(Routes.SETTINGS_NOTEBOOKS, R.string.settings_page_notebooks_title),
@@ -30,6 +33,7 @@ enum class SettingsPageId(val route: String, @StringRes val title: Int, val visi
     BUG_REPORT(Routes.SETTINGS_BUG_REPORT, R.string.settings_page_bug_report_title),
     TIPS(Routes.SETTINGS_TIPS, R.string.settings_page_tips_title),
     WHATS_NEW(Routes.SETTINGS_WHATS_NEW, R.string.settings_page_whats_new_title),
+    ABOUT(Routes.SETTINGS, R.string.settings_section_about),
     DEVELOPER(Routes.SETTINGS_DEVELOPER, R.string.settings_page_developer_title, visible = BuildConfig.DEBUG),
 }
 
@@ -412,6 +416,9 @@ object SettingSpecs {
     val BackupFolder = s("backup.folder", SettingsPageId.BACKUP, R.string.settings_auto_backup_folder)
     val BackupRestore = s("backup.restore", SettingsPageId.BACKUP, R.string.settings_auto_backup_restore)
 
+    // About: a row on the hub itself.
+    val AboutPrivacyPolicy = s("about.privacyPolicy", SettingsPageId.ABOUT, R.string.settings_about_privacy_policy)
+
     // Help and About: page entries, nothing on the page is revealed.
     val BugReportPage = s(
         "page.bugReport", SettingsPageId.BUG_REPORT,
@@ -446,6 +453,7 @@ object SettingSpecs {
         AttachPhotoSize, AttachImageWidth, AttachFolder, AttachTag,
         SharingTarget, SharingPlacement, SharingFetchTitles,
         BackupAuto, BackupFolder, BackupRestore, BackupFile,
+        AboutPrivacyPolicy,
         BugReportPage, TipsPage, WhatsNewPage, DeveloperPage,
     )
 

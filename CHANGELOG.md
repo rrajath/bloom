@@ -62,6 +62,7 @@ re-uploads the APKs to the existing release instead of failing.
 ## [Unreleased]
 
 ### Added
+- Settings has a Privacy policy link, under About and in settings search.
 - A NEW dot on Settings › Sync points to the server vault option.
 - Heading statistics cookies like [1/3] update as tasks and checkboxes change; counted subtasks skip auto-archive.
 - Remote vaults (experimental): keep your notes on a WebDAV server such as Nextcloud, Seafile or rclone.

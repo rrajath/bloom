@@ -129,6 +129,8 @@
     <string name="settings_about_version">Version %1$s</string>
     <!-- About row that opens the app's website in the browser. The web address is shown under it as-is. -->
     <string name="settings_about_website">Website</string>
+    <!-- About row that opens the app's privacy policy web page in the browser. Also a Settings search result. -->
+    <string name="settings_about_privacy_policy">Privacy policy</string>
     <!-- Connect row that opens the app's GitHub repository, where the user can star it. -->
     <string name="settings_connect_star_title">Star on GitHub</string>
     <!-- Subtitle of the Star on GitHub row. %1$s = app name. -->

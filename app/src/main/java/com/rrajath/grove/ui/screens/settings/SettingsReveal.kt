@@ -55,8 +55,7 @@ internal class SettingsRevealState(val targetId: String?, val fallbackId: String
 
 /** The reveal for the page being shown, keyed on its `highlight` argument. */
 @Composable
-internal fun rememberSettingsReveal(): SettingsRevealState {
-    val highlightId = LocalSettingsHighlight.current
+internal fun rememberSettingsReveal(highlightId: String? = LocalSettingsHighlight.current): SettingsRevealState {
     val target = remember(highlightId) { highlightId?.let(SettingSpecs::byId) }
     return remember(target) { SettingsRevealState(target?.id, target?.revealFallback) }
 }

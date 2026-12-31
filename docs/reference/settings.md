@@ -51,7 +51,7 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | `notes.addCreated` | Add CREATED timestamp | toggle, inline | Adds a CREATED property with the current timestamp when creating new notes |
 | `notes.addId` | Add ID to new notes | toggle, inline | Adds an ID property while creating new notes |
 | `notes.archiveLocation` | Archive location | other | Fallback when a task has no ARCHIVE property/keyword of its own |
-| `notes.autoArchive` | Auto-archive done items? | toggle, inline | Refiles a task the moment it's marked done, to its ARCHIVE property/keyword if it has one, otherwise the location below |
+| `notes.autoArchive` | Auto-archive done items? | toggle, inline | Refiles a task the moment it's marked done, to its ARCHIVE property/keyword if it has one, otherwise the location below. Subtasks counted by a parent's [/] or [%] cookie stay put |
 | `notes.autoSave` | Auto-save notes | toggle, inline | Saves an open editor 5 seconds after you stop typing. Off means a note is written only when you tap the save icon, so read mode shows your unsaved edits until then |
 | `notes.capitalize` | Auto-capitalize headings | toggle, inline | Capitalizes the first letter typed into a heading. Off leaves capitalization to your keyboard |
 | `notes.dateLanguage` | Timestamp date language | choice | Language for day and month names written into .org files, such as SCHEDULED, DEADLINE, and active timestamps. |
@@ -163,6 +163,12 @@ Every searchable setting (`SettingSpecs.all`), grouped by settings page, sorted 
 | Id | Label | Kind | Description |
 |---|---|---|---|
 | `page.whatsNew` | What's New | page | Changes in this and earlier releases |
+
+## About
+
+| Id | Label | Kind | Description |
+|---|---|---|---|
+| `about.privacyPolicy` | Privacy policy | other |  |
 
 ## Developer tools
 
