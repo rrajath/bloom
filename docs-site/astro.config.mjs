@@ -110,6 +110,11 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Linked notes',
+          collapsed: true,
+          items: [{ label: 'Linked Notes', link: '/features/linked-notes' }],
+        },
+        {
           label: 'Sync and conflicts',
           collapsed: true,
           items: [

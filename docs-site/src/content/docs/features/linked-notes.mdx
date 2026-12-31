@@ -1,0 +1,48 @@
+---
+title: Linked Notes
+description: Org-roam style linking in Bloom, with node lookup, backlinks, link suggestions, and new nodes from selected text.
+---
+
+import ThemeShot from '../../../components/ThemeShot.astro';
+import lookupLight from '../assets/light/linked-notes-lookup.png';
+import lookupDark from '../assets/dark/linked-notes-lookup.png';
+import backlinksLight from '../assets/light/backlinks-sheet.png';
+import backlinksDark from '../assets/dark/backlinks-sheet.png';
+import suggestionsLight from '../assets/light/link-suggestions.png';
+import suggestionsDark from '../assets/dark/link-suggestions.png';
+
+Linked Notes brings org-roam style linking to Bloom. It's badged **Preview** and stays off until you pick a linked notes folder.
+
+## Turning it on
+
+Pick a **Linked notes folder** under Settings → [Linked Notes](/features/settings-overview#linked-notes-preview). It works like `org-roam-directory` in Emacs: only notes inside that folder take part, and you can pick **Whole vault**.
+
+A file or heading is a **node** when its file is inside the folder, it has an `:ID:`, and it isn't excluded. See [which notes count](/features/settings-overview#which-notes-count) for the full rules.
+
+## Finding a node
+
+- [Linked Notes Lookup](/features/notebooks#linked-notes-lookup): a sheet that finds a node by title, opened from a Notebooks dock button you can configure
+- [Search's Linked Notes scope](/features/search#search-scopes): limits search to node titles
+
+<ThemeShot light={lookupLight} dark={lookupDark} alt="Linked Notes Lookup sheet listing nodes" widths={[280, 560]} sizes="280px" />
+
+## Backlinks
+
+With **Show backlinks** on, a bar on each file node shows what links to it and where its title is mentioned without a link. See [the feature toggles](/features/settings-overview#feature-toggles).
+
+<ThemeShot light={backlinksLight} dark={backlinksDark} alt="Backlinks sheet with Linked and Unlinked tabs" widths={[280, 560]} sizes="280px" />
+
+## Creating links and nodes
+
+With **Show suggestions while typing** on:
+
+- [Link suggestions](/features/edit-mode#link-suggestions): matching nodes appear as you type
+- [Creating a node from a text selection](/features/capture-templates#creating-a-node-from-a-text-selection): turn selected text into a link to a new or existing node
+
+<ThemeShot light={suggestionsLight} dark={suggestionsDark} alt="Link suggestion strip while editing a note" widths={[280, 560]} sizes="280px" />
+
+## Related
+
+- [Roam node templates](/features/capture-templates#roam-node-templates-preview): each capture can create its own file
+- [Dailies](/features/dailies): daily notes inside the linked notes folder
+- [Read Mode](/features/read-mode#the-whole-file-as-one-note): small node files can open as one whole note
