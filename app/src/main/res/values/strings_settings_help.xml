@@ -61,8 +61,8 @@
     <string name="tips_group_checklists">Checklists</string>
     <string name="tip_checkbox_title">Tap and hold a checkbox in Read mode</string>
     <string name="tip_checkbox_body">In Read mode, a checklist box responds to two gestures:</string>
-    <string name="tip_checkbox_step_1">Tap to toggle it done. An empty or in-progress box becomes <xliff:g id="markup">[X]</xliff:g>; a done box goes back to <xliff:g id="markup">[ ]</xliff:g></string>
-    <string name="tip_checkbox_step_2">Tap and hold (with a short buzz) to mark it in-progress <xliff:g id="markup">[-]</xliff:g>. Hold again to clear it back to <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tip_checkbox_step_1">Tap the box or its text to toggle it done. An empty or in-progress box becomes <xliff:g id="markup">[X]</xliff:g>; a done box goes back to <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tip_checkbox_step_2">Tap and hold the box (with a short buzz) to mark it in-progress <xliff:g id="markup">[-]</xliff:g>. Hold again to clear it back to <xliff:g id="markup">[ ]</xliff:g></string>
 
     <!-- Group: Links. -->
     <string name="tips_group_links">Links</string>

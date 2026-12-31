@@ -1,25 +1,32 @@
 package com.rrajath.grove.ui.screens
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.vault.NoteRef
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -293,5 +300,88 @@ class ReadNoteScreenRobolectricTest {
         }
         composeRule.onNodeWithText("Only one line left.", substring = true).assertIsDisplayed()
         composeRule.onNodeWithTag("revealed_body_line").assertDoesNotExist()
+    }
+
+    private val checklist = "* List\n- [ ] plain item\n- [ ] see [[https://example.com][the docs]]\n- [-] half item\n"
+
+    /** Writes [checklist], shows it, and returns the edits requested so far. */
+    private fun showChecklist(): List<NoteRef> {
+        runBlocking { env.store.write("checks.org", checklist) }
+        val edited = mutableListOf<NoteRef>()
+        content(NoteRef("checks.org", 0), onEdit = { edited += it })
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("plain item").fetchSemanticsNodes().isNotEmpty()
+        }
+        return edited
+    }
+
+    private fun stored() = runBlocking { env.store.read("checks.org") }
+
+    private fun awaitStored(expected: String) {
+        composeRule.waitUntilRealTime { stored() == expected }
+    }
+
+    /** Past the double-tap window, with wall-clock time for a (wrongly) started write to land. */
+    private fun assertFileStays(expected: String) {
+        composeRule.mainClock.advanceTimeBy(1_000)
+        val deadline = System.currentTimeMillis() + 500
+        composeRule.waitUntilRealTime { System.currentTimeMillis() > deadline }
+        assertEquals(expected, stored())
+    }
+
+    @Test
+    fun tappingAChecklistItemsTextTogglesOnlyThatBox() {
+        showChecklist()
+
+        composeRule.onNodeWithText("plain item").performClick()
+
+        awaitStored(checklist.replace("[ ] plain", "[X] plain"))
+    }
+
+    // SDK 27: the text selection this starts has no magnifier there; Robolectric can't dismiss one.
+    @Config(sdk = [27])
+    @Test
+    fun longPressingAChecklistItemsTextLeavesTheBoxAlone() {
+        showChecklist()
+
+        composeRule.onNodeWithText("plain item").performTouchInput { longClick() }
+
+        assertFileStays(checklist)
+    }
+
+    @Test
+    fun doubleTappingAChecklistItemsTextEditsWithoutToggling() {
+        val edited = showChecklist()
+
+        // [-] on purpose: two stray toggles would leave [ ], not the box it started as.
+        composeRule.onNodeWithText("half item").performTouchInput { doubleClick() }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { edited.isNotEmpty() }
+        assertFileStays(checklist)
+    }
+
+    @Test
+    fun tappingALinkInAChecklistItemDoesNotToggleTheBox() {
+        showChecklist()
+
+        composeRule.onNodeWithText("the docs", substring = true).performTouchInput {
+            // Inside "the docs", which follows "see " at the start of the line.
+            click(Offset(50.dp.toPx(), centerY))
+        }
+
+        assertFileStays(checklist)
+    }
+
+    @Test
+    fun longPressingTheBoxStillMarksItInProgressOnly() {
+        showChecklist()
+
+        composeRule.onNodeWithText("plain item").performTouchInput {
+            // The box's centre: half its 20dp slot plus the 8dp gap, before the text.
+            longClick(Offset(-18.dp.toPx(), centerY))
+        }
+
+        awaitStored(checklist.replace("[ ] plain", "[-] plain"))
+        assertFileStays(checklist.replace("[ ] plain", "[-] plain"))
     }
 }

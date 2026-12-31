@@ -2,6 +2,7 @@ package com.rrajath.grove.ui.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -91,5 +92,26 @@ fun Modifier.doubleTapToEdit(
                 onDoubleTap()
             }
         }
+    }
+}
+
+/**
+ * Invokes [onTap] for a single, short tap anywhere in a row of selectable text
+ * (a checklist item). Nothing is consumed, so [doubleTapToEdit] and
+ * SelectionContainer's long-press-to-select work underneath. A press that a
+ * child takes (a link, the checkbox itself), a long press, and both halves of a
+ * double tap are not taps, which is why [onTap] waits out the double-tap window.
+ */
+fun Modifier.rowTap(onTap: () -> Unit): Modifier = pointerInput(onTap) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            waitForUpOrCancellation()
+        } ?: return@awaitEachGesture
+        if ((up.position - down.position).getDistance() > viewConfiguration.touchSlop) return@awaitEachGesture
+        val secondDown = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) {
+            awaitFirstDown(requireUnconsumed = false)
+        }
+        if (secondDown == null) onTap()
     }
 }

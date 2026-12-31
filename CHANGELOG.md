@@ -75,6 +75,7 @@ re-uploads the APKs to the existing release instead of failing.
 
 ### Changed
 - Percent cookies on checklist items now round down, as in Emacs.
+- Read mode: tap anywhere on a checklist line to toggle its checkbox.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 - Server vaults download up to four files at once, so the first sync is faster.
 - Server vaults check up to four folders at once, so syncing many folders is faster.

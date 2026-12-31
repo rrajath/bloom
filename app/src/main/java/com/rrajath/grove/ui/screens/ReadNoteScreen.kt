@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
@@ -146,6 +147,7 @@ import com.rrajath.grove.ui.components.OrgTableView
 import com.rrajath.grove.ui.components.Pill
 import com.rrajath.grove.ui.components.annotateOrgInline
 import com.rrajath.grove.ui.components.doubleTapToEdit
+import com.rrajath.grove.ui.components.rowTap
 import com.rrajath.grove.ui.components.EditorMenuFab
 import com.rrajath.grove.ui.components.linkPressHandler
 import com.rrajath.grove.ui.components.orgInlineLinks
@@ -1778,10 +1780,20 @@ internal fun BodyBlocks(
                         val done = item.checkbox == 'X' || item.checkbox == 'x'
                         // An RTL item mirrors its row: marker and indent on the right.
                         val rtl = remember(item.text) { orgInlineStartsRtl(item.text) }
+                        // A tap anywhere on a checklist row toggles it done; in-progress
+                        // stays on the box, since long-pressing the text selects it.
+                        val toggle by rememberUpdatedState(onToggleCheckbox)
+                        val docLine = lineOffset + item.line
+                        val rowToggle = if (item.checkbox != null) {
+                            Modifier.rowTap(remember(docLine) { { toggle(docLine, false) } })
+                        } else {
+                            Modifier
+                        }
                         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
+                                .then(rowToggle)
                                 .padding(vertical = 2.dp)
                                 .padding(start = (8 + item.indent * 20).dp)
                                 .bodyLineRevealAnchor(reveal, isTarget = reveal?.wantsIn(item.line..item.endLine) == true),
