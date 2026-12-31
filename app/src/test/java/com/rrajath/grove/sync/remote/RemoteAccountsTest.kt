@@ -1,5 +1,6 @@
 package com.rrajath.grove.sync.remote
 
+import com.rrajath.grove.data.GroveDatabase
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SettingsSerialization
 import com.rrajath.grove.vault.VaultConfig
@@ -126,16 +127,27 @@ class RemoteAccountsTest {
 
     @Test
     fun `backups and device transfers leave out every vault folder`() {
-        fun excludes(file: String, section: String): List<String> {
-            val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/xml/$file"))
-            val rules = (xml.getElementsByTagName(section).item(0) as Element).getElementsByTagName("exclude")
-            return List(rules.length) { rules.item(it) as Element }
-                .map { it.getAttribute("domain") + ":" + it.getAttribute("path") }
-        }
         val vaults = "file:" + vaultDir(File("/"), "").path.trim('/') + "/"
         assertEquals("file:vaults/", vaults)
         assertTrue(vaults in excludes("backup_rules.xml", "full-backup-content"))
         assertTrue(vaults in excludes("data_extraction_rules.xml", "cloud-backup"))
         assertTrue(vaults in excludes("data_extraction_rules.xml", "device-transfer"))
+    }
+
+    @Test
+    fun `backups and device transfers leave out the search index`() {
+        for (suffix in listOf("", "-wal", "-shm", "-journal")) {
+            val index = "database:" + GroveDatabase.FILE_NAME + suffix
+            assertTrue(index, index in excludes("backup_rules.xml", "full-backup-content"))
+            assertTrue(index, index in excludes("data_extraction_rules.xml", "cloud-backup"))
+            assertTrue(index, index in excludes("data_extraction_rules.xml", "device-transfer"))
+        }
+    }
+
+    private fun excludes(file: String, section: String): List<String> {
+        val xml = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/xml/$file"))
+        val rules = (xml.getElementsByTagName(section).item(0) as Element).getElementsByTagName("exclude")
+        return List(rules.length) { rules.item(it) as Element }
+            .map { it.getAttribute("domain") + ":" + it.getAttribute("path") }
     }
 }

@@ -50,7 +50,7 @@ Vault                 parse cache, notebook and folder operations, write lock
 
 Ask `VaultProvider.isVaultConfigured` whether there is a vault to write to. `GroveSettings.vaultTreeUri` is null for a remote vault, so use it only for things that are about a SAF folder (the provider warning, permission grants, picker start folders).
 
-`filesDir/vaults/<id>/` holds everything about a remote vault: the working copy (`vaultWorkingCopy`), what sync remembers (`vaultSyncState`) and the account file (the server address, login and the user's optional name for the server, encrypted with a per-vault Android Keystore key by `RemoteAccounts`). The whole folder is excluded from backup and device transfer in both `backup_rules.xml` and `data_extraction_rules.xml`; keep the two in step. The stored `VaultConfig` is part of settings, which are backed up, so it never holds the address or username.
+`filesDir/vaults/<id>/` holds everything about a remote vault: the working copy (`vaultWorkingCopy`), what sync remembers (`vaultSyncState`) and the account file (the server address, login and the user's optional name for the server, encrypted with a per-vault Android Keystore key by `RemoteAccounts`). The whole folder is excluded from backup and device transfer in both `backup_rules.xml` and `data_extraction_rules.xml`; keep the two in step. Both also leave out the search index (`grove-index.db` and its sidecar files), which holds note text and is rebuilt from the notes. The stored `VaultConfig` is part of settings, which are backed up, so it never holds the address or username.
 
 ## FileStore
 

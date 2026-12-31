@@ -3,7 +3,12 @@
   Android 11 and lower; newer versions read data_extraction_rules.xml. Keep the two in step.
   vaults/ holds remote vaults: the server login, sync state and a copy of the server's files. The
   login must never leave the device, and the rest is downloaded again.
+  grove-index.db is the search index: it holds note text and is rebuilt from the notes.
 -->
 <full-backup-content>
     <exclude domain="file" path="vaults/" />
+    <exclude domain="database" path="grove-index.db" />
+    <exclude domain="database" path="grove-index.db-wal" />
+    <exclude domain="database" path="grove-index.db-shm" />
+    <exclude domain="database" path="grove-index.db-journal" />
 </full-backup-content>

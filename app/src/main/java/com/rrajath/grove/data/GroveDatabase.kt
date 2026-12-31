@@ -955,8 +955,11 @@ abstract class GroveDatabase : RoomDatabase() {
     val headingOutlines: HeadingOutlineCache by lazy { HeadingOutlineCache(indexDao()) }
 
     companion object {
+        /** Also named in backup_rules.xml and data_extraction_rules.xml, which leave it out of backups. */
+        const val FILE_NAME = "grove-index.db"
+
         fun build(context: Context): GroveDatabase =
-            create(Room.databaseBuilder(context, GroveDatabase::class.java, "grove-index.db"))
+            create(Room.databaseBuilder(context, GroveDatabase::class.java, FILE_NAME))
 
         /**
          * Throwaway in-memory instance wired through the same [create] path, so
