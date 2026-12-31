@@ -92,6 +92,16 @@ class NewBadgeStateTest {
     }
 
     @Test
+    fun `an update to remote vaults badges the Sync row until the WebDAV choice is seen`() {
+        val before = NewBadgeState.from(settings(baseline = 12000))
+        assertTrue(before.isNew(NewAnchors.SETTINGS_SYNC))
+
+        val reached = before.featuresReachedAt(NewAnchors.SETTINGS_SYNC_WEBDAV)
+        val after = NewBadgeState.from(settings(baseline = 12000, seen = reached.toSet()))
+        assertFalse(after.isNew(NewAnchors.SETTINGS_SYNC))
+    }
+
+    @Test
     fun `the shipped registry stays internally consistent`() {
         NEW_FEATURES.forEach { f ->
             assertTrue(

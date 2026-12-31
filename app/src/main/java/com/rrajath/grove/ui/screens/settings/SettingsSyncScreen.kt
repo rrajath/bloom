@@ -1,17 +1,16 @@
 package com.rrajath.grove.ui.screens.settings
 
-import com.rrajath.grove.R
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,9 +30,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.rrajath.grove.BuildConfig
+import com.rrajath.grove.R
 import com.rrajath.grove.settings.GroveSettings
 import com.rrajath.grove.settings.SyncMode
 import com.rrajath.grove.ui.components.SegmentedControl
+import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
+import com.rrajath.grove.ui.newbadge.NewAnchors
+import com.rrajath.grove.ui.newbadge.NewDot
 import com.rrajath.grove.ui.theme.PlexMono
 import com.rrajath.grove.ui.theme.PlexSans
 import com.rrajath.grove.ui.theme.grove
@@ -82,6 +85,7 @@ fun SettingsSyncScreen(
     SettingsPageScaffold(title = stringResource(R.string.settings_page_sync_title), onBack = onBack) {
         val onServer = remoteVaults && settings.vault?.backend is VaultBackend.Remote
         if (remoteVaults) {
+            MarkNewFeatureSeen(NewAnchors.SETTINGS_SYNC_WEBDAV)
             SectionLabel(stringResource(R.string.remote_storage_section))
             SettingsGroup {
                 StorageChoiceRow(
@@ -99,7 +103,10 @@ fun SettingsSyncScreen(
                     hint = SettingSpecs.SyncWebDav.descriptionText().orEmpty(),
                     selected = onServer,
                     modifier = Modifier.settingAnchor(SettingSpecs.SyncWebDav),
-                    badge = { ExperimentalPill() },
+                    badge = {
+                        ExperimentalPill()
+                        NewDot(NewAnchors.SETTINGS_SYNC_WEBDAV)
+                    },
                     onClick = onOpenWebDav,
                 )
             }

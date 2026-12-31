@@ -113,7 +113,12 @@ fun SettingsScreen(
             onClick = onOpenCaptureTemplates,
             badge = { NewDot(NewAnchors.SETTINGS_CAPTURE_TEMPLATES) },
         ),
-        SettingsPage(R.string.settings_page_sync_title, R.string.settings_page_sync_summary, onOpenSync),
+        SettingsPage(
+            R.string.settings_page_sync_title,
+            R.string.settings_page_sync_summary,
+            onClick = onOpenSync,
+            badge = { NewDot(NewAnchors.SETTINGS_SYNC) },
+        ),
         SettingsPage(
             R.string.settings_page_notes_title,
             R.string.settings_page_notes_summary,

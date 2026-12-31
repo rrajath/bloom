@@ -1,5 +1,7 @@
 package com.rrajath.grove.ui.newbadge
 
+import com.rrajath.grove.BuildConfig
+
 /**
  * One newly-shipped part of the app that should carry a "NEW" badge on every
  * navigational element leading to it, until the user reaches it.
@@ -170,6 +172,12 @@ object NewAnchors {
 
     /** The attach sheet the paperclip opens; retires the paperclip's dot. */
     const val EDITOR_ATTACH_SHEET = "editor.attach.sheet"
+
+    /** The Settings hub row leading to the Sync page. */
+    const val SETTINGS_SYNC = "settings.sync"
+
+    /** The WebDAV server choice inside Settings § Sync. */
+    const val SETTINGS_SYNC_WEBDAV = "settings.sync.webdav"
 
     /** A Tips & Tricks section, keyed by its [TipGroup] id. */
     fun tipsGroup(id: String) = "tips.group.$id"
@@ -873,4 +881,19 @@ val NEW_FEATURES: List<NewFeature> = listOf(
         ),
         destination = NewAnchors.SETTINGS_NOTEBOOKS_DOCK,
     ),
+    // Settings § Sync gained a WebDAV server choice. Leaving that page retires the dot.
+    // Not registered in a build without remote vaults, which has no row to reach.
+    // `since` is the versionCode of the release that ships it: bump it to match
+    // `gradle.properties` versionName when cutting the release.
+    NewFeature(
+        id = "remote-vaults",
+        since = 12100,
+        anchors = setOf(
+            NewAnchors.TOPBAR_MENU,
+            NewAnchors.DRAWER_SETTINGS,
+            NewAnchors.SETTINGS_SYNC,
+            NewAnchors.SETTINGS_SYNC_WEBDAV,
+        ),
+        destination = NewAnchors.SETTINGS_SYNC_WEBDAV,
+    ).takeIf { BuildConfig.REMOTE_VAULTS },
 )
