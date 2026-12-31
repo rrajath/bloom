@@ -3,9 +3,15 @@ title: Privacy Policy
 description: What Bloom collects, what it doesn't, and why.
 ---
 
-Last updated: 2026-12-28
+Last updated: 2026-12-31
 
 Bloom is a file-first Org-mode notes app. Your notes are plain `.org` files stored in a folder you choose on your own device, or on a WebDAV server you choose; Bloom does not require an account of its own, and its developer runs no server that stores, reads, or backs up your notes.
+
+## Who receives your data
+
+Bloom's developer receives none of your notes or your server login. If you connect a WebDAV server, your notes, attachments and login go only to that server. The only things the developer receives are the bug reports you choose to send.
+
+Google Play's Data safety section may still say that Bloom collects data (files and documents, and a user ID). Google counts anything an app sends off your device as collected, even when it goes to a server you chose. Using a WebDAV server is optional, and nothing is shared with anyone else.
 
 ## What Bloom does not collect
 
@@ -15,9 +21,26 @@ Bloom has no user accounts, no analytics SDK, and no crash-reporting SDK. Nothin
 
 By default, notes live as `.org` files in a folder you choose on your device (a local directory, typically kept in sync across your own devices with a tool like Syncthing that you control). Bloom reads and writes those files locally.
 
-If you connect a WebDAV server, Bloom keeps a copy of your notes on your device and sends notes and attachments to and from that server. Your username and password are stored encrypted on your device, are not included in Bloom's backups, and are sent only to that server. An unencrypted `http://` address is allowed only on a private network, after a warning.
+If you connect a WebDAV server, Bloom keeps a copy of your notes on your device and sends notes and attachments to and from that server. Your username and password are stored encrypted on your device, are not included in Bloom's backups, and are sent only to that server. With an `https://` address, everything is encrypted on the way. An unencrypted `http://` address is allowed only on a private network, after a warning; your password and notes are then readable by others on that network.
 
 No copy of your notes is ever sent to a server operated by Bloom or its developer.
+
+## Data stored on your device
+
+- Your username and password for a WebDAV server, encrypted.
+- A copy of the notes and attachments from your server, in Bloom's private app storage.
+- A search index of your notes, and your settings.
+
+Android backups and device transfers leave out the server login and the copy of your server's files. If Android backup is turned on, it may include Bloom's settings and search index, which contains note text. You control this in your device's backup settings.
+
+## Retention and deletion
+
+Bloom keeps this data until you remove it:
+
+- **Disconnect** (in the server settings) removes the server login and the copy of your notes from your device. Changes not yet uploaded are lost unless you export them first.
+- **Uninstalling Bloom** or clearing its storage removes everything Bloom keeps in app storage. Notes in a folder you chose stay where they are.
+- **Files on your WebDAV server** are yours. Delete them on the server; the developer has no access to it.
+- **Bug reports** you email stay in the developer's mailbox until deleted. To have one deleted, reply to that email thread and ask. A report you file on GitHub is public and governed by GitHub's terms.
 
 ## When Bloom uses the network
 
@@ -27,14 +50,16 @@ Bloom requests the `INTERNET` permission for two purposes:
 
 **Syncing with your WebDAV server (optional).** Once you connect a server, Bloom contacts it to sync your notes, including in the background.
 
-**Submitting a bug report (optional)** doesn't use the network at all. The Settings screen has a "Report a bug" flow you can choose to use; tapping Send Report opens your device's own mail app with a draft addressed to the developer, pre-filled with what you typed, plus (only if you check the "include device info" box) your Android version and device model. Nothing is sent until you send that email yourself, and it goes directly to the developer rather than anywhere public. The report screen itself lists what is never included: your name, email, account ID, location, contacts, or file contents.
+**Submitting a bug report (optional)** sends nothing from Bloom itself. The Settings screen has a "Report a bug" flow you can choose to use; tapping Send Report opens your device's own mail app with a draft addressed to the developer, pre-filled with what you typed, plus (only if you check the "include device info" box) your Android version and device model. Nothing is sent until you send that email yourself, and it goes directly to the developer rather than anywhere public. You can instead choose to open a GitHub issue in your browser and submit it there. The report screen itself lists what is never included: your name, email, account ID, location, contacts, or file contents.
 
 ## Permissions
 
 | Permission | Why Bloom uses it |
 |---|---|
 | `INTERNET` | Page-title fetching for shared/captured links, and syncing with a WebDAV server you connect. |
+| `ACCESS_NETWORK_STATE` | Checks whether the device is online. |
 | `POST_NOTIFICATIONS` | Shows reminder notifications for notes with a scheduled or deadline date. |
+| `POST_PROMOTED_NOTIFICATIONS` | Shows the running clock as a Live Update on Android 16 and later. |
 | `SCHEDULE_EXACT_ALARM` | Fires reminder notifications at the exact time you scheduled, rather than an approximate one. |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedules pending reminders after your device restarts. |
 
