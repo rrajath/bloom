@@ -20,6 +20,25 @@ object StatisticsCookies {
             .toList()
     }
 
+    /**
+     * Whether a heading line of the file [text] may hold a cookie. It never
+     * misses one that [ranges] finds in a heading's title, but it can say yes
+     * for a cookie Org reads literally. Body lines aren't read, so a file can
+     * skip parsing without a regex pass over all its text.
+     */
+    fun mayBeInHeadings(text: String): Boolean {
+        var start = 0
+        while (start < text.length) {
+            val end = text.indexOf('\n', start).let { if (it < 0) text.length else it }
+            if (text[start] == '*') {
+                val open = text.indexOf('[', start)
+                if (open in start until end && COOKIE.find(text.substring(open, end)) != null) return true
+            }
+            start = end + 1
+        }
+        return false
+    }
+
     /** [title] without its cookies and the space around them: what titles are compared by. */
     fun strip(title: String): String = remove(title, separator = null)
 

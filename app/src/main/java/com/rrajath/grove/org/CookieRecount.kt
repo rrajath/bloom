@@ -13,7 +13,7 @@ object CookieRecount {
 
     /** [afterText] with its cookies recounted against [before], the file as the action found it. */
     fun recount(before: OrgDocument, afterText: String): String {
-        if (StatisticsCookies.ranges(afterText).isEmpty()) return afterText
+        if (!StatisticsCookies.mayBeInHeadings(afterText)) return afterText
         return recountedText(before, OrgParser.parse(afterText, before.keywords)) ?: afterText
     }
 

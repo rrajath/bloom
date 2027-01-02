@@ -1,7 +1,11 @@
 package com.rrajath.grove.org
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class CookieRecountTest {
 
@@ -198,5 +202,44 @@ class CookieRecountTest {
         val before = "* P\n** M [9/9]\n*** TODO a\n* Q\n** M [9/9]\n*** DONE b\n"
         val after = "* R\n** M [9/9]\n*** DONE b\n** M [9/9]\n*** TODO a\n"
         assertEquals(after, recounted(before, after))
+    }
+
+    @Test
+    fun `a cookie in any heading form is still recounted`() {
+        val forms = listOf(
+            "* [/] Example", "* TODO Example [/]", "* TODO [#A] Example [/] :tag:", "*** Example [%]",
+            "* COMMENT Example [/]", "* Example [1/9][%]",
+        )
+        for (head in forms) {
+            val child = "*".repeat(head.takeWhile { it == '*' }.length + 1)
+            val before = "$head\n$child TODO One\n"
+            assertNotEquals(head, head, firstLine(act(before, "$child TODO", "$child DONE")))
+        }
+    }
+
+    /**
+     * [CookieRecount.recount] skips files that [StatisticsCookies.mayBeInHeadings] rules out, so the
+     * guard must never miss a cookie the parser finds in a title.
+     */
+    @Test
+    fun `the heading guard never misses a cookie the parser finds in a title`() {
+        val golden = File(javaClass.getResource("/golden")!!.toURI()).walk()
+            .filter { it.isFile && it.name.endsWith(".org") }
+            .map { it.path to it.readText() }
+        val synthetic = listOf(
+            "* A [/]", "* A\n** B [1/2]\n", "* A [%]\r\n** TODO b\r\n", "Intro [1/2]\n* A\n*** Deep [50%] :t:\n",
+            "* =code [1/2]= [/]\n", "* [[file:x.org][Link [1/2]]] [%]\n", "\n\n* A [3/3]",
+        ).map { it to it }
+        for ((name, text) in golden + synthetic) {
+            val inTitles = OrgParser.parse(text).headlines.any { StatisticsCookies.ranges(it.title).isNotEmpty() }
+            if (inTitles) assertTrue(name, StatisticsCookies.mayBeInHeadings(text))
+        }
+    }
+
+    @Test
+    fun `cookie text only in the body doesn't pass the heading guard`() {
+        val text = "#+TITLE: Plan [1/2]\n* Notes\nSee [1/2] and [50%].\n - * [1/2]\n| a | [%] |\n"
+        assertFalse(StatisticsCookies.mayBeInHeadings(text))
+        assertEquals(text.replace("Notes", "Notes!"), recounted(text, text.replace("Notes", "Notes!")))
     }
 }
