@@ -124,8 +124,12 @@ phone to spot regressions.
 3. Capture something.
 
 ## Roadmap
-Following is the list of features/enhancements I'm planning to make to this app:
-- [ ] Image support
+Following is the list of features/enhancements I'm planning to make to this app (this list is not kept up to date, by the way):
+- [ ] Basic org table editing
+- [ ] Org habits support
+- [ ] LaTeX support
+- [ ] Denote support
+- [x] Image support
 - [x] WebDAV support (experimental)
 - [x] Nested search expressions
 - [x] Clickable org links
