@@ -1381,7 +1381,8 @@ class EditorViewModel(
                 val current = vault.withWriteLock {
                     val unchanged = vault.revision(s.fileName) == compare.revision
                     if (unchanged && text != null) {
-                        val counted = vault.open(s.fileName)?.let { CookieRecount.recount(it, text) } ?: text
+                        val counted = vault.open(s.fileName)
+                            ?.let { withContext(dispatchers.default) { CookieRecount.recount(it, text) } } ?: text
                         written = counted
                         vault.save(s.fileName, counted)
                     }
@@ -1444,8 +1445,9 @@ class EditorViewModel(
                 val doc = vault.open(s.fileName) ?: return@withWriteLock null
                 val span = ownedSpanNow(doc, s, vault.revision(s.fileName))
                     ?: run { refused = true; return@withWriteLock null }
-                CookieRecount.recount(doc, doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n"))
-                    .also { vault.save(s.fileName, it) }
+                withContext(dispatchers.default) {
+                    CookieRecount.recount(doc, doc.lines.filterIndexed { i, _ -> i !in span }.joinToString("\n"))
+                }.also { vault.save(s.fileName, it) }
             }
             if (refused) {
                 showSnack(UiText.res(R.string.editor_delete_note_changed), undoable = false)
