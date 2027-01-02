@@ -149,10 +149,10 @@ class ReadNoteScreenRobolectricTest {
         assertTrue("verbatim is styled", verbatim.spanStyles.any { it.item.background != Color.Unspecified })
 
         composeRule.onNodeWithText("C-c C-c").performTouchInput { doubleClick() }
-        composeRule.waitUntil(timeoutMillis = 5_000) { edited.isNotEmpty() }
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) { edited.isNotEmpty() }
 
         composeRule.onNodeWithText("figures").performFirstLinkClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) { opened.isNotEmpty() }
     }
 
     @Test
@@ -356,7 +356,7 @@ class ReadNoteScreenRobolectricTest {
         // [-] on purpose: two stray toggles would leave [ ], not the box it started as.
         composeRule.onNodeWithText("half item").performTouchInput { doubleClick() }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { edited.isNotEmpty() }
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) { edited.isNotEmpty() }
         assertFileStays(checklist)
     }
 

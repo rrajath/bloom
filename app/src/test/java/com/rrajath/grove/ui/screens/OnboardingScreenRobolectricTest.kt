@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -52,7 +53,7 @@ class OnboardingScreenRobolectricTest {
 
         composeRule.onNodeWithText("I'll set this up later").performScrollTo().performClick()
 
-        composeRule.waitUntil(timeoutMillis = 3_000) { done }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { done }
         assertNull("folder was not picked", picked)
     }
 

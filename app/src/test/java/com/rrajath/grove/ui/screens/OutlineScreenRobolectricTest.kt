@@ -227,7 +227,7 @@ class OutlineScreenRobolectricTest {
         composeRule.onNodeWithText("Backlog", substring = true).performTouchInput { swipeLeft() }
         composeRule.onNodeWithText("Narrow").performClick()
 
-        composeRule.waitUntil(timeoutMillis = 3_000) { narrowedTo != null }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { narrowedTo != null }
         val backlog = OrgParser.parse(OrgFixtures.PROJECTS).headlines.first { it.title.startsWith("Backlog") }
         assertEquals(backlog.lineIndex, narrowedTo)
     }

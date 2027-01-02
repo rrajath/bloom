@@ -21,6 +21,7 @@ import com.rrajath.grove.testing.FakeSyncTrigger
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.vault.ConflictViewModel
 import com.rrajath.grove.ui.vault.DiffRow
 import com.rrajath.grove.ui.vault.computeUnifiedDiff
@@ -147,7 +148,7 @@ class ConflictScreenRobolectricTest {
         compose.onNodeWithText("deleted on the server too", substring = true).assertExists()
         assertEquals(emptyList<OrphanResolution>(), chosen)
         compose.onAllNodesWithText("Discard")[1].performClick()
-        compose.waitUntil(5_000) { chosen.isNotEmpty() }
+        compose.waitUntilRealTime(5_000) { chosen.isNotEmpty() }
         assertEquals(listOf(OrphanResolution.DISCARD), chosen)
     }
 
@@ -167,7 +168,7 @@ class ConflictScreenRobolectricTest {
         compose.onNodeWithText("Dec 23, 2026", substring = true).assertExists()
         compose.onNodeWithText("2.4 MB").assertExists()
         compose.onNodeWithText("Keep both files").performScrollTo().performClick()
-        compose.waitUntil(5_000) { chosen.isNotEmpty() }
+        compose.waitUntilRealTime(5_000) { chosen.isNotEmpty() }
         assertEquals(listOf(ConflictResolution.KEEP_BOTH), chosen)
     }
 
@@ -182,7 +183,7 @@ class ConflictScreenRobolectricTest {
         )
         waitFor("This file was deleted on this device")
         compose.onNodeWithText("Restore file").performScrollTo().performClick()
-        compose.waitUntil(5_000) { chosen.isNotEmpty() }
+        compose.waitUntilRealTime(5_000) { chosen.isNotEmpty() }
         assertEquals(listOf(OrphanResolution.RESTORE), chosen)
     }
 }

@@ -23,6 +23,7 @@ import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -137,11 +138,11 @@ class AgendaCalendarScreenTest {
         composeRule.onNodeWithText("Week").performClick()
 
         awaitTitle("Dec 6 – Dec 12")
-        composeRule.waitUntil(5_000) { runBlocking { env.settingsRepository.current().agendaCalendarView } == AgendaCalendarView.WEEK }
+        composeRule.waitUntilRealTime(5_000) { runBlocking { env.settingsRepository.current().agendaCalendarView } == AgendaCalendarView.WEEK }
 
         composeRule.onNodeWithText("2 Weeks").performClick()
         awaitTitle("Dec 6 – Dec 19")
-        composeRule.waitUntil(5_000) { runBlocking { env.settingsRepository.current().agendaCalendarView } == AgendaCalendarView.TWO_WEEKS }
+        composeRule.waitUntilRealTime(5_000) { runBlocking { env.settingsRepository.current().agendaCalendarView } == AgendaCalendarView.TWO_WEEKS }
     }
 
     @Test
@@ -260,7 +261,7 @@ class AgendaCalendarScreenTest {
         awaitCell("2026-12-04")
         composeRule.onNodeWithTag("calendar_cell_2026-12-04").performClick()
 
-        composeRule.waitUntil(5_000) { vm.sheetDay.value == LocalDate.of(2026, 12, 4) }
+        composeRule.waitUntilRealTime(5_000) { vm.sheetDay.value == LocalDate.of(2026, 12, 4) }
     }
 
     @Test

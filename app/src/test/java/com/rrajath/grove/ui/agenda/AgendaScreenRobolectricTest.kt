@@ -14,6 +14,7 @@ import com.rrajath.grove.settings.AgendaSwipeAction
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.vault.NoteRef
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -129,7 +130,7 @@ class AgendaScreenRobolectricTest {
             composeRule.onAllNodesWithTag("agenda_tab_upcoming").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("agenda_tab_upcoming").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) { vm.state.value.tab == AgendaTab.UPCOMING }
+        composeRule.waitUntilRealTime(timeoutMillis = 5_000) { vm.state.value.tab == AgendaTab.UPCOMING }
 
         // Toward the Calendar side, on the body's empty lower area (rows claim their own drags).
         composeRule.onNodeWithTag("agenda_body").performTouchInput {

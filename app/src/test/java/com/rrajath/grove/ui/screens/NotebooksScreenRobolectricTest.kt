@@ -19,6 +19,7 @@ import com.rrajath.grove.testing.OrgFixtures
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -87,7 +88,7 @@ class NotebooksScreenRobolectricTest {
         }
         composeRule.onAllNodesWithTag("notebook_row")[0].performClick()
 
-        composeRule.waitUntil(timeoutMillis = 3_000) { opened != null }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { opened != null }
         assertNotNull(opened)
         assertEquals(true, opened!!.endsWith(".org"))
     }
@@ -102,10 +103,10 @@ class NotebooksScreenRobolectricTest {
             composeRule.onAllNodesWithTag("notebooks_capture").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("notebooks_capture").performClick()
-        composeRule.waitUntil(timeoutMillis = 3_000) { captureOpened }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { captureOpened }
 
         composeRule.onNodeWithContentDescription("Search").performClick()
-        composeRule.waitUntil(timeoutMillis = 3_000) { searchOpened }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { searchOpened }
     }
 
     @Test

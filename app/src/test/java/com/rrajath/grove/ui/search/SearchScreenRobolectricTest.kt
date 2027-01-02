@@ -15,6 +15,7 @@ import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.vault.NoteRef
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -108,7 +109,7 @@ class SearchScreenRobolectricTest {
         }
         composeRule.onNodeWithText("converts light into chemical energy", substring = true).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 3_000) { opened != null }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { opened != null }
         assertEquals("reading-list.org", opened?.fileName)
     }
 
@@ -211,7 +212,7 @@ class SearchScreenRobolectricTest {
         waitForRows()
         composeRule.onNodeWithText("converts light into chemical energy", substring = true).performClick()
 
-        composeRule.waitUntil(timeoutMillis = 3_000) { opened != null }
+        composeRule.waitUntilRealTime(timeoutMillis = 3_000) { opened != null }
         assertEquals("reading-list.org", opened?.first?.fileName)
         assertEquals(0, opened?.second)
     }
