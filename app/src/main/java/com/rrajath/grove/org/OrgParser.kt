@@ -355,8 +355,10 @@ class OrgDocument(
     fun findById(id: String): OrgHeadline? = headlines.firstOrNull { it.id == id }
     fun findByCustomId(customId: String): OrgHeadline? =
         headlines.firstOrNull { it.customId == customId }
-    fun findByTitle(title: String): OrgHeadline? =
-        headlines.firstOrNull { sameTitle(it.title, title) }
+    fun findByTitle(title: String): OrgHeadline? {
+        val matches = sameTitleAs(title)
+        return headlines.firstOrNull { matches(it.title) }
+    }
 }
 
 object OrgParser {
@@ -546,7 +548,9 @@ object OrgParser {
         // A stamp in the title (`* <2027-01-06 Wed 10:00> Appointment`) makes the
         // heading an event on that day too, as in Emacs (issue 157). It stays in
         // [title]: the heading line is rebuilt from it on every edit.
-        val titleActiveTimestamps = OrgTimestamp.parseAll(title).filter { it.active }
+        // Without a `<` the title can't carry an active stamp: skip the scan.
+        val titleActiveTimestamps =
+            if ('<' in title) OrgTimestamp.parseAll(title).filter { it.active } else emptyList()
         // Above-drawer stamps sit before [body], so include them alongside
         // [bodyActiveTimestamps]; below-drawer dedicated lines are already
         // inside [body] (and thus in [bodyActiveTimestamps]).

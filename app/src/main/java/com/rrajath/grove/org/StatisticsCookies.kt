@@ -14,10 +14,11 @@ object StatisticsCookies {
     /** Where the cookies sit in [title], in order. */
     fun ranges(title: String): List<IntRange> {
         if ('[' !in title) return emptyList()
+        val cookies = COOKIE.findAll(title).map { it.range }.toList()
+        // Most titles with a `[` (links, checkboxes) hold no cookie: skip the costlier LITERAL pass.
+        if (cookies.isEmpty()) return cookies
         val literal = LITERAL.findAll(title).map { it.range }.toList()
-        return COOKIE.findAll(title).map { it.range }
-            .filter { cookie -> literal.none { cookie.first >= it.first && cookie.last <= it.last } }
-            .toList()
+        return cookies.filter { cookie -> literal.none { cookie.first >= it.first && cookie.last <= it.last } }
     }
 
     /**
@@ -68,3 +69,12 @@ object StatisticsCookies {
 /** Whether two heading titles name the same heading; statistics cookies don't count. */
 fun sameTitle(a: String, b: String): Boolean =
     a == b || StatisticsCookies.strip(a) == StatisticsCookies.strip(b)
+
+/**
+ * [sameTitle] against a fixed [wanted] title, stripped once: for matching it
+ * against many headings in a loop. `sameTitleAs(w)(t) == sameTitle(t, w)`.
+ */
+fun sameTitleAs(wanted: String): (String) -> Boolean {
+    val stripped = StatisticsCookies.strip(wanted)
+    return { it == wanted || StatisticsCookies.strip(it) == stripped }
+}

@@ -33,6 +33,7 @@ import com.rrajath.grove.clock.ClockFix
 import com.rrajath.grove.org.CookieRecount
 import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.org.sameTitle
+import com.rrajath.grove.org.sameTitleAs
 import com.rrajath.grove.sync.ConflictSource
 import com.rrajath.grove.sync.RemoteConflicts
 import com.rrajath.grove.ui.clock.ClockAction
@@ -2924,9 +2925,11 @@ internal fun findHeadlineByTitle(doc: OrgDocument, text: String): OrgHeadline? {
  * with that title, else null (gone, renamed or ambiguous), and the caller
  * must not write.
  */
-fun OrgDocument.relocateHeadline(lineIndex: Int, title: String): OrgHeadline? =
-    headlineAtLine(lineIndex)?.takeIf { sameTitle(it.title, title) }
-        ?: headlines.filter { sameTitle(it.title, title) }.singleOrNull()
+fun OrgDocument.relocateHeadline(lineIndex: Int, title: String): OrgHeadline? {
+    val matches = sameTitleAs(title)
+    return headlineAtLine(lineIndex)?.takeIf { matches(it.title) }
+        ?: headlines.filter { matches(it.title) }.singleOrNull()
+}
 
 /**
  * Resolves a [NoteRef] to its headline. Tries [NoteRef.customId] first (via `:CUSTOM_ID:` then

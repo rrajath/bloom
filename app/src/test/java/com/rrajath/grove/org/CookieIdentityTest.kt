@@ -43,6 +43,21 @@ class CookieIdentityTest {
     }
 
     @Test
+    fun `sameTitleAs agrees with sameTitle on every pair`() {
+        val titles = listOf(
+            "Work", "Work [1/2]", "[%] Work [/]", "Work  [50%]", "Buy [33%] milk", "Buy milk",
+            "Index a[1]", "Type =[/]= here", "Type here", "[[id:x][1/2]]", "[[id:x][Link]] [0/1]",
+            "[[id:x][Link]]", "- [ ] box", "", "[/]", "=a= [1/3] ~b~",
+        )
+        for (wanted in titles) {
+            val matches = sameTitleAs(wanted)
+            for (title in titles) {
+                assertEquals("'$title' vs '$wanted'", sameTitle(title, wanted), matches(title))
+            }
+        }
+    }
+
+    @Test
     fun `a row built before a recount still finds its heading`() {
         assertEquals(0, after.relocateHeadline(5, "Work [0/2]")?.lineIndex)
         assertEquals(1, after.relocateHeadline(1, "Ship [%]")?.lineIndex)

@@ -6,7 +6,7 @@ import com.rrajath.grove.org.OrgMutations
 import com.rrajath.grove.org.OrgParser
 import com.rrajath.grove.org.StatisticsCookies
 import com.rrajath.grove.org.newOrgId
-import com.rrajath.grove.org.sameTitle
+import com.rrajath.grove.org.sameTitleAs
 
 /**
  * A heading's or file's attach dir changed because its `:DIR:` (or `:ID:`)
@@ -350,7 +350,8 @@ fun renameAttachmentLinks(doc: OrgDocument, renames: List<Pair<AttachOwner, Map<
         val current = locator.relocate(owner)
             // A capture's owner came from the snippet, so its title path may lack the target's ancestors.
             ?: (owner as? AttachOwner.Heading)?.let { o ->
-                doc.headlines.singleOrNull { sameTitle(it.title, o.title) && doc.ownerOf(it).dirProperty == o.dirProperty }
+                val matches = sameTitleAs(o.title)
+                doc.headlines.singleOrNull { matches(it.title) && doc.ownerOf(it).dirProperty == o.dirProperty }
                     ?.let { doc.ownerOf(it) }
             }
             ?: continue
