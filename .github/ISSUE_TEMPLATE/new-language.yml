@@ -1,0 +1,29 @@
+name: Request a new language
+description: Ask for a language that isn't on Weblate yet
+title: "New language: "
+labels: ["translation"]
+body:
+  - type: markdown
+    attributes:
+      value: See [TRANSLATING.md](https://github.com/rrajath/bloom/blob/main/TRANSLATING.md) for how translation works.
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: Include the region or script if it matters, for example Portuguese (Brazil).
+    validations:
+      required: true
+  - type: dropdown
+    id: translate
+    attributes:
+      label: Will you translate it?
+      options:
+        - "Yes"
+        - I can help, but not alone
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?

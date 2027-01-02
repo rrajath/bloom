@@ -18,7 +18,7 @@ Bloom is an org-mode notes app for Android. Thanks for helping people use it in 
 ## Getting started
 
 1. Open **https://hosted.weblate.org/engage/bloom/** and sign in (GitHub, GitLab or email).
-2. Pick your language. If it isn't listed, click "Start new translation". Unsure whether to start one? Open a "Request a new language" issue on GitHub first.
+2. Pick your language. If it isn't listed, click "Start new translation". Unsure whether to start one? [Request a new language](https://github.com/rrajath/bloom/issues/new?template=new-language.yml) on GitHub first.
 3. Turn on notifications so you hear about new strings: in Weblate, open your profile Settings > Notifications and watch the Bloom project.
 4. Read the **Glossary** for your language before you start. Agree on key terms with other translators of your language there, not string by string.
 
@@ -51,11 +51,11 @@ Bloom is an org-mode notes app for Android. Thanks for helping people use it in 
 
 ## Reviewers
 
-Once a language has several active translators, the maintainer may make an experienced one a **reviewer**. New translations in that language are then approved by the reviewer before they ship. If you'd like to review your language, say so in the Translations discussion on GitHub.
+Once a language has several active translators, the maintainer may make an experienced one a **reviewer**. New translations in that language are then approved by the reviewer before they ship. If you'd like to review your language, say so in a [GitHub issue](https://github.com/rrajath/bloom/issues).
 
 ## Something's wrong
 
-- A bad translation in a released version: fix it in Weblate, or open a GitHub issue with the `translations` label and a screenshot.
+- A bad translation in a released version: fix it in Weblate, or open a [GitHub issue](https://github.com/rrajath/bloom/issues) with a screenshot and the language name.
 - English source text that's unclear, wrong, or impossible to translate well (for example a sentence assembled from pieces): comment on the string in Weblate, starting with "Source string issue". The maintainer fixes the English.
 
 ## License
