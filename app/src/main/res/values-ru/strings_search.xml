@@ -7,7 +7,6 @@
     <string name="search_scope_label">Область поиска:</string>
     <string name="search_scope_headings">Заголовки</string>
     <string name="search_scope_filenames">Имена файлов</string>
-    <string name="search_scope_both">Заголовки, имена файлов</string>
     <string name="search_result_summary_with_scope">%1$s · %2$s</string>
     <plurals name="search_result_count">
         <item quantity="one">%d результат</item>

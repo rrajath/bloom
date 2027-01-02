@@ -94,13 +94,11 @@
     </plurals>
     <string name="sync_failed">Синхронизация не удалась</string>
     <string name="conflict_none">У этого блокнота нет конфликтов</string>
-    <string name="conflict_explanation">Этот файл изменился на двух устройствах. Syncthing сохранил более новую версию, а другую сохранил как копию конфликта. Выберите, что оставить.</string>
     <string name="conflict_keep_both">Сохранить оба (объединить под CONFLICT)</string>
     <string name="conflict_keep_current">Оставить текущую</string>
     <string name="conflict_keep_copy">Оставить копию</string>
     <string name="conflict_copy_removed">В любом случае копия .sync-conflict после этого удаляется.</string>
     <string name="conflict_current_version">Текущая версия</string>
-    <string name="conflict_conflict_copy">Копия конфликта</string>
     <string name="conflict_hunk_line">Строка %1$d</string>
     <string name="conflict_no_differences">Текстовых различий между двумя копиями нет.</string>
     <string name="notebooks_orphaned_conflict_banner">%1$s был удалён здесь, но изменён на другом устройстве.</string>

@@ -79,13 +79,11 @@
     </plurals>
     <string name="sync_failed">同步失败</string>
     <string name="conflict_none">此笔记本没有冲突</string>
-    <string name="conflict_explanation">此文件在两台设备上均被修改。Syncthing 保留了较新的版本，并将另一个版本保存为冲突副本。请选择要保留的内容。</string>
     <string name="conflict_keep_both">保留两者（合并到 CONFLICT 下）</string>
     <string name="conflict_keep_current">保留当前版本</string>
     <string name="conflict_keep_copy">保留冲突副本</string>
     <string name="conflict_copy_removed">无论选择哪一项，之后都会删除 .sync-conflict 副本。</string>
     <string name="conflict_current_version">当前版本</string>
-    <string name="conflict_conflict_copy">冲突副本</string>
     <string name="conflict_hunk_line">第 %1$d 行</string>
     <string name="conflict_no_differences">两个副本之间没有文本差异。</string>
     <string name="notebooks_clock_file_started">%1$s · 始于 %2$s</string>
