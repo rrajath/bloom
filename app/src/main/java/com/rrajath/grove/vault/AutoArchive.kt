@@ -98,8 +98,9 @@ object AutoArchive {
         now: LocalDateTime,
     ): StateChangeResult {
         val changedText = OrgMutations.changeKeyword(doc, headline, newKeyword, doc.keywords, now, settings.clockOutPolicy)
-        val plainText = CookieRecount.recount(doc, changedText)
-        val plainDoc = OrgParser.parse(plainText, doc.keywords)
+        // One parse: the document overload reparses only when a cookie's count changed.
+        val plainDoc = CookieRecount.recount(doc, OrgParser.parse(changedText, doc.keywords))
+        val plainText = plainDoc.text
         fun plain() = StateChangeResult.Plain(fileName, plainText, plainDoc)
 
         val movedHeadline = plainDoc.headlines.firstOrNull { it.lineIndex == headline.lineIndex } ?: return plain()

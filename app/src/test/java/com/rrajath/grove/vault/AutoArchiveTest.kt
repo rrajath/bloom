@@ -404,4 +404,37 @@ class AutoArchiveTest {
         assertEquals("../Notes/photos", dest.headlines.first { it.title == "Day 1" }.properties["DIR"])
         assertEquals(null, dest.headlines.first { it.title == "Day 2" }.properties["DIR"])
     }
+
+    /** [AutoArchive.apply] hands back a parsed document; it must be the parse of the text it returns. */
+    @Test
+    fun `a plain result's document is the parse of its recounted text`() = runTest {
+        // name, file, auto-archive on, the first line the result must have
+        val cases = listOf(
+            listOf("no cookies", "* TODO Task\nbody [1/2]\n", false, "* DONE Task"),
+            listOf("cookie changes", "* Parent [/]\n** TODO Task\n** TODO Other\n", false, "* Parent [1/2]"),
+            listOf("counted, so not archived", "* Parent [/]\n** TODO Task\n", true, "* Parent [1/1]"),
+            listOf("cookie unchanged", "* Parent [0/0]\n** Sub\n*** TODO Task\n", false, "* Parent [0/0]"),
+        )
+        for ((name, text, archive, firstLine) in cases) {
+            name as String
+            tmp.root.resolve("todo.org").writeText(text as String)
+            val v = vault()
+            val doc = v.open("todo.org")!!
+            val headline = doc.headlines.first { it.title == "Task" }
+            val settings = GroveSettings(autoArchiveDoneItems = archive as Boolean, autoArchiveFile = "archive.org")
+
+            val result = AutoArchive.apply(v, settings, doc, "todo.org", headline, "DONE", now)
+
+            val plain = result as StateChangeResult.Plain
+            val reparsed = OrgParser.parse(plain.text, doc.keywords)
+            assertEquals(name, firstLine, plain.text.substringBefore('\n'))
+            assertEquals(name, plain.text, plain.doc.text)
+            assertEquals(name, reparsed.lines, plain.doc.lines)
+            assertEquals(
+                name,
+                reparsed.headlines.map { Triple(it.lineIndex, it.title, it.keyword) },
+                plain.doc.headlines.map { Triple(it.lineIndex, it.title, it.keyword) },
+            )
+        }
+    }
 }
