@@ -103,7 +103,7 @@
     <string name="conflict_no_differences">Текстовых различий между двумя копиями нет.</string>
     <string name="notebooks_orphaned_conflict_banner">%1$s был удалён здесь, но изменён на другом устройстве.</string>
     <string name="notebooks_orphaned_conflict_review">Просмотреть</string>
-    <string name="conflict_orphaned_explanation">Этот блокнот был удалён на этом устройстве, но другое устройство его изменило. Syncthing сохранил эту версию как копию конфликта. Восстановите её или отклоните, чтобы блокнот остался удалённым.</string>
+    <string name="conflict_orphaned_explanation">Этот блокнот был удалён на этом устройстве, но другое устройство его изменило. %1$s сохранил эту версию как копию конфликта. Восстановите её или отклоните, чтобы блокнот остался удалённым.</string>
     <string name="conflict_other_device_version">Версия другого устройства</string>
     <string name="conflict_restore">Восстановить блокнот</string>
     <string name="conflict_discard">Отклонить</string>

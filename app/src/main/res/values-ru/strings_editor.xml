@@ -121,7 +121,7 @@
     <string name="clock_cancel_confirm">Отменить</string>
     <string name="clock_clocked_in">Таймер запущен</string>
     <plurals name="clock_resolve_title">
-        <item quantity="one">Таймер всё ещё запущен</item>
+        <item quantity="one">%1$d таймер всё ещё запущен</item>
         <item quantity="few">%1$d таймера всё ещё запущены</item>
         <item quantity="many">%1$d таймеров всё ещё запущено</item>
         <item quantity="other">%1$d clocks are still running</item>
