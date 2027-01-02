@@ -72,8 +72,18 @@
     <string name="clock_live_updates_prompt_title">Показывать таймер в строке состояния?</string>
     <string name="clock_live_updates_prompt_body">Когда «Живые обновления» включены, запущенный таймер тикает в строке состояния. Нажмите на него, чтобы завершить или отменить его. На следующем экране включите «Живые обновления» для %1$s.</string>
     <string name="clock_live_updates_prompt_turn_on">Включить</string>
-    <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Две недели календаря</string>
-    <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Месяц календаря</string>
-    <string name="calendar_two_weeks_widget_description">События ближайших двух недель из вашей повестки.</string>
-    <string name="calendar_month_widget_description">События этого месяца из вашей повестки.</string>
+    <string name="calendar_two_weeks_widget_label" tools:ignore="UnusedResources">Сетка на 2 недели</string>
+    <string name="calendar_month_widget_label" tools:ignore="UnusedResources">Сетка месяца</string>
+    <string name="calendar_two_weeks_widget_description">Задачи и события на две недели с указанием времени.</string>
+    <string name="calendar_month_widget_description">Весь месяц — с задачами и событиями на каждый день.</string>
+    <string name="calendar_month_agenda_widget_label">Повестка на месяц и день</string>
+    <string name="calendar_month_agenda_widget_description">Месяц как на ладони — со списком выбранного дня.</string>
+    <string name="calendar_week_agenda_widget_label">Панель недели и повестка</string>
+    <string name="calendar_week_agenda_widget_description">Дни текущей недели со списком выбранного дня.</string>
+    <string name="calendar_widget_open">Открыть календарь в %1$s</string>
+    <string name="calendar_widget_quick_add">Быстрое добавление</string>
+    <string name="calendar_widget_list_today">%1$s · Сегодня</string>
+    <string name="calendar_widget_clear_day">Свободный день · Нажмите +, чтобы добавить</string>
+    <string name="calendar_widget_cell_selected">%1$s, выбран</string>
+    <string name="calendar_widget_mark_done">Отметить выполненным: %1$s</string>
 </resources>
