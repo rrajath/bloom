@@ -13,9 +13,10 @@ import com.rrajath.grove.vault.JvmFileStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -50,7 +51,9 @@ class LinkedNotesScopeSourceTest {
 
     @After
     fun tearDown() {
-        appScope.cancel()
+        // Wait for the collectors: a query still running when the database closes throws, and
+        // whichever runTest comes next is blamed for it.
+        runBlocking { appScope.coroutineContext.job.cancelAndJoin() }
         db.close()
     }
 
