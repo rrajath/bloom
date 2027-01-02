@@ -22,7 +22,105 @@ Builds:
     subdir: app
     gradle:
       - yes
-    binary: https://github.com/rrajath/grove/releases/download/v1.9.0/grove-v1.9.0-release.apk
+    binary: 
+      https://github.com/rrajath/bloom/releases/download/v1.9.0/grove-v1.9.0-release.apk
+    ndk: 27.3.13750724
+
+  - versionName: 1.10.0
+    versionCode: 11000
+    commit: 85e24c8e343b614634f1f85a0c48a6bbe4e36e58
+    subdir: app
+    gradle:
+      - yes
+    binary: 
+      https://github.com/rrajath/bloom/releases/download/v1.10.0/grove-v1.10.0-release.apk
+    ndk: 27.3.13750724
+
+  - versionName: 1.11.0
+    versionCode: 11100
+    commit: a1cb2b5d774df880a4711b0ff49b3a45227d54e3
+    subdir: app
+    gradle:
+      - yes
+    ndk: 27.3.13750724
+
+  - versionName: 1.12.0
+    versionCode: 11200
+    commit: 586df29e524f2831077923bc3ddc1b8bc97102db
+    subdir: app
+    gradle:
+      - yes
+    ndk: 27.3.13750724
+
+  - versionName: 1.13.0
+    versionCode: 11300
+    commit: a47cdb29289b950e6a2588b3e02b6575b0bb193d
+    subdir: app
+    gradle:
+      - yes
+    ndk: 27.3.13750724
+
+  - versionName: 1.14.0
+    versionCode: 11400
+    commit: 7d65529b5a27b021c1f3a6a807d7d0df65ad71e1
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.15.0
+    versionCode: 11500
+    commit: 8270ab3913c5c645e059da15b74d9295f4a7cea7
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.16.0
+    versionCode: 11600
+    commit: 99d23e9434755575c6b961c4f9295d54f48f0944
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.17.0
+    versionCode: 11700
+    commit: a6e6bcbb00e8637c9b887092276451cb97c282ab
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.18.0
+    versionCode: 11800
+    commit: 845600bb538903c1827d5303ca9556e1ef8f394d
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.19.0
+    versionCode: 11900
+    commit: 3999747fe75f7d423b4793e119b4f02948666e54
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
+    ndk: 27.3.13750724
+
+  - versionName: 1.20.0
+    versionCode: 12000
+    commit: d538d993f3c50331c62953fc6db6bd618bd314f0
+    subdir: app
+    gradle:
+      - yes
+    prebuild: sed -i -e '/foojay/d' ../settings.gradle.kts
     ndk: 27.3.13750724
 
 AllowedAPKSigningKeys: 10df571d83648d28ff86b6c1616ef41dd3ea458cccd3840288bb63cb84b2a006
@@ -30,5 +128,5 @@ AllowedAPKSigningKeys: 10df571d83648d28ff86b6c1616ef41dd3ea458cccd3840288bb63cb8
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v\d+\.\d+\.\d+$
 UpdateCheckData: gradle.properties|versionCode=(\d+)|.|versionName=(.+)
-CurrentVersion: 1.9.0
-CurrentVersionCode: 10900
+CurrentVersion: 1.20.0
+CurrentVersionCode: 12000
