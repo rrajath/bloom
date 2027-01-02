@@ -34,7 +34,8 @@ import com.rrajath.grove.vault.Vault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.runBlocking
@@ -85,8 +86,11 @@ class RobolectricScreenTestEnv(
     }
 
     fun close() {
+        // Stop and drain the scope's eager Room collectors (ClockService.running)
+        // before the pool closes, or a query in flight throws "Connection pool is
+        // closed" on an IO thread and fails whichever runTest is active.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database.close()
-        scope.cancel()
         settingsStore.close()
         favoritesStore.close()
         templatesStore.close()
