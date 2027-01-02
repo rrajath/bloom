@@ -59,6 +59,7 @@ import androidx.glance.layout.width
 import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.rrajath.grove.GroveApplication
@@ -742,18 +743,22 @@ private fun LedgerRow(context: Context, colors: GroveColors, row: AgendaRow, fon
         }
         if (row.priority != null) {
             Spacer(modifier = GlanceModifier.width(6.dp))
-            Box(
-                modifier = GlanceModifier.padding(top = (metrics.centerY - 8f).coerceAtLeast(0f).dp)
-                    .size(16.dp).cornerRadius(5.dp).background(ColorProvider(colors.surface2)),
-                contentAlignment = Alignment.Center,
-            ) {
+            // The offset needs its own Box: Glance draws the background under padding
+            // and counts padding inside size(), so on one node it would push the
+            // letter down within the box instead of moving the box.
+            Box(modifier = GlanceModifier.padding(top = (metrics.centerY - metrics.priorityBoxSize / 2f).coerceAtLeast(0f).dp)) {
                 Text(
                     row.priority,
+                    modifier = GlanceModifier.size(metrics.priorityBoxSize.dp).cornerRadius(5.dp)
+                        .background(ColorProvider(colors.surface2))
+                        .padding(top = metrics.priorityPaddingTop.dp),
+                    maxLines = 1,
                     style = TextStyle(
                         color = ColorProvider(colors.agendaPriorityColor(row.priority)),
                         fontSize = sp(9.5f, fontScale),
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
+                        textAlign = TextAlign.Center,
                     ),
                 )
             }

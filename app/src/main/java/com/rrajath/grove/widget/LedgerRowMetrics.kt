@@ -32,6 +32,10 @@ internal data class LedgerRowMetrics(
     val titleOffset: Float,
     /** Distance from the top of the row content to the pill's visual center. */
     val centerY: Float,
+    /** Side of the square priority box: [PRIORITY_BOX_DP], or more when large text needs it. */
+    val priorityBoxSize: Float,
+    /** Top padding inside the priority box that puts the middle of its capital at the box's middle. */
+    val priorityPaddingTop: Float,
 ) {
     /** Font measurements of one text style, in px, signs as in [Paint.FontMetrics]. */
     data class Font(val top: Float, val bottom: Float, val capTop: Float)
@@ -41,6 +45,7 @@ internal data class LedgerRowMetrics(
         const val CHIP_MIN_PADDING_DP = 2f
         const val TITLE_SIZE_SP = 13f
         const val CHIP_SIZE_SP = 9.5f
+        const val PRIORITY_BOX_DP = 16f
 
         fun compute(title: Font, chip: Font, density: Float): LedgerRowMetrics {
             val minPad = CHIP_MIN_PADDING_DP * density
@@ -58,12 +63,18 @@ internal data class LedgerRowMetrics(
             val titleOffset = max(0f, -shift)
             val capHeight = -chip.capTop
             val centerY = titleOffset + titleBaseline - capHeight / 2f
+            // The priority letter uses the pill's font. Centering its text box would
+            // leave it low: the font leaves more room above capitals than below them.
+            val capCenter = -chip.top - capHeight / 2f
+            val boxSize = max(PRIORITY_BOX_DP * density, 2f * capCenter)
             return LedgerRowMetrics(
                 chipPaddingTop = padTop / density,
                 chipPaddingBottom = padBottom / density,
                 chipOffset = chipOffset / density,
                 titleOffset = titleOffset / density,
                 centerY = centerY / density,
+                priorityBoxSize = boxSize / density,
+                priorityPaddingTop = (boxSize / 2f - capCenter) / density,
             )
         }
 

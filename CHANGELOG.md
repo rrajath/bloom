@@ -91,6 +91,7 @@ re-uploads the APKs to the existing release instead of failing.
 ### Fixed
 - A heading with a timestamp in its title, like `* <2027-01-06 Wed> Appointment`, now appears in Agenda and Calendar.
 - Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.
+- Agenda widget priority letters now sit in the middle of their box.
 - Read mode tables now show text formatting and links inside cells.
 - Read mode tables no longer wrap the last character of a column's widest cell.
 - Keyboard now opens for the Dailies field after changing the linked notes folder on older Android.
