@@ -1,6 +1,6 @@
 ---
 title: Onboarding
-description: "The first-run screen: pick a synced folder now, or defer and Bloom will ask again later."
+description: "The first-run screen: pick a synced folder now, or defer and connect a folder or a WebDAV server later."
 ---
 
 import ThemeShot from '../../../components/ThemeShot.astro';
@@ -24,6 +24,10 @@ The onboarding card walks through the recommended setup, since Bloom doesn't syn
 2. Share your org folder between the two devices
 3. Point Bloom at that folder: sync from there is automatic
 
+## Using a WebDAV server instead
+
+If your notes already live on a WebDAV server, such as Nextcloud, Seafile or `rclone serve webdav`, Bloom can sync with it directly (experimental). Tap **I'll set this up later**, then open Settings › Sync and choose **WebDAV**. See [Remote vaults](/features/remote-vaults) for the steps.
+
 ## Choosing a folder
 
 **Choose a local folder** opens the Android system folder picker (SAF). Whatever folder you choose becomes the vault: every `.org` file inside shows up on the [Notebooks](/features/notebooks) screen. Bloom only supports one vault at this time.
@@ -35,4 +39,5 @@ The onboarding card walks through the recommended setup, since Bloom doesn't syn
 ## Related
 
 - [Sync](/features/sync): the full picture of how Bloom treats the chosen folder afterward
+- [Remote vaults](/features/remote-vaults): keeping your notes on a WebDAV server instead of a local folder
 - [Notebooks](/features/notebooks): what you land on once a folder is set (or skipped)

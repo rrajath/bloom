@@ -1,6 +1,6 @@
 ---
 title: Conflict Resolution
-description: What happens when Syncthing leaves behind a .sync-conflict-* copy, and how to resolve it inside Bloom.
+description: What happens when Syncthing or a WebDAV server leaves behind a conflict copy, and how to resolve it inside Bloom.
 ---
 
 import ThemeShot from '../../../components/ThemeShot.astro';
@@ -8,6 +8,8 @@ import syncConflictLight from '../assets/light/sync-conflict.png';
 import syncConflictDark from '../assets/dark/sync-conflict.png';
 
 When two devices edit the same `.org` file while disconnected, Syncthing resolves the collision by keeping both copies: your device's version, plus a `.sync-conflict-*` file holding the other side's changes. Bloom detects these copies during its normal sync pass and surfaces them for resolution rather than silently picking one.
+
+In a [remote vault](/features/remote-vaults) (WebDAV, experimental), a file changed both on this device and on the server gets the same treatment: Bloom keeps the server's version beside yours as a copy and stops syncing that file until you choose. Copies made by other clients of the server, such as Nextcloud's `(conflicted copy …)` and Seafile's `(SFConflict …)` files, are flagged too. The same screen resolves them; for photos and other attachments it shows each version's size and date instead of a diff.
 
 ## The conflict screen
 
@@ -43,4 +45,5 @@ If the notebook comes back on its own before you choose (Syncthing restoring it,
 ## Related
 
 - [Sync](/features/sync): how conflict copies get detected in the first place
+- [Remote vaults](/features/remote-vaults): conflicts between this device and a WebDAV server
 - [Notebooks](/features/notebooks): the long-press **Resolve conflict** entry point

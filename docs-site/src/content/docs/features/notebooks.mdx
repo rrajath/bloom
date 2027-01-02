@@ -87,12 +87,12 @@ Long-pressing a notebook card opens a context menu with:
 - **Rename**: changes the notebook's name within its folder. Names can't contain `/`; use **Move** to put a notebook in another folder
 - **Change icon color**: pick the tile color for this notebook's monogram from the theme palette
 - **Force reload**: re-parse this file from disk, bypassing the normal change-detection diff (useful if you suspect Bloom's index is stale)
-- **Resolve conflict**: jumps straight to the [conflict resolution](/features/conflict-resolution) screen when a Syncthing conflict copy exists for this file
+- **Resolve conflict**: jumps straight to the [conflict resolution](/features/conflict-resolution) screen when a conflict copy exists for this file, from Syncthing or, in a [remote vault](/features/remote-vaults), from the server
 - **Delete**: see below
 
 ### Deleting a notebook is permanent
 
-Android's Storage Access Framework has no system trash for files in a folder you granted, so Bloom deletes the file outright after a confirmation prompt. If your vault syncs with Syncthing and you have its file versioning turned on, the previous copy is kept on the peer and you can restore it from there. Otherwise the file is gone.
+Android's Storage Access Framework has no system trash for files in a folder you granted, so Bloom deletes the file outright after a confirmation prompt. If your vault syncs with Syncthing and you have its file versioning turned on, the previous copy is kept on the peer and you can restore it from there. In a [remote vault](/features/remote-vaults), the next sync deletes the file on the server too, so look in the server's trash or version history, if it keeps one (Nextcloud does). Otherwise the file is gone.
 
 ### Folder rows
 
@@ -197,4 +197,4 @@ Links and shortcuts made before the app was renamed from Grove keep working: eve
 
 - [Outline View](/features/outline-view): what you see after opening a notebook
 - [Sync](/features/sync): how the sync status pills and re-index behavior work
-- [Conflict Resolution](/features/conflict-resolution): resolving a Syncthing conflict copy
+- [Conflict Resolution](/features/conflict-resolution): resolving a Syncthing or server conflict copy

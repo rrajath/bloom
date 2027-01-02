@@ -123,6 +123,17 @@ phone to spot regressions.
 2. Point Syncthing (or any other sync tool) at the same folder to share it with your other machines.
 3. Capture something.
 
+#### Using a WebDAV server instead (experimental)
+
+If your notes already live on a WebDAV server (Nextcloud, Seafile, `rclone serve webdav` and so on), Bloom can sync with it directly, with no separate sync app:
+
+1. On the first-run screen, tap **I'll set this up later**.
+2. Open Settings › Sync and choose **WebDAV**.
+3. Enter the address of the folder that holds your notes, your username and your password (an app password, if your server offers them).
+4. Tap **Test connection**, then **Connect**. Bloom downloads the notes and keeps a full copy on the device, so you can read and edit offline.
+
+Keep your own backup while remote sync is experimental. Other apps can't see Bloom's copy of a remote vault; if they need the files, use a local folder with Syncthing instead. See [Remote vaults](docs-site/src/content/docs/features/remote-vaults.mdx) for conflicts, switching servers and disconnecting.
+
 ## Roadmap
 Following is the list of features/enhancements I'm planning to make to this app (this list is not kept up to date, by the way):
 - [ ] Basic org table editing

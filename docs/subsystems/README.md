@@ -6,7 +6,7 @@ One doc per subsystem: how it works, the invariants it keeps, and its pitfalls. 
 
 ## Index
 
-- [Sync](sync.md): the re-indexing pass, its triggers, and Syncthing conflict detection and resolution.
+- [Sync](sync.md): the re-indexing pass, its triggers, remote (WebDAV) vault sync, and conflict detection and resolution.
 - [Indexing](indexing.md): the rebuildable Room index, its FTS5 mirror, batched writes, and `relocateHeadline` for writes that start from an index row.
 - [Home-screen widgets](widgets.md): Glance data flow, widget writes, per-widget state, the view and byte budgets, and release-only pitfalls.
 - [Settings](settings.md): persistence, the import/export contract, the automatic backup, and what a new settings row needs for Settings search.
