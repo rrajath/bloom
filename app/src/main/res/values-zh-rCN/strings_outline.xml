@@ -1,3 +1,195 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    </resources>
+    <string name="outline_favorite_removed">已取消收藏</string>
+    <string name="outline_favorite_added">★ 已添加到收藏</string>
+    <string name="outline_widen">查看全部</string>
+    <string name="outline_narrowed_to">已聚焦到“%1$s”</string>
+    <string name="outline_expand_all">展开所有标题</string>
+    <string name="outline_collapse_all">折叠所有标题</string>
+    <string name="outline_search_in_notebook">在此笔记本中搜索</string>
+    <string name="outline_view_file">查看文件</string>
+    <string name="outline_show_tags">显示标签</string>
+    <string name="outline_show_timestamps">显示时间戳</string>
+    <string name="outline_show_keywords">显示关键词</string>
+    <string name="outline_preface">文件头</string>
+    <string name="outline_empty_title">此笔记本为空</string>
+    <string name="outline_empty_hint">点按 + 写下第一条笔记</string>
+    <string name="outline_swipe_state">状态</string>
+    <string name="outline_swipe_schedule">排期</string>
+    <string name="outline_swipe_note">日志</string>
+    <string name="outline_swipe_fav">收藏</string>
+    <string name="outline_swipe_unfav">取消</string>
+    <string name="outline_swipe_narrow">聚焦</string>
+    <string name="outline_swipe_above">上方</string>
+    <string name="outline_swipe_below">下方</string>
+    <string name="outline_swipe_sub">子项</string>
+    <string name="outline_swipe_refile">移至</string>
+    <string name="outline_add_note_title">添加日志</string>
+    <string name="outline_add_note_placeholder">日志内容</string>
+    <string name="outline_add_note_confirm">添加</string>
+    <plurals name="outline_selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">已选 %d 项</item>
+    </plurals>
+    <string name="outline_promote">提升层级</string>
+    <string name="outline_demote">降低层级</string>
+    <string name="outline_metadata">元数据</string>
+    <string name="outline_delete_one_title">删除此笔记？</string>
+    <string name="outline_delete_one_body">这将删除该标题及其下的所有内容。</string>
+    <plurals name="outline_delete_many_title">
+        <item quantity="one">Delete %d notes?</item>
+        <item quantity="other">删除 %d 条笔记？</item>
+    </plurals>
+    <string name="outline_delete_many_body">这将删除这些标题及其下的所有内容。</string>
+    <plurals name="outline_refile_title">
+        <item quantity="one">Refile %d note</item>
+        <item quantity="other">移动 %d 条笔记</item>
+    </plurals>
+    <string name="refile_confirm">移至此处</string>
+    <string name="refile_crumb_top_level_or_pick">顶层 · 或选择一个标题</string>
+    <string name="refile_top_level">顶层</string>
+    <string name="refile_choose_notebook">选择目标笔记本</string>
+    <string name="refile_no_subheadings">此处没有子标题</string>
+    <string name="refile_archive">归档</string>
+    <string name="refile_last_used">上次使用的位置</string>
+    <string name="refile_new_file_row">新建文件…</string>
+    <string name="refile_new_file_title">新建文件</string>
+    <string name="refile_new_file_placeholder">ideas</string>
+    <string name="refile_new_file_helper">使用斜杠可嵌套到文件夹中，例如 work/ideas</string>
+    <string name="metadata_toast_state">状态 → %1$s</string>
+    <string name="metadata_toast_priority">优先级 → %1$s</string>
+    <string name="metadata_toast_none">无</string>
+    <string name="metadata_toast_planning_updated">计划日期已更新</string>
+    <string name="metadata_toast_note_added">已添加日志</string>
+    <string name="metadata_toast_org_id_generated">已生成 org-id</string>
+    <string name="read_unsaved_save">有未保存的更改，点按保存</string>
+    <string name="read_note_not_found">未找到笔记</string>
+    <string name="read_intro_metadata_target">在开头内容上方新建标题</string>
+    <string name="read_copy_link">复制链接</string>
+    <string name="read_share_link">分享链接</string>
+    <string name="read_file_empty">此文件为空。双击开始书写。</string>
+    <string name="document_no_vault">未配置同步文件夹</string>
+    <string name="document_not_found">未找到 %1$s</string>
+    <string name="document_open_failed">无法打开 %1$s</string>
+    <string name="link_open_failed">无法打开 %1$s</string>
+    <string name="link_not_found">找不到“%1$s”</string>
+    <string name="outline_selection_cleared">已清除选择：文件已在其他位置同步或更改</string>
+    <string name="outline_edit_stale">文件已更改，未能应用此编辑，请重试</string>
+    <string name="outline_undone">已撤销</string>
+    <string name="outline_intro_heading_added">已为此内容添加空白标题</string>
+    <string name="outline_moved_up">已上移</string>
+    <plurals name="outline_moved_up_n">
+        <item quantity="one">Moved up %d note</item>
+        <item quantity="other">已上移 %d 条笔记</item>
+    </plurals>
+    <plurals name="outline_moved_up_partial">
+        <item quantity="one">Moved up %1$d of %2$d note</item>
+        <item quantity="other">已上移 %1$d / %2$d 条笔记</item>
+    </plurals>
+    <string name="outline_moved_down">已下移</string>
+    <plurals name="outline_moved_down_n">
+        <item quantity="one">Moved down %d note</item>
+        <item quantity="other">已下移 %d 条笔记</item>
+    </plurals>
+    <plurals name="outline_moved_down_partial">
+        <item quantity="one">Moved down %1$d of %2$d note</item>
+        <item quantity="other">已下移 %1$d / %2$d 条笔记</item>
+    </plurals>
+    <string name="outline_promoted">已提升层级</string>
+    <plurals name="outline_promoted_n">
+        <item quantity="one">Promoted %d note</item>
+        <item quantity="other">已提升 %d 条笔记的层级</item>
+    </plurals>
+    <plurals name="outline_promoted_partial">
+        <item quantity="one">Promoted %1$d of %2$d note</item>
+        <item quantity="other">已提升 %1$d / %2$d 条笔记的层级</item>
+    </plurals>
+    <string name="outline_demoted">已降低层级</string>
+    <plurals name="outline_demoted_n">
+        <item quantity="one">Demoted %d note</item>
+        <item quantity="other">已降低 %d 条笔记的层级</item>
+    </plurals>
+    <plurals name="outline_demoted_partial">
+        <item quantity="one">Demoted %1$d of %2$d note</item>
+        <item quantity="other">已降低 %1$d / %2$d 条笔记的层级</item>
+    </plurals>
+    <string name="outline_note_deleted">已删除笔记</string>
+    <plurals name="outline_deleted_n">
+        <item quantity="one">Deleted %d note</item>
+        <item quantity="other">已删除 %d 条笔记</item>
+    </plurals>
+    <plurals name="outline_deleted_partial">
+        <item quantity="one">Deleted %1$d of %2$d note</item>
+        <item quantity="other">已删除 %1$d / %2$d 条笔记</item>
+    </plurals>
+    <string name="outline_move_blocked">无法继续移动</string>
+    <string name="outline_promote_blocked">已处于顶层</string>
+    <string name="outline_demote_blocked_one">无法降低层级：上方没有可归属的标题</string>
+    <string name="outline_demote_blocked_many">无法降低层级：上方没有可归属的标题</string>
+    <string name="planning_toast_scheduled">排期 · %1$s</string>
+    <string name="planning_toast_deadline">截止 · %1$s</string>
+    <string name="planning_toast_event">事件 · %1$s</string>
+    <string name="planning_toast_event_more">事件 · %1$s +%2$d</string>
+    <string name="planning_toast_scheduled_cleared">已清除排期</string>
+    <string name="planning_toast_deadline_cleared">已清除截止日期</string>
+    <string name="planning_toast_cleared">已清除计划日期</string>
+    <plurals name="outline_bulk_state">
+        <item quantity="one">State → %1$s on %2$d note</item>
+        <item quantity="other">已将 %2$d 条笔记的状态设为 %1$s</item>
+    </plurals>
+    <plurals name="outline_bulk_state_refiled_to">
+        <item quantity="one">%1$s. Refiled %2$d to %3$s</item>
+        <item quantity="other">%1$s；已将 %2$d 条移至 %3$s</item>
+    </plurals>
+    <plurals name="outline_bulk_state_refiled">
+        <item quantity="one">%1$s. Refiled %2$d</item>
+        <item quantity="other">%1$s；已移动 %2$d 条</item>
+    </plurals>
+    <plurals name="outline_bulk_priority">
+        <item quantity="one">Priority → %1$s on %2$d note</item>
+        <item quantity="other">已将 %2$d 条笔记的优先级设为 %1$s</item>
+    </plurals>
+    <plurals name="outline_bulk_tags">
+        <item quantity="one">Tags updated on %d note</item>
+        <item quantity="other">已更新 %d 条笔记的标签</item>
+    </plurals>
+    <plurals name="outline_bulk_dates">
+        <item quantity="one">Dates set on %d note</item>
+        <item quantity="other">已为 %d 条笔记设置日期</item>
+    </plurals>
+    <plurals name="outline_bulk_note_added">
+        <item quantity="one">Note added to %d note</item>
+        <item quantity="other">已为 %d 条笔记添加日志</item>
+    </plurals>
+    <plurals name="outline_bulk_org_id">
+        <item quantity="one">org-id generated for %d note</item>
+        <item quantity="other">已为 %d 条笔记生成 org-id</item>
+    </plurals>
+    <string name="refile_dest_heading_missing">找不到目标标题</string>
+    <string name="refile_into_own_subtree">无法移至自身的子树下</string>
+    <string name="refile_snack_refiled_to">已移至 %1$s</string>
+    <string name="refile_snack_archived_to">已归档至 %1$s</string>
+    <plurals name="refile_snack_refiled_n_to">
+        <item quantity="one">Refiled %1$d note to %2$s</item>
+        <item quantity="other">已将 %1$d 条笔记移至 %2$s</item>
+    </plurals>
+    <plurals name="refile_snack_archived_n_to">
+        <item quantity="one">Archived %1$d note to %2$s</item>
+        <item quantity="other">已将 %1$d 条笔记归档至 %2$s</item>
+    </plurals>
+    <string name="refile_snack_refiled_under">已移至 %1$s › %2$s</string>
+    <plurals name="refile_snack_refiled_n_under">
+        <item quantity="one">Refiled %1$d note to %2$s › %3$s</item>
+        <item quantity="other">已将 %1$d 条笔记移至 %2$s › %3$s</item>
+    </plurals>
+    <plurals name="links_unlinked_count">
+        <item quantity="one">%d unlinked</item>
+        <item quantity="other">%d 处未链接</item>
+    </plurals>
+    <string name="links_references_to">引用此笔记</string>
+    <string name="links_tab_backlinks">反向链接 %1$d</string>
+    <string name="links_tab_unlinked">未链接 %1$d</string>
+    <string name="links_no_backlinks">暂无反向链接</string>
+    <string name="links_no_unlinked">暂无未链接提及</string>
+    <string name="links_tap_to_jump">点按任意引用即可跳转</string>
+</resources>

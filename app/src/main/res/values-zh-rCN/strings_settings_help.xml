@@ -1,3 +1,112 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    </resources>
+    <string name="tips_intro">一些界面里没有明说的小手势和快捷操作。点按一条技巧即可展开阅读。</string>
+    <string name="tips_expand_all">展开所有技巧</string>
+    <string name="tips_collapse_all">折叠所有技巧</string>
+    <string name="tips_readlink_word">链接</string>
+    <string name="tips_group_sync_saving">同步与保存</string>
+    <string name="tip_sync_title">查看上次同步时间</string>
+    <string name="tip_sync_body">在笔记本页，点按顶栏的 <xliff:g id="markup">{{check}}</xliff:g> 对勾图标，即可看到笔记库上次同步的时间。</string>
+    <string name="tip_autosave_title">自动保存，以及两种立即保存的方法</string>
+    <string name="tip_autosave_body">编辑器会在你停止输入约五秒后自动保存。另外还有两件事会立即保存：</string>
+    <string name="tip_autosave_step_1">点按顶栏的 <xliff:g id="markup">{{save}}</xliff:g> 保存图标</string>
+    <string name="tip_autosave_step_2">切换到阅读模式</string>
+    <string name="tip_saved_title">查看笔记上次保存的时间</string>
+    <string name="tip_saved_body">笔记有未保存的修改时，<xliff:g id="markup">{{save}}</xliff:g> 保存图标会高亮，点按即可立即保存。图标变灰后，说明笔记内容已与磁盘上的内容一致，此时点按会显示上次保存的时间。</string>
+    <string name="tips_group_writing">写作</string>
+    <string name="tip_date_title">插入今天的日期或时间</string>
+    <string name="tip_date_body">格式工具栏上的 <xliff:g id="markup">{{clock}}</xliff:g> 按钮会在光标处插入一个今天的非活动时间戳。长按它会打开日期和时间选择器，并预填当前时间。</string>
+    <string name="tip_stars_title">用星号按钮切换标题层级</string>
+    <string name="tip_stars_body">格式工具栏上的 <xliff:g id="markup">{{star}}</xliff:g> 按钮会在下一行新建一个子标题，层级比你当前所在的标题低一级。新标题还空着时再次点按，会逐次提升一级。超过最高层级后会回到子标题。</string>
+    <string name="tip_double_tap_title">阅读时双击即可编辑</string>
+    <string name="tip_double_tap_body">阅读笔记时，在任意位置双击即可直接进入编辑模式。这个手势只单向生效，所以在编辑器里误触不会把你切回阅读模式。</string>
+    <string name="tip_drawers_title">就地编辑区块和抽屉</string>
+    <string name="tip_drawers_body">文件头关键词块以及 <xliff:g id="markup">:PROPERTIES:</xliff:g> 或 <xliff:g id="markup">:LOGBOOK:</xliff:g> 抽屉都会在各自的小编辑器中打开。双击某行键值，即可只编辑这个区块。</string>
+    <string name="tip_block_shorthand_title">插入引用、示例或源码块</string>
+    <string name="tip_block_shorthand_body">在行首或空格之后输入简写（不区分大小写）。键盘上方会出现一个按钮，提示把它替换成对应的区块，光标停在区块内：</string>
+    <string name="tip_block_shorthand_step_1">&lt;q 对应 <xliff:g id="markup">#+BEGIN_QUOTE</xliff:g></string>
+    <string name="tip_block_shorthand_step_2">&lt;e 对应 <xliff:g id="markup">#+BEGIN_EXAMPLE</xliff:g></string>
+    <string name="tip_block_shorthand_step_3">&lt;s 对应 <xliff:g id="markup">#+BEGIN_SRC</xliff:g>，光标停在填写语言的位置</string>
+    <string name="tip_drawer_shorthand_title">插入属性或日志抽屉</string>
+    <string name="tip_drawer_shorthand_body">输入 :PRO 或 :LOG（不区分大小写），再点按键盘上方的按钮，即可插入一个 <xliff:g id="markup">:PROPERTIES:</xliff:g> 或 <xliff:g id="markup">:LOGBOOK:</xliff:g> 抽屉（以 <xliff:g id="markup">:END:</xliff:g> 结尾），光标停在其中的空行上。继续输入这个词后面的字母，按钮会一直显示。</string>
+    <string name="tip_property_keys_title">边输入边选择属性键</string>
+    <string name="tip_property_keys_body">在 <xliff:g id="markup">:PROPERTIES:</xliff:g> 抽屉内，于行首输入 :。键盘上方会出现属性键选项，常用的排在前面；继续输入可缩小范围（输入 :c 会显示 <xliff:g id="markup">:CUSTOM_ID:</xliff:g>、<xliff:g id="markup">:CREATED:</xliff:g> 等）。点按其中一个即可插入完整键名，随后填写值。抽屉里已有的键不会再出现。</string>
+    <string name="tips_group_outline">大纲</string>
+    <string name="tip_outline_view_file_title">在大纲下方双击可查看整个文件</string>
+    <string name="tip_outline_view_file_body">在笔记本的大纲中，双击最后一个标题下方的空白区域，即可把整个文件当作一条笔记打开，效果与 <xliff:g id="markup">{{menu}}</xliff:g> 菜单中的“查看文件”相同。</string>
+    <string name="tips_group_checklists">清单</string>
+    <string name="tip_checkbox_title">在阅读模式下长按复选框</string>
+    <string name="tip_checkbox_body">在阅读模式下，清单复选框有两种操作：</string>
+    <string name="tip_checkbox_step_1">点按可切换完成状态。空白或进行中的复选框会变成 <xliff:g id="markup">[X]</xliff:g>；已完成的会变回 <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tip_checkbox_step_2">长按（会有一次轻微振动）可标记为进行中 <xliff:g id="markup">[-]</xliff:g>。再次长按可清除，恢复为 <xliff:g id="markup">[ ]</xliff:g></string>
+    <string name="tips_group_links">链接</string>
+    <string name="tip_link_follow_title">点按链接即可跳转</string>
+    <string name="tip_link_follow_body">在阅读模式下，点按任意<xliff:g id="markup">{{readlink}}</xliff:g>即可跳到它的目标位置。指向标题的链接会打开该标题；指向整个文件的链接会打开该文件的大纲。网页、邮件和电话链接会在对应的应用中打开。如果找不到与链接匹配的内容，会短暂提示一句，并停在原处。</string>
+    <string name="tip_link_build_title">让工具栏帮你写链接</string>
+    <string name="tip_link_build_body">格式工具栏上的 <xliff:g id="markup">{{link}}</xliff:g> 按钮会自动生成链接语法，不用再手动输入中括号。</string>
+    <string name="tip_link_build_step_1">先复制一个链接，再选中一段文字并点按 <xliff:g id="markup">{{link}}</xliff:g>：复制的链接会成为目标，选中的文字会成为链接文字，无需手动输入</string>
+    <string name="tip_link_build_step_2">没有复制链接？选中文字并点按 <xliff:g id="markup">{{link}}</xliff:g>，会插入一个 <xliff:g id="markup">https://</xliff:g> 框架，然后直接粘贴完整网址替换它即可，开头的 <xliff:g id="markup">https://</xliff:g> 也一起粘贴</string>
+    <string name="tip_link_build_step_3">什么都没选中时点按，会插入一个空的 <xliff:g id="markup">[[link][description]]</xliff:g> 模板</string>
+    <string name="tip_link_build_step_4">长按 <xliff:g id="markup">{{link}}</xliff:g> 可实时搜索整个笔记库，直接链接到文件或标题</string>
+    <string name="tip_link_picker_title">搜索笔记库来创建链接</string>
+    <string name="tip_link_picker_body">长按 <xliff:g id="markup">{{link}}</xliff:g> 会打开一个全高选择器，搜索框已自动获得焦点，初始显示笔记本列表。</string>
+    <string name="tip_link_picker_step_1">输入即可实时筛选整个笔记库中的文件和标题；也可以不输入，点按某个笔记本逐层查看它的标题。</string>
+    <string name="tip_link_picker_step_2">点按没有子标题的标题会直接链接它；只有带子标题的标题才会继续展开。</string>
+    <string name="tip_link_id_title">按 ID 链接，移动后依然有效</string>
+    <string name="tip_link_id_body">当你选中的文件或标题带有 ID（或 CUSTOM_ID）时，%1$s 会建议改用 ID 而不是名称来链接。选择它：目标被重命名、移动或移至其他文件后，ID 链接依然有效。若要自动为每个新标题添加 ID，请开启“设置 › 笔记 › 为新笔记添加 ID”。</string>
+    <string name="tips_group_search">搜索</string>
+    <string name="tip_swipe_title">滑动搜索结果</string>
+    <string name="tip_swipe_body">搜索结果为 TODO 标题时可以滑动。向右滑可更改它的 TODO 状态或添加日志；向左滑可设置排期。</string>
+    <string name="tip_queries_title">更改快速开始和已保存的查询</string>
+    <string name="tip_queries_body">快速开始卡片和已保存的搜索并非固定不变。点按搜索框旁的星标，即可让某个位置指向其他已保存的查询，或保存一条新的查询。</string>
+    <string name="tips_group_capture_automation">速记与自动化</string>
+    <string name="tip_launcher_title">从主屏幕图标速记</string>
+    <string name="tip_launcher_body">长按 %1$s 的主屏幕图标即可打开速记模板，无需先进入应用。</string>
+    <string name="tip_archive_title">任务完成后自动归档</string>
+    <string name="tip_archive_body">在“设置 › 笔记”中开启自动归档后，任务一标记为完成就会移至你的归档位置，除非文件或标题本身已指向别处。</string>
+    <string name="tip_archive_location_title">指定文件的归档位置</string>
+    <string name="tip_archive_location_body">可以在标题上、文件顶部的属性抽屉中设置 <xliff:g id="markup">`ARCHIVE`</xliff:g> 属性，或添加一行 <xliff:g id="markup">`#+ARCHIVE:`</xliff:g>。<xliff:g id="markup">`%1$s`</xliff:g> 代表当前文件，因此 <xliff:g id="markup">`%1$s_archive::`</xliff:g> 会把 <xliff:g id="markup">{{file:agenda.org}}</xliff:g> 归档到 <xliff:g id="markup">{{file:agenda.org_archive}}</xliff:g>。离当前标题最近的那个，优先于“设置”里的归档位置。</string>
+    <string name="tips_group_clocking">计时</string>
+    <string name="tip_clock_title">为任务计时</string>
+    <string name="tip_clock_body">在阅读模式下点按计时标签，或在标题的元数据面板中点按“开始计时”。时间会以 <xliff:g id="markup">CLOCK</xliff:g> 行的形式写入标题的 <xliff:g id="markup">:LOGBOOK:</xliff:g> 抽屉，格式与 Emacs 完全一致；同一时间只有一个计时在运行：在其他地方开始计时时，会先询问是否停止上一个。你可以从通知、抽屉、开始 / 结束计时小组件中停止计时，也可以把任务标记为完成来结束。</string>
+    <string name="tip_clock_step_1">“设置 › 日程”可以把某个滑动手势设为开始 / 结束计时</string>
+    <string name="tip_clock_step_2">“设置 › 计时”可以在开始或结束计时时切换任务状态</string>
+    <string name="bug_report_intro">告诉我们发生了什么。除描述外，下面的内容都可以不填。两个按钮都会先把报告复制到剪贴板，再打开你的邮件应用或 GitHub；在你发送邮件或提交 issue 之前，不会提交任何内容。</string>
+    <string name="bug_report_what_went_wrong">出了什么问题</string>
+    <string name="bug_report_steps">复现步骤</string>
+    <string name="bug_report_required">必填</string>
+    <string name="bug_report_optional">选填</string>
+    <string name="bug_report_description_hint">例如：离线时打开一条已保存的笔记，应用崩溃了</string>
+    <string name="bug_report_steps_hint">1. 打开一条笔记\n2. 开启飞行模式\n3. ……</string>
+    <string name="bug_report_what_we_include">我们会附带的内容</string>
+    <string name="bug_report_device_info">设备与应用信息</string>
+    <string name="bug_report_device_info_desc">Android 版本、设备型号、应用版本（有助于我们复现问题）</string>
+    <string name="bug_report_error_log">最近的错误日志</string>
+    <string name="bug_report_error_log_desc">仅本次会话最后的约 50 行。默认关闭。</string>
+    <string name="bug_report_show_payload">显示实际发送的内容</string>
+    <string name="bug_report_row_app_version">应用版本</string>
+    <string name="bug_report_row_build_number">构建号</string>
+    <string name="bug_report_row_android_version">Android 版本</string>
+    <string name="bug_report_row_device_model">设备型号</string>
+    <string name="bug_report_row_locale">语言地区</string>
+    <string name="bug_report_row_report_time">报告时间</string>
+    <string name="bug_report_row_error_log">错误日志</string>
+    <string name="bug_report_log_unavailable">无法捕获（此设备不支持）</string>
+    <string name="bug_report_log_empty">已捕获，但本次会话还没有日志内容</string>
+    <plurals name="bug_report_log_captured">
+        <item quantity="one">%1$d line captured from this session</item>
+        <item quantity="other">已从本次会话捕获 %1$d 行</item>
+    </plurals>
+    <string name="bug_report_never_included">绝不包含：%1$s</string>
+    <string name="bug_report_never_included_items">姓名、邮箱、账号 ID、位置、联系人、文件内容</string>
+    <string name="bug_report_privacy">直接发送给开发者，通过邮件，或由你提交为 GitHub issue。绝不发送给 Google，也不会自动提交到任何地方。</string>
+    <string name="bug_report_send_email">通过邮件发送报告</string>
+    <string name="bug_report_opening_mail">正在打开邮件应用…</string>
+    <string name="bug_report_open_github">在 GitHub 上创建 issue</string>
+    <string name="bug_report_copied_note">问题详情会复制到你的剪贴板。</string>
+    <string name="bug_report_chooser_title">发送问题报告</string>
+    <string name="bug_report_toast_mail_opened">已打开邮件应用。报告也已复制到剪贴板。</string>
+    <string name="bug_report_toast_no_mail">未找到邮件应用。报告已改为复制到剪贴板。</string>
+    <string name="bug_report_toast_github_opened">报告已复制。正在打开 GitHub，请把它粘贴到 issue 中。</string>
+    <string name="bug_report_toast_no_browser">无法打开浏览器。报告已改为复制到剪贴板。</string>
+</resources>
