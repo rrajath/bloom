@@ -178,8 +178,9 @@ fun ComposeContentTestRule.setGroveContent(content: @Composable () -> Unit) {
 /**
  * Wall-clock wait for assertions that depend on real `Dispatchers.IO` /
  * `Dispatchers.Default` work under Robolectric. Compose's built-in `waitUntil`
- * measures virtual clock time (5 000 ms of virtual frames can burn through in
- * ~10 ms of wall time before a background thread finishes).
+ * advances frames and sleeps but never runs the main looper, so a `viewModelScope`
+ * coroutine coming back from a background thread stays queued until the timeout,
+ * unless the condition itself queries a node (which idles the looper).
  */
 fun ComposeContentTestRule.waitUntilRealTime(
     timeoutMillis: Long = 5_000,

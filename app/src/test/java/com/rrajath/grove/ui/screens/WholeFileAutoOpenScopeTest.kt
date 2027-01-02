@@ -8,6 +8,8 @@ import com.rrajath.grove.linkednotes.LinkedNotesState
 import com.rrajath.grove.testing.TestGroveApplication
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.support.setGroveContent
+import com.rrajath.grove.ui.support.waitUntilRealTime
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -80,8 +82,14 @@ class WholeFileAutoOpenScopeTest {
 
     @Test
     fun `a small node file inside the folder opens whole`() {
+        // Holds the read until the screen has settled, so the load always finishes late.
+        val gate = CompletableDeferred<Unit>()
+        env.store.readGate = gate
         val opened = open("org-roam/idea.org")
-        composeRule.waitUntil(timeoutMillis = 5_000) { opened.isNotEmpty() }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<String>(), opened)
+        gate.complete(Unit)
+        composeRule.waitUntilRealTime { opened.isNotEmpty() }
         assertEquals(listOf("org-roam/idea.org"), opened)
     }
 
