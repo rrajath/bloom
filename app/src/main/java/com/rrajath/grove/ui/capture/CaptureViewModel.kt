@@ -392,10 +392,12 @@ class CaptureViewModel(
             writeMutex.withLock {
                 val vault = vaultFlow.value ?: return@withLock
                 val newText = vault.withWriteLock {
-                    val text = withContext(dispatchers.default) { vault.open(template.targetFile)?.text }
+                    // The vault's parse, so the recount counts with its keywords; all CPU work off Main.
+                    val doc = withContext(dispatchers.default) { vault.open(template.targetFile) }
                         ?: return@withLock
-                    CookieRecount.recount(OrgParser.parse(text), CaptureInserter.removeInsertion(text, prev))
-                        .also { vault.save(template.targetFile, it) }
+                    withContext(dispatchers.default) {
+                        CookieRecount.recount(doc, CaptureInserter.removeInsertion(doc.text, prev))
+                    }.also { vault.save(template.targetFile, it) }
                 }
                 sync.requestReindex(template.targetFile, newText, "capture discarded")
             }
@@ -667,10 +669,11 @@ class CaptureViewModel(
                 } else {
                     val insertion = prev.insertion ?: return@withLock
                     val newText = vault.withWriteLock {
-                        val text = withContext(dispatchers.default) { vault.open(resolvedPath)?.text }
+                        val doc = withContext(dispatchers.default) { vault.open(resolvedPath) }
                             ?: return@withLock
-                        CookieRecount.recount(OrgParser.parse(text), CaptureInserter.removeInsertion(text, insertion))
-                            .also { vault.save(resolvedPath, it) }
+                        withContext(dispatchers.default) {
+                            CookieRecount.recount(doc, CaptureInserter.removeInsertion(doc.text, insertion))
+                        }.also { vault.save(resolvedPath, it) }
                     }
                     sync.requestReindex(resolvedPath, newText, "capture discarded")
                 }

@@ -355,6 +355,30 @@ class CookieWritePathsTest {
         assertEquals(WORK, disk())
     }
 
+    /** Discard recounts with the vault's keywords, so a custom one (`WAIT`) still counts as a task. */
+    @Test
+    fun `discard recounts with the vault's own keywords`() = runTest {
+        val custom = OrgKeywords(active = listOf("TODO", "WAIT"), done = listOf("DONE"))
+        val file = "* Project [1/2]\n** WAIT Alpha\n** DONE Beta\n"
+        val customStore = FakeFileStore(mapOf("work.org" to file))
+        val vm = CaptureViewModel(
+            templatesRepository = TemplatesRepository(app),
+            database = db,
+            sync = sync,
+            vaultFlow = MutableStateFlow(Vault(customStore, custom, parseDispatcher = mainDispatcherRule.dispatcher)),
+            settings = settings,
+            dispatchers = mainDispatcherRule.appDispatchers,
+        ).also { liveVms += it }
+
+        vm.autosave(underProject, "* TODO Gamma", CaptureContext(now = now))
+        advanceUntilIdle()
+        assertEquals("* Project [1/3]", customStore.read("work.org").substringBefore('\n'))
+
+        vm.discardDraft(underProject)
+        advanceUntilIdle()
+        assertEquals(file, customStore.read("work.org"))
+    }
+
     @Test
     fun `share into a heading recounts`() = runTest {
         seed("* Project [%]\n- [X] one\n")
