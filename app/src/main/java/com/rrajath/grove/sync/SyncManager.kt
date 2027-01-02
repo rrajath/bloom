@@ -220,6 +220,8 @@ class SyncManager(
      */
     suspend fun onServerPassDone(reason: String, result: ReconcileResult) {
         logBatch(serverPassLog(reason, result))
+        // The pass listed the working copy already, so the index needn't walk it for copies.
+        engine?.let { e -> result.ownCopies?.let(e::knowOwnCopies) ?: e.forgetOwnCopies() }
         if (result.changedHere.isNotEmpty()) mutex.withLock { runSyncPass("changed on the server") } // i18n: sync log, stays English
     }
 

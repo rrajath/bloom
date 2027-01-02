@@ -18,6 +18,7 @@ import com.rrajath.grove.testing.InMemoryGroveDatabase
 import com.rrajath.grove.testing.support.MainDispatcherRule
 import com.rrajath.grove.testing.support.assertWaitsForVaultLock
 import com.rrajath.grove.ui.vault.conflictedFiles
+import com.rrajath.grove.vault.FileStore
 import com.rrajath.grove.vault.IgnorePatterns
 import com.rrajath.grove.vault.JvmFileStore
 import com.rrajath.grove.vault.LineEndingFileStore
@@ -71,15 +72,25 @@ class RemoteConflictFlowTest {
     private val server = FakeRemoteBackend()
     private val tree by lazy { vaultWorkingCopy(tmp.root, config.id).apply { mkdirs() } }
 
-    private val manager: SyncManager = SyncManager(
+    private fun newManager() = SyncManager(
         context = app,
         scope = scope,
         database = db,
         withVaultWriteLock = { block -> vault.withWriteLock { block() } },
         syncMode = { SyncMode.CONTINUOUS },
     )
+    private val manager: SyncManager = newManager()
+
+    /** Counts walks of the whole working copy. */
+    private class Walks(private val delegate: FileStore) : FileStore by delegate {
+        var count = 0
+
+        override suspend fun listAllRaw() = delegate.listAllRaw().also { count++ }
+    }
+
+    private val walks by lazy { Walks(JvmFileStore(tree, IgnorePatterns("private.org\nhidden/"))) }
     private val store by lazy {
-        RemoteVaultStore(config.id, LineEndingFileStore(JvmFileStore(tree, IgnorePatterns("private.org\nhidden/"))), ::isOwnCopy, manager::onLocalChange)
+        RemoteVaultStore(config.id, LineEndingFileStore(walks), ::isOwnCopy, manager::onLocalChange)
     }
     private val vault: Vault by lazy {
         Vault(store, parseDispatcher = main.dispatcher, isConflictCopy = conflictSchemesOf(store)::isConflictFile)
@@ -394,6 +405,32 @@ class RemoteConflictFlowTest {
         assertWaitsForVaultLock(vault, { here() }) {
             launch { manager.resolveConflict(photo, ConflictResolution.KEEP_BOTH) }
         }
+    }
+
+    @Test
+    fun `index passes find copies and their resolution without walking the working copy`() = runTest {
+        fileConflict(photo, myPhoto, theirPhoto)
+        manager.syncNow("test")
+        advanceUntilIdle()
+        manager.requestSync("test")
+        advanceUntilIdle()
+        assertEquals(setOf(photo), manager.lastResult.value!!.fileConflicts.keys)
+
+        assertTrue(manager.resolveConflict(photo, ConflictResolution.KEEP_CURRENT))
+        advanceUntilIdle()
+        manager.requestSync("test")
+        advanceUntilIdle()
+        assertEquals("resolved", emptySet<String>(), manager.lastResult.value!!.fileConflicts.keys)
+        assertEquals("only the first index pass walks", 1, walks.count)
+    }
+
+    @Test
+    fun `a copy made before a restart is found by the first pass after it`() = runTest {
+        fileConflict(photo, myPhoto, theirPhoto)
+        val restarted = newManager()
+        restarted.attach(store)
+        advanceUntilIdle()
+        assertEquals(setOf(photo), restarted.lastResult.value!!.fileConflicts.keys)
     }
 
     @Test

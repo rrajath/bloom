@@ -54,6 +54,11 @@ data class ReconcileResult(
     val failed: Map<String, IOException>,
     /** Why the pass stopped early, or null when it ran to its end. */
     val error: IOException?,
+    /**
+     * This app's conflict copies ([ServerSyncScheme]) in the working copy as the pass left it, of
+     * any file, attachments included. Null when the pass couldn't list the working copy.
+     */
+    val ownCopies: Set<String>? = null,
 )
 
 /** The user's answer about [paths], the [ReconcileResult.heldDeletes] they were shown. */
@@ -262,6 +267,9 @@ class Reconciler(
         private var collisions = emptyList<NameCollision>()
         private val failed = sortedMapOf<String, IOException>()
 
+        /** The working copy's files as last listed in this pass. */
+        private var listing: Set<String>? = null
+
         suspend fun run(): ReconcileResult {
             var error: IOException? = null
             var gotThrough = false
@@ -282,7 +290,7 @@ class Reconciler(
             } finally {
                 try {
                     baselines.save()
-                    hashes.save(copy.list())
+                    hashes.save(copy.list().also { listing = it })
                     if (gotThrough) state.lastSync.save(now())
                 } catch (e: IOException) {
                     if (error == null) error = e
@@ -314,6 +322,8 @@ class Reconciler(
 
         private fun result(error: IOException?) = ReconcileResult(
             changedHere, changedOnServer, conflicts, changedDuringWrite, heldDeletes, collisions, failed, error,
+            // A copy raised after the listing is in changedHere; one resolved since, the index checks.
+            ownCopies = listing?.let { (it + changedHere).filterTo(sortedSetOf(), ::isOwnCopy) },
         )
 
         /**
@@ -328,6 +338,7 @@ class Reconciler(
             var listed = emptySet<String>()
             try {
                 listed = copy.list()
+                listing = listed
                 val uploads = planUploads(listed)
                 isDone = uploads != null && sendAll(uploads)
             } catch (e: IOException) {

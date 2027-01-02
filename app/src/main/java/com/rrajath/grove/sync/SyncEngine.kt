@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Sync state machine (PRD §13): Idle → Checking → Pulling → Done/Error.
@@ -174,12 +175,37 @@ class SyncEngine(
 
     val revision: (FileEntry) -> String = { "${it.lastModified}:${it.size}" }
 
+    /**
+     * This app's conflict copies in a remote vault's working copy, as the last server pass or walk
+     * found them. Null until known: the first pass, and one after [forgetOwnCopies], walk the whole
+     * working copy. Only a server pass makes such a copy, so between passes they can only go away.
+     */
+    private val ownCopies = AtomicReference<Set<String>?>(null)
+
+    /** What the server pass that just ended found ([com.rrajath.grove.sync.remote.ReconcileResult.ownCopies]). */
+    fun knowOwnCopies(names: Set<String>) = ownCopies.set(names)
+
+    /** The next pass walks the working copy for conflict copies again. */
+    fun forgetOwnCopies() = ownCopies.set(null)
+
     companion object {
         private const val PARSE_CONCURRENCY = 3
     }
 
     suspend fun sync(log: (String) -> Unit = {}): SyncResult? =
         PerfTrace.asyncSection(PerfTrace.SYNC_PASS) { syncPass(log) }
+
+    /** This app's conflict copies in the working copy, without a walk when a server pass said which. */
+    private suspend fun ownCopiesNow(): List<String> {
+        val seen = ownCopies.get()
+        val known = seen
+            ?: store.listAllRaw().mapNotNullTo(HashSet()) { entry -> entry.name.takeIf(OwnConflicts::isConflictFile) }
+        // A copy resolved since (renamed or deleted) is gone; the set is rarely more than a few names.
+        val present = known.filterTo(HashSet()) { store.statRaw(it) != null }
+        // Unless a server pass that ended meanwhile said more.
+        ownCopies.compareAndSet(seen, present)
+        return present.toList()
+    }
 
     private suspend fun syncPass(log: (String) -> Unit): SyncResult? {
         _state.value = SyncState.Checking
@@ -196,7 +222,7 @@ class SyncEngine(
                 it.endsWith(".org") && !(onServer && (store.isIgnored(it) || schemes.isConflictFile(it)))
             }
             val fileConflicts = if (onServer) {
-                OwnConflicts.detect(store.listAllRaw().map { it.name }).filterKeys { it !in allConflicts }
+                OwnConflicts.detect(ownCopiesNow()).filterKeys { it !in allConflicts }
             } else {
                 emptyMap()
             }
