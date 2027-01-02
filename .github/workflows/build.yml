@@ -98,6 +98,16 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
+      # The log drops test output, including the leaked coroutine exception behind an
+      # UncaughtExceptionsBeforeTest failure; the XML results keep it.
+      - name: Upload unit test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest
+          if-no-files-found: ignore
+
       # Fails on the translation errors configured in app/build.gradle.kts
       # (broken placeholders, keys English no longer has, missing plural
       # forms), so a bad Weblate PR can't be merged on a green check.

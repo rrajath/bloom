@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ import com.rrajath.grove.capture.CaptureTemplate
 import com.rrajath.grove.capture.TargetLocation
 import com.rrajath.grove.capture.TemplateKind
 import com.rrajath.grove.testing.TestGroveApplication
+import com.rrajath.grove.ui.support.waitUntilRealTime
 import com.rrajath.grove.ui.support.RobolectricScreenTestEnv
 import com.rrajath.grove.ui.theme.GroveTheme
 import kotlinx.coroutines.flow.first
@@ -74,7 +76,7 @@ class TemplateEditorKindRobolectricTest {
         dailiesDirectory: String = "",
     ) {
         // Load the stored list before composing, so an existing template opens filled in.
-        runBlocking { env.templatesRepository.templates.first() }
+        val stored = runBlocking { env.templatesRepository.templates.first() }
         composeRule.setContent {
             GroveTheme {
                 TemplateEditScreen(
@@ -84,6 +86,13 @@ class TemplateEditorKindRobolectricTest {
             }
         }
         composeRule.waitForIdle()
+        // The ViewModel reads the list again on a real IO thread that waitForIdle doesn't wait
+        // for; until then the screen shows a blank new template.
+        stored.find { it.id == templateId }?.let { existing ->
+            composeRule.waitUntilRealTime {
+                composeRule.onAllNodesWithText(existing.name).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
     }
 
     @Test
