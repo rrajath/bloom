@@ -377,4 +377,20 @@ class OrgTimestampTest {
         assertNull(WarningCookie.parse("-2x"))
         assertEquals(WarningCookie(3, 'h', firstOnly = true), WarningCookie.parse("--3h"))
     }
+
+    @Test
+    fun `stripActive drops active stamps and ranges from a title`() {
+        assertEquals("Appointment", OrgTimestamp.stripActive("<2027-01-06 Wed 01:45-02:30> Appointment"))
+        assertEquals("Call Bob", OrgTimestamp.stripActive("Call <2027-01-06 Wed +1w> Bob"))
+        assertEquals("Trip", OrgTimestamp.stripActive("Trip <2027-01-06 Wed>--<2027-01-09 Sat>"))
+    }
+
+    @Test
+    fun `stripActive keeps inactive stamps, plain titles and a stamp-only title`() {
+        assertEquals("Logged [2027-01-06 Wed]", OrgTimestamp.stripActive("Logged [2027-01-06 Wed]"))
+        val plain = "Water the  plants"
+        assertTrue(plain === OrgTimestamp.stripActive(plain))
+        // Nothing else to show: the stamp is the title.
+        assertEquals("<2027-01-06 Wed>", OrgTimestamp.stripActive("<2027-01-06 Wed>"))
+    }
 }

@@ -936,7 +936,10 @@ interface ReminderDao {
     // notes scope drops excluded nodes without reading files. Destructive
     // migration drops the rebuildable index; the next sync repopulates it from
     // the .org files, no file data touched.
-    version = 26,
+    // v27: NoteEntity.activeTimestamps also holds active stamps in the heading
+    // title (issue 157). No schema change: the bump only makes the destructive
+    // migration rebuild the index, so already indexed files pick them up.
+    version = 27,
     exportSchema = false,
 )
 abstract class GroveDatabase : RoomDatabase() {

@@ -255,4 +255,14 @@ class CalendarProjectionTest {
         entries.forEach { e -> assertEquals(com.rrajath.grove.ui.components.orgInlinePlainText(e.title), e.plainTitle) }
         assertEquals("Call the bank about rent", entries.first { it.title == raw }.plainTitle)
     }
+
+    @Test
+    fun `an event whose stamp is in its title shows the title without the stamp`() {
+        val raw = "<2026-12-03 Thu 01:45-02:30> Appointment"
+        val byDay = project(note(raw, active = "<2026-12-03 Thu 01:45-02:30>"), today = d(12, 1))
+        val entry = byDay.getValue(d(12, 3)).single()
+        assertEquals(raw, entry.title)
+        assertEquals("Appointment", entry.plainTitle)
+        assertEquals(LocalTime.of(1, 45), entry.start)
+    }
 }

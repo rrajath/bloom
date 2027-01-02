@@ -17,12 +17,15 @@ This is independent of which timestamp fields are set. A keyword-less heading wi
 |---|---|---|
 | **SCHEDULED** | Planning line under the heading | "Work on this starting on this date." Places the heading on the Agenda from that date onward (and into the overdue bucket once past). |
 | **DEADLINE** | Planning line under the heading | "This is due by this date." Places the heading on the Agenda, styled as due/overdue rather than scheduled. |
-| **Bare active timestamp** | A `<date>` (optionally with a time or range) directly in the heading's body | An event occurrence, not planning metadata. The heading shows up on the Agenda on that day (and, with a repeater, on every later occurrence), with no overdue/deadline styling. |
+| **Bare active timestamp** | A `<date>` (optionally with a time or range) in the heading's body or in its title | An event occurrence, not planning metadata. The heading shows up on the Agenda on that day (and, with a repeater, on every later occurrence), with no overdue/deadline styling. |
 
-A bare active timestamp comes in two flavors:
+A bare active timestamp comes in three flavors:
 
 - **Dedicated**: sits alone on the managed line right after the planning line (or right after the heading if there's no planning line). When the heading has a `:PROPERTIES:` drawer, the line goes below the drawers instead, because Org ignores a property drawer that doesn't directly follow the headline or planning line. This is the line `OrgMutations.setActiveTimestamps` rewrites and the Dates editor's ACTIVE tab manages. Bloom reads it in either position, and moves a line found above a `:PROPERTIES:` drawer below it on the next date or property edit.
 - **Inline in prose**: a `<date>` typed anywhere else in the body text. Bloom reads and displays it; a Complete/Done action on a repeating one rewrites just that stamp in place, leaving the rest of the line untouched.
+- **In the title**: `* <2027-01-06 Wed 01:45-02:30> Appointment`, as Emacs allows. It counts like an inline stamp (a repeating one advances in place on the heading line), and Agenda, Calendar, widget and notification rows show the title without it (`OrgTimestamp.stripActive`), since the row already shows its date and time. The title text itself keeps the stamp.
+
+The index keeps one list of all three (`OrgHeadline.activeTimestamps`), so the Agenda prefills the Dates screen's ACTIVE tab with every flavor. Saving writes only stamps that were on the dedicated line or are new; a title or prose stamp is never copied onto it (`OrgMutations.setPlanningAndActiveTimestamps`).
 
 A heading can carry any combination of the three fields at once (e.g. both SCHEDULED and DEADLINE), and each is tracked independently.
 
@@ -69,7 +72,7 @@ A notification's Complete action and the Agenda/widget's done affordance are the
 ## Where this lives in code
 
 - `org/OrgTimestamp.kt`: `Repeater`, `RepeaterType`, `advanceRepeater(today)`, the date math shared by every path below.
-- `org/OrgMutations.kt`: `markDone` (task completion, repeating or not), `advanceRepeatingPlanning` (event SCHEDULED/DEADLINE repeater), `advanceActiveTimestamp` (event bare active timestamp repeater, dedicated line only).
+- `org/OrgMutations.kt`: `markDone` (task completion, repeating or not), `advanceRepeatingPlanning` (event SCHEDULED/DEADLINE repeater), `advanceActiveTimestamp` (event bare active timestamp repeater: the dedicated line, then the title, then inline in the body).
 - `ui/agenda/AgendaViewModel.kt`: `AgendaRow.repeaterKind` and `AgendaRow.hasDoneAffordance` decide whether a row gets the checkbox/swipe; `toggleDone` (tasks) and `advanceRepeater` (events) are the two entry points.
 - `widget/LedgerWidget.kt`: `MarkDoneAction` mirrors the same split for the home-screen ledger widget.
 - `reminders/ReminderActionReceiver.kt`: `complete()` mirrors the same split for the notification's Complete action.

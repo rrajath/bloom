@@ -175,6 +175,46 @@ class OrgMutationsTest {
         assertEquals("* Gym\nSCHEDULED: <2025-06-09 Mon +1d>\nLeg day <2025-06-16 Mon +1w>\n", result)
     }
 
+    @Test
+    fun `advanceActiveTimestamp advances a repeater in the heading title in place`() {
+        val text = "* <2025-06-09 Mon 09:00 +1w> Standup :team:\n:PROPERTIES:\n:ID: x\n:END:\nNotes\n"
+        val doc = OrgParser.parse(text)
+        val h = doc.headlines.single()
+        val result = OrgMutations.advanceActiveTimestamp(
+            doc, h, java.time.LocalDate.of(2025, 6, 9), LocalDateTime.of(2025, 6, 11, 9, 0),
+        )
+        // Only the stamp changed: every other byte of the file is as it was.
+        assertEquals(text.replace("<2025-06-09 Mon 09:00 +1w>", "<2025-06-16 Mon 09:00 +1w>"), result)
+    }
+
+    @Test
+    fun `saving the Agenda's prefilled dates never copies a title or prose stamp onto the dedicated line`() {
+        // The Agenda prefills the Dates screen with every active stamp on the
+        // heading (the index has no other list); an unchanged save must leave
+        // the file as it was.
+        val text = "* <2027-01-06 Wed 01:45-02:30> Appointment\nBring <2027-01-08 Fri> forms.\n"
+        val doc = OrgParser.parse(text)
+        val h = doc.headlines.single()
+        val dates = PlanningDates(null, null, h.activeTimestamps)
+        assertEquals(text, OrgMutations.setPlanningAndActiveTimestamps(doc, h, dates))
+        // A stamp added on the Dates screen still lands on the dedicated line.
+        val added = PlanningDates(null, null, h.activeTimestamps + OrgTimestamp.parse("<2027-01-10 Sun>")!!)
+        assertEquals(
+            "* <2027-01-06 Wed 01:45-02:30> Appointment\n<2027-01-10 Sun>\nBring <2027-01-08 Fri> forms.\n",
+            OrgMutations.setPlanningAndActiveTimestamps(doc, h, added),
+        )
+    }
+
+    @Test
+    fun `advanceActiveTimestamp leaves a title stamp alone when the dedicated line matches the date`() {
+        val text = "* Gym <2025-06-09 Mon +1d>\n<2025-06-09 Mon +1w>\n"
+        val doc = OrgParser.parse(text)
+        val result = OrgMutations.advanceActiveTimestamp(
+            doc, doc.headlines.single(), java.time.LocalDate.of(2025, 6, 9), LocalDateTime.of(2025, 6, 11, 9, 0),
+        )
+        assertEquals("* Gym <2025-06-09 Mon +1d>\n<2025-06-16 Mon +1w>\n", result)
+    }
+
     // --- markDone parity with Emacs org-auto-repeat-maybe ---
 
     private val nov4 = LocalDateTime.of(2026, 11, 4, 10, 0)

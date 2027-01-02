@@ -120,7 +120,7 @@ object CalendarProjection {
                 start = startTime,
                 end = end,
                 allDayLabel = label,
-                plainTitle = plainTitles.getOrPut(note.title) { orgInlinePlainText(note.title) },
+                plainTitle = plainTitles.getOrPut(note.title) { orgInlinePlainText(OrgTimestamp.stripActive(note.title)) },
             )
 
             if (span > 0) {

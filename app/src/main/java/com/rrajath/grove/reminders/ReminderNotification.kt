@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import com.rrajath.grove.GroveApplication
 import com.rrajath.grove.MainActivity
 import com.rrajath.grove.R
+import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.clock.RunningClock
 import com.rrajath.grove.data.ReminderEntity
 import com.rrajath.grove.icon.NotificationAppearance
@@ -102,7 +103,7 @@ object ReminderNotification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(NotificationAppearance.markColor(context))
-            .setContentTitle(orgInlinePlainText(reminder.headingTitle))
+            .setContentTitle(orgInlinePlainText(OrgTimestamp.stripActive(reminder.headingTitle)))
             .setContentText(prewarningText(context, reminder) ?: leadTimeText(context, reminder, isTask))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

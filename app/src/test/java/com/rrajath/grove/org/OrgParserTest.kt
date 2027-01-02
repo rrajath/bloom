@@ -569,4 +569,39 @@ class OrgParserTest {
         assertNull(kw.next("CANCELLED"))
         assertNull(kw.next("UNKNOWN"))
     }
+
+    // --- Active timestamps in the heading title (issue 157) ---
+
+    @Test
+    fun `an active timestamp in the title is one of the heading's active timestamps`() {
+        val h = OrgParser.parse("* <2027-01-06 Wed 01:45-02:30> Appointment\n").headlines.single()
+        val ts = h.activeTimestamps.single()
+        assertEquals(java.time.LocalDate.of(2027, 1, 6), ts.date)
+        assertEquals(java.time.LocalTime.of(1, 45), ts.time)
+        assertEquals(java.time.LocalTime.of(2, 30), ts.endTime)
+        // The title keeps its text: the file is the source of truth and the
+        // heading line is rebuilt from it on every keyword/priority/tag edit.
+        assertEquals("<2027-01-06 Wed 01:45-02:30> Appointment", h.title)
+        // Not the Dates editor's managed line.
+        assertTrue(h.dedicatedActiveTimestamps.isEmpty())
+    }
+
+    @Test
+    fun `title stamps come before body stamps and inactive title stamps are ignored`() {
+        val h = OrgParser.parse(
+            "* TODO Call <2027-01-06 Wed> about [2027-01-01 Fri] :work:\nAlso <2027-01-08 Fri>\n",
+        ).headlines.single()
+        assertEquals(
+            listOf(java.time.LocalDate.of(2027, 1, 6), java.time.LocalDate.of(2027, 1, 8)),
+            h.activeTimestamps.map { it.date },
+        )
+        assertEquals(listOf("work"), h.tags)
+    }
+
+    @Test
+    fun `a range in the title is one ranged timestamp`() {
+        val h = OrgParser.parse("* Trip <2027-01-06 Wed>--<2027-01-09 Sat>\n").headlines.single()
+        val ts = h.activeTimestamps.single()
+        assertEquals(java.time.LocalDate.of(2027, 1, 9), ts.rangeEnd)
+    }
 }

@@ -543,10 +543,14 @@ object OrgParser {
         }
         val dedicatedActiveTimestamps =
             if (aboveDrawerTimestamps.isNotEmpty()) aboveDrawerTimestamps else bodyDedicated
+        // A stamp in the title (`* <2027-01-06 Wed 10:00> Appointment`) makes the
+        // heading an event on that day too, as in Emacs (issue 157). It stays in
+        // [title]: the heading line is rebuilt from it on every edit.
+        val titleActiveTimestamps = OrgTimestamp.parseAll(title).filter { it.active }
         // Above-drawer stamps sit before [body], so include them alongside
         // [bodyActiveTimestamps]; below-drawer dedicated lines are already
         // inside [body] (and thus in [bodyActiveTimestamps]).
-        val activeTimestamps = aboveDrawerTimestamps + bodyActiveTimestamps
+        val activeTimestamps = titleActiveTimestamps + aboveDrawerTimestamps + bodyActiveTimestamps
 
         return OrgHeadline(
             index = index,

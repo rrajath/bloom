@@ -40,7 +40,7 @@ The overdue card has no bulk reschedule: it holds only missed deadlines, and mov
 
 ### Events: the exception
 
-Bare active timestamps are the deliberate exception to one-day-per-heading. A heading with several event stamps produces one entry per date (a range expands to every day it spans, and a repeating stamp shows on every later occurrence, through `OrgTimestamp.occurrenceCovering`), Emacs-style, and an event never shows as overdue once its day has passed. Events weave into the Date grouping only. See [Tasks and events](../concepts/tasks-and-events.md) for which headings are events.
+Bare active timestamps are the deliberate exception to one-day-per-heading. A heading with several event stamps produces one entry per date (a range expands to every day it spans, and a repeating stamp shows on every later occurrence, through `OrgTimestamp.occurrenceCovering`), Emacs-style, and an event never shows as overdue once its day has passed. Events weave into the Date grouping only. A stamp in the heading title counts as an event stamp too; rows show the title without it (`AgendaRow.displayTitle`, `CalendarEntry.plainTitle`) while `title` stays the raw text actions relocate by. See [Tasks and events](../concepts/tasks-and-events.md) for which headings are events.
 
 ### Emacs agenda rules on top
 

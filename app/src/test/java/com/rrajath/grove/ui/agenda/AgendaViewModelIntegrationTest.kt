@@ -307,6 +307,72 @@ class AgendaViewModelIntegrationTest {
             updated.contains("SCHEDULED: ${orgDate(today)}"))
     }
 
+    /** `<2027-01-06 Wed 01:45-02:30>`: [orgDate] with a time range inside the brackets. */
+    private fun orgDateTime(d: LocalDate, time: String): String = orgDate(d).dropLast(1) + " $time>"
+
+    private val titleStampVault: String
+        get() = """
+            #+TITLE: Title stamps
+
+            * ${orgDateTime(today, "01:45-02:30")} Appointment
+            * Dinner with Sam ${orgDate(inThreeDays)}
+        """.trimIndent() + "\n"
+
+    @Test
+    fun `an active timestamp in the title puts the heading on Today, shown without the stamp`() = runTest {
+        store.write("stamps.org", titleStampVault)
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+
+        val row = vm.state.value.groups.flatMap { it.rows }.single { it.title.endsWith("Appointment") }
+        assertEquals("Appointment", row.displayTitle)
+        assertEquals(today, row.activeTs?.date)
+        assertNull("a non-repeating event has nothing to complete", row.repeaterKind)
+    }
+
+    @Test
+    fun `an active timestamp in the title puts the heading on Upcoming on its day`() = runTest {
+        store.write("stamps.org", titleStampVault)
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+        vm.setTab(AgendaTab.UPCOMING)
+        advanceUntilIdle()
+
+        val row = vm.state.value.groups.flatMap { it.rows }.single { it.title.startsWith("Dinner with Sam") }
+        assertEquals("Dinner with Sam", row.displayTitle)
+        assertEquals(inThreeDays, row.activeTs?.date)
+    }
+
+    @Test
+    fun `advanceRepeater advances a repeating stamp in the title and leaves the rest of the file alone`() = runTest {
+        val text = """
+            #+TITLE: Recurring
+
+            * ${orgDate(today, "+1w")} Standup :team:
+            Bring notes.
+        """.trimIndent() + "\n"
+        store.write("recurring.org", text)
+        TestVaultSeeder.index(db, store)
+        advanceUntilIdle()
+        val vm = agenda()
+        advanceUntilIdle()
+
+        val row = vm.state.value.groups.flatMap { it.rows }.single { it.displayTitle == "Standup" }
+        assertEquals(PlanningKind.ACTIVE, row.repeaterKind)
+
+        vm.advanceRepeater(row)
+        advanceUntilIdle()
+
+        assertEquals(
+            text.replace(orgDate(today, "+1w"), orgDate(today.plusDays(7), "+1w")),
+            store.read("recurring.org"),
+        )
+    }
+
     @Test
     fun `a note scheduled today lands in the Today tab`() = runTest {
         store.write("buckets.org", bucketsVault)

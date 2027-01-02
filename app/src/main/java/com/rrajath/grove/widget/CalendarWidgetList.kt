@@ -182,7 +182,7 @@ private fun ListRow(ui: CalendarWidgetUi, item: CalendarWidgetListItem) {
     val colors = ui.colors
     val row = item.row
     val alpha = if (row.isDone) M.DONE_ROW_ALPHA else 1f
-    val title = orgInlinePlainText(row.title)
+    val title = orgInlinePlainText(row.displayTitle)
     val open = Intent(Intent.ACTION_VIEW, noteUri(row)).setClass(context, MainActivity::class.java)
     Box(modifier = GlanceModifier.fillMaxWidth().padding(bottom = M.LIST_ROW_GAP.dp)) {
         Row(

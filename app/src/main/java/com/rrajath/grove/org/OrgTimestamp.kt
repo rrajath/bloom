@@ -278,6 +278,42 @@ data class OrgTimestamp(
         }
 
         /**
+         * [text] with its active timestamps (a `<a>--<b>` range as one) removed
+         * and the spaces around them collapsed: how Agenda, Calendar, widget and
+         * notification rows show a heading whose title carries its own date, as
+         * Emacs's agenda does (`org-agenda-remove-times-when-in-prefix`). Inactive
+         * stamps stay. Returns [text] itself when it holds no active stamp or
+         * when nothing but stamps would remain.
+         */
+        fun stripActive(text: String): String {
+            if ('<' !in text) return text
+            val sb = StringBuilder(text.length)
+            var offset = 0
+            var stripped = false
+            while (offset < text.length) {
+                val (ts, range) = parseWithRange(text, offset) ?: break
+                var end = range.last + 1
+                if (ts.active) {
+                    if (text.regionMatches(end, "--", 0, 2)) {
+                        parseWithRange(text, end + 2)
+                            ?.takeIf { (closer, r) -> r.first == end + 2 && closer.active }
+                            ?.let { (_, r) -> end = r.last + 1 }
+                    }
+                    sb.append(text, offset, range.first).append(' ')
+                    stripped = true
+                } else {
+                    sb.append(text, offset, end)
+                }
+                offset = end
+            }
+            if (!stripped) return text
+            sb.append(text, offset, text.length)
+            return sb.toString().replace(SPACE_RUN, " ").trim().ifEmpty { text }
+        }
+
+        private val SPACE_RUN = Regex("""[ \t]{2,}""")
+
+        /**
          * Every timestamp in [text], in order. When a match is immediately
          * followed by `--<…>` the two are paired into one ranged [OrgTimestamp]
          * ([rangeEnd] set from the second bracket's date). Used to scan an

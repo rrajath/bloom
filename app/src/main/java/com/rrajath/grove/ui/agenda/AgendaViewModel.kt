@@ -127,7 +127,14 @@ data class AgendaRow(
     val previewKind: PlanningKind? = null,
     /** Closed clocked minutes from the index, for the idle row's quiet logged total. */
     val clockedMinutes: Int = 0,
-)
+) {
+    /**
+     * [title] as the row shows it: without the active stamps a title can carry
+     * (`* <2027-01-06 Wed 10:00> Appointment`), which the row's meta already
+     * shows. [title] stays the raw heading text that actions relocate by.
+     */
+    val displayTitle: String = OrgTimestamp.stripActive(title)
+}
 
 /**
  * Why a planned row sits on a day other than its stored date: a future repeat

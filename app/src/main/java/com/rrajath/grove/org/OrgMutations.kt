@@ -155,10 +155,26 @@ object OrgMutations {
         h: OrgHeadline,
         dates: PlanningDates,
     ): String {
+        // The Agenda prefills the ACTIVE tab with every active stamp on the
+        // heading, title and prose ones included (the index keeps one list). Those
+        // already live in the file: writing them to the dedicated line too would
+        // duplicate them, so only stamps that are on that line or new go there.
+        val dedicated = h.dedicatedActiveTimestamps.mapTo(HashSet()) { it.format() }
+        val elsewhere = stampsOutsideDedicatedLine(doc, h)
+        val active = dates.active.filter { val f = it.format(); f in dedicated || f !in elsewhere }
         val withPlanning = setPlanningDates(doc, h, dates.scheduled, dates.deadline)
         val redoc = OrgParser.parse(withPlanning, doc.keywords)
         val again = redoc.headlines.first { it.lineIndex == h.lineIndex }
-        return setActiveTimestamps(redoc, again, dates.active)
+        return setActiveTimestamps(redoc, again, active)
+    }
+
+    /** [h]'s active stamps in its title or inline in its body, dedicated lines excluded, formatted. */
+    private fun stampsOutsideDedicatedLine(doc: OrgDocument, h: OrgHeadline): Set<String> {
+        val bodyFrom = h.bodyStart + h.bodyDedicatedLineCount
+        val body = (bodyFrom until minOf(h.contentEnd, doc.lines.size)).joinToString("\n") { doc.lines[it] }
+        return (OrgTimestamp.parseAll(h.title) + OrgTimestamp.parseAll(body))
+            .filter { it.active }
+            .mapTo(HashSet()) { it.format() }
     }
 
     /** True when [line] holds only active `<…>` timestamps (and whitespace). */
@@ -189,10 +205,11 @@ object OrgMutations {
             advanced[idx] = advanced[idx].advanceRepeater(now)
             return setActiveTimestamps(doc, h, advanced)
         }
-        // Inline in the body: drawers and planning sit above bodyStart, so a
-        // SCHEDULED/DEADLINE sharing [date] is never picked up by mistake.
+        // In the title, then inline in the body: drawers and planning sit between
+        // the heading line and bodyStart, so a SCHEDULED/DEADLINE sharing [date]
+        // is never picked up by mistake.
         val lines = doc.lines.toMutableList()
-        for (i in h.bodyStart until minOf(h.contentEnd, lines.size)) {
+        for (i in sequenceOf(h.lineIndex) + (h.bodyStart until minOf(h.contentEnd, lines.size))) {
             val shifted = OrgTimestamp.shiftRepeaterOn(lines[i], date, now) ?: continue
             lines[i] = shifted
             return lines.joinToString("\n")

@@ -88,6 +88,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Comparing long conflicting files no longer freezes the screen.
 
 ### Fixed
+- A heading with a timestamp in its title, like `* <2027-01-06 Wed> Appointment`, now appears in Agenda and Calendar.
 - Deadlines and events picked in the widget's quick add are now saved, not just the scheduled date.
 - Read mode tables now show text formatting and links inside cells.
 - Read mode tables no longer wrap the last character of a column's widest cell.

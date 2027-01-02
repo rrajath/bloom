@@ -752,10 +752,10 @@ private fun OverdueCard(
 internal fun AgendaRowContent(row: AgendaRow, onToggleDone: () -> Unit, clockStart: LocalDateTime? = null) {
     val c = MaterialTheme.grove
     val clocking = clockStart != null
-    val titleText = remember(row.title, c) { annotateOrgInline(row.title, c) }
+    val titleText = remember(row.displayTitle, c) { annotateOrgInline(row.displayTitle, c) }
     // An RTL title mirrors the row, like Outline rows: checkbox and state chip on
     // the right, priority on the left. Swipe actions stay physical.
-    val titleRtl = remember(row.title) { orgInlineStartsRtl(row.title) }
+    val titleRtl = remember(row.displayTitle) { orgInlineStartsRtl(row.displayTitle) }
     CompositionLocalProvider(LocalLayoutDirection provides if (titleRtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     Row(
         Modifier

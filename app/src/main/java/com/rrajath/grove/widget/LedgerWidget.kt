@@ -718,7 +718,7 @@ private fun LedgerRow(context: Context, colors: GroveColors, row: AgendaRow, fon
                     Spacer(modifier = GlanceModifier.width(6.dp))
                 }
                 Text(
-                    orgInlinePlainText(row.title),
+                    orgInlinePlainText(row.displayTitle),
                     modifier = GlanceModifier.padding(top = metrics.titleOffset.dp),
                     maxLines = 2,
                     style = TextStyle(color = ColorProvider(colors.ink), fontSize = sp(13f, fontScale), fontWeight = FontWeight.Medium),

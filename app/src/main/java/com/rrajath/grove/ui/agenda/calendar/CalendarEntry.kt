@@ -1,5 +1,6 @@
 package com.rrajath.grove.ui.agenda.calendar
 
+import com.rrajath.grove.org.OrgTimestamp
 import com.rrajath.grove.ui.components.orgInlinePlainText
 import com.rrajath.grove.ui.components.textStartsRtl
 import java.time.LocalTime
@@ -55,7 +56,7 @@ data class CalendarEntry(
     val start: LocalTime?,
     val end: LocalTime?,
     val allDayLabel: AllDayLabel = AllDayLabel.None,
-    val plainTitle: String = orgInlinePlainText(title),
+    val plainTitle: String = orgInlinePlainText(OrgTimestamp.stripActive(title)),
 ) {
     val isTimed: Boolean get() = start != null
 
