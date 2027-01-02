@@ -23,8 +23,19 @@ enum class RepeaterType(val marker: String) {
     }
 }
 
-data class Repeater(val type: RepeaterType, val value: Int, val unit: Char) {
-    override fun toString(): String = "${type.marker}$value$unit"
+/** A repeater-style interval such as `7d`: [value] units of [unit] (`h`, `d`, `w`, `m`, `y`). */
+data class RepeatInterval(val value: Int, val unit: Char) {
+    override fun toString(): String = "$value$unit"
+}
+
+/**
+ * An org repeater such as `+1w`, `++2d` or `.+3m`. [max] is org-habit's
+ * maximum interval, the `/7d` of `.+2d/7d`: how long the habit may go
+ * undone before it counts as overdue. Nothing reads [max] yet (Bloom has no
+ * habit view); it is kept so that every rewrite writes it back.
+ */
+data class Repeater(val type: RepeaterType, val value: Int, val unit: Char, val max: RepeatInterval? = null) {
+    override fun toString(): String = "${type.marker}$value$unit" + (max?.let { "/$it" } ?: "")
 }
 
 /**
@@ -105,12 +116,13 @@ data class OrgTimestamp(
     }
 
     companion object {
-        // <2025-04-30 Wed 10:00-11:30 +1w -2d> with every part after the date optional
+        // <2025-04-30 Wed 10:00-11:30 +1w/2w -2d> with every part after the date optional
         private val PATTERN = Regex(
-            """([<\[])(\d{4})-(\d{2})-(\d{2})(?:\s+([^\s\d>\]]+))?(?:\s+(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?)?((?:\s+[.+]?\+\d+[hdwmy])?)((?:\s+-{1,2}\d+[hdwmy])?)\s*([>\]])""",
+            """([<\[])(\d{4})-(\d{2})-(\d{2})(?:\s+([^\s\d>\]]+))?(?:\s+(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?)?((?:\s+[.+]?\+\d+[hdwmy](?:/\d+[hdwmy])?)?)((?:\s+-{1,2}\d+[hdwmy])?)\s*([>\]])""",
         )
 
-        private val REPEATER = Regex("""([.+]?\+)(\d+)([hdwmy])""")
+        // `/7d` is org-habit's maximum interval (`.+2d/7d`), see [Repeater.max].
+        private val REPEATER = Regex("""([.+]?\+)(\d+)([hdwmy])(?:/(\d+)([hdwmy]))?""")
 
         /**
          * `Jul 30` (`30. Juli` in German): the reader-facing date, see
@@ -189,7 +201,9 @@ data class OrgTimestamp(
             val repeater = m.groupValues[10].trim().takeIf { it.isNotEmpty() }?.let { rep ->
                 val repMatch = REPEATER.matchEntire(rep) ?: return@let null
                 val type = RepeaterType.fromMarker(repMatch.groupValues[1]) ?: return@let null
-                Repeater(type, repMatch.groupValues[2].toInt(), repMatch.groupValues[3][0])
+                val max = repMatch.groupValues[4].takeIf { it.isNotEmpty() }
+                    ?.let { RepeatInterval(it.toInt(), repMatch.groupValues[5][0]) }
+                Repeater(type, repMatch.groupValues[2].toInt(), repMatch.groupValues[3][0], max)
             }
             val warning = m.groupValues[11].trim().takeIf { it.isNotEmpty() }
             return OrgTimestamp(

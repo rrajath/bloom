@@ -279,6 +279,13 @@ class OrgParserTest {
     }
 
     @Test
+    fun `habit slash repeater keeps the heading scheduled`() {
+        val doc = OrgParser.parse(golden("edge-cases.org"))
+        val rep = doc.findByTitle("Habit with a slash repeater")!!.planning.scheduled!!.repeater!!
+        assertEquals(Repeater(RepeaterType.FUTURE, 2, 'd', RepeatInterval(7, 'd')), rep)
+    }
+
+    @Test
     fun `priority parses without keyword`() {
         val doc = OrgParser.parse(golden("edge-cases.org"))
         val h = doc.findByTitle("Priority without keyword")!!

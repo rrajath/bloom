@@ -14,5 +14,10 @@
 * Unicode — emoji 🌲 and dashes
 * Timestamps inline <2025-12-31 Wed> and [2025-01-01 Wed 09:00]
 SCHEDULED: <2025-05-01 Thu 10:00-11:30 ++2d -1d>
+* TODO Habit with a slash repeater
+SCHEDULED: <2025-04-27 Sun .+2d/7d>
+:PROPERTIES:
+:STYLE: habit
+:END:
 * trailing whitespace heading
 no final newline

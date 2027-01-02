@@ -56,6 +56,7 @@ Re-running against the same commit/tag re-uses the same tag and just
 re-uploads the APKs to the existing release instead of failing.
 
 ### Fixed
+- Habit timestamps with slash repeaters like `.+2d/7d` now parse as scheduled repeats and keep the `/7d`.
 
 - Capture template heading picker and breadcrumbs no longer show statistics cookies like [/] or [50%].
 
