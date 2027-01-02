@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders_lead_at_time">В момент события</string>
+    <string name="reminders_lead_min_5">За 5 минут до события</string>
+    <string name="reminders_lead_min_10">За 10 минут до события</string>
+    <string name="reminders_lead_min_15">За 15 минут до события</string>
+    <string name="reminders_lead_min_30">За 30 минут до события</string>
+    <string name="reminders_lead_hour_1">За 1 час до события</string>
+    <string name="reminders_lead_day_1">За 1 день до события</string>
+    <string name="reminders_task_due_now">Срок вашей задачи наступил</string>
+    <string name="reminders_task_due_min_5">Срок вашей задачи — через 5 минут</string>
+    <string name="reminders_task_due_min_10">Срок вашей задачи — через 10 минут</string>
+    <string name="reminders_task_due_min_15">Срок вашей задачи — через 15 минут</string>
+    <string name="reminders_task_due_min_30">Срок вашей задачи — через 30 минут</string>
+    <string name="reminders_task_due_hour_1">Срок вашей задачи — через 1 час</string>
+    <string name="reminders_task_due_day_1">Срок вашей задачи — через день</string>
+    <string name="reminders_event_starting_now">Ваше событие начинается</string>
+    <string name="reminders_event_starts_min_5">Событие начнётся через 5 минут</string>
+    <string name="reminders_event_starts_min_10">Событие начнётся через 10 минут</string>
+    <string name="reminders_event_starts_min_15">Событие начнётся через 15 минут</string>
+    <string name="reminders_event_starts_min_30">Событие начнётся через 30 минут</string>
+    <string name="reminders_event_starts_hour_1">Событие начнётся через 1 час</string>
+    <string name="reminders_event_starts_day_1">Событие начнётся через 1 день</string>
+    <plurals name="reminders_deadline_in_days">
+        <item quantity="one">Срок через %1$d день</item>
+        <item quantity="few">Срок через %1$d дня</item>
+        <item quantity="many">Срок через %1$d дней</item>
+        <item quantity="other">Deadline in %1$d days</item>
+    </plurals>
+    <plurals name="reminders_deadline_in_hours">
+        <item quantity="one">Срок через %1$d час</item>
+        <item quantity="few">Срок через %1$d часа</item>
+        <item quantity="many">Срок через %1$d часов</item>
+        <item quantity="other">Deadline in %1$d hours</item>
+    </plurals>
+    <string name="reminders_channel">Напоминания</string>
+    <string name="reminders_action_complete">Выполнено</string>
+    <string name="reminders_action_reschedule">Перенести</string>
+    <string name="reminders_action_clock_in">Запустить таймер</string>
+    <string name="reminders_toast_clock_in_not_found">Не удалось найти эту задачу в её файле</string>
+    <string name="reminders_toast_clock_in_switch">Уже запущен другой таймер. Нажмите «Запустить таймер» ещё раз, чтобы переключиться.</string>
+    <plurals name="reminders_digest_title">
+        <item quantity="one">У вас %1$d задача на сегодня</item>
+        <item quantity="few">У вас %1$d задачи на сегодня</item>
+        <item quantity="many">У вас %1$d задач на сегодня</item>
+        <item quantity="other">You have %1$d tasks due today</item>
+    </plurals>
+    <string name="reminders_digest_text">Нажмите, чтобы посмотреть свои дела.</string>
+    <string name="reminders_task_gone">Задача больше не существует</string>
+    <string name="reminders_rescheduled">Задача перенесена</string>
+    <string name="reminders_rescheduled_to">Задача перенесена на %1$s</string>
+    <string name="reminders_rescheduled_date_time">%1$s в %2$s</string>
+    <string name="reminders_exact_prompt_title">Получайте напоминания вовремя</string>
+    <string name="reminders_exact_prompt_allow">Разрешить</string>
+    <string name="reminders_exact_prompt_not_now">Не сейчас</string>
+    <plurals name="reminders_permission_banner">
+        <item quantity="one">%d напоминанию нужно разрешение на уведомления</item>
+        <item quantity="few">%d напоминаниям нужно разрешение на уведомления</item>
+        <item quantity="many">%d напоминаниям нужно разрешение на уведомления</item>
+        <item quantity="other">%d reminders need permission to notify you</item>
+    </plurals>
+    <string name="reminders_permission_grant">Предоставить</string>
+</resources>

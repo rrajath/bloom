@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agenda_swipe_action_schedule">设置排期</string>
+    <string name="agenda_swipe_action_deadline">设置截止日期</string>
+    <string name="agenda_swipe_action_done">标记为完成</string>
+    <string name="agenda_swipe_action_clock">开始 / 结束计时</string>
+    <string name="agenda_group_by_date">日期</string>
+    <string name="agenda_group_by_priority">优先级</string>
+    <string name="agenda_group_by_tag">标签</string>
+    <string name="agenda_group_by_file">文件</string>
+    <string name="agenda_tab_today">今天</string>
+    <string name="agenda_tab_upcoming">即将到来</string>
+    <string name="agenda_day_today">今天</string>
+    <string name="agenda_day_tomorrow">明天</string>
+    <string name="agenda_day_yesterday">昨天</string>
+    <string name="agenda_day_with_date">%1$s，%2$s</string>
+    <string name="agenda_section_scheduled_today">今日排期</string>
+    <string name="agenda_section_due_soon">即将截止</string>
+    <string name="agenda_section_carried_over">顺延任务</string>
+    <string name="agenda_section_overdue">已逾期</string>
+    <string name="agenda_section_priority">优先级 %1$s</string>
+    <string name="agenda_section_no_priority">无优先级</string>
+    <string name="agenda_section_untagged">:无标签:</string>
+    <string name="agenda_lever_group_by">分组方式</string>
+    <string name="agenda_lever_show">显示</string>
+    <string name="agenda_filter_open">未完成</string>
+    <string name="agenda_filter_everything">全部</string>
+    <string name="agenda_toggle_tags">行内显示标签</string>
+    <string name="agenda_toggle_source_file">行内显示来源文件</string>
+    <string name="agenda_toggle_timestamps">行内显示时间戳</string>
+    <string name="agenda_empty_title">暂无日程安排</string>
+    <string name="agenda_empty_today">今天没有待办事项。</string>
+    <string name="agenda_empty_upcoming">近期没有安排。</string>
+    <plurals name="agenda_overdue_count">
+        <item quantity="one">%d overdue</item>
+        <item quantity="other">%d 项已逾期</item>
+    </plurals>
+    <string name="agenda_swipe_note">日志</string>
+    <string name="agenda_swipe_scheduled">排期</string>
+    <string name="agenda_swipe_deadline">截止</string>
+    <string name="agenda_swipe_clock_in">计时</string>
+    <string name="agenda_swipe_clock_out">结束</string>
+    <string name="agenda_snack_reopened">已重新打开</string>
+    <string name="agenda_snack_note_added">已添加日志</string>
+    <string name="agenda_meta_due">截止</string>
+    <string name="agenda_meta_late">%1$s · %2$s</string>
+    <plurals name="agenda_meta_days_late">
+        <item quantity="one">%dd late</item>
+        <item quantity="other">逾期 %d 天</item>
+    </plurals>
+    <plurals name="agenda_meta_days_ago">
+        <item quantity="one">%dd ago</item>
+        <item quantity="other">%d 天前</item>
+    </plurals>
+    <string name="agenda_meta_due_soon">%1$s · %2$s</string>
+    <plurals name="agenda_meta_in_days">
+        <item quantity="one">in %dd</item>
+        <item quantity="other">%d 天后</item>
+    </plurals>
+    <string name="agenda_clock_logged">已记录 %1$s</string>
+    <string name="agenda_tab_calendar">日历</string>
+    <string name="agenda_calendar_month">月</string>
+    <string name="agenda_calendar_week">周</string>
+    <string name="agenda_calendar_two_weeks">两周</string>
+    <string name="agenda_calendar_range">%1$s – %2$s</string>
+    <string name="agenda_calendar_today">今天</string>
+    <string name="agenda_calendar_today_description">回到今天</string>
+    <string name="agenda_calendar_previous_month">上个月</string>
+    <string name="agenda_calendar_next_month">下个月</string>
+    <string name="agenda_calendar_previous_two_weeks">前两周</string>
+    <string name="agenda_calendar_next_two_weeks">后两周</string>
+    <string name="agenda_calendar_previous_week">上一周</string>
+    <string name="agenda_calendar_next_week">下一周</string>
+    <string name="agenda_header_calendar">日历</string>
+    <plurals name="agenda_header_calendar_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d 项</item>
+    </plurals>
+    <plurals name="agenda_header_scheduled">
+        <item quantity="one">%1$s · %2$d scheduled</item>
+        <item quantity="other">%1$s · %2$d 项已排期</item>
+    </plurals>
+    <plurals name="agenda_calendar_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d 项</item>
+    </plurals>
+    <string name="agenda_calendar_entry_scheduled">排期：%1$s</string>
+    <string name="agenda_calendar_entry_deadline">截止日期：%1$s</string>
+    <string name="agenda_calendar_entry_active">事件：%1$s</string>
+    <string name="agenda_calendar_entry_with_time">%1$s，%2$s</string>
+    <string name="agenda_calendar_entry_done">%1$s，已完成</string>
+    <string name="agenda_calendar_entry_repeat">%1$s，重复</string>
+    <string name="agenda_calendar_cell_today">%1$s，今天</string>
+    <plurals name="agenda_calendar_cell_items">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s，%2$d 项</item>
+    </plurals>
+    <string name="agenda_calendar_all_day">全天</string>
+    <string name="agenda_calendar_week_number">第%1$d周</string>
+    <string name="agenda_calendar_week_number_description">第 %1$d 周</string>
+    <string name="agenda_calendar_overflow">+%1$d</string>
+    <string name="agenda_calendar_sheet_empty_title">当日暂无安排</string>
+    <string name="agenda_calendar_sheet_empty_body">没有排期、截止或活动事项。</string>
+    <plurals name="agenda_calendar_sheet_header">
+        <item quantity="one">%1$s, %2$d item</item>
+        <item quantity="other">%1$s，%2$d 项</item>
+    </plurals>
+    <string name="settings_agenda_calendar_week_columns">周视图列数</string>
+    <string name="settings_agenda_calendar_week_columns_hint">日历周视图一屏显示多少天。宽屏始终显示全部 7 天。</string>
+    <string name="settings_agenda_week_columns_five">5 天，左右滑动查看其余天数</string>
+    <string name="settings_agenda_week_columns_seven">7 天，适应屏幕宽度</string>
+    <string name="settings_agenda_calendar_show_done">在计划日期显示已完成任务</string>
+    <string name="settings_agenda_calendar_show_done_hint">已完成的任务也会按排期或截止日期显示在日历上，并带有删除线。</string>
+</resources>

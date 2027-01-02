@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="exact_alarm_prompt_body">如果未允许 %1$s 设置闹钟，Android 最多会把 %1$s 的提醒延迟一小时。在下一个界面中，请为 %1$s 开启“闹钟和提醒”。</string>
+    <string name="provider_warning_title">此文件夹不在你的设备上</string>
+    <string name="provider_warning_body">%1$s 最适合搭配设备上的文件夹使用，并由 Syncthing 之类的应用保持同步。此文件夹来自 %2$s，%1$s 尚未完全支持它。你可能会遇到：\n\n• 笔记本从列表中消失\n• 离线时的编辑丢失\n• 其他设备上的更改被覆盖\n\n如果仍要使用，请在 %2$s 中开启版本历史，以便找回较早的版本。</string>
+    <string name="provider_warning_choose_another">选择其他文件夹</string>
+    <string name="provider_warning_use_anyway">仍然使用</string>
+    <string name="provider_warning_settings_note">暂未完全支持 %1$s。编辑可能会丢失。</string>
+    <string name="provider_warning_banner">你的笔记库位于 %1$s，暂未完全支持该存储。编辑可能会丢失。</string>
+    <string name="provider_warning_learn_more">了解更多</string>
+    <string name="provider_warning_dismiss">关闭</string>
+    <string name="provider_warning_fallback_name">此存储提供方</string>
+    <string name="search_filters_title">筛选器</string>
+    <plurals name="search_filters_active_count">
+        <item quantity="one">%d filter active</item>
+        <item quantity="other">已启用 %d 个筛选条件</item>
+    </plurals>
+    <string name="search_filters_none_active">尚未筛选，全部显示。</string>
+    <string name="search_filters_reset">重置</string>
+    <string name="search_filters_tap_again_to_exclude">（再次点按以排除）</string>
+    <string name="search_filters_section_notebook">笔记本</string>
+    <string name="search_filters_section_tags">标签</string>
+    <string name="search_filters_section_state">TODO 状态</string>
+    <string name="search_filters_section_scheduled">排期</string>
+    <string name="search_filters_section_deadline">截止</string>
+    <string name="search_filters_section_active">活动</string>
+    <string name="search_filters_section_closed">关闭</string>
+    <string name="search_filters_section_created">创建</string>
+    <string name="search_filters_section_priority">优先级</string>
+    <string name="search_filters_all_notebooks">所有笔记本</string>
+    <string name="search_filters_no_state">无状态</string>
+    <plurals name="search_filters_load_more">
+        <item quantity="one">Load %d more</item>
+        <item quantity="other">再加载 %d 个</item>
+    </plurals>
+    <plurals name="search_filters_show_results">
+        <item quantity="one">Show %d result</item>
+        <item quantity="other">显示 %d 条结果</item>
+    </plurals>
+    <string name="search_filters_no_matches">没有匹配结果</string>
+    <string name="search_filters_custom_range">自定义范围</string>
+    <string name="search_filters_range_format">%1$s – %2$s</string>
+    <string name="date_preset_any">任意</string>
+    <string name="date_preset_today">今天</string>
+    <string name="date_preset_next_7_days">未来 7 天</string>
+    <string name="date_preset_overdue">已逾期</string>
+    <string name="date_preset_no_date">无日期</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_set">设置</string>
+    <string name="search_filter_notebook_hint">添加文件名</string>
+    <string name="search_filter_tag_hint">添加标签</string>
+    <string name="picker_search_placeholder">搜索文件与标题</string>
+    <string name="picker_search_results_header">文件与标题</string>
+    <string name="picker_search_no_matches">没有匹配结果</string>
+    <string name="picker_search_file_crumb">文件</string>
+    <string name="picker_search_heading_meta">标题</string>
+    <string name="picker_search_headings_placeholder">搜索标题</string>
+    <string name="picker_search_headings_header">标题</string>
+    <string name="heading_id_tag">ID</string>
+    <string name="refile_search_stale_heading">该标题已不存在</string>
+    <string name="quick_start_overdue">已逾期</string>
+    <string name="quick_start_today">今天</string>
+    <string name="quick_start_open_tasks">未完成任务</string>
+    <string name="quick_start_unscheduled">未设日期</string>
+    <string name="attach_open_with">打开方式</string>
+    <string name="attach_share">分享</string>
+    <string name="attach_empty_file_no_id">还没有附件。%1$s 会在你第一次附加文件时为此文件加上 :ID:。</string>
+    <plurals name="outline_whole_file_too_large">
+        <item quantity="one">Too large to open whole (%1$d line). Open a heading instead.</item>
+        <item quantity="other">文件过大，无法整体打开（%1$d 行）。请改为打开某个标题。</item>
+    </plurals>
+    <string name="backup_export">导出</string>
+    <string name="backup_import">导入</string>
+</resources>
