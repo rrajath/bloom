@@ -57,9 +57,6 @@
     <string name="template_edit_title">编辑模板</string>
     <string name="template_field_name">名称</string>
     <string name="template_name_placeholder">会议记录</string>
-    <string name="template_field_type">类型</string>
-    <string name="template_kind_plain">添加到文件</string>
-    <string name="template_kind_roam">新建节点文件</string>
     <string name="template_field_target_file">目标文件</string>
     <string name="template_field_insert_at">插入位置</string>
     <string name="template_insert_top">文件顶部</string>

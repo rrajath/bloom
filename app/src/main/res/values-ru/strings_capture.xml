@@ -59,9 +59,6 @@
     <string name="template_edit_title">Изменить шаблон</string>
     <string name="template_field_name">Имя</string>
     <string name="template_name_placeholder">Заметка о встрече</string>
-    <string name="template_field_type">Тип</string>
-    <string name="template_kind_plain">Добавить в файл</string>
-    <string name="template_kind_roam">Новый файл узла</string>
     <string name="template_field_target_file">Целевой файл</string>
     <string name="template_field_insert_at">Вставить в</string>
     <string name="template_insert_top">Начало файла</string>

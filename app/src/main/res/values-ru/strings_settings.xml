@@ -71,7 +71,6 @@
     <string name="settings_page_whats_new_summary">Изменения в этой и предыдущих версиях</string>
     <string name="settings_page_developer_title">Инструменты разработчика</string>
     <string name="settings_page_developer_summary">Сброс меток «Новое» и другие отладочные действия</string>
-    <string name="settings_badge_experimental">Экспериментальное</string>
     <string name="settings_badge_preview">Предварительный просмотр</string>
     <string name="settings_preview_note">Ранняя версия. Функция ещё развивается, поэтому возможны изменения.</string>
     <string name="settings_search_placeholder">Поиск в настройках</string>
@@ -220,7 +219,6 @@
         <item quantity="other">Attachments moved to %2$s. %1$d files stayed in their old folders.</item>
     </plurals>
     <string name="settings_attach_move_failed">Не удалось переместить вложения. Они остались в старых папках.</string>
-    <string name="settings_roam_experimental_note">Это экспериментальные функции, они могут измениться.</string>
     <string name="settings_roam_enable_hint">Добавляет обратные ссылки (панель «Обратные ссылки» с заметками, которые ссылаются на эту) и автоматические подсказки файлов и заголовков при вводе.</string>
     <string name="settings_roam_backlinks">Показывать обратные ссылки</string>
     <string name="settings_roam_backlinks_hint">Показывает панель «Обратные ссылки» в roam-файлах (с ID уровня файла) в обзоре и в режимах чтения и редактирования всего файла.</string>
@@ -231,10 +229,6 @@
     <string name="settings_roam_section_dailies">Ежедневные заметки</string>
     <string name="settings_roam_dailies_location">Место ежедневных заметок</string>
     <string name="settings_roam_dailies_location_hint">Где создаются ежедневные заметки; пусто = корень хранилища.</string>
-    <string name="settings_roam_dailies_pattern">Шаблон имени файла</string>
-    <string name="settings_roam_dailies_pattern_hint">Токены FilenamePattern, например %1$s.</string>
-    <string name="settings_roam_dailies_header">Шаблон заголовка</string>
-    <string name="settings_roam_dailies_header_hint">Подставляется в файл нового дня. %1$s отмечает курсор.</string>
     <string name="settings_backup_intro">Экспортируйте или импортируйте настройки, шаблоны захвата, избранное и сохранённые поиски в виде файла JSON. Папка синхронизации не включается — она остаётся на этом устройстве.</string>
     <string name="settings_backup_import_title">Импорт резервной копии</string>
     <string name="settings_backup_section_auto">Автоматическое резервное копирование</string>
@@ -334,7 +328,6 @@
     <string name="settings_agenda_week_start_hint">Первый столбец каждого календаря. «Как в системе» соответствует региону устройства.</string>
     <string name="settings_whats_new_empty">Здесь появятся примечания к выпуску.</string>
     <string name="settings_whats_new_installed">установлено</string>
-    <string name="settings_templates_new">＋ Новый шаблон</string>
     <string name="settings_templates_notification">Захват из уведомления</string>
     <string name="settings_widget_sample_passport">Обновить паспорт</string>
     <string name="settings_widget_sample_expenses">Отправить отчёт о расходах</string>
