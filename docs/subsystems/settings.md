@@ -95,7 +95,7 @@ Every settings row has one `SettingSpec` in `ui/screens/settings/SettingSpecs.kt
 ## Pitfalls
 
 - **The shared `settings` flow can replay a stale value right after an edit.** Code that writes a setting and then acts on it (or reacts to a user's edit) must read `SettingsSource.current`, not `settings.first()`, or it acts on the previous value.
-- **Don't share the app's DataStore singleton in tests.** A `preferencesDataStore` delegate is process-wide, and a leaked coroutine from one test can wedge it for the next, which showed up only on CI. Tests inject an `IsolatedPreferencesDataStore`.
+- **Don't share the app's DataStore singleton in tests.** A `preferencesDataStore` delegate is process-wide, and a leaked coroutine from one test can wedge it for the next, which showed up only on CI. Tests inject an `IsolatedPreferencesDataStore`. `TestGroveApplication` does the same for the app's own `settingsRepository` and cancels `appScope` after each test.
 - **A settings row added without a spec, anchor or export field** passes review easily and fails later: the coverage test catches a missing anchor, but nothing catches a missing export field.
 
 ## Related

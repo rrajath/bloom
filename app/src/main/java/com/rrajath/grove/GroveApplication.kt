@@ -142,7 +142,10 @@ open class GroveApplication : Application(), SingletonImageLoader.Factory {
     /** Real dispatchers, injected into ViewModels so tests can swap in a test one. */
     val dispatchers = AppDispatchers()
 
-    val settingsRepository: SettingsRepository by lazy { SettingsRepository(this, appScope) }
+    val settingsRepository: SettingsRepository by lazy { createSettingsRepository() }
+
+    /** Open so the test application can give each test its own store. */
+    protected open fun createSettingsRepository(): SettingsRepository = SettingsRepository(this, appScope)
 
     val templatesRepository: TemplatesRepository by lazy { TemplatesRepository(this) }
 
