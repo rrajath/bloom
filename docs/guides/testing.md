@@ -180,7 +180,7 @@ On demand, not a CI gate. `:app:pitestOrg` runs PITest against the compiled debu
 
 `.github/workflows/build.yml`:
 
-- **`build`** (every push and pull request, and release tags): `testDebugUnitTest`, which includes Robolectric, every guard test and `DocReferencesTest`; then `lintDebug` and the builds.
+- **`build`** (every push and pull request, and release tags): `testDebugUnitTest`, which includes Robolectric, every guard test and `DocReferencesTest`; then `lintDebug` and the builds. On CI only (the `CI` environment variable), a failed unit test runs once more, unless more than 10 failed; the log still prints the first failure, so treat one that then passed as a flaky test to fix.
 - **`ui-tests`** (nightly and on manual dispatch): the instrumented Compose tests on API 23 and 36 emulators, uploading logcat, tombstones and test results.
 - **`e2e-maestro`** (manual dispatch only): the Maestro flows and targeted journeys on API 24 and 36 emulators.
 

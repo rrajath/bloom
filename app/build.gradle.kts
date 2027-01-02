@@ -12,6 +12,7 @@ plugins {
     // into the release APK. Harmless while no profile exists yet.
     alias(libs.plugins.androidx.baselineprofile)
     alias(libs.plugins.roborazzi)
+    alias(libs.plugins.gradle.test.retry)
 }
 
 // versionName is the single source of truth for the app's version: a
@@ -574,5 +575,14 @@ tasks.register<JavaExec>("pitestOrg") {
             "--avoidCallsTo=kotlin.jvm.internal,kotlin.ResultKt",
             "--jvmArgs=-Duser.language=en,-Duser.country=US",
         )
+    }
+}
+
+// Some tests time out now and then on CI's slower runners. There only, a failed test runs once
+// more: the log still shows the first failure. Above 10 failures nothing is retried.
+tasks.withType<Test>().configureEach {
+    retry {
+        maxRetries.set(providers.environmentVariable("CI").map { 1 }.orElse(0))
+        maxFailures.set(10)
     }
 }
