@@ -55,17 +55,9 @@ build); otherwise it just builds and tests.
 Re-running against the same commit/tag re-uses the same tag and just
 re-uploads the APKs to the existing release instead of failing.
 
-### Fixed
-- Habit timestamps with slash repeaters like `.+2d/7d` now parse as scheduled repeats and keep the `/7d`.
-
-- Capture template heading picker and breadcrumbs no longer show statistics cookies like [/] or [50%].
-
 ## [Unreleased]
 
 ### Added
-- Settings has a Privacy policy link, under About and in settings search.
-- A NEW dot on Settings › Sync points to the server vault option.
-- Heading statistics cookies like [1/3] update as tasks and checkboxes change; counted subtasks skip auto-archive.
 - Remote vaults (experimental): keep your notes on a WebDAV server such as Nextcloud, Seafile or rclone.
 - Server notes are copied to your device, so you can read and edit them offline and sync later.
 - Connect in Settings › Sync, with a connection test that says what's wrong. Passwords are stored encrypted.
@@ -75,6 +67,8 @@ re-uploads the APKs to the existing release instead of failing.
 - Bloom asks before a sync deletes many notes, and ignores incomplete server listings.
 - Change server or account, switch back to a local folder, or disconnect, without silently losing unsynced changes.
 - Server vaults began with a WebDAV pull request (#123) from @windsoul. Thank you!
+- Settings has a Privacy policy link, under About and in settings search.
+- Heading statistics cookies like [1/3] update as tasks and checkboxes change; counted subtasks skip auto-archive.
 
 ### Changed
 - The WebDAV setup screen now says your notes and login go only to that server.
@@ -84,6 +78,7 @@ re-uploads the APKs to the existing release instead of failing.
 - Conflict screen names the app that saved the copy, and stacks both versions when text is large.
 - Server vaults download up to four files at once, so the first sync is faster.
 - Server vaults check up to four folders at once, so syncing many folders is faster.
+- Server vaults with many attachments do less disk work after each sync.
 - Continuous sync no longer rechecks a server vault's local copy every 10 seconds, which saves battery.
 - Large first syncs from a server write less to storage and finish without rereading every downloaded file.
 - Comparing long conflicting files no longer freezes the screen.
@@ -99,6 +94,8 @@ re-uploads the APKs to the existing release instead of failing.
 - macOS `._` metadata files no longer show up as notebooks.
 - Search results keep their scroll position, query and collapsed notebooks when you return from a note.
 - Long-pressing the `[[]]` toolbar button while capturing now opens the link picker, as in the note editor.
+- - Habit timestamps with slash repeaters like `.+2d/7d` now parse as scheduled repeats and keep the `/7d`.
+- Capture template heading picker and breadcrumbs no longer show statistics cookies like [/] or [50%].
 
 ## [1.20.0] - 2026-12-21
 
