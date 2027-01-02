@@ -121,6 +121,7 @@ import com.rrajath.grove.org.Repeater
 import com.rrajath.grove.org.RepeaterType
 import com.rrajath.grove.org.ShorthandParse
 import com.rrajath.grove.org.WarningCookie
+import com.rrajath.grove.org.applyTo
 import com.rrajath.grove.org.orgLocale
 import com.rrajath.grove.settings.WeekStart
 import com.rrajath.grove.ui.newbadge.MarkNewFeatureSeen
@@ -368,13 +369,7 @@ fun PlanningDatesScreen(
     fun applyShorthand() {
         val sh = parsedOk?.value ?: return
         val kind = sh.target ?: tab
-        fun merged(base: OrgTimestamp?): OrgTimestamp {
-            var n = base ?: OrgTimestamp(sh.date ?: today)
-            sh.date?.let { n = n.copy(date = it) }
-            sh.time?.let { n = n.copy(time = it, endTime = sh.endTime) }
-            sh.repeater?.let { n = n.copy(repeater = it) }
-            return n
-        }
+        fun merged(base: OrgTimestamp?): OrgTimestamp = sh.applyTo(base, today)
         when (kind) {
             PlanningKind.SCHEDULED -> sched = merged(sched)
             PlanningKind.DEADLINE -> dead = merged(dead)

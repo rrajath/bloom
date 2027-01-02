@@ -27,6 +27,21 @@ data class DateShorthand(
     val repeater: Repeater? = null,
 )
 
+/**
+ * [base] patched with what this shorthand carries (the Dates screen's `›` box),
+ * or a fresh stamp on its date (else [today]) when there is no [base]. A
+ * typed repeater keeps [base]'s org-habit [Repeater.max] unless it names one.
+ */
+fun DateShorthand.applyTo(base: OrgTimestamp?, today: LocalDate): OrgTimestamp {
+    var n = base ?: OrgTimestamp(date ?: today)
+    date?.let { n = n.copy(date = it) }
+    time?.let { n = n.copy(time = it, endTime = endTime) }
+    // A typed repeater without a `/max` keeps the one already there, so
+    // retyping a habit's interval never drops its org-habit maximum.
+    repeater?.let { n = n.copy(repeater = if (it.max == null) it.copy(max = n.repeater?.max) else it) }
+    return n
+}
+
 sealed interface ShorthandParse {
     /** At least one of date / time / repeater was recognised. */
     data class Ok(val value: DateShorthand) : ShorthandParse
@@ -49,7 +64,8 @@ object DateShorthandParser {
     private val DEADLINE_PREFIX = Regex("""^(?:deadline|dead|dl|d)\s*:\s*""")
     private val SCHEDULED_PREFIX = Regex("""^(?:scheduled|sched|s)\s*:\s*""")
     private val ACTIVE_PREFIX = Regex("""^(?:active|act|a)\s*:\s*""")
-    private val REPEAT_COOKIE = Regex("""(\+\+|\.\+)(\d+)\s*([dwmyh])""")
+    // Optional `/7d`: org-habit's maximum interval, see [Repeater.max].
+    private val REPEAT_COOKIE = Regex("""(\+\+|\.\+)(\d+)\s*([dwmyh])(?:\s*/\s*(\d+)\s*([dwmyh]))?""")
     private val REPEAT_WORDS = Regex("""every\s*(\d+)?\s*(day|week|month|year|hour|d|w|m|y|h)s?""")
     private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
     private val OFFSET = Regex("""(?:^|\s)\+(\d+)\s*([dwmy])""")
@@ -117,7 +133,9 @@ object DateShorthandParser {
         REPEAT_COOKIE.find(s)?.let { m ->
             val type = RepeaterType.fromMarker(m.groupValues[1])
             if (type != null) {
-                repeater = Repeater(type, m.groupValues[2].toInt(), m.groupValues[3][0])
+                val max = m.groupValues[4].takeIf { it.isNotEmpty() }
+                    ?.let { RepeatInterval(it.toInt(), m.groupValues[5][0]) }
+                repeater = Repeater(type, m.groupValues[2].toInt(), m.groupValues[3][0], max)
                 s = s.blankOut(m.range)
             }
         }

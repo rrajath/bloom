@@ -120,6 +120,28 @@ class DateShorthandTest {
     }
 
     @Test
+    fun `repeat cookie takes an org-habit max`() {
+        assertEquals(Repeater(RepeaterType.FUTURE, 2, 'd', RepeatInterval(7, 'd')), ok(".+2d/7d").repeater)
+        assertEquals(Repeater(RepeaterType.CATCH_UP, 1, 'w', RepeatInterval(2, 'w')), ok("++1w / 2w").repeater)
+    }
+
+    @Test
+    fun `typing a new repeater over a habit keeps its max`() {
+        val habit = OrgTimestamp.parse("<2026-07-29 Wed .+2d/7d>")!!
+        assertEquals("<2026-07-29 Wed .+3d/7d>", ok(".+3d").applyTo(habit, today).format())
+        assertEquals("<2026-07-29 Wed +1w/7d>", ok("every week").applyTo(habit, today).format())
+        // A max typed in the shorthand wins.
+        assertEquals("<2026-07-29 Wed .+3d/10d>", ok(".+3d/10d").applyTo(habit, today).format())
+    }
+
+    @Test
+    fun `shorthand without a repeater leaves the habit repeater whole`() {
+        val habit = OrgTimestamp.parse("<2026-07-29 Wed .+2d/7d>")!!
+        assertEquals("<2026-07-31 Fri .+2d/7d>", ok("fri").applyTo(habit, today).format())
+        assertEquals("<2026-07-29 Wed .+3d>", ok(".+3d").applyTo(OrgTimestamp.parse("<2026-07-29 Wed>"), today).format())
+    }
+
+    @Test
     fun `one line carries target, date, time range and repeater`() {
         val sh = ok("d: aug 3 10-11:30am ++1w")
         assertEquals(PlanningKind.DEADLINE, sh.target)
