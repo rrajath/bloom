@@ -93,4 +93,8 @@
     <string name="notebooks_clock_cancel">取消</string>
     <string name="notebooks_clock_open">打开</string>
     <string name="notebooks_clock_pill">计时中</string>
+    <string name="conflict_orphaned_explanation">该笔记本已在本地删除了，但其它设备又更改了它的内容。同步软件把那份更改的版本作为一个冲突版本保存了下来。你可以把这个冲突版本恢复成正式版本，或者直接丢弃它以完全删除这个笔记本。</string>
+    <string name="conflict_other_device_version">另一个设备的版本</string>
+    <string name="conflict_restore">恢复笔记本</string>
+    <string name="conflict_discard">丢弃</string>
 </resources>

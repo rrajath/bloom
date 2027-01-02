@@ -56,4 +56,5 @@
     <string name="tag_error_empty">请输入标签。</string>
     <string name="tag_error_spaces">标签不能包含空格。</string>
     <string name="tag_error_colons">标签不能包含冒号。</string>
+    <string name="tag_error_charset">可以使用字母，数字，_，@，#，%，-。</string>
 </resources>
