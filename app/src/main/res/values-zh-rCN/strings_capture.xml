@@ -120,4 +120,16 @@
     <string name="filename_error_rename_no_slash">名称不能包含 /。请使用“移至文件夹”来更改文件夹。</string>
     <string name="filename_error_enter_pattern">请输入文件名格式</string>
     <string name="filename_error_pattern_illegal_chars">不能包含 \\ / : * ? \" &lt; &gt; |</string>
+    <string name="share_discarded">已丢弃分享内容</string>
+    <string name="share_sheet_dont_save">不保存</string>
+    <string name="share_sheet_title">保存到 %1$s</string>
+    <string name="share_sheet_hint">点按任意位置或下滑即可保存到 %1$s</string>
+    <string name="share_sheet_templates_label">或使用速记模板保存</string>
+    <string name="share_sheet_quote_source">%1$s · %2$s</string>
+    <string name="share_sheet_no_templates_title">暂无网址速记模板</string>
+    <string name="share_sheet_no_templates_body">在“设置”中为模板添加 %1$s，即可直接按模板保存链接。</string>
+    <string name="share_sheet_saved_title">已保存到 %1$s</string>
+    <string name="share_sheet_open_in_editor">在编辑器中打开</string>
+    <string name="share_sheet_done">完成</string>
+    <string name="share_sheet_saved_hint">点按任意位置或下滑即可关闭</string>
 </resources>

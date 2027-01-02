@@ -38,7 +38,7 @@
     <string name="settings_share_picker_confirm_heading">分享至此标题下</string>
     <string name="settings_share_picker_confirm_file">分享至此文件</string>
     <string name="settings_page_appearance_title">外观</string>
-    <string name="settings_page_appearance_summary">主题、应用图标、文字大小</string>
+    <string name="settings_page_appearance_summary">主题、应用图标、文字大小、日期语言</string>
     <string name="settings_page_notebooks_title">笔记本</string>
     <string name="settings_page_notebooks_summary">文件图标、平铺文件夹、显示名称、排序方式</string>
     <string name="settings_page_capture_templates_title">速记模板</string>
@@ -341,4 +341,25 @@
     <string name="settings_clock_card_placement_notebooks">笔记本</string>
     <string name="settings_clock_card_placement_sidebar">侧边栏</string>
     <string name="settings_clock_card_placement_both">两处</string>
+    <string name="settings_preview_note">早期预览。随着功能发展，可能会出现变化。</string>
+    <string name="settings_section_connect">关注与支持</string>
+    <string name="settings_about_website">官方网站</string>
+    <string name="settings_connect_star_title">在 GitHub 上加星标</string>
+    <string name="settings_connect_star_summary">让更多人发现 %1$s</string>
+    <string name="settings_connect_follow_title">关注我</string>
+    <string name="settings_connect_follow_summary">更新动态与新版本发布</string>
+    <string name="settings_connect_follow_github_cd">在 GitHub 上关注 %1$s</string>
+    <string name="settings_connect_follow_mastodon_cd">在 Mastodon 上关注 %1$s</string>
+    <string name="settings_link_no_browser">无法打开浏览器</string>
+    <string name="settings_date_locale_system">跟随手机</string>
+    <string name="settings_date_locale_english">英文</string>
+    <string name="settings_appearance_date_language">日期语言</string>
+    <string name="settings_appearance_date_language_hint">应用内日期的显示语言，例如日程标题、日历和阅读模式。</string>
+    <string name="settings_notes_date_language">时间戳日期语言</string>
+    <string name="settings_notes_date_language_hint">写入 .org 文件中的星期和月份名称所用语言，例如 SCHEDULED、DEADLINE 和活动时间戳。</string>
+    <string name="settings_clock_live_updates">实时更新</string>
+    <string name="settings_clock_live_updates_desc">在状态栏中将进行中的计时显示为计时器</string>
+    <string name="settings_clock_live_updates_off">已关闭。开启后可在状态栏中将进行中的计时显示为计时器</string>
+    <string name="settings_clock_live_updates_on">已开启</string>
+    <string name="settings_clock_live_updates_turn_on">开启</string>
 </resources>

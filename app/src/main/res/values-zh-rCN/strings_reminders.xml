@@ -44,4 +44,12 @@
         <item quantity="other">%d 个提醒需要通知权限</item>
     </plurals>
     <string name="reminders_permission_grant">授予</string>
+    <plurals name="reminders_deadline_in_days">
+        <item quantity="one">Deadline in %1$d day</item>
+        <item quantity="other">距截止日期还有 %1$d 天</item>
+    </plurals>
+    <plurals name="reminders_deadline_in_hours">
+        <item quantity="one">Deadline in %1$d hour</item>
+        <item quantity="other">距截止日期还有 %1$d 小时</item>
+    </plurals>
 </resources>
